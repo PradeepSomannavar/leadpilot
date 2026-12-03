@@ -5,8 +5,8 @@
 1. Use the private `PradeepSomannavar/leadpilot` repository, branch `en/W1-integration`.
    Do not modify upstream, `main`, the root checkout or unrelated OpenCode configuration.
 2. Read `latest.json`, then `../RESUME-W1-INTEGRATION.md`.
-3. The tested source checkpoint is `687d86c9c44bb125995e3c756860398fb6bf8b9b`,
-   Git tree `1be82ca35a5717232681aed200b73cd8a3c00b22`.
+3. The tested source checkpoint is `b81cfea85da7e535d3cf5e382c4de16dc03c090d`,
+   Git tree `186e989effbb8bc5ef4f1e04d580935292197841`.
    Since `332352a2b`, only comments, docs, test titles and guard-required SQL comment
    bodies changed; no application runtime source changed.
 4. Reuse completed results for unchanged source and environment. Do not repeat the whole suite
@@ -37,7 +37,8 @@ review. Sanitized tracked summaries deliberately omit those values.
 |---|---|---|
 | Full unit | `pnpm test:unit --maxWorkers=6 --testTimeout=60000`; Git Bash first on PATH; Node heap 8192 MB | Completed: 40,295 tests, 39,610 passed, 681 failed, 4 pending; 256 failing files. 254 assertion-failure files were reconciled against base `79e88b875`; 25 were regressions and 1 was worse. The 2 suite-level failures were also checked. |
 | Regression fixes | Per-file rerun of the 26 reconciled files, plus the suite-level inventory file | **27/27 files pass, 269 tests green.** Fixes restored guard-required Portuguese source text instead of weakening assertions. |
-| Database | `CONFERENCIA_KIT_RELEASE=v1.113.0 pnpm test:db`; disposable Docker database | Running. Do not describe it as green until the final exit is recorded. |
+| Database | `CONFERENCIA_KIT_RELEASE=v1.113.0 pnpm test:db`; disposable Docker database | **Interrupted** by explicit user request while still running (exit `-1`). No verdict; rerun before tagging. |
+| Map reconciliation (G1) | `node tools/english-migration/check-maps.mjs 79e88b875` | **0 problems**: 7,183 paths, 218 routes, 10,213 identifiers, 522 contracts, 5 DB maps and 156 terms checked. `check-db-map.mjs` across all five DB maps also reports 0 cross-map conflicts. |
 
 The full unit run finished at 6 workers in about 1h45m and emitted a final JSON report
 (`w1-full-unit-r4.json`, raw log beside it). The reconciliation compared each failing file
@@ -66,7 +67,9 @@ causes are recorded in `w1-shell-linux-diagnosis.md`, next to the raw logs.
 When validating the rename maps after W1, call `check-contracts-map.mjs` with the migration base
 as the third argument (`79e88b875`). Without it, the checker reads the current tree, where the
 mapped names have not been applied yet, and reports false problems. With the base ref it reports
-0 problems across all sections.
+0 problems across all sections. Run `node tools/english-migration/check-maps.mjs 79e88b875` for
+the cross-ticket reconciliation (paths, routes, identifiers, contracts, DB and terms); it reports
+0 problems at this checkpoint.
 
 ## Remaining scope
 

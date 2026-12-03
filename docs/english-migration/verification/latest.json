@@ -1,7 +1,7 @@
 {
   "capturedAtUtc": "20261203T125732Z",
-  "sourceCheckpoint": "687d86c9c44bb125995e3c756860398fb6bf8b9b",
-  "sourceTree": "1be82ca35a5717232681aed200b73cd8a3c00b22",
+  "sourceCheckpoint": "b81cfea85da7e535d3cf5e382c4de16dc03c090d",
+  "sourceTree": "186e989effbb8bc5ef4f1e04d580935292197841",
   "localEvidenceDirectory": "test-results/english-migration/20261203T125732Z",
   "rawEvidencePolicy": "Raw logs remain in ignored test-results; only sanitized summaries are pushed.",
   "checks": {
@@ -85,9 +85,25 @@
       "reason": "Private fork has no published release for installer-isolation release discovery."
     },
     "databasePinnedRelease": {
-      "status": "running",
+      "status": "interrupted",
       "release": "v1.113.0",
-      "note": "CONFERENCIA_KIT_RELEASE=v1.113.0 pnpm test:db launched after the regression fixes. Result pending."
+      "exitCode": -1,
+      "note": "Stopped by explicit user request on 2026-12-03 while still running. No verdict. Rerun before tagging."
+    },
+    "mapReconciliation": {
+      "status": "passed",
+      "command": "node tools/english-migration/check-maps.mjs 79e88b875",
+      "ref": "79e88b875",
+      "problems": 0,
+      "totals": {
+        "paths": 7183,
+        "routes": 218,
+        "identifiers": 10213,
+        "contracts": 522,
+        "dbMaps": 5,
+        "terms": 156
+      },
+      "note": "G1 checker added at tools/english-migration/check-maps.mjs. It checks cross-ticket old-to-new conflicts, duplicate new names per file/table, missing old names at the base ref, Portuguese words in new names, and terms.json against the UI glossary. Four map entries whose new names still had Portuguese were fixed (three 'claro' evidence names, one 'casa' test name); check-db-map.mjs also reports 0 cross-map conflicts."
     },
     "shellWindows": {
       "status": "failed",

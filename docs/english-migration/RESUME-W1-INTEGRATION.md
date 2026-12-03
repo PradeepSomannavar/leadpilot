@@ -41,9 +41,16 @@ archive are saved locally in ignored `test-results/english-migration/`.
   0439 CHECK comment, TRIAGEM pass 12, versioning showcase sentence, paired-proof law, platform
   playbook honesty block, installer wording, diagnostic marker, evidence declarations and the
   screen-inventory document the parser reads. No assertion was weakened.
-- Database `pnpm test:db` with `CONFERENCIA_KIT_RELEASE=v1.113.0` is running. Do not describe it
-  as green until the final exit is recorded. Three earlier stale invariant expectations were
-  corrected to measured behavior (no SQL or runtime-string change).
+- Database `pnpm test:db` with `CONFERENCIA_KIT_RELEASE=v1.113.0` was **interrupted by explicit
+  user request** while still running (exit `-1`); it is not a passing result and must be rerun
+  before tagging. Three earlier stale invariant expectations were corrected to measured behavior
+  (no SQL or runtime-string change).
+- **G1 map reconciliation is complete**: `tools/english-migration/check-maps.mjs` was added and
+  reports **0 problems** at base `79e88b875` across 7,183 paths, 218 routes, 10,213 identifiers,
+  522 contracts, 5 DB maps and 156 terms. It checks cross-ticket old→new conflicts, duplicate new
+  names per file/table, missing old names, Portuguese words in new names and `terms.json` against
+  the UI glossary. Four defective new names (three `claro` evidence files, one `casa` test) were
+  corrected in the map.
 
 ## Approved historical cleanup
 
