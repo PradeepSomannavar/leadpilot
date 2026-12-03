@@ -1335,7 +1335,7 @@ in ~100% and no one had added: the e2e at 30m00s of 30m, and the `verify` at 15m
 
 ---
 
-## 12. The version — because merging at `main` is not delivery
+## 12. A versão — porque merge na `main` não é entrega
 
 **The self-hoster pulls published image by version number.** A PR that stops at `main` only exists in
 repository: no customer VPS receives it, ever. Screening until the merge and leaving leaves the work
@@ -1343,14 +1343,14 @@ of the contributor halfway — it stays in the repo, and the client continues wi
 
 The law is [`docs/doctrine/versionamento.md`](../docs/doctrine/versionamento.md). What changes for you:
 
-### The fragment is blocking, and you write it when it is missing
+### O fragmento é bloqueador, e você o escreve quando falta
 
 Every PR that changes behavior brings a file in `.changes/` declaring **the effect on the operator** —
 `nada_mudou`, `capacidade_nova` or `exige_acao` —, never the number. Without it, the work arrives at the VPS and
 **does not appear on the update screen**: the owner receives the change and does not know about it.
 
 External contributors do not know this rule, and pass 10 prohibits charging a gate that is not
-documented. So: **if the PR changes behavior and does not contain a fragment, write yourself**, crediting the
+documentado. Então: **se o PR muda comportamento e não traz fragmento, escreva você**, creditando o
 author in the fragment text: in the PR branch itself, when it allows editing by maintainers, or
 in our branch, always in a separate commit that remains with us. It's mechanical reconciliation
 (pass 8), not design decision. It only comes back as a question if you can't say what changes to
@@ -1375,7 +1375,7 @@ New variable is the classic case — open `lib/env.ts` and see if it is `require
 `optional().default(...)`. Mandatory without default is `exige_acao`, and the fragment **must** bring the
 `## Requer atenção` block telling you what to do. Check it out with `pnpm release:conferir`.
 
-### Handwritten version section is BLOCKER
+### Seção de versão escrita à mão é BLOQUEADOR
 
 If the PR adds a line `## [X.Y.Z]` to `CHANGELOG.md`, this enters the verdict as a blocker and
 leaves the branch. Nobody types a number: it is calculated from the fragments, and the section is assembled in the cut.
@@ -1553,7 +1553,7 @@ df -h /System/Volumes/Data | tail -1     # confira, não presuma
 |---|---|
 | release CI, label, welcome, comment verdict | **merge into `main`** |
 | create worktree, run gate, write test, sabotage | **close a PR** (what was only partially entered remains open only if what remains has its destination written in the PR itself; if it was discarded, it closes — 12-ter) |
-| open issue and follow-up PR | **merge the release PR** (he creates the tag) |
+| abrir issue e PR de follow-up | **mergear o PR de release** (é ele que cria a tag) |
 | fix CONTRIBUTING/README/docs | |
 | write the missing fragment, and check it | |
 | push new commit or merge from `main` into the PR branch that allows editing by maintainers — never `--force` nor rebase, warning in the PR beforehand (pass 8) | |

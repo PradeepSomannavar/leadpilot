@@ -71,7 +71,7 @@ numbered conference. In interactive mode, telemetry only turns on after the pers
 point to the mobile channel `stable`, and a customer installation must be on a number of
 version.
 4. **First access.** `https://<domínio>` (the padlock takes ~1 min), login with email and password
-admin. **Two-step verification is optional** — turn it on in Settings › Security. Node
+admin. **Two-factor verification is optional** — turn it on in Settings › Security. Node
 onboarding, WhatsApp is connected via QR (leave the cell phone app already open in Devices
    conectados; o QR vale poucos minutos).
 5. **Leave it ready to last:** daily backup in cron (`bash hostgator-setup-kit/backup.sh`; o

@@ -66,7 +66,7 @@ does not call the tool, an agent that escalates instead of answering, a response
 the screen found two defects that no pure function measurement would find—a poorly understood knowledge base.
 sliced and a threshold of feeling climbing too soon.
 
-**The pair does not replace the screen.** It prevents the green on the screen from being read as proof of the
+**O par não substitui a tela.** Ele impede que o verde da tela seja lido como prova da camada de
 baixo.
 
 ## The minute the next person will live

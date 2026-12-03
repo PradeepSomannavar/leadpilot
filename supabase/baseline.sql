@@ -31199,13 +31199,13 @@ alter table public.entregas_de_aviso_de_caso
     'expirou',
     'falha_no_envio',
     'indeterminado',
-    -- (migration 0439) The destination number once again belongs to an ACTIVE connection
-    -- in this organization — the bot-to-bot loop 0292 rejects when CONFIGURING the
-    -- notice. This is the constraint's only block, and already carries the current
-    -- vocabulary: whoever expands the set edits HERE.
+    -- (migration 0439) O número de destino voltou a ser de uma conexão ATIVA
+    -- desta organização — o laço robô-com-robô que a 0292 recusa ao DEFINIR o
+    -- aviso. Este bloco é o único da constraint, e já carrega o vocabulário
+    -- vigente: quem amplia o conjunto edita AQUI.
     'destino_da_propria_organizacao',
-    -- (migration 0545) The connection selected for notices was PAUSED by the
-    -- operator (`channel_sessions.metadata.disabled`).
+    -- (migration 0545) A conexão escolhida para os avisos foi PAUSADA pelo
+    -- operador (`channel_sessions.metadata.disabled`).
     'canal_desativado'));
 
 -- THE IDEMPOTENCY KEY. The `event_log` drain redelivers the same event on
@@ -77746,10 +77746,10 @@ as $$
            coalesce(sum(input_tokens), 0) as input_tokens,
            coalesce(sum(output_tokens), 0) as output_tokens,
            coalesce(sum(cache_read_tokens), 0) as cache_read_tokens,
-           -- The eligible-cache criterion (#4362). The same cutoff as the run ratio and
-           -- the warning (`lib/ai/cache-de-prompt.ts`, MIN_TOKENS_DE_ENTRADA_PARA_CACHE):
-           -- the provider does not store prefixes below 1.024 input tokens, so
-           -- these calls cannot enter the rate denominator.
+           -- A régua do cache elegível (#4362). O mesmo corte da razão do run e
+           -- do aviso (`lib/ai/cache-de-prompt.ts`, MIN_TOKENS_DE_ENTRADA_PARA_CACHE):
+           -- o provedor não guarda prefixo abaixo de 1.024 tokens de entrada, então
+           -- essas chamadas não podem entrar no denominador da taxa.
            count(*) filter (where input_tokens >= 1024) as chamadas_cacheaveis,
            coalesce(sum(input_tokens) filter (where input_tokens >= 1024), 0) as input_tokens_cacheaveis,
            coalesce(sum(cache_read_tokens) filter (where input_tokens >= 1024), 0) as cache_read_tokens_cacheaveis,
@@ -79678,7 +79678,7 @@ create trigger trg_contacts_fusao_e_anonimizacao_so_pelo_servidor_ao_criar
 revoke all on table public.storage_redaction_queue from authenticated;
 grant select on table public.storage_redaction_queue to authenticated;
 
--- ---- anon SCAN: new functions start exposed for those UPDATING (migration 0116) ----
+-- ---- VARREDURA anon: função nova nasce exposta em quem ATUALIZA (migration 0116) ----
 --
 -- ⚠️ DELIBERATELY, NO FUNCTIONS ARE CREATED AFTER THIS BLOCK. An appendix creating
 -- a function goes BEFORE it — pushing it into the middle disarms the fix for everything
@@ -82120,7 +82120,7 @@ revoke all on public.external_db_connections_safe from anon;
 grant select on public.external_db_connections_safe to authenticated;
 
 
--- ---- APPENDIX 0580: the external MCP server key becomes an encrypted column ----
+-- ---- APÊNDICE 0580: a chave do servidor MCP externo vira coluna cifrada ----
 -- Idempotent mirror of migration 0580. This appendix is what reaches every
 -- self-hosted installation: install.sh applies the baseline to a new database and update.sh
 -- reapplies it to an existing database; neither runs migrations.
@@ -82673,39 +82673,39 @@ comment on column public.channel_session_groups.ia_responde is
 
 notify pgrst, 'reload schema';
 
--- ---- tasks are born linked to the service request (migration 0659, #2818) ----
--- Today a task has TWO optional links, `lead_id` and `contact_id`, and neither
--- answers "which SERVICE INTERACTION did this commitment come from". Mid-
--- conversation, the attendant agrees to something and has two bad options: open the
--- Tasks tab (which does not know which service interaction they were discussing — the task is created
--- standalone) or write in the conversation note (which is text: no due date, assignee,
--- or status, does not enter the open list, and reminds no one). In both cases the
--- commitment dies, because it never returns to the screen of the person who must fulfill it.
+-- ---- a tarefa nasce presa à demanda do atendimento (migration 0659, #2818) ----
+-- Hoje a tarefa tem DOIS vínculos opcionais, `lead_id` e `contact_id`, e nenhum
+-- dos dois responde "de qual ATENDIMENTO veio este combinado". No meio da
+-- conversa o atendente combina algo e tem dois caminhos ruins: abrir a aba
+-- Tarefas (que não sabe de qual atendimento ele estava falando — a tarefa nasce
+-- avulsa) ou escrever na nota da conversa (que é texto: sem prazo, responsável
+-- nem situação, não entra na lista de abertas e não lembra ninguém). Em ambos o
+-- combinado morre, porque ele não volta para a tela de quem precisa cumprir.
 --
--- The link is the REQUEST, not the conversation directly (option A, preferred in the
--- #2818 proposal). The conversation is already tied to the request (`conversations.current_demanda_id`
--- and the `demanda_conversas` bridge), and a direct conversation FK would die with it
--- (cascade) — losing the commitment history. The request is the SERVICE
--- unit: it survives the individual conversation, and for a conversation without a
--- request, `contact_id` (already supported) covers it.
+-- O vínculo é a DEMANDA, não a conversa direta (a opção A, preferida na
+-- proposta da #2818). A conversa já é atravessada pela demanda (`conversations.current_demanda_id`
+-- e a ponte `demanda_conversas`), e uma FK direta na conversa morreria com ela
+-- (cascade) — perderia o histórico do combinado. A demanda é a unidade de
+-- ATENDIMENTO: sobrevive à conversa pontual, e para o caso de uma conversa sem
+-- demanda o `contact_id` (já suportado) cobre.
 --
--- `on delete set null`, not `cascade`, for the same reason documented for `lead_id`
--- (migration 0210): deleting the service subject must not delete the reminder
--- someone wrote for themselves. The task remains in the list, with its link
--- cleared — nothing disappears from the screen of someone who still has work to do.
+-- `on delete set null` e não `cascade`, pelo mesmo motivo escrito no `lead_id`
+-- (migration 0210): apagar o assunto do atendimento não pode apagar o lembrete
+-- que a pessoa escreveu para si mesma. A tarefa continua na lista, com o vínculo
+-- zerado — nada some da tela de quem ainda tem o que fazer.
 --
--- No new RLS: the `crm_tasks` policy isolates by `organization_id`. The FK only
--- ensures that the referenced request exists; whether it belongs to the writer's organization
--- is checked in the create and edit routes, in `lib/tarefas/demanda.ts`. No
--- trigger. Idempotent (`add column if not exists`, `create index if not
--- exists`), reapplicable by a clone's `update.sh`.
+-- Sem RLS nova: a policy de `crm_tasks` isola por `organization_id`. A FK só
+-- garante que a demanda apontada existe; que ela é da organização de quem grava
+-- é conferido nas rotas de criar e editar, em `lib/tarefas/demanda.ts`. Sem
+-- trigger. Idempotente (`add column if not exists`, `create index if not
+-- exists`), re-aplicável pelo `update.sh` de um clone.
 
 alter table public.crm_tasks
   add column if not exists demanda_id uuid references public.demandas(id) on delete set null;
 
--- Tasks for ONE request, for the inbox's "Tarefas desta demanda" section.
--- Partial because most rows have no request (standalone tasks are a real
--- case) — indexing NULL here only bloats the index. Same design as
+-- As tarefas de UMA demanda, para a seção "Tarefas desta demanda" do inbox.
+-- Parcial porque a maioria das linhas não tem demanda (a tarefa avulsa é caso
+-- real) — indexar NULL aqui só engorda o índice. Mesmo desenho do
 -- `crm_tasks_lead_idx` (0210).
 create index if not exists crm_tasks_demanda_idx
   on public.crm_tasks (demanda_id) where demanda_id is not null;
@@ -82991,21 +82991,21 @@ on conflict (model) do update set
   completion_cents_per_million_tokens = excluded.completion_cents_per_million_tokens,
   notes = excluded.notes,
   superseded_at = null;
--- ---- external database recipes (migration 0706) ----
+-- ---- receitas do banco externo (migration 0706) ----
 -- manifest: Banco externo — coluna `receitas` (jsonb) em `external_db_connections`: as instâncias das receitas prontas (Spec 25, R1: receita woocommerce + instância + tool). Cada organização guarda suas instâncias (RLS herda da tabela), default '[]', só-array, teto de 256 KiB. A coluna fica FORA da view `_safe` (precedente das `sources`); só a contagem `receitas_count` é exposta, como última coluna da view, com `revoke`/`grant` reemitidos.
 --
--- ─── What this solves ─────────────────────────────────────────────────────
--- Spec 23 put "saved query per source" out of scope; the stored instance
--- (D3 of Spec 25) delivers that item, restricted to reviewed templates (no free-form
--- SQL). The `receitas` column stores the connection's array of instances (selected
--- recipe + parameters filled in on screen), read by the server with
--- `organization_id` in the filter — never by the client.
+-- ─── O que isto resolve ─────────────────────────────────────────────────────
+-- A Spec 23 pôs "consulta salva por fonte" em fora de escopo; a instância gravada
+-- (D3 da Spec 25) é esse item chegando, restrito a templates revisados (sem SQL
+-- livre). A coluna `receitas` guarda o array de instâncias da conexão (receita
+-- escolhida + parâmetros preenchidos na tela), lido pelo servidor com
+-- `organization_id` no filtro — nunca pelo cliente.
 --
--- ─── Compatibility ────────────────────────────────────────────────────────
--- `add column if not exists` + default '[]': existing connections get
--- an empty array; nothing changes for current users. The `_safe` view is recreated with
--- `receitas_count` (`jsonb_array_length(receitas)`) as the LAST column and
--- `revoke`/`grant` reissued. `receitas` does NOT enter the view (D3).
+-- ─── Compatibilidade ────────────────────────────────────────────────────────
+-- `add column if not exists` + default '[]': conexões que já existem ficam com
+-- o array vazio, nada muda para quem já usa. A view `_safe` é recriada com
+-- `receitas_count` (`jsonb_array_length(receitas)`) como ÚLTIMA coluna e o
+-- `revoke`/`grant` reemitidos. `receitas` NÃO entra na view (D3).
 
 alter table public.external_db_connections
   add column if not exists receitas jsonb not null default '[]'::jsonb;
@@ -83040,11 +83040,11 @@ create view public.external_db_connections_safe
 revoke all on public.external_db_connections_safe from anon;
 grant select on public.external_db_connections_safe to authenticated;
 
--- ─── 0717: Disambiguating calendar_service_professionals (#3219) ───────────
--- Removes the redundant FK to organizations(id), preserving calendar_service_professional_member_fk,
--- which already references user_organizations(organization_id, user_id). This eliminates the Many-to-Many
--- relationship ambiguity detected by PostgREST (PGRST201).
--- Dropped only when the replacement FK already exists: update.sh runs without ON_ERROR_STOP.
+-- ─── 0717: Desambiguação de calendar_service_professionals (#3219) ───────────
+-- Remove a FK redundante para organizations(id), preservando calendar_service_professional_member_fk
+-- que já referencia user_organizations(organization_id, user_id). Isso elimina a ambiguidade
+-- de relacionamento Many-to-Many detectada pelo PostgREST (PGRST201).
+-- Só cai quando a FK que a substitui já existe: o update.sh roda sem ON_ERROR_STOP.
 do $$ begin
  if exists(select 1 from pg_constraint where conname='calendar_service_professional_member_fk' and conrelid='public.calendar_service_professionals'::regclass) then
   alter table public.calendar_service_professionals drop constraint if exists calendar_service_professionals_organization_id_fkey;

@@ -264,11 +264,11 @@ from GitHub. This is what saved v1.20.0, whose tag was created by hand and never
 from LP (`deskcomm-site/lib/changelog.ts`, another repository) uses the same expression as
 `tests/unit/release-chega-na-lp.test.ts` snake here. Changing the format is changing both
 repositories in the same movement.
-3. **The cut checks the consequence.** The last step of the job `cortar-tag` —
-*"Does the version appear on the LP changelog page?"* — looks for the version link in the three
-pages in 35 attempts, about half an hour (up to ~47 min if the site responds slowly), and **fails** the job if it doesn't appear. Red there doesn't want
-say that the version has not been released (tag, Release and images have already been checked before); to mean
-that the window doesn't show, and this is fixed in the LP.
+3. **O corte confere a consequência.** O último passo do job `cortar-tag` —
+   *"A versão aparece na página de changelog da LP?"* — procura o link da versão nas três
+   páginas em 35 tentativas, cerca de meia hora (até ~47 min se o site responder devagar), e **reprova** o job se ela não aparecer. Vermelho ali não quer
+   dizer que a versão não saiu (tag, Release e imagens já foram conferidas antes); quer dizer
+   que a vitrine não mostra, e isso se conserta na LP.
 4. **The text is written in Portuguese.** In English and Spanish the page translates the frame, warning that
 the notes are in Portuguese and offers browser translation. Translate the section every
 release stays out until there is someone to review the translation — version note with translation error

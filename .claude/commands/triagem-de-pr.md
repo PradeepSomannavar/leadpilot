@@ -58,7 +58,7 @@ Six reminders to follow even before opening the file:
     with the link, and why the rest did not (owner's decision on 16/09/2026, pass 12-ter). And pushing
     to the contributor's PR branch **is** allowed when they allow edits by maintainers —
     a new commit or a merge of `main`, never `--force` or a rebase, announcing it in the PR first (pass 8).
-5. **A merge to `main` is not delivery — triage ends only when a release is published** (pass 12). The
+5. **A merge to `main` não é entrega — triage ends only when a release is published** (pass 12). The
    self-hoster pulls the image by version number; a PR that stops at `main` reaches no VPS at all.
    In practice: a PR that changes behavior needs a fragment in `.changes/` (and you write it
    when it is missing, crediting the author); a `## [X.Y.Z]` section written by hand in `CHANGELOG.md` is

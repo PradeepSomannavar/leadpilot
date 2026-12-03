@@ -1,5 +1,5 @@
 -- =============================================================================
--- READ-ONLY DIAGNOSTIC — #2992
+-- DIAGNÓSTICO SOMENTE-LEITURA — #2992
 -- OPEN requests derived from ARCHIVED conversations in installations that
 -- applied the backfill BEFORE #2825.
 --
