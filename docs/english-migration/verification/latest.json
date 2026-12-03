@@ -70,9 +70,9 @@
       "reason": "Unix mode-600 checks fail on Windows; earlier Python alias issue was corrected."
     },
     "shellLinux": {
-      "status": "failed",
-      "exitCode": 1,
-      "note": "Completion notification confirmed exit 1. Suite reached installer assertions and ended FALHOU; exact failing assertion and baseline comparison remain to be diagnosed. Do not attribute all shell failures to Windows."
+      "status": "passed",
+      "exitCode": 0,
+      "note": "Full pnpm test:shell on a fresh Linux snapshot (11,798 tracked files) in a disposable node:22-alpine container. Required reproduction tools beyond the image: procps (the collision gate uses ps -p) and docker-cli/docker-cli-compose (the Supabase preflight validates Compose). Run 6 log: w1-shell-linux-r6-pass.log. Windows mode-600 failures remain environment-specific, not current Linux failures."
     }
   },
   "resumeRule": "Do not rerun completed checks blindly. Match the recorded source tree and environment. Rerun affected checks after source/config/dependency changes. An interrupted unfinished run may require a rerun; never infer success from partial logs."

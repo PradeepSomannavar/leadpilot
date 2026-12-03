@@ -37,17 +37,27 @@ review. Sanitized tracked summaries deliberately omit those values.
 | Full unit | `pnpm test:unit --maxWorkers=2 --testTimeout=60000 --reporter=json --outputFile=.../w1-functional-full-unit.json`; Git Bash first on PATH; Node heap 8192 MB | `w1-functional-full-unit.log` |
 | Database | `CONFERENCIA_KIT_RELEASE=v1.113.0 pnpm test:db`; disposable Docker database | `w1-functional-db-pinned-release.log` |
 
-The database rerun has already emitted failing assertions, but no final result was recorded at
-capture time. It must not be described as green. The Linux shell snapshot was prepared before the
-evidence commit; no application changes were made between that snapshot and the source checkpoint.
+The database rerun emitted three failing assertions before it was interrupted. All three were stale
+expectations inherited from the migration base: the plan-limit SQL still returns `sem limite`
+(null coalesce), and the English-only phase removed the Spanish dictionary, so the AI-balance
+notice is stored in English. The invariant expectations were corrected to the measured behavior;
+the SQL and runtime strings were not changed. The full database rerun is still pending and must
+not be described as green.
 
 Default Turbopack build is blocked by the shared external `node_modules` junction. A webpack
-diagnostic build **passed with exit 0**, as confirmed by its completion notification. This does
-**not** establish a default-build pass. Windows shell tests reached two
-mode-600 permission failures. The Linux rerun has now completed with **exit 1** after reaching
-installer assertions; its log ends with `FALHOU`. Exact assertion diagnosis and baseline comparison
-remain. Do not attribute all shell failures to Windows. The completed Linux log is saved with the
-local evidence snapshot named in `latest.json`; inspect it before rerunning the suite.
+diagnostic build **passed with exit 0**. This does **not** establish a default-build pass.
+
+Windows shell tests reach two mode-600 permission failures, which are environment-specific.
+The full Linux shell suite now **passes with exit 0** on a fresh 11,798-file snapshot
+(`w1-shell-linux-r6-pass.log`). Reaching that result required installing `procps` (the collision
+gate uses `ps -p`) and the Docker CLI with Compose (the Supabase preflight validates the Compose
+file) in the disposable container; neither required a product change. Earlier red runs and their
+causes are recorded in `w1-shell-linux-diagnosis.md`, next to the raw logs.
+
+When validating the rename maps after W1, call `check-contracts-map.mjs` with the migration base
+as the third argument (`79e88b875`). Without it, the checker reads the current tree, where the
+mapped names have not been applied yet, and reports false problems. With the base ref it reports
+0 problems across all sections.
 
 ## Remaining scope
 
