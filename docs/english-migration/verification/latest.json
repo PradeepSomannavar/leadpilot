@@ -1,17 +1,21 @@
 {
-  "capturedAtUtc": "20261202T191159Z",
-  "localEvidenceDirectory": "test-results/english-migration/20261202T191159Z",
+  "capturedAtUtc": "20261203T125732Z",
+  "sourceCheckpoint": "687d86c9c44bb125995e3c756860398fb6bf8b9b",
+  "sourceTree": "1be82ca35a5717232681aed200b73cd8a3c00b22",
+  "localEvidenceDirectory": "test-results/english-migration/20261203T125732Z",
   "rawEvidencePolicy": "Raw logs remain in ignored test-results; only sanitized summaries are pushed.",
   "checks": {
     "typecheck": {
       "status": "passed",
-      "exitCode": 0
+      "exitCode": 0,
+      "note": "Run at checkpoint 332352a2b. Later changes are comments, docs and baseline comment/body restorations; rerun in the final gate before tagging."
     },
     "lint": {
       "status": "passed",
       "exitCode": 0,
       "errors": 0,
-      "warnings": 1056
+      "warnings": 1056,
+      "note": "Run at checkpoint 332352a2b. Rerun in the final gate before tagging."
     },
     "lintChannels": {
       "status": "passed",
@@ -35,10 +39,10 @@
       "note": "Static proof, not DB runtime proof."
     },
     "focusedRegressions": {
-      "status": "failed",
+      "status": "superseded",
       "passed": 432,
       "failed": 8,
-      "note": "Historical run; two source-contract failures were subsequently fixed and retested separately."
+      "note": "Historical run. Superseded by fullUnit and regressionReconciliation below."
     },
     "defaultBuild": {
       "status": "blocked",
@@ -50,8 +54,29 @@
       "note": "Completion notification confirmed exit 0. Does not establish default Turbopack build success."
     },
     "fullUnit": {
-      "status": "interrupted",
-      "note": "Stopped by user decision to save the checkpoint; no final JSON report, so there is no verdict. r3 ran ~38 min with 4 workers; the earlier 2-worker run was stopped after ~2h02. The dot reporter prints nothing per test in a redirected log, so no reliable completion estimate exists. Logs: w1-full-unit-r2-stopped.log and w1-full-unit-r3-stopped.log. Resume with the default reporter plus json output."
+      "status": "failed",
+      "total": 40295,
+      "passed": 39610,
+      "failed": 681,
+      "pending": 4,
+      "failedFiles": 256,
+      "failedFilesWithAssertions": 254,
+      "failedSuitesWithoutAssertions": 2,
+      "startedAtUtc": "2026-12-03T10:37:34Z",
+      "duration": "approximately 1h45m with 6 workers",
+      "command": "pnpm test:unit --maxWorkers=6 --testTimeout=60000 --reporter=default --reporter=json --outputFile=...",
+      "note": "Raw log and JSON: w1-full-unit-r4.log/json. 254 failing files were reconciled per file against base 79e88b875. The two suite-level failures were also checked: inventario-de-telas was a W1 regression and is fixed; agenda-reativar-tipo fails on base too (0 tests) and is pre-existing."
+    },
+    "regressionReconciliation": {
+      "status": "passed",
+      "baseRef": "79e88b875",
+      "preExistingFiles": 228,
+      "regressionFiles": 25,
+      "worseFiles": 1,
+      "fixedFiles": 27,
+      "fixedTests": 269,
+      "note": "25 REGRESSION + 1 WORSE (triagem-termina-na-versao, 1 base failure -> 5 current) plus the suite-level inventario-de-telas regression. All 27 now pass. Fixes restored guard-required Portuguese source text (baseline markers, appendix headers and bodies, docs, evidence declarations, diagnostic marker) instead of weakening assertions. Evidence: w1-reconcile.csv, w1-regressions-full.txt, w1-regressions-rerun2.log.",
+      "remainingFailures": "The 228 pre-existing files still fail for environment reasons (bash fixtures, symlink EPERM, pdfjs font path, Windows paths) or for failures present on base; they are not W1 regressions."
     },
     "databaseDefault": {
       "status": "blocked",
@@ -60,9 +85,9 @@
       "reason": "Private fork has no published release for installer-isolation release discovery."
     },
     "databasePinnedRelease": {
-      "status": "unfinished",
+      "status": "running",
       "release": "v1.113.0",
-      "note": "Published compatibility release explicitly pinned; no final exit recorded."
+      "note": "CONFERENCIA_KIT_RELEASE=v1.113.0 pnpm test:db launched after the regression fixes. Result pending."
     },
     "shellWindows": {
       "status": "failed",

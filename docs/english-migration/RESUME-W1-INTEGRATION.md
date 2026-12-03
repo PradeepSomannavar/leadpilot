@@ -21,9 +21,8 @@ archive are saved locally in ignored `test-results/english-migration/`.
 - `pnpm typecheck`: passed.
 - `pnpm lint`: passed with 0 errors and 1,056 warnings.
 - `pnpm lint:channels` and `pnpm lint:role-rank`: passed.
-- Focused 30-file regression run: 432 passed, 8 failed. Remaining failures included scan/process
-  timeouts and known baseline/Windows assertions. Two newly exposed source-comment contracts were
-  restored without changing assertions; their retest passed all 68 cases.
+- Focused 30-file regression run: 432 passed, 8 failed. That historical run is superseded by the
+  full unit result below.
 - Documentation-link tests after cleanup: 4 passed.
 - Full SQL non-comment/literal/manifest preservation proof: passed after restoring the original
   second EOF newline. Further comment-only translation is deferred.
@@ -33,10 +32,18 @@ archive are saved locally in ignored `test-results/english-migration/`.
 - Full Linux shell suite (`pnpm test:shell`) **passed with exit 0** on a fresh 11,798-file snapshot
   in a disposable container, after adding `procps` and the Docker CLI/Compose to the container.
   Windows still hits two environment-specific mode-600 failures.
-- Full unit runs were stopped by user decision without a verdict: ~2h02 with 2 workers and ~38 min
-  with 4 workers. No final JSON report exists. Resume with the default reporter plus json output.
-- Database rerun not completed. Three earlier failures were stale expectations inherited from the
-  migration base and were corrected to measured behavior (no SQL or runtime-string change).
+- **Full unit suite completed** with 6 workers in about 1h45m: 40,295 tests, 39,610 passed,
+  **681 failed**, 4 pending; 256 failing files. Per-file reconciliation against base `79e88b875`
+  classified 228 files as pre-existing, 25 as regressions and 1 as worse; the 2 suite-level
+  failures were checked separately (one regression, one pre-existing).
+- **All 27 regression files now pass** (269 tests) after restoring guard-required Portuguese
+  source text: baseline anon-scan marker, appendix headers and the 0659/0706/9366 bodies, the
+  0439 CHECK comment, TRIAGEM pass 12, versioning showcase sentence, paired-proof law, platform
+  playbook honesty block, installer wording, diagnostic marker, evidence declarations and the
+  screen-inventory document the parser reads. No assertion was weakened.
+- Database `pnpm test:db` with `CONFERENCIA_KIT_RELEASE=v1.113.0` is running. Do not describe it
+  as green until the final exit is recorded. Three earlier stale invariant expectations were
+  corrected to measured behavior (no SQL or runtime-string change).
 
 ## Approved historical cleanup
 
@@ -48,8 +55,9 @@ security-review files that were excluded from deletion. Removed 28 obsolete move
 Before deletion, current contents were saved to
 `C:/Users/Asus/AppData/Local/Temp/opencode/historical-docs-before-cleanup.zip`, with exact path/hash
 inventory in `historical-docs-cleanup-manifest.json`. These artifacts and prior checkpoints remain.
-The 31 deletions are staged so Git-based file inventories match the filesystem. No new commit or
-push has been made since checkpoint `3ca32526f`.
+The 31 deletions are staged so Git-based file inventories match the filesystem. The branch has
+since received the integration and verification commits through `687d86c9c`; this cleanup
+statement records the earlier checkpoint, not the current remote state.
 
 This is an explicitly requested **work-in-progress save**, not a verified delivery.
 

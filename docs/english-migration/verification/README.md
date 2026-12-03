@@ -5,9 +5,10 @@
 1. Use the private `PradeepSomannavar/leadpilot` repository, branch `en/W1-integration`.
    Do not modify upstream, `main`, the root checkout or unrelated OpenCode configuration.
 2. Read `latest.json`, then `../RESUME-W1-INTEGRATION.md`.
-3. The tested source checkpoint is `332352a2b9f7ce518a0b6eb598f5232ffc6fe72a`,
-   Git tree `38ff33e3fddb34085cd5a0b61f02951beb16172c`.
-   Later evidence-only commits do not imply a different application snapshot.
+3. The tested source checkpoint is `687d86c9c44bb125995e3c756860398fb6bf8b9b`,
+   Git tree `1be82ca35a5717232681aed200b73cd8a3c00b22`.
+   Since `332352a2b`, only comments, docs, test titles and guard-required SQL comment
+   bodies changed; no application runtime source changed.
 4. Reuse completed results for unchanged source and environment. Do not repeat the whole suite
    merely because a new agent session starts.
 5. Unfinished runs are **not passing results**. If the laptop shuts down, an interrupted command
@@ -30,25 +31,27 @@
 Raw logs may contain dynamic test payloads or local configuration; do not upload them without
 review. Sanitized tracked summaries deliberately omit those values.
 
-## Unfinished commands at checkpoint
+## Current command status
 
-| Check | Command / environment | Original log under temporary directory |
+| Check | Command / environment | Result |
 |---|---|---|
-| Full unit | `pnpm test:unit --maxWorkers=4 --testTimeout=60000 --reporter=default --reporter=json --outputFile=...`; Git Bash first on PATH; Node heap 8192 MB | `w1-full-unit-r3-stopped.log` (no verdict) |
-| Database | `CONFERENCIA_KIT_RELEASE=v1.113.0 pnpm test:db`; disposable Docker database | `w1-functional-db-pinned-release.log` |
+| Full unit | `pnpm test:unit --maxWorkers=6 --testTimeout=60000`; Git Bash first on PATH; Node heap 8192 MB | Completed: 40,295 tests, 39,610 passed, 681 failed, 4 pending; 256 failing files. 254 assertion-failure files were reconciled against base `79e88b875`; 25 were regressions and 1 was worse. The 2 suite-level failures were also checked. |
+| Regression fixes | Per-file rerun of the 26 reconciled files, plus the suite-level inventory file | **27/27 files pass, 269 tests green.** Fixes restored guard-required Portuguese source text instead of weakening assertions. |
+| Database | `CONFERENCIA_KIT_RELEASE=v1.113.0 pnpm test:db`; disposable Docker database | Running. Do not describe it as green until the final exit is recorded. |
 
-The full unit runs were stopped by user decision to save the checkpoint: r2 after ~2h02 with
-2 workers, r3 after ~38 min with 4 workers. Neither emitted a final JSON report, so neither has a
-verdict. The 4-worker command above is the planned resume shape because the default reporter
-prints finished files, making progress and hangs observable; `dot` prints nothing per test when
-the output is redirected. See `w1-unit-runs.md` beside the logs.
+The full unit run finished at 6 workers in about 1h45m and emitted a final JSON report
+(`w1-full-unit-r4.json`, raw log beside it). The reconciliation compared each failing file
+against the same file on base; the 228 remaining failures are pre-existing environment or
+base failures (bash fixtures, symlink `EPERM`, pdfjs font paths, Windows paths), not W1 work.
 
-The database rerun emitted three failing assertions before it was interrupted. All three were stale
-expectations inherited from the migration base: the plan-limit SQL still returns `sem limite`
-(null coalesce), and the English-only phase removed the Spanish dictionary, so the AI-balance
-notice is stored in English. The invariant expectations were corrected to the measured behavior;
-the SQL and runtime strings were not changed. The full database rerun is still pending and must
-not be described as green.
+The earlier full unit runs were stopped by user decision: r2 after ~2h02 with 2 workers,
+r3 after ~38 min with 4 workers. They have no verdict and are kept only as history.
+
+The database rerun emitted three failing assertions before the first attempt was interrupted.
+All three were stale expectations inherited from the migration base: the plan-limit SQL still
+returns `sem limite` (null coalesce), and the English-only phase removed the Spanish dictionary,
+so the AI-balance notice is stored in English. The invariant expectations were corrected to the
+measured behavior; the SQL and runtime strings were not changed.
 
 Default Turbopack build is blocked by the shared external `node_modules` junction. A webpack
 diagnostic build **passed with exit 0**. This does **not** establish a default-build pass.
