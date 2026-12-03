@@ -80833,7 +80833,7 @@ create policy "user_orgs_update" on "public"."user_organizations" for update usi
 revoke execute on function public.fn_is_platform_admin_full() from public, anon;
 grant execute on function public.fn_is_platform_admin_full() to authenticated, service_role;
 
--- ---- explicit grants for appendix tables (migration 9037) ----
+-- ---- grants explícitos das tabelas do apêndice (migration 9037) ----
 -- manifest: **Privilégios explícitos, por tabela e por papel, nas 48 tabelas do apêndice que dependiam do default ACL (#3140, decisão 219 = A).** A partir de 30/10/2026 a Supabase deixa de conceder privilégio automático em tabela nova de `public`; uma tabela criada sem `GRANT` próprio fica inalcançável pela Data API. Em vez de reabrir o default amplo (recusado no #3521 e no #3612), cada tabela recebe o que o uso legítimo pede: `service_role` com select/insert/update/delete; `authenticated` só com os comandos para os quais a RLS da tabela tem policy permissiva (28 com as quatro — uma delas, `automation_rule_runs`, por exceção declarada no bloco —, 1 com select/insert, 13 só com select, 6 sem nada); `anon` com nada — nenhuma delas tem policy que um visitante satisfaça. TRUNCATE, REFERENCES e TRIGGER saem dos três papéis. O estado final é o mesmo com ou sem o corte do provedor, porque cada tabela começa por `revoke all`. Tudo num bloco `do` só: o `update.sh` roda sem transação única, e revoke e grant em comandos soltos abririam uma janela de `permission denied` para o app no ar. Ficam de fora, de propósito: `modulo_secoes_lgpd` (fechada a todos, inclusive `service_role` — ADR-0002 D8) e as 7 tabelas que os módulos opcionais criam em tempo de execução (honorários, vendas): elas nascem dentro das funções provisionadoras e pedem `grant` lá dentro, em recorte próprio. O corpo do baseline (`ALTER DEFAULT PRIVILEGES … ON TABLES`) não muda. Espelho no apêndice do `supabase/baseline.sql`, logo antes da chamada final das travas de suporte; prova em `tests/invariants/grants-explicitos-das-tabelas-do-apendice.test.ts`.
 --
 -- How the list was measured (on a baseline-installed database, using test:db):
@@ -81861,7 +81861,7 @@ alter table public.organization_extensions
     )
   );
 
--- ---- the audit log is append-only for EVERY role other than the owner (migration 0525) ----
+-- ---- o audit log é só-inclusão para TODO papel que não seja o dono (migration 0525) ----
 --
 -- 0258 removed UPDATE, DELETE and TRUNCATE from `api_audit_log` for a FIXED list of
 -- roles: public, anon, authenticated and service_role. Roles created by the
@@ -81906,7 +81906,7 @@ $$;
 alter table public.prospecting_candidates
   add column if not exists selected boolean not null default true;
 
--- ---- atomic midia_nao_lida dedupe: partial unique index (migration 0527) ----
+-- ---- dedupe de midia_nao_lida atômico: índice único parcial (migration 0527) ----
 with repetidas as (
   select id,
          row_number() over (
@@ -81964,7 +81964,7 @@ do $$ begin
   end if;
 end $$;
 
--- ---- atomic conversation job_dead deduplication: partial unique index (migration 0538) ----
+-- ---- dedupe do job_dead da conversa atômico: índice único parcial (migration 0538) ----
 -- Conversations only: job/cron `job_dead` records individual occurrences. `status` stays
 -- outside the key so reopening still works. See the 0538 header for
 -- the full rationale.
@@ -81990,7 +81990,7 @@ create unique index if not exists agent_inbox_job_dead_conversa_aberto_unico
   on public.agent_inbox_items (organization_id, kind, ref_id)
   where status = 'open' and kind = 'job_dead' and ref_kind = 'conversation';
 
--- ---- deduplication of other alerts by title: partial unique index (migration 0539) ----
+-- ---- dedupe dos avisos other por título: índice único parcial (migration 0539) ----
 -- Alerts with `kind='other'` whose key is the TITLE (without their own ref, or with the
 -- AI credential): those with their own granularity (`lead`, `agent_case`, etc.) are excluded
 -- by `ref_kind`. See the 0539 header for the full rationale.
@@ -82016,7 +82016,7 @@ create unique index if not exists agent_inbox_other_por_titulo_aberto_unico
   on public.agent_inbox_items (organization_id, kind, title)
   where status = 'open' and kind = 'other' and (ref_kind is null or ref_kind = 'ai_provider_credential');
 
--- ---- budget alert deduplication: partial unique index (migration 0540) ----
+-- ---- dedupe dos avisos de orçamento: índice único parcial (migration 0540) ----
 -- Both budget kinds deduplicate by the (organization, kind) pair — one
 -- reports that AI stopped, the other that spending exceeded the warning threshold and it continues.
 -- See the 0540 header for the full rationale.
@@ -82346,7 +82346,7 @@ on conflict (model) do update set
   completion_cents_per_million_tokens = excluded.completion_cents_per_million_tokens,
   notes = excluded.notes,
   superseded_at = null;
--- ---- reseller billing: the plan cap alert is not silenced by the budget alert (migration 0583) ----
+-- ---- cobrança do revendedor: o aviso do teto do plano não é calado pelo do orçamento (migration 0583) ----
 -- Section G of 0583, byte for byte. At the END of the file, not in the billing block
 -- before the SWEEP, because it must run AFTER the 0540 block, which creates the
 -- index in its old form on a new installation. No function: nothing to sweep.
@@ -82378,7 +82378,7 @@ create unique index if not exists agent_inbox_budget_do_plano_aberto_unico
 create index if not exists ai_chunks_content_pt_gin
   on public.ai_chunks using gin (to_tsvector('portuguese'::regconfig, content));
 
--- ---- platform orders without a dedicated connector use a generic source (migration 0623) ----
+-- ---- pedidos de plataforma sem conector próprio entram por origem genérica (migration 0623) ----
 -- `orders_external_provider_check` knew three providers with native
 -- integration (nuvemshop, vtex, shopify) and no others: the installation's store sells
 -- through its Tray website and writes to `orders` via its own bridge, OUTSIDE the product,
@@ -84305,7 +84305,7 @@ create index if not exists idx_messages_derivacao_adiada
   on public.messages (organization_id, conversation_id, created_at desc)
   where (metadata ? 'derivacao_adiada') and media_storage_path is not null;
 
--- ---- attendant names only for those associated with the organization (migration 9219) ----
+-- ---- nome de atendente só para quem tem vínculo com a organização (migration 9219) ----
 -- assigned_to_user_name only stores names of people currently or formerly associated
 -- (user_organizations, without a revoked_at filter) with the conversation's organization.
 -- Clears names on rows outside the rule. Idempotent: the second pass finds no
