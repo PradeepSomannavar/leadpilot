@@ -43,11 +43,13 @@ archive are saved locally in ignored `test-results/english-migration/`.
   screen-inventory document the parser reads. No assertion was weakened.
 - Database `pnpm test:db` with `CONFERENCIA_KIT_RELEASE=v1.113.0` completed with **exit 1**:
   670 files, 609 passed / 61 failed; 5,449 tests, 5,336 passed / 111 failed / 1 expected fail /
-  1 skipped. Baseline install and reapply passed. Nine failures were W1 marker regressions:
-  the appendix labels for 0525, 0527, 0538, 0539, 0540, 0583, 0623, 9037 and 9219 had been
-  translated, and the invariant helpers look them up verbatim. The labels are restored and
-  those nine files now pass **31/31**. The remaining failures are being compared per file
-  against base `79e88b875`; no verdict yet.
+  1 skipped. Baseline install and reapply passed. All **10** files that fail on head but not on
+  base were W1 text regressions: the appendix labels for 0525, 0527, 0538, 0539, 0540, 0583,
+  0623, 9037 and 9219, plus the 9243 function region and final data block that the LGPD
+  invariant compares with the immutable migration. The text is restored (no assertion change)
+  and those ten files now pass **56/56**. Running the same 61 files on a clean base worktree
+  showed base fails 51 of them, 0 fail more than on base and 1 fails less; **no W1 regressions
+  remain**. The full fixed-tree rerun is the last gate before the tag.
 - **Final static gates on the integrated tree passed**: `pnpm typecheck` exit 0 (one earlier
   attempt aborted with exit 134 under concurrent load), `pnpm lint` 0 errors / 1,056 warnings,
   `pnpm lint:channels` and `pnpm lint:role-rank` OK. The 27 regression files were rerun on the

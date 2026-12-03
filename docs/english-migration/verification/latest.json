@@ -97,13 +97,29 @@
       "files": { "total": 670, "passed": 609, "failed": 61 },
       "tests": { "total": 5449, "passed": 5336, "failed": 111, "expectedFail": 1, "skipped": 1 },
       "durationSeconds": 4859.24,
-      "note": "Full run on tree 9dfdf24a with Git Bash first on PATH. Baseline install and reapplication passed; the vitest invariants had 61 failing files. Nine failures were W1 marker regressions and are fixed (see databaseMarkerFixes). The remaining failures are being compared per file against base 79e88b875 before any verdict."
+      "note": "Full run on tree 9dfdf24a with Git Bash first on PATH. Baseline install and reapplication passed; the vitest invariants had 61 failing files. All 10 files that fail here but not on base 79e88b875 were W1 text regressions and are fixed (see databaseMarkerFixes). The other 51 are the base failure set (see databaseBaseComparison)."
     },
     "databaseMarkerFixes": {
       "status": "passed",
-      "files": 9,
-      "tests": 31,
-      "note": "Restored the exact Portuguese appendix labels for migrations 0525, 0527, 0538, 0539, 0540, 0583, 0623, 9037 and 9219 in supabase/baseline.sql. No assertion was changed. The nine affected invariant files pass 31/31 on a fresh test:db run."
+      "files": 10,
+      "tests": 56,
+      "note": "Restored source text that invariants read verbatim. (1) Portuguese appendix labels for migrations 0525, 0527, 0538, 0539, 0540, 0583, 0623, 9037 and 9219: 9 files, 31 tests. (2) The 9243 function region and final data block, compared with the immutable migration: lgpd-alcanca-fichas-fundidas, 25 tests. No assertion was changed."
+    },
+    "databaseBaseComparison": {
+      "status": "passed",
+      "baseRef": "79e88b875",
+      "headFilesFailed": 61,
+      "baseFilesFailed": 51,
+      "headOnlyFiles": 10,
+      "baseOnlyFiles": 0,
+      "worseFiles": 0,
+      "betterFiles": 1,
+      "note": "Ran the same 61 failing files on a clean base worktree with CONFERENCIA_KIT_RELEASE=v1.113.0. All 10 head-only files were the text regressions fixed in databaseMarkerFixes; zero regressions remain. The one better file is catalogo-operacao-persistida-real (base 2 failures -> head 1), which is not a W1 change. Evidence: w1-db-base-subset.log, w1-db-regression-comparison.txt."
+    },
+    "databaseFinalRerun": {
+      "status": "running",
+      "command": "CONFERENCIA_KIT_RELEASE=v1.113.0 pnpm test:db",
+      "note": "Full rerun on the fixed tree. Result must be recorded here before tagging en-w1."
     },
     "mapReconciliation": {
       "status": "passed",
