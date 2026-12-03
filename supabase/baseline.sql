@@ -78846,9 +78846,9 @@ notify pgrst, 'reload schema';
 -- ---- anonymization reaches merged records: the cascade (migration 9243) ----
 -- Mirror of supabase/migrations/20261107120001_9243_anonimizar_alcanca_fichas_fundidas.sql.
 -- The data block is at the end of the file: it needs all anonymization triggers created.
--- Puts a file in the removal queue. The caller has already proven from the path shape that
--- it belongs to this organization, so any existing row with the same path becomes
--- its pending row: otherwise the pointer would leave and the file would remain.
+-- Põe um arquivo na fila de remoção. Quem chama já provou pela forma do caminho que
+-- ele é desta organização, então a linha que exista com o mesmo caminho passa a ser
+-- dela, pendente: sem isso o ponteiro sairia e o arquivo ficaria.
 create or replace function public.fn_fila_de_remocao_de_arquivo(p_organization_id uuid, p_request_id uuid, p_bucket text, p_caminho text)
 returns void language sql security definer
 set search_path = '' as $$
@@ -78864,8 +78864,8 @@ set search_path = '' as $$
 $$;
 revoke execute on function public.fn_fila_de_remocao_de_arquivo(uuid, uuid, text, text) from public, anon, authenticated, service_role;
 
--- Changing `is_anonymized` also queues message media, before step 7
--- of the cascade: the same filter in both. The rest is the baseline's latest definition.
+-- A virada de `is_anonymized` também enfileira a mídia das mensagens, antes do passo 7
+-- da cascata: o mesmo filtro nas duas. O restante é a última definição do baseline.
 create or replace function public.fn_redigir_conversas_ao_anonimizar()
 returns trigger
 language plpgsql
@@ -78916,7 +78916,7 @@ begin
     declaracao = null
   where contact_id = new.id and organization_id = new.organization_id;
 
-  -- ── issue #1964 — lead_notes: the agent's memory about the contact ─────────
+  -- ── issue #1964 — lead_notes: a memória do agente sobre o contato ─────────
   update public.lead_notes set
     headline = '(anonimizado)',
     body = '(anonimizado)',
@@ -78928,12 +78928,12 @@ begin
          or body is distinct from '(anonimizado)'
          or embedding is not null);
 
-  -- ── issue #1964 — ai_agent_runs.tool_calls: preserves the name and redacts the rest
-  -- The transformation mirrors `redigirToolCalls` (lib/lgpd/cascata.ts): each
-  -- step becomes `{ step?, tool_name?, redacted: true, tool_calls: [{ tool_name }] }`.
-  -- WHICH tools ran and in which step stays; model text, arguments
-  -- and results go. Guard in WHERE: only runs when a step lacks
-  -- `redacted`, so the initial `[]` and already-redacted runs are not touched.
+  -- ── issue #1964 — ai_agent_runs.tool_calls: preserva o nome e redige o resto
+  -- A transformação espelha `redigirToolCalls` (lib/lgpd/cascata.ts): cada
+  -- passo vira `{ step?, tool_name?, redacted: true, tool_calls: [{ tool_name }] }`.
+  -- Fica QUAIS ferramentas rodaram e em que passo; sai o texto do modelo, os
+  -- argumentos e os resultados. Guard no WHERE: só corre quando há passo sem
+  -- `redacted`, então o `[]` de nascença e a run já redigida não são tocados.
   update public.ai_agent_runs set
     tool_calls = public.fn_lgpd_redigir_tool_calls(ai_agent_runs.tool_calls)
   where ai_agent_runs.organization_id = new.organization_id
@@ -78943,7 +78943,7 @@ begin
        where coalesce(s->>'redacted', 'false')::boolean is not true
     );
 
-  -- ── issue #1964 — lead_state: the lead's next action and qualification ─────
+  -- ── issue #1964 — lead_state: a próxima ação e a qualificação da lead ─────
   update public.lead_state set
     next_action = null,
     qualification = '{}'::jsonb,
@@ -78954,9 +78954,9 @@ begin
          or coalesce(qualification, '{}'::jsonb) <> '{}'::jsonb);
 
   -- ── issue #1964 — contacts.social_identity ───────────────────────────────
-  -- The partial unique index `where social_identity is not null` makes nulling
-  -- safe (the row leaves the index without violating uniqueness). Guard in WHERE so
-  -- the scan does not rewrite what is already anonymized.
+  -- O índice único parcial `where social_identity is not null` torna anular
+  -- seguro (a linha sai do índice sem violar unicidade). Guard no WHERE para a
+  -- varredura não reescrever o que já está anonimizado.
   update public.contacts set
     social_identity = null,
     updated_at = now()
@@ -78964,10 +78964,10 @@ begin
     and organization_id = new.organization_id
     and social_identity is not null;
 
-  -- Group messages written by the data subject (0482, see that block's header).
-  -- (9043) The primary AND extra phone numbers. The trigger runs on the record's `update`,
-  -- BEFORE `fn_lgpd_cascade_redact_contact` deletes the extras: that is
-  -- why they are still here to be read.
+  -- Mensagens de grupo escritas pelo titular (0482, ver o cabeçalho daquele bloco).
+  -- (9043) O principal E os telefones extras. O gatilho roda no `update` da
+  -- ficha, ANTES de `fn_lgpd_cascade_redact_contact` apagar os extras: é por
+  -- isso que eles ainda estão aqui para serem lidos.
   select coalesce(array_agg(distinct v), '{}') into v_variantes
     from (
       select unnest(public.fn_telefone_variantes(coalesce(old.phone_number, new.phone_number))) as v
@@ -79028,9 +79028,9 @@ begin
 end
 $f$;
 
--- The scope lives in the cascade, not in a trigger on the `is_anonymized` change, to
--- stay only on the authorized path (`fn_lgpd_anonymize_contact` and the formal request).
--- `auth.uid()` is whoever clicked the button; in the formal request worker it is null.
+-- O alcance mora na cascata, e não num gatilho na virada de `is_anonymized`, para
+-- ficar só no caminho autorizado (`fn_lgpd_anonymize_contact` e o pedido formal).
+-- `auth.uid()` é quem clicou no botão; no worker do pedido formal é nulo.
 create or replace function public.fn_lgpd_cascade_redact_contact(p_organization_id uuid, p_contact_id uuid, p_request_id uuid) returns jsonb
     language plpgsql security definer
     set search_path to 'public', 'extensions', 'pg_temp'
@@ -79065,22 +79065,22 @@ begin
     return jsonb_build_object('already_anonymized', true, 'counts', v_counts, 'media_paths', v_media_paths);
   end if;
 
-  -- The label NO LONGER derives from the id (issue #2342): `fn_lgpd_rotulo_anonimizado`
-  -- generates an OPAQUE suffix (random, stored in step 1 below). Previously, the
-  -- suffix was the first 8 characters of the contact uuid — anyone with the
-  -- database matched `Cliente Anonimizado #7a5f0011` to row `7a5f0011-…` and
-  -- reidentified the data subject through the label itself (pseudonymization, not
-  -- anonymization: GDPR recital 26, LGPD art. 12 and art. 13 §4).
+  -- O rótulo NÃO deriva mais do id (issue #2342): `fn_lgpd_rotulo_anonimizado`
+  -- gera um sufixo OPACO (aleatório, gravado no passo 1 abaixo). Antes, o
+  -- sufixo eram os 8 primeiros caracteres do uuid do contato — quem tem o
+  -- banco casava `Cliente Anonimizado #7a5f0011` com a linha `7a5f0011-…` e
+  -- reidentificava o titular pelo próprio rótulo (pseudonimização, não
+  -- anonimização: RGPD considerando 26, LGPD art. 12 e art. 13 §4).
   v_anon_label := public.fn_lgpd_rotulo_anonimizado(p_contact_id);
 
-  -- Module sections (D8, 0485): their redaction is performed by the trigger
-  -- `trg_lgpd_secoes_de_modulo`, which returns no count — but the count is
-  -- EVIDENCE (goes into `cascaded_to` in the audit and return value). One key per
-  -- declared section, named after the table, counting using the SAME `ligacao` as the
-  -- trigger ($1 = organization, $2 = contact). Count BEFORE step 1 (which
-  -- fires the trigger): a section that drops its own link would still be counted.
-  -- Without the module, the table does not exist and the key does not appear. A section with an
-  -- empty link is not counted: the named error (`modulo_secao_invalida`) belongs to the trigger.
+  -- Seções de módulo (D8, 0485): a redação delas é do gatilho
+  -- `trg_lgpd_secoes_de_modulo`, que não devolve contagem — mas a contagem é
+  -- EVIDÊNCIA (vai para `cascaded_to` no audit e no retorno). Uma chave por
+  -- seção declarada, com o nome da tabela, contando pela MESMA `ligacao` do
+  -- gatilho ($1 = organização, $2 = contato). Conta ANTES do passo 1 (que
+  -- dispara o gatilho): a seção que soltar a própria ligação seguiria contada.
+  -- Sem o módulo a tabela não existe e a chave não aparece. Seção com ligação
+  -- vazia não é contada: o erro nomeado (`modulo_secao_invalida`) é do gatilho.
   for v_secao in
     select tabela, ligacao from public.modulo_secoes_lgpd order by modulo, tabela
   loop
@@ -79092,9 +79092,9 @@ begin
     end if;
   end loop;
 
-  -- (9043) Variants of the primary AND extra phone numbers, read BEFORE
-  -- deleting the extras (step 1b): the prospecting candidate matched by the extra
-  -- number also belongs to the person who asked to be forgotten.
+  -- (9043) As variantes do principal E dos telefones extras, lidas ANTES de
+  -- apagar os extras (passo 1b): o candidato da prospecção casado pelo número
+  -- extra também é da pessoa que pediu para ser esquecida.
   select coalesce(array_agg(distinct v), '{}')
     into v_variantes
     from (
@@ -79107,8 +79107,8 @@ begin
        where t.contact_id = p_contact_id and t.organization_id = p_organization_id
     ) as todas;
 
-  -- The message file lives under its organization: other shapes do not enter
-  -- the queue (9243), as in step 6d.
+  -- O arquivo da mensagem mora sob a organização dela: as outras formas não entram
+  -- na fila (9243), como no passo 6d.
   select coalesce(array_agg(distinct media_storage_path) filter (
            where media_storage_path like p_organization_id::text || '/%'), '{}')
     into v_media_paths
@@ -79119,10 +79119,10 @@ begin
           where contact_id = p_contact_id and organization_id = p_organization_id
       );
 
-  -- 0b. the profile photo (9243). Queue before pointer: without the row, the file
-  -- would remain in the bucket with nobody able to find it. The path is stable per
-  -- contact, so a terminal row from a previous request is reopened. Only the exact path
-  -- written by cron enters the queue.
+  -- 0b. a foto de perfil (9243). A fila antes do ponteiro: sem a linha, o arquivo
+  -- ficaria no bucket sem ninguém capaz de achá-lo. O caminho é estável por
+  -- contato, então a linha terminal de um pedido anterior é reaberta. Só o caminho
+  -- exato que o cron grava entra na fila.
   if v_avatar = p_organization_id::text || '/avatars/' || p_contact_id::text || '.jpg' then
     perform public.fn_fila_de_remocao_de_arquivo(p_organization_id, p_request_id, 'whatsapp-media', v_avatar);
   end if;
@@ -79150,9 +79150,9 @@ begin
   get diagnostics v_count = row_count;
   v_counts := v_counts || jsonb_build_object('contacts', v_count);
 
-  -- 1b. contact_phones (9043) — the extra phone numbers, with each one's `lid`.
-  -- After step 1: the group-message redaction trigger, which runs
-  -- on the `update` above, still needed to read them.
+  -- 1b. contact_phones (9043) — os telefones extras, com o `lid` de cada um.
+  -- Depois do passo 1: o gatilho de redação das mensagens de grupo, que roda
+  -- no `update` acima, ainda precisava lê-los.
   delete from contact_phones
    where organization_id = p_organization_id and contact_id = p_contact_id;
   get diagnostics v_count = row_count;
@@ -79176,13 +79176,13 @@ begin
     media_size_bytes = null,
     media_storage_path = null,
     media_derived_text = null,
-    -- `external_id` stores the data subject's PHONE NUMBER (number for inbound,
-    -- provider id for outbound) and survived legibly in the row LEFT by
-    -- anonymization — the deletion request's last live PII. Clearing it does not break
-    -- anything depending on the column: unique (organization_id, external_id)
-    -- treats NULL as distinct from every NULL, quotes (`reply_to_message_id`)
-    -- point to the row id rather than `external_id`, and provider echoes
-    -- only deduplicate messages still in flight — a deletion request sends nothing.
+    -- `external_id` guarda o TELEFONE do titular (número no inbound, id do
+    -- provider no outbound) e sobrevivia legível na linha que RESTA da
+    -- anonimização — a última PII viva do pedido de exclusão. Zerar não quebra
+    -- nada que dependa da coluna: o unique (organization_id, external_id)
+    -- trata NULL como distinto de todo NULL, a citação (`reply_to_message_id`)
+    -- aponta para o id da linha e não para o `external_id`, e o eco do provider
+    -- só deduplica mensagem ainda em voo — pedido de exclusão não manda nada.
     external_id = null,
     metadata = '{}'::jsonb,
     updated_at = now()
@@ -79194,7 +79194,7 @@ begin
   get diagnostics v_count = row_count;
   v_counts := v_counts || jsonb_build_object('messages', v_count);
 
-  -- 4. crm_lead_activities — strip payload, metadata AND reason (migration 0071).
+  -- 4. crm_lead_activities — strip payload, metadata E reason (migration 0071).
   update crm_lead_activities set
     payload = '{}'::jsonb,
     metadata = '{}'::jsonb,
@@ -79236,12 +79236,12 @@ begin
     );
   get diagnostics v_count = row_count;
   v_counts := v_counts || jsonb_build_object('leads', v_count);
-  -- 5a. crm_lead_attachments (9243) — only on the deal whose data subject is the contact
-  -- (`crm_leads.contact_id`): the file enters the queue and the row leaves. A deal only
-  -- linked through `crm_lead_links` has another data subject and keeps its attachments, counted in
-  -- `crm_lead_attachments_mantidos`. `crm_lead_attachments_storage_path_check` binds
-  -- the path to the row's organization and deal, so there is no other shape to
-  -- check here.
+  -- 5a. crm_lead_attachments (9243) — só no negócio de que o contato é o titular
+  -- (`crm_leads.contact_id`): o arquivo vai para a fila e a linha sai. O negócio só
+  -- ligado pela `crm_lead_links` tem outro titular e mantém os anexos, contados em
+  -- `crm_lead_attachments_mantidos`. `crm_lead_attachments_storage_path_check` prende
+  -- o caminho à organização e ao negócio da linha, então aqui não há outra forma a
+  -- conferir.
   select coalesce(array_agg(l.id), '{}') into v_leads
     from crm_leads l
    where l.organization_id = p_organization_id
@@ -79263,14 +79263,14 @@ begin
      and k.target_id = p_contact_id;
   v_counts := v_counts || jsonb_build_object('crm_lead_attachments_mantidos', v_count);
 
-  -- 5b. lead_field_proposals (0772, #3316) — the field proposal the AI read
-  -- in a DOCUMENT (voucher, ticket, policy). `trecho` is the document text
-  -- about the PERSON and both values are the data the AI extracted: the SAME
-  -- treatment as the deal's own `custom_fields` (step 5) — field, status
-  -- and decision REMAIN (the queue stays explainable), identifiable content
-  -- goes. Reaches through the deal's link to the contact (direct or through
-  -- `crm_lead_links`), like steps 4 and 5.
-  -- Gate: tests/invariants/cascata-lgpd-nao-encolhe.test.ts (list ratchet).
+  -- 5b. lead_field_proposals (0772, #3316) — a proposta de campo que a IA leu
+  -- num DOCUMENTO (voucher, bilhete, apólice). `trecho` é o texto do documento
+  -- sobre a PESSOA e os dois valores são o dado que a IA extraiu: o MESMO
+  -- tratamento do `custom_fields` do próprio negócio (passo 5) — campo, status
+  -- e decisão PERMANECEM (a fila continua explicável), o conteúdo identificável
+  -- sai. Alcança pelo vínculo do negócio com o contato (direto ou pela
+  -- `crm_lead_links`), como os passos 4 e 5.
+  -- Gate: tests/invariants/cascata-lgpd-nao-encolhe.test.ts (catraca da lista).
   update lead_field_proposals set
     trecho = v_anon_label,
     valor_proposto = null,
@@ -79291,9 +79291,9 @@ begin
            and organization_id = p_organization_id
       )
     )
-    -- IDEMPOTENT redaction: the second anonymization must not count a row again
-    -- (`already_anonymized` already blocks it, but the condition also protects the partial rerun
-    -- permitted by 0414).
+    -- Redação IDEMPOTENTE: a segunda anonimização não deve contar linha de novo
+    -- (o `already_anonymized` já barra, mas a condição também protege o rerun
+    -- parcial que a 0414 permite).
     and (trecho is distinct from v_anon_label
          or valor_proposto is not null
          or valor_anterior is not null
@@ -79321,30 +79321,30 @@ begin
   get diagnostics v_count = row_count;
   v_counts := v_counts || jsonb_build_object('orders', v_count);
 
-  -- 6b. crm_proposals (migration 0477, #1504) — PRESERVES number, values,
-  -- items, dates and status; only redacts what identifies the PERSON. See this
-  -- migration's header for the rationale behind each column.
-  -- The PDF the customer received (bucket `propostas`, `<org>/<proposta>.pdf`)
-  -- has their name printed on it: redacting the columns while leaving the file would
-  -- anonymize the row and keep the document. Goes into the same purge queue
-  -- as media (step 7), with the CORRECT bucket — the message carrying the PDF
-  -- points to the same path, but step 7 only queues `whatsapp-media`.
-  -- Read BEFORE the next step clears `pdf_path`.
+  -- 6b. crm_proposals (migration 0477, #1504) — PRESERVA número, valores,
+  -- itens, datas e status; redige só o que identifica a PESSOA. Ver o
+  -- cabeçalho desta migration para o porquê de cada coluna.
+  -- O PDF que o cliente recebeu (bucket `propostas`, `<org>/<proposta>.pdf`)
+  -- tem o nome dele impresso: redigir as colunas e deixar o arquivo seria
+  -- anonimizar a linha e manter o documento. Vai para a mesma fila de expurgo
+  -- da mídia (passo 7), com o bucket CERTO — a mensagem que levou o PDF
+  -- aponta para o mesmo caminho, mas o passo 7 só enfileira `whatsapp-media`.
+  -- Lido ANTES de o passo seguinte zerar `pdf_path`.
   insert into storage_redaction_queue (organization_id, request_id, bucket, object_path)
   select p_organization_id, p_request_id, 'propostas', pdf_path
     from crm_proposals
    where organization_id = p_organization_id
      and contact_id = p_contact_id
      and pdf_path is not null and length(pdf_path) > 0
-     -- only files from THIS organization: purging never reaches another organization's PDF
+     -- só arquivo DESTA organização: o expurgo nunca alcança o PDF de outra
      and pdf_path like p_organization_id::text || '/%'
   on conflict (bucket, object_path) do nothing;
   update crm_proposals set
     destinatario_nome = v_anon_label,
     briefing_json = '{}'::jsonb,
     resumo_comercial = null,
-    -- the document text as assembled and as manually edited: it is the
-    -- PDF content, with the same name inside.
+    -- o texto do documento como foi montado e como foi editado à mão: é o
+    -- conteúdo do PDF, com o mesmo nome dentro.
     rendered_snapshot = null,
     secoes_editadas = null,
     pdf_path = null,
@@ -79354,7 +79354,7 @@ begin
   get diagnostics v_count = row_count;
   v_counts := v_counts || jsonb_build_object('crm_proposals', v_count);
 
-  -- CAMPAIGNS: what was SAID to the person and the address it went to.
+  -- CAMPANHAS: o que foi DITO à pessoa e o endereço para onde foi.
   update campaign_recipients set
     rendered_body = null,
     recipient_address = null,
@@ -79366,7 +79366,7 @@ begin
   get diagnostics v_count = row_count;
   v_counts := v_counts || jsonb_build_object('campaign_recipients', v_count);
 
-  -- EXCLUSION LIST: releases the link and erases the phone number suffix.
+  -- LISTA DE EXCLUSÃO: solta o vínculo e apaga a cauda do telefone.
   update campaign_suppressions set
     address_tail = null,
     reason = null,
@@ -79376,28 +79376,28 @@ begin
   get diagnostics v_count = row_count;
   v_counts := v_counts || jsonb_build_object('campaign_suppressions', v_count);
 
-  -- 6c. sales — the sales tab LEFT this cascade (PR #1907, item 1).
-  -- This step changed the sales tab by NAME, and its five tables
-  -- left the baseline to be created only when the module is installed (ADR-0002
-  -- D2/D3): without the module the table does not exist and the change aborted
-  -- THE ENTIRE ANONYMIZATION with `relation "sales" does not exist` — 68
-  -- occurrences in #1907 CI — besides violating D8 (migration 0485), which
-  -- forbids the core from naming a module table. Sales-tab redaction now happens
-  -- through the declared SECTION `financeiro/sales` in `modulo_secoes_lgpd`,
-  -- applied by `trg_lgpd_secoes_de_modulo` on BOTH anonymization paths
-  -- (the cascade and the `is_anonymized` change in `fn_lgpd_anonymize_contact`) —
-  -- and skipped without error wherever the module is not installed (`to_regclass`), which is
-  -- exactly the contract.
-  -- 6d. conversation_notes (migration 0483, F3 of #1863) — an internal note is
-  -- text written ABOUT the person during service, and its attachment is media
-  -- anchored to the conversation: both fall within the data subject's scope. 0477 already
-  -- demonstrated the design (file enters the queue BEFORE the column is cleared).
-  -- The bucket is `internal-media`, not the one in step 7: a note never uploads to
-  -- `whatsapp-media` (the CUSTOMER channel's bucket), and queuing the path
-  -- in a bucket where it does not exist would leave removal pointing nowhere —
-  -- the same failure as not anonymizing, one address farther to the right.
-  -- That is why note paths also do NOT enter `v_media_paths`: that
-  -- list only exists for step 7, which queues `whatsapp-media`.
+  -- 6c. sales — a comanda SAIU desta cascata (PR #1907, item 1).
+  -- Este passo alterava a comanda pelo NOME, e as cinco tabelas da comanda
+  -- saíram do baseline para nascerem só na instalação do módulo (ADR-0002
+  -- D2/D3): sem o módulo a tabela não existe e a alteração abortava a
+  -- ANONIMIZAÇÃO INTEIRA com `relation "sales" does not exist` — 68
+  -- ocorrências no CI do #1907 — além de violar a D8 (migration 0485), que
+  -- proíbe o núcleo nomear tabela de módulo. A redação da comanda acontece
+  -- agora pela SEÇÃO declarada `financeiro/sales` em `modulo_secoes_lgpd`,
+  -- que `trg_lgpd_secoes_de_modulo` aplica nos DOIS caminhos de anonimização
+  -- (a cascata e a virada `is_anonymized` de `fn_lgpd_anonymize_contact`) —
+  -- e pula, sem erro, onde o módulo não está instalado (`to_regclass`), que é
+  -- exatamente o contrato.
+  -- 6d. conversation_notes (migration 0483, F3 da #1863) — a nota interna é
+  -- texto escrito SOBRE a pessoa durante o atendimento, e o anexo dela é mídia
+  -- ancorada na conversa: os dois entram no alcance do titular. A 0477 já
+  -- mostrou o desenho (arquivo vai para a fila ANTES de a coluna ser zerada).
+  -- O bucket é `internal-media`, e não o do passo 7: a nota nunca sobe no
+  -- `whatsapp-media` (é o bucket do canal do CLIENTE), e enfileirar o caminho
+  -- num bucket onde ele não está deixaria a remoção apontando para o nada —
+  -- a mesma falha de não ter anonimizado, um endereço mais para a direita.
+  -- Por isso os caminhos de nota também NÃO entram em `v_media_paths`: essa
+  -- lista só existe para o passo 7, que enfileira `whatsapp-media`.
   insert into storage_redaction_queue (organization_id, request_id, bucket, object_path)
   select p_organization_id, p_request_id, 'internal-media', n.media_storage_path
     from conversation_notes n
@@ -79431,7 +79431,7 @@ begin
     on conflict (bucket, object_path) do nothing;
   end if;
 
-  -- 7b. voice_calls — the PHONE NUMBER of whoever spoke on the phone (migration 0235).
+  -- 7b. voice_calls — o TELEFONE de quem falou ao telefone (migration 0235).
   update voice_calls set
     peer_phone = v_anon_label,
     owner_user_id = null,
@@ -79466,7 +79466,7 @@ begin
   get diagnostics v_count = row_count;
   v_counts := v_counts || jsonb_build_object('prospecting_candidates', v_count);
 
-  -- agent_cases — what AI wrote ABOUT the person when it got stuck (migration 0280).
+  -- agent_cases — o que a IA escreveu SOBRE a pessoa quando travou (migration 0280).
   update agent_cases set
     title = v_anon_label,
     summary = '[resumo anonimizado]',
@@ -79480,7 +79480,7 @@ begin
   get diagnostics v_count = row_count;
   v_counts := v_counts || jsonb_build_object('agent_cases', v_count);
 
-  -- agent_case_events — the case timeline (migration 0280).
+  -- agent_case_events — a linha do tempo do caso (migration 0280).
   update agent_case_events set
     body = null,
     metadata = '{}'::jsonb
@@ -79496,7 +79496,7 @@ begin
   get diagnostics v_count = row_count;
   v_counts := v_counts || jsonb_build_object('agent_case_events', v_count);
 
-  -- demandas — the request subject (migration 0280).
+  -- demandas — o assunto do pedido (migration 0280).
   update demandas set
     assunto = null
   where organization_id = p_organization_id
@@ -79504,7 +79504,7 @@ begin
   get diagnostics v_count = row_count;
   v_counts := v_counts || jsonb_build_object('demandas', v_count);
 
-  -- agent_inbox_items — the notification carrying case text to Central (migration 0280/0292).
+  -- agent_inbox_items — o aviso que leva o texto do caso para a Central (migration 0280/0292).
   update agent_inbox_items set
     status = 'resolved',
     resolved_at = now(),
@@ -79530,7 +79530,7 @@ begin
   get diagnostics v_count = row_count;
   v_counts := v_counts || jsonb_build_object('agent_inbox_items', v_count);
 
-  -- agent_case_chat_messages — the team's internal AI consultation ABOUT the case (migration 0281).
+  -- agent_case_chat_messages — a consulta interna da equipe à IA SOBRE o caso (migration 0281).
   update agent_case_chat_messages set
     body = null,
     redacted_at = now()
@@ -79540,7 +79540,7 @@ begin
   get diagnostics v_count = row_count;
   v_counts := v_counts || jsonb_build_object('agent_case_chat_messages', v_count);
 
-  -- passagens_de_atendimento — the BRIEFING is about the person (migration 0291).
+  -- passagens_de_atendimento — o BRIEFING é sobre a pessoa (migration 0291).
   update passagens_de_atendimento set
     body       = v_anon_label,
     title      = null,
@@ -79551,7 +79551,7 @@ begin
   get diagnostics v_count = row_count;
   v_counts := v_counts || jsonb_build_object('passagens_de_atendimento', v_count);
 
-  -- entregas_de_aviso_de_caso — the support notification record (migration 0292).
+  -- entregas_de_aviso_de_caso — o registro do aviso ao suporte (migration 0292).
   update entregas_de_aviso_de_caso set
     erro_detalhe = null
   where organization_id = p_organization_id
@@ -79566,11 +79566,11 @@ begin
   get diagnostics v_count = row_count;
   v_counts := v_counts || jsonb_build_object('entregas_de_aviso_de_caso', v_count);
 
-  -- channel_session_groups.subject — the group NAME, and FK contact_id points
-  -- to the group placeholder (contacts.kind = 'whatsapp_group'), never to
-  -- the actual data subject being anonymized on this path — but the FK to contacts and the
-  -- column name match the automatic scope pattern (migration 0482), and
-  -- nulling loses nothing operational: number, conversation and on/off setting remain.
+  -- channel_session_groups.subject — o NOME do grupo, e a FK contact_id aponta
+  -- para o placeholder do grupo (contacts.kind = 'whatsapp_group'), nunca para
+  -- o titular real sendo anonimizado neste caminho — mas a FK para contacts e o
+  -- nome da coluna casam o padrão automático do escopo (migration 0482), e
+  -- nulificar não perde nada operacional: número, conversa e liga/desliga ficam.
   update public.channel_session_groups set
     subject = null
   where organization_id = p_organization_id
@@ -79578,15 +79578,15 @@ begin
   get diagnostics v_count = row_count;
   v_counts := v_counts || jsonb_build_object('channel_session_groups', v_count);
 
-  -- 7z. module section counts (calculated before step 1); the
-  --     core wins on a name collision.
+  -- 7z. as contagens das seções de módulo (calculadas antes do passo 1); o
+  --     núcleo vence numa colisão de nome.
   v_counts := v_secoes || v_counts;
 
-  -- 7y. records merged into this one (9243), through the same function: same rules, each
-  -- phone's mark and its own audit row. Deepest first:
-  -- when the upper one is called, the lower ones have already changed, and recursion does not track
-  -- chain length. `cycle` terminates circular pointers. Only counts merges
-  -- with a date: every merge path writes `merged_at` along with the pointer.
+  -- 7y. as fichas fundidas nesta (9243), pela mesma função: mesmas regras, a marca
+  -- de cada telefone delas e a própria linha de auditoria. A mais funda primeiro:
+  -- quando a de cima é chamada, as de baixo já viraram, e a recursão não acompanha
+  -- o comprimento da corrente. `cycle` encerra ponteiro em círculo. Só conta a fusão
+  -- com data: todo caminho que funde grava `merged_at` junto com o ponteiro.
   for v_absorvida in
     with recursive alcance (id, profundidade) as (
       select c.id, 1 from contacts c
@@ -79638,9 +79638,9 @@ $$;
 revoke execute on function public.fn_lgpd_cascade_redact_contact(uuid, uuid, uuid) from public, anon, authenticated;
 grant execute on function public.fn_lgpd_cascade_redact_contact(uuid, uuid, uuid) to service_role;
 
--- Merges and anonymization are written by server functions (`fn_mesclar_contatos`
--- and the cascade, both `security definer`), never by the session. As in
--- `fn_contacts_carteira_so_pelo_servidor`: the target is the session role.
+-- Fusão e anonimização são escritas pelas funções do servidor (`fn_mesclar_contatos`
+-- e a cascata, ambas `security definer`), nunca pela sessão. Como em
+-- `fn_contacts_carteira_so_pelo_servidor`: o alvo é o papel da sessão.
 create or replace function public.fn_contacts_fusao_e_anonimizacao_so_pelo_servidor()
 returns trigger language plpgsql
 set search_path = '' as $$
@@ -79674,7 +79674,7 @@ create trigger trg_contacts_fusao_e_anonimizacao_so_pelo_servidor_ao_criar
      or new.is_anonymized)
   execute function public.fn_contacts_fusao_e_anonimizacao_so_pelo_servidor();
 
--- Every writer to the file removal queue is server-side: the session only reads.
+-- Todo escritor da fila de remoção de arquivos é do servidor: a sessão só lê.
 revoke all on table public.storage_redaction_queue from authenticated;
 grant select on table public.storage_redaction_queue to authenticated;
 
@@ -85008,15 +85008,15 @@ do $fichas_absorvidas$
 declare
   v_ficha record;
 begin
-  -- The queue row applies to a file under its organization, with ordinary filename
-  -- segments: the drain's rule (`isMediaPathInOrganization`). The cascade requeues
-  -- anything still belonging to a record.
+  -- A linha da fila vale para arquivo sob a organização dela, com segmentos de nome
+  -- comum: a régua do dreno (`isMediaPathInOrganization`). A cascata recoloca na fila
+  -- o que ainda for de alguma ficha.
   delete from public.storage_redaction_queue q
    where q.object_path not like q.organization_id::text || '/%'
       or q.object_path ~ '(^|/)\.{0,2}(/|$)'
       or position(chr(92) in q.object_path) > 0;
 
-  -- A reached record brings those below it through the cascade itself.
+  -- A ficha alcançada leva as que estão abaixo dela pela própria cascata.
   for v_ficha in
     select a.organization_id, a.id
       from public.contacts a
