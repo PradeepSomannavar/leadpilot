@@ -57,7 +57,7 @@ The result determines the rest of this guide. There are three outcomes:
   gov-loop) and hooks in `loop/hooks`. Continue only if explicitly asked.
 - Starts with `contribuidor`: continue. The script explains **why** (Git email in `.mailmap`,
   `gh` account, `gh`, and whether `origin` is a fork).
-- Starts with `NOT MEASURED` (and the block exits with an error): the script is in neither the clone
+- Starts with `NÃO MEDIDO` (and the block exits with an error): the script is in neither the clone
   nor the global guide directories. This may be an older fork without a global installation or a
   terminal outside a clone. No one has been classified; do not treat the user as either a
   maintainer or contributor based on this result. Install the guides using the one-line command in

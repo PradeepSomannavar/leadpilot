@@ -540,7 +540,7 @@ echo "7. Passo 0 do SKILL.md (o bloco que o guia manda colar)"
 # person pastes. It was once a loop that, without the script within reach, didn't print
 # anything — and the guide gate ("se a resposta começar com...") had no response to read.
 bloco="$TMP/passo0.sh"
-awk '/^## Passo 0/ { p = 1 } p && /^```bash$/ { dentro = 1; next } dentro && /^```$/ { exit } dentro { print }' "$SKILL/SKILL.md" > "$bloco"
+awk '/^## (Passo 0|Step 0)/ { p = 1 } p && /^```bash$/ { dentro = 1; next } dentro && /^```$/ { exit } dentro { print }' "$SKILL/SKILL.md" > "$bloco"
 if grep -q 'quem-sou.sh' "$bloco"; then ok "o bloco foi extraído do SKILL.md (guarda de vacuidade)"; else falha "o bloco foi extraído do SKILL.md (guarda de vacuidade)" "nada casou entre '## Passo 0' e o primeiro bloco bash"; fi
 sem_guias="$TMP/home-sem-guias"; mkdir -p "$sem_guias"
 com_guias="$TMP/home-com-guias"; mkdir -p "$com_guias/.claude/skills"; cp -R "$SKILL" "$com_guias/.claude/skills/"
