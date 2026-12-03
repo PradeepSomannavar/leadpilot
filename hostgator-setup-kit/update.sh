@@ -959,8 +959,8 @@ if [ -n "$ok" ]; then
   fi
   # Said here for the same reason as the pin: the owner reads it at the end.
   if [ -n "$AVISO_SITE_URL" ]; then
-    # The text depends on the topology (single-server has
-    # nothing to check): see aviso_do_site_url, in _common.sh.
+    # O texto depende da topologia (single-server não tem o que conferir):
+    # ver aviso_do_site_url, em _common.sh.
     aviso_do_site_url "${NEXT_PUBLIC_APP_URL:-https://SEU_DOMINIO}"
     : > "$MARCA_AVISO_SITE_URL" 2>/dev/null || true
   fi
