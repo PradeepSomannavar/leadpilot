@@ -45,6 +45,11 @@ archive are saved locally in ignored `test-results/english-migration/`.
   user request** while still running (exit `-1`); it is not a passing result and must be rerun
   before tagging. Three earlier stale invariant expectations were corrected to measured behavior
   (no SQL or runtime-string change).
+- **Final static gates on the integrated tree passed**: `pnpm typecheck` exit 0 (one earlier
+  attempt aborted with exit 134 under concurrent load), `pnpm lint` 0 errors / 1,056 warnings,
+  `pnpm lint:channels` and `pnpm lint:role-rank` OK. The 27 regression files were rerun on the
+  final tree and all 269 tests pass; the one transient failure was `release-chega-na-lp` because
+  `bash` resolved to a broken WSL relay, and it passes 6/6 with Git Bash first on `PATH`.
 - **G1 map reconciliation is complete**: `tools/english-migration/check-maps.mjs` was added and
   reports **0 problems** at base `79e88b875` across 7,183 paths, 218 routes, 10,213 identifiers,
   522 contracts, 5 DB maps and 156 terms. It checks cross-ticket old→new conflicts, duplicate new

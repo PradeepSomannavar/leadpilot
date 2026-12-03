@@ -35,8 +35,10 @@ review. Sanitized tracked summaries deliberately omit those values.
 
 | Check | Command / environment | Result |
 |---|---|---|
+| Typecheck | `pnpm typecheck` on tree `9dfdf24a` | **Passed**, exit 0. The first attempt aborted with exit 134 under concurrent load; the isolated rerun with 8 GB heap passed. |
+| Lint | `pnpm lint` on tree `9dfdf24a` | **Passed**, 0 errors / 1,056 warnings. `lint:channels` and `lint:role-rank` also passed. |
 | Full unit | `pnpm test:unit --maxWorkers=6 --testTimeout=60000`; Git Bash first on PATH; Node heap 8192 MB | Completed: 40,295 tests, 39,610 passed, 681 failed, 4 pending; 256 failing files. 254 assertion-failure files were reconciled against base `79e88b875`; 25 were regressions and 1 was worse. The 2 suite-level failures were also checked. |
-| Regression fixes | Per-file rerun of the 26 reconciled files, plus the suite-level inventory file | **27/27 files pass, 269 tests green.** Fixes restored guard-required Portuguese source text instead of weakening assertions. |
+| Regression fixes | Per-file rerun of the 26 reconciled files, plus the suite-level inventory file | **27/27 files pass, 269 tests green** on the final tree. Fixes restored guard-required Portuguese source text instead of weakening assertions. |
 | Database | `CONFERENCIA_KIT_RELEASE=v1.113.0 pnpm test:db`; disposable Docker database | **Interrupted** by explicit user request while still running (exit `-1`). No verdict; rerun before tagging. |
 | Map reconciliation (G1) | `node tools/english-migration/check-maps.mjs 79e88b875` | **0 problems**: 7,183 paths, 218 routes, 10,213 identifiers, 522 contracts, 5 DB maps and 156 terms checked. `check-db-map.mjs` across all five DB maps also reports 0 cross-map conflicts. |
 

@@ -1,21 +1,21 @@
 {
   "capturedAtUtc": "20261203T125732Z",
-  "sourceCheckpoint": "b81cfea85da7e535d3cf5e382c4de16dc03c090d",
-  "sourceTree": "186e989effbb8bc5ef4f1e04d580935292197841",
+  "sourceCheckpoint": "1e516a71a6d464ca959d06b3f9f1db892e2effd1",
+  "sourceTree": "9dfdf24ac6b5d4ee9f2bd9c11296c840c3017a7c",
   "localEvidenceDirectory": "test-results/english-migration/20261203T125732Z",
   "rawEvidencePolicy": "Raw logs remain in ignored test-results; only sanitized summaries are pushed.",
   "checks": {
     "typecheck": {
       "status": "passed",
       "exitCode": 0,
-      "note": "Run at checkpoint 332352a2b. Later changes are comments, docs and baseline comment/body restorations; rerun in the final gate before tagging."
+      "note": "Final gate on tree 9dfdf24a, after G1. The first attempt aborted with exit 134 while lint and the DB suite ran concurrently; the isolated rerun passed with NODE_OPTIONS=--max-old-space-size=8192."
     },
     "lint": {
       "status": "passed",
       "exitCode": 0,
       "errors": 0,
       "warnings": 1056,
-      "note": "Run at checkpoint 332352a2b. Rerun in the final gate before tagging."
+      "note": "Final gate on tree 9dfdf24a, after G1. Same warning count as the earlier checkpoint."
     },
     "lintChannels": {
       "status": "passed",
@@ -77,6 +77,12 @@
       "fixedTests": 269,
       "note": "25 REGRESSION + 1 WORSE (triagem-termina-na-versao, 1 base failure -> 5 current) plus the suite-level inventario-de-telas regression. All 27 now pass. Fixes restored guard-required Portuguese source text (baseline markers, appendix headers and bodies, docs, evidence declarations, diagnostic marker) instead of weakening assertions. Evidence: w1-reconcile.csv, w1-regressions-full.txt, w1-regressions-rerun2.log.",
       "remainingFailures": "The 228 pre-existing files still fail for environment reasons (bash fixtures, symlink EPERM, pdfjs font path, Windows paths) or for failures present on base; they are not W1 regressions."
+    },
+    "finalRegressionRerun": {
+      "status": "passed",
+      "files": 27,
+      "tests": 269,
+      "note": "Rerun on tree 9dfdf24a with Git Bash first on PATH: the 26-file batch passed 268/269, with only release-chega-na-lp failing because bash resolved to a broken WSL relay; that file then passed 6/6 with Git Bash first, so all 269 tests pass."
     },
     "databaseDefault": {
       "status": "blocked",
