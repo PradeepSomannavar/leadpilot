@@ -41,10 +41,13 @@ archive are saved locally in ignored `test-results/english-migration/`.
   0439 CHECK comment, TRIAGEM pass 12, versioning showcase sentence, paired-proof law, platform
   playbook honesty block, installer wording, diagnostic marker, evidence declarations and the
   screen-inventory document the parser reads. No assertion was weakened.
-- Database `pnpm test:db` with `CONFERENCIA_KIT_RELEASE=v1.113.0` was **interrupted by explicit
-  user request** while still running (exit `-1`); it is not a passing result and must be rerun
-  before tagging. Three earlier stale invariant expectations were corrected to measured behavior
-  (no SQL or runtime-string change).
+- Database `pnpm test:db` with `CONFERENCIA_KIT_RELEASE=v1.113.0` completed with **exit 1**:
+  670 files, 609 passed / 61 failed; 5,449 tests, 5,336 passed / 111 failed / 1 expected fail /
+  1 skipped. Baseline install and reapply passed. Nine failures were W1 marker regressions:
+  the appendix labels for 0525, 0527, 0538, 0539, 0540, 0583, 0623, 9037 and 9219 had been
+  translated, and the invariant helpers look them up verbatim. The labels are restored and
+  those nine files now pass **31/31**. The remaining failures are being compared per file
+  against base `79e88b875`; no verdict yet.
 - **Final static gates on the integrated tree passed**: `pnpm typecheck` exit 0 (one earlier
   attempt aborted with exit 134 under concurrent load), `pnpm lint` 0 errors / 1,056 warnings,
   `pnpm lint:channels` and `pnpm lint:role-rank` OK. The 27 regression files were rerun on the

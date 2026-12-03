@@ -91,10 +91,19 @@
       "reason": "Private fork has no published release for installer-isolation release discovery."
     },
     "databasePinnedRelease": {
-      "status": "interrupted",
+      "status": "failed",
       "release": "v1.113.0",
-      "exitCode": -1,
-      "note": "Stopped by explicit user request on 2026-12-03 while still running. No verdict. Rerun before tagging."
+      "exitCode": 1,
+      "files": { "total": 670, "passed": 609, "failed": 61 },
+      "tests": { "total": 5449, "passed": 5336, "failed": 111, "expectedFail": 1, "skipped": 1 },
+      "durationSeconds": 4859.24,
+      "note": "Full run on tree 9dfdf24a with Git Bash first on PATH. Baseline install and reapplication passed; the vitest invariants had 61 failing files. Nine failures were W1 marker regressions and are fixed (see databaseMarkerFixes). The remaining failures are being compared per file against base 79e88b875 before any verdict."
+    },
+    "databaseMarkerFixes": {
+      "status": "passed",
+      "files": 9,
+      "tests": 31,
+      "note": "Restored the exact Portuguese appendix labels for migrations 0525, 0527, 0538, 0539, 0540, 0583, 0623, 9037 and 9219 in supabase/baseline.sql. No assertion was changed. The nine affected invariant files pass 31/31 on a fresh test:db run."
     },
     "mapReconciliation": {
       "status": "passed",

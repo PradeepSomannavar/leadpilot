@@ -39,7 +39,8 @@ review. Sanitized tracked summaries deliberately omit those values.
 | Lint | `pnpm lint` on tree `9dfdf24a` | **Passed**, 0 errors / 1,056 warnings. `lint:channels` and `lint:role-rank` also passed. |
 | Full unit | `pnpm test:unit --maxWorkers=6 --testTimeout=60000`; Git Bash first on PATH; Node heap 8192 MB | Completed: 40,295 tests, 39,610 passed, 681 failed, 4 pending; 256 failing files. 254 assertion-failure files were reconciled against base `79e88b875`; 25 were regressions and 1 was worse. The 2 suite-level failures were also checked. |
 | Regression fixes | Per-file rerun of the 26 reconciled files, plus the suite-level inventory file | **27/27 files pass, 269 tests green** on the final tree. Fixes restored guard-required Portuguese source text instead of weakening assertions. |
-| Database | `CONFERENCIA_KIT_RELEASE=v1.113.0 pnpm test:db`; disposable Docker database | **Interrupted** by explicit user request while still running (exit `-1`). No verdict; rerun before tagging. |
+| Database | `CONFERENCIA_KIT_RELEASE=v1.113.0 pnpm test:db`; disposable Docker database | **Failed**: 670 files, 609 passed / 61 failed; 5,449 tests, 5,336 passed / 111 failed / 1 expected fail / 1 skipped. Baseline install and reapply passed. Nine marker-based failures were W1 regressions and are fixed; the rest are being compared per file against base `79e88b875`. |
+| Database marker fixes | `pnpm test:db` on the nine affected invariant files | **9/9 files, 31/31 tests pass** after restoring the exact Portuguese appendix labels (0525, 0527, 0538, 0539, 0540, 0583, 0623, 9037, 9219). |
 | Map reconciliation (G1) | `node tools/english-migration/check-maps.mjs 79e88b875` | **0 problems**: 7,183 paths, 218 routes, 10,213 identifiers, 522 contracts, 5 DB maps and 156 terms checked. `check-db-map.mjs` across all five DB maps also reports 0 cross-map conflicts. |
 
 The full unit run finished at 6 workers in about 1h45m and emitted a final JSON report
