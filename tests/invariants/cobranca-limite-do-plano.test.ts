@@ -52,7 +52,7 @@ describe("fn_cobranca_ligada and fn_limite_do_plano", () => {
   it("⭐ key off or missing: no limit even with subscription", () => {
     for (const state of ["ausente", "desligado"] as const) {
       chaveDeCobranca(state);
-      for (const resource of RECURSOS_DO_PLANO) expect(limit(ORG_WITH_CEILING, resource), `${state}/${resource}`).toBe("no limit");
+      for (const resource of RECURSOS_DO_PLANO) expect(limit(ORG_WITH_CEILING, resource), `${state}/${resource}`).toBe("sem limite");
     }
   });
 
@@ -66,8 +66,8 @@ describe("fn_cobranca_ligada and fn_limite_do_plano", () => {
   it("no-ceiling plan and no-subscription (exempt) org: no limit", () => {
     chaveDeCobranca("ligado");
     for (const resource of RECURSOS_DO_PLANO) {
-      expect(limit(ORGWITHOUTTETO, resource), resource).toBe("no limit");
-      expect(limit(ORG_EXEMPT, resource), resource).toBe("no limit");
+      expect(limit(ORGWITHOUTTETO, resource), resource).toBe("sem limite");
+      expect(limit(ORG_EXEMPT, resource), resource).toBe("sem limite");
     }
   });
 

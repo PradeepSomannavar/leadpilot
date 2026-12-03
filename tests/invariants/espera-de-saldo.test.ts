@@ -125,7 +125,7 @@ describe("the response waits for the recharge without wasting an attempt", () =>
 });
 
 describe("the notice in the Central", () => {
-  it("one only per organization, in Spanish, indicating the credential — and closes when the balance returns", async () => {
+  it("one only per organization, in English, indicating the credential — and closes when the balance returns", async () => {
     await avisarFaltaDeSaldo(pool, ORG, WITHOUTSALDO);
     await avisarFaltaDeSaldo(pool, ORG, WITHOUTSALDO);
     const { rows } = await pool.query(
@@ -136,7 +136,7 @@ describe("the notice in the Central", () => {
       {
         kind: "other",
         severity: "critical",
-        title: "La IA se quedó sin saldo en el proveedor",
+        title: "The AI is out of balance with the provider",
         ref_kind: "ai_provider_credential",
         ref_id: CREDENTIAL,
         status: "open",
