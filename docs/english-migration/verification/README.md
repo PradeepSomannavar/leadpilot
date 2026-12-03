@@ -42,7 +42,7 @@ review. Sanitized tracked summaries deliberately omit those values.
 | Database | `CONFERENCIA_KIT_RELEASE=v1.113.0 pnpm test:db`; disposable Docker database | **Failed**: 670 files, 609 passed / 61 failed; 5,449 tests, 5,336 passed / 111 failed / 1 expected fail / 1 skipped. Baseline install and reapply passed. All 10 files that fail here but not on base were W1 text regressions; the other 51 are the base failure set. |
 | Database base comparison | Same 61 files on a clean `79e88b875` worktree | **No W1 regressions**: base fails 51 files, head's 10 extra files are the fixed text regressions, 0 files fail more than on base, 1 fails less. |
 | Database text fixes | `pnpm test:db` on the ten affected invariant files | **10/10 files, 56/56 tests pass.** Restored the Portuguese appendix labels (0525, 0527, 0538, 0539, 0540, 0583, 0623, 9037, 9219) and the 9243 function/data block that is compared verbatim with its immutable migration. |
-| Database final rerun | `CONFERENCIA_KIT_RELEASE=v1.113.0 pnpm test:db` on the fixed tree | Running; the result is recorded in `latest.json` before tagging. |
+| Database final rerun | `CONFERENCIA_KIT_RELEASE=v1.113.0 pnpm test:db` on the fixed tree | **Interrupted** by explicit user request at save time (started 03:02, stopped a few minutes in). No verdict; rerun before tagging. |
 | Map reconciliation (G1) | `node tools/english-migration/check-maps.mjs 79e88b875` | **0 problems**: 7,183 paths, 218 routes, 10,213 identifiers, 522 contracts, 5 DB maps and 156 terms checked. `check-db-map.mjs` across all five DB maps also reports 0 cross-map conflicts. |
 
 The full unit run finished at 6 workers in about 1h45m and emitted a final JSON report

@@ -1,5 +1,52 @@
 # W1 integration checkpoint — 2026-12-02
 
+## Resume here — saved 2026-12-04 ~03:05 local
+
+**State:** branch `en/W1-integration` in `C:/Users/Asus/lp-wt/W1-INTEGRATION`, pushed to
+`PradeepSomannavar/leadpilot`. Last code commit is `e79a851a8` (9243 block restore); the tip is
+a docs-only commit and `git rev-parse HEAD` is authoritative. Working tree is clean.
+
+**Already done and pushed:**
+
+- W1 translation integrated (C01–C24 and D01, 14+ commits since base `79e88b875`).
+- Final static gates on the integrated tree: typecheck 0, lint 0 errors / 1,056 warnings,
+  `lint:channels` and `lint:role-rank` OK.
+- 27 unit-regression files fixed and rerun green (269 tests).
+- G1 map reconciliation: `check-maps.mjs` reports 0 problems; all DB maps have 0 conflicts.
+- DB failure triage: the full run failed 61 files; the 10 that fail only on W1 are fixed
+  (Portuguese appendix labels and the 9243 block, 56/56 tests green). The other 51 are exactly
+  the base failure set; 0 files are worse than base.
+- Verification ledger and handoff updated (`verification/latest.json`, `verification/README.md`).
+
+**Only remaining W1 gate — the full DB rerun on the fixed tree.** It was started at 03:02 and
+stopped deliberately at save time; the partial log has no verdict and must not be cited.
+
+```powershell
+cd C:/Users/Asus/lp-wt/W1-INTEGRATION
+$env:PATH='C:\Program Files\Git\bin;C:\Program Files\Git\usr\bin;'+$env:PATH
+$env:CONFERENCIA_KIT_RELEASE='v1.113.0'
+pnpm test:db *> C:/Users/Asus/AppData/Local/Temp/opencode/w1-db-final-r6.log
+Write-Output "DB_EXIT=$LASTEXITCODE"
+```
+
+Expect ~80 minutes. It must run with Git Bash first on `PATH`; otherwise Windows falls into WSL
+and exits 1 with `execvpe(/bin/bash) failed`. When it exits:
+
+1. Record the real exit code and counts in `verification/latest.json` and
+   `verification/README.md`. Expected failure set is the same 51 base files; any file that fails
+   more than on base is a regression and must be fixed before the tag.
+2. Commit and push the ledger update.
+3. Tag and open the PR:
+   ```bash
+   git tag -a en-w1 -m "en(W1): comments, test titles, identifiers and docs in English"
+   git push origin en-w1
+   gh pr create --base feat/english-code --head en/W1-integration \
+     --title "en(W1): translate comments, test titles, identifiers and docs" \
+     --body-file C:/Users/Asus/AppData/Local/Temp/opencode/w1-pr-body.md
+   ```
+4. After the PR merges, start W3-01 from the latest `feat/english-code` (serial from here).
+
+
 ## Updated priorities after resuming
 
 The user explicitly changed the plan to prioritize functionality and shipping over exhaustive

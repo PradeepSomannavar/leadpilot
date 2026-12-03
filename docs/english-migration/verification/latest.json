@@ -117,9 +117,9 @@
       "note": "Ran the same 61 failing files on a clean base worktree with CONFERENCIA_KIT_RELEASE=v1.113.0. All 10 head-only files were the text regressions fixed in databaseMarkerFixes; zero regressions remain. The one better file is catalogo-operacao-persistida-real (base 2 failures -> head 1), which is not a W1 change. Evidence: w1-db-base-subset.log, w1-db-regression-comparison.txt."
     },
     "databaseFinalRerun": {
-      "status": "running",
-      "command": "CONFERENCIA_KIT_RELEASE=v1.113.0 pnpm test:db",
-      "note": "Full rerun on the fixed tree. Result must be recorded here before tagging en-w1."
+      "status": "interrupted",
+      "exitCode": 1,
+      "note": "Started at 2026-12-04 03:02 local on the fixed tree, then stopped by explicit user request when the session was saved for the night. The log is partial and has no verdict. Rerun this gate tomorrow before tagging en-w1: PATH with Git Bash first, CONFERENCIA_KIT_RELEASE=v1.113.0 pnpm test:db."
     },
     "mapReconciliation": {
       "status": "passed",
