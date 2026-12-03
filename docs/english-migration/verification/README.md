@@ -34,8 +34,14 @@ review. Sanitized tracked summaries deliberately omit those values.
 
 | Check | Command / environment | Original log under temporary directory |
 |---|---|---|
-| Full unit | `pnpm test:unit --maxWorkers=2 --testTimeout=60000 --reporter=json --outputFile=.../w1-functional-full-unit.json`; Git Bash first on PATH; Node heap 8192 MB | `w1-functional-full-unit.log` |
+| Full unit | `pnpm test:unit --maxWorkers=4 --testTimeout=60000 --reporter=default --reporter=json --outputFile=...`; Git Bash first on PATH; Node heap 8192 MB | `w1-full-unit-r3-stopped.log` (no verdict) |
 | Database | `CONFERENCIA_KIT_RELEASE=v1.113.0 pnpm test:db`; disposable Docker database | `w1-functional-db-pinned-release.log` |
+
+The full unit runs were stopped by user decision to save the checkpoint: r2 after ~2h02 with
+2 workers, r3 after ~38 min with 4 workers. Neither emitted a final JSON report, so neither has a
+verdict. The 4-worker command above is the planned resume shape because the default reporter
+prints finished files, making progress and hangs observable; `dot` prints nothing per test when
+the output is redirected. See `w1-unit-runs.md` beside the logs.
 
 The database rerun emitted three failing assertions before it was interrupted. All three were stale
 expectations inherited from the migration base: the plan-limit SQL still returns `sem limite`

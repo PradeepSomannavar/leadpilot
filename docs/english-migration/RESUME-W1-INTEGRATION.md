@@ -27,11 +27,16 @@ archive are saved locally in ignored `test-results/english-migration/`.
 - Documentation-link tests after cleanup: 4 passed.
 - Full SQL non-comment/literal/manifest preservation proof: passed after restoring the original
   second EOF newline. Further comment-only translation is deferred.
-- Default production build failed because the shared external `node_modules` junction is outside
-  Turbopack's resolution root. An explicitly labeled `--webpack` diagnostic build is running;
-  success there would not establish that the default build passes.
-- Full unit run is running with Git Bash first on PATH, two workers and a 60-second local test
-  timeout. Assertions and repository test configuration are unchanged.
+- Default production build fails because the shared external `node_modules` junction is outside
+  Turbopack's resolution root. The explicitly labeled `--webpack` diagnostic build passed with
+  exit 0; that does not establish that the default build passes.
+- Full Linux shell suite (`pnpm test:shell`) **passed with exit 0** on a fresh 11,798-file snapshot
+  in a disposable container, after adding `procps` and the Docker CLI/Compose to the container.
+  Windows still hits two environment-specific mode-600 failures.
+- Full unit runs were stopped by user decision without a verdict: ~2h02 with 2 workers and ~38 min
+  with 4 workers. No final JSON report exists. Resume with the default reporter plus json output.
+- Database rerun not completed. Three earlier failures were stale expectations inherited from the
+  migration base and were corrected to measured behavior (no SQL or runtime-string change).
 
 ## Approved historical cleanup
 
@@ -79,7 +84,8 @@ This is an explicitly requested **work-in-progress save**, not a verified delive
   final coordinated rerun.
 - Static audits found preserved exported names, property/type/JSX keys and parameter-properties.
 - Latest `git diff --check` before this checkpoint passed.
-- Build, current typecheck/lint/unit, DB, E2E and full shell gates remain unverified.
+- Full unit and database gates remain unverified for the current tree; the default build remains
+  blocked by the external junction. E2E was not part of this pass.
 - No claim that W1 or the overall migration is complete.
 
 ## Durable local evidence and handoffs

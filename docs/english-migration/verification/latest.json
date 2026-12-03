@@ -50,8 +50,8 @@
       "note": "Completion notification confirmed exit 0. Does not establish default Turbopack build success."
     },
     "fullUnit": {
-      "status": "unfinished",
-      "note": "A missing final JSON report is not a pass. Preserve logs and determine whether process is still running."
+      "status": "interrupted",
+      "note": "Stopped by user decision to save the checkpoint; no final JSON report, so there is no verdict. r3 ran ~38 min with 4 workers; the earlier 2-worker run was stopped after ~2h02. The dot reporter prints nothing per test in a redirected log, so no reliable completion estimate exists. Logs: w1-full-unit-r2-stopped.log and w1-full-unit-r3-stopped.log. Resume with the default reporter plus json output."
     },
     "databaseDefault": {
       "status": "blocked",
