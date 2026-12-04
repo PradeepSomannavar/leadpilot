@@ -4,12 +4,12 @@ import { invalidateOrganization } from "@/lib/auth/cache-curto";
 import { logger } from "@/lib/logger";
 import { ehOperante, type TipoDeSuspensao } from "@/lib/organizacao/operante";
 
-export interface OrgDoTenant {
+export interface TenantOrganization {
   id: string;
   status: string;
   suspended_kind: string | null;
 }
-export interface PlanoLido {
+export interface LoadedPlan {
   id: string;
   intervalo: string;
   trial_dias: number;
@@ -18,27 +18,27 @@ export interface PlanoLido {
   arquivado_em: string | null;
 }
 
-export async function lerOrgDoTenant(db: SupabaseClient, id: string): Promise<OrgDoTenant | null | "erro"> {
+export async function readTenantOrganization(db: SupabaseClient, id: string): Promise<TenantOrganization | null | "erro"> {
   const { data, error } = await db.from("organizations").select("id, status, suspended_kind").eq("id", id).maybeSingle();
   if (error) return "erro";
-  return (data as OrgDoTenant | null) ?? null;
+  return (data as TenantOrganization | null) ?? null;
 }
 
-export async function lerPlano(db: SupabaseClient, id: string): Promise<PlanoLido | null | "erro"> {
+export async function readPlan(db: SupabaseClient, id: string): Promise<LoadedPlan | null | "erro"> {
   const { data, error } = await db
     .from("cobranca_planos")
     .select("id, intervalo, trial_dias, max_assentos, max_canais, arquivado_em")
     .eq("id", id)
     .maybeSingle();
   if (error) return "erro";
-  return (data as PlanoLido | null) ?? null;
+  return (data as LoadedPlan | null) ?? null;
 }
 
 const KIND_OF_BILLING: TipoDeSuspensao = "cobranca";
 
-export async function reativarSeSuspensaPorCobranca(
+export async function reactivateIfSuspendedForBilling(
   db: SupabaseClient,
-  org: OrgDoTenant,
+  org: TenantOrganization,
   actor: string,
 ): Promise<{ reativada: boolean } | null> {
   if (ehOperante(org.status) || org.suspended_kind !== KIND_OF_BILLING) return { reativada: false };

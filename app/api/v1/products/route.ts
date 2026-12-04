@@ -10,15 +10,15 @@ import { audit } from "@/lib/audit";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import {
-  FAIXA_ALEM_DO_FIM,
-  filtroDaBuscaDoCatalogo,
-  intervaloDaPagina,
-  paginaPedida,
-  PRODUTOS_POR_PAGINA,
+  RANGE_PAST_END,
+  catalogSearchFilter,
+  pageRange,
+  requestedPage,
+  PRODUCTS_PER_PAGE,
 } from "@/lib/catalogo/busca-da-tela";
-import { moedaDaOrganizacao } from "@/lib/catalogo/moeda-da-org";
-import { guardarFotosPorUrl } from "@/lib/catalogo/fotos-por-url";
-import { apagarDoBucket } from "@/lib/catalogo/fotos-no-bucket";
+import { organizationCurrency } from "@/lib/catalogo/moeda-da-org";
+import { storePhotosByUrl } from "@/lib/catalogo/fotos-por-url";
+import { deleteFromBucket } from "@/lib/catalogo/fotos-no-bucket";
 import { capacidadesDaOrganizacao } from "@/lib/organizacao/capacidades";
 import { COLUNAS_DO_PRODUTO, produtoCreateSchema } from "@/lib/schemas/produtos";
 import { createClient } from "@/lib/supabase/server";
@@ -32,18 +32,18 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (!authz.ok) return authz.response;
 
   const params = req.nextUrl.searchParams;
-  const filter = filtroDaBuscaDoCatalogo(params.get("busca"));
+  const filter = catalogSearchFilter(params.get("busca"));
   // Pagination is OPTIONAL: without `pagina`, return the usual response (up to
   // 500 rows, without `meta`) because the proposal product picker uses this route.
-  const requestedPage = paginaPedida(params.get("pagina"));
-  const paginado = requestedPage !== null;
-  const page = requestedPage ?? 1;
+  const requestedPageValue = requestedPage(params.get("pagina"));
+  const paginado = requestedPageValue !== null;
+  const page = requestedPageValue ?? 1;
 
   // Search terms below the minimum (`"c"`, `", ,"`, `"()"`) are NOT sent to the
   // database and return an empty list, matching contact search behavior.
   if (filter === null && (params.get("busca")?.trim() ?? "") !== "") {
     if (!paginado) return ok([], { requestId });
-    return ok([], { requestId, meta: { total: 0, pagina: page, por_pagina: PRODUTOS_POR_PAGINA, has_more: false } });
+    return ok([], { requestId, meta: { total: 0, pagina: page, por_pagina: PRODUCTS_PER_PAGE, has_more: false } });
   }
 
   const supabase = await createClient();
@@ -58,9 +58,9 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (filter) q = q.or(filter);
 
   q = q.order("ativo", { ascending: false }).order("nome").order("id");
-  const { data, error, count } = paginado ? await q.range(...intervaloDaPagina(page)) : await q.limit(500);
+  const { data, error, count } = paginado ? await q.range(...pageRange(page)) : await q.limit(500);
 
-  if (paginado && error?.code === FAIXA_ALEM_DO_FIM) {
+  if (paginado && error?.code === RANGE_PAST_END) {
     // PostgREST returns 416, not an empty list, for a page beyond the last.
     // Include the total so callers can return to a page that exists.
     let countQuery = supabase
@@ -71,7 +71,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     const { count: currentCount } = await countQuery;
     return ok([], {
       requestId,
-      meta: { total: currentCount ?? null, pagina: page, por_pagina: PRODUTOS_POR_PAGINA, has_more: false },
+      meta: { total: currentCount ?? null, pagina: page, por_pagina: PRODUCTS_PER_PAGE, has_more: false },
     });
   }
   if (error) return fail("internal_error", "Error listing the products.", 500, { requestId });
@@ -82,8 +82,8 @@ export async function GET(req: NextRequest): Promise<Response> {
     meta: {
       total,
       pagina: page,
-      por_pagina: PRODUTOS_POR_PAGINA,
-      has_more: total !== null && page * PRODUTOS_POR_PAGINA < total,
+      por_pagina: PRODUCTS_PER_PAGE,
+      has_more: total !== null && page * PRODUCTS_PER_PAGE < total,
     },
   });
 }
@@ -114,7 +114,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   // Currency comes from the organization, never the request body — see `moedaDaOrganizacao()`.
-  const moeda = await moedaDaOrganizacao(supabase, authz.org.orgId);
+  const moeda = await organizationCurrency(supabase, authz.org.orgId);
 
   // `fotos` contains input URLs and is NOT a column: remove it before insert,
   // just as currency is removed before any decisions.
@@ -128,7 +128,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const productId = urls.length > 0 ? randomUUID() : undefined;
   let caminhos: string[] | undefined;
   if (productId) {
-    const storedPhotos = await guardarFotosPorUrl({ orgId: authz.org.orgId, produtoId: productId, urls, t });
+    const storedPhotos = await storePhotosByUrl({ orgId: authz.org.orgId, produtoId: productId, urls, t });
     if (!storedPhotos.ok) {
       // Return 422, not 500: the request body is invalid (dead link, non-photo
       // file, or over 5 MB), and the integrator supplied it.
@@ -157,7 +157,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     // The files were uploaded but the row does not exist. Without cleanup, a
     // duplicate code would leave orphaned photos in the bucket.
     if (productId && caminhos?.length) {
-      await apagarDoBucket(authz.org.orgId, productId, caminhos, requestId);
+      await deleteFromBucket(authz.org.orgId, productId, caminhos, requestId);
     }
     // 23505 means this organization already has a product with this code.
     // Name the field in the rejection because the user entered it.

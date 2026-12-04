@@ -4,7 +4,7 @@ import { slotKey } from "@/lib/channels/meta/build-components";
 import { renderTemplateBody } from "@/lib/channels/meta/render-template";
 import { isStatusSendable } from "@/lib/channels/meta/template-binding";
 import { deriveTemplateContract } from "@/lib/channels/meta/template-contract";
-import { valorParaParametro } from "@/lib/channels/meta/variaveis-do-fluxo";
+import { valueForParameter } from "@/lib/channels/meta/variaveis-do-fluxo";
 
 export const REMINDER_VARIABLE_ORDER = ["primeiro_nome", "quando", "titulo", "endereco"] as const;
 
@@ -69,7 +69,7 @@ export function reminderTemplateValues(
   if (howMany === null) return null;
   const values: Record<string, string> = {};
   for (let n = 1; n <= howMany; n += 1) {
-    const value = valorParaParametro(pieces[REMINDER_VARIABLE_ORDER[n - 1]!] ?? "");
+    const value = valueForParameter(pieces[REMINDER_VARIABLE_ORDER[n - 1]!] ?? "");
     if (!value) return null;
     values[slotKey({ kind: "body" }, String(n))] = value;
   }

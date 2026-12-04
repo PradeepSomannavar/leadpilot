@@ -28,11 +28,11 @@ vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: h.limit }));
 vi.mock("@/lib/channels/social/store", () => ({
   readSocialIntegration: h.read,
   configureSocialIntegration: h.configure,
-  desvincularPerfilSocial: h.unlink,
+  unlinkSocialProfile: h.unlink,
   socialChannels: h.channels,
   connectSocialInbox: vi.fn(),
   disconnectSocialAccount: h.disconnect,
-  ressincronizarAssinaturaSocial: h.resync,
+  resynchronizeSocialSubscription: h.resync,
 }));
 vi.mock("@/lib/channels/social/client", async (original) => ({
   ...(await original<typeof SocialClient>()),

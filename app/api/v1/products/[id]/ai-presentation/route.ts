@@ -6,13 +6,13 @@ import { audit } from "@/lib/audit";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import {
-  audioPertenceAoProduto,
-  BUCKET_DA_APRESENTACAO,
+  audioBelongsToProduct,
+  PRESENTATION_BUCKET,
   catalogProductPresentationPatchSchema,
   type CatalogProductPresentationRow,
   publicCatalogProductPresentation,
 } from "@/lib/catalogo/apresentacao";
-import { apresentacaoDoCatalogoLigada } from "@/lib/catalogo/apresentacao-ligada";
+import { catalogPresentationEnabled } from "@/lib/catalogo/apresentacao-ligada";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -61,7 +61,7 @@ async function sanitizedPresentation(
   productId: string,
 ) {
   if (!row?.audio_storage_path) return publicCatalogProductPresentation(row);
-  if (!audioPertenceAoProduto(row.audio_storage_path, organizationId, productId)) {
+  if (!audioBelongsToProduct(row.audio_storage_path, organizationId, productId)) {
     return publicCatalogProductPresentation({
       ...row,
       audio_storage_path: null,
@@ -70,7 +70,7 @@ async function sanitizedPresentation(
     });
   }
   const { data } = await createAdminClient()
-    .storage.from(BUCKET_DA_APRESENTACAO)
+    .storage.from(PRESENTATION_BUCKET)
     .createSignedUrl(row.audio_storage_path, 3600);
   return publicCatalogProductPresentation(row, data?.signedUrl ?? null);
 }
@@ -90,7 +90,7 @@ export async function GET(
   });
   if (!authz.ok) return authz.response;
   const t = (text: string) => traduzir(text, authz.user.idioma);
-  if (!(await apresentacaoDoCatalogoLigada(createAdminClient(), authz.org.orgId))) {
+  if (!(await catalogPresentationEnabled(createAdminClient(), authz.org.orgId))) {
     return fail("module_disabled", t("Catalog presentation is turned off for this company."), 422, { requestId });
   }
   const parsedParams = await parseProductId(params);
@@ -125,7 +125,7 @@ export async function PATCH(
   });
   if (!authz.ok) return authz.response;
   const t = (text: string) => traduzir(text, authz.user.idioma);
-  if (!(await apresentacaoDoCatalogoLigada(createAdminClient(), authz.org.orgId))) {
+  if (!(await catalogPresentationEnabled(createAdminClient(), authz.org.orgId))) {
     return fail("module_disabled", t("Catalog presentation is turned off for this company."), 422, { requestId });
   }
   const parsedParams = await parseProductId(params);

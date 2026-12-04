@@ -8,7 +8,7 @@ export interface MetaWebhookSession {
   wabaId: string | null;
 }
 
-export interface MetaSessaoDaOrg extends MetaWebhookSession {
+export interface OrganizationMetaSession extends MetaWebhookSession {
   phoneNumberId: string | null;
 }
 
@@ -39,7 +39,7 @@ export async function metaSessionByWebhookToken(
 
 export async function metaSessionForOrg(
   organizationId: string,
-): Promise<MetaSessaoDaOrg | null> {
+): Promise<OrganizationMetaSession | null> {
   const admin = createAdminClient();
   const base = () =>
     admin
@@ -63,7 +63,7 @@ export async function metaSessionForOrg(
   };
 }
 
-export async function metaWabaDoNumero(
+export async function metaWabaForNumber(
   organizationId: string,
   phoneNumberId: string,
 ): Promise<string | null> {

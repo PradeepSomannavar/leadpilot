@@ -1,15 +1,15 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { ATRIBUICAO_PADRAO_HORAS, janelaDeAtribuicaoMs, lerConfiguracao } from "./configuracao";
+import { DEFAULT_ATTRIBUTION_HOURS, attributionWindowMs, readConfig } from "./configuracao";
 
 
-export const JANELA_DE_ATRIBUICAO_MS = ATRIBUICAO_PADRAO_HORAS * 60 * 60 * 1000;
+export const ATTRIBUTION_WINDOW_MS = DEFAULT_ATTRIBUTION_HOURS * 60 * 60 * 1000;
 
 
 const PROMOTABLE = new Set(["sent", "delivered", "read"]);
 
-export interface DestinatarioCandidato {
+export interface CandidateRecipient {
   id: string;
   status: string;
   sent_at: string | null;
@@ -17,13 +17,13 @@ export interface DestinatarioCandidato {
 }
 
 
-export function destinatarioQueEssaRespostaFecha(
-  candidates: readonly DestinatarioCandidato[],
+export function recipientMatchedByReply(
+  candidates: readonly CandidateRecipient[],
   receivedAt: Date,
-  windowMs: number = JANELA_DE_ATRIBUICAO_MS,
-): DestinatarioCandidato | null {
+  windowMs: number = ATTRIBUTION_WINDOW_MS,
+): CandidateRecipient | null {
   const minimum = receivedAt.getTime() - windowMs;
-  let chosen: DestinatarioCandidato | null = null;
+  let chosen: CandidateRecipient | null = null;
   let mostRecent = -Infinity;
 
   for (const c of candidates) {
@@ -45,7 +45,7 @@ export function destinatarioQueEssaRespostaFecha(
   return chosen;
 }
 
-export interface ResumoDaResposta {
+export interface ReplySummary {
 
   atribuiu: boolean;
 
@@ -53,10 +53,10 @@ export interface ResumoDaResposta {
 }
 
 
-export async function aplicarRespostaNaCampanha(
+export async function applyReplyToCampaign(
   admin: SupabaseClient,
   entry: { organizationId: string; contactId: string; recebidoEm: Date },
-): Promise<ResumoDaResposta> {
+): Promise<ReplySummary> {
   const { organizationId, contactId, recebidoEm: receivedAt } = entry;
 
 
@@ -79,7 +79,7 @@ export async function aplicarRespostaNaCampanha(
     .select("settings")
     .eq("id", organizationId)
     .maybeSingle();
-  const windowMs = janelaDeAtribuicaoMs(lerConfiguracao((org as { settings?: unknown } | null)?.settings));
+  const windowMs = attributionWindowMs(readConfig((org as { settings?: unknown } | null)?.settings));
   const minimum = new Date(receivedAt.getTime() - windowMs).toISOString();
 
   const { data, error } = await admin
@@ -94,8 +94,8 @@ export async function aplicarRespostaNaCampanha(
     .limit(10);
   if (error) throw new Error(`campaign reply: read — ${error.message}`);
 
-  const target = destinatarioQueEssaRespostaFecha(
-    (data ?? []) as unknown as DestinatarioCandidato[],
+  const target = recipientMatchedByReply(
+    (data ?? []) as unknown as CandidateRecipient[],
     receivedAt,
     windowMs,
   );

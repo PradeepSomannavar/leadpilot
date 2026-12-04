@@ -9,17 +9,17 @@ import { audit } from "@/lib/audit";
 import { fail, ok } from "@/lib/api/wrappers";
 import { authorizeCron } from "@/lib/auth/cron-auth";
 import {
-  lerFeed,
-  type FormatoDoFeed,
-  planejarRodada,
-  type ProdutoDoCatalogo,
-  resumoDoPlano,
+  readFeed,
+  type FeedFormat,
+  planRound,
+  type CatalogProduct,
+  planSummary,
 } from "@/lib/catalogo/feed";
-import { aplicarPlano, type BancoDoFeed, type CamposDoUpdate, type LinhaDoProduto } from "@/lib/catalogo/feed-aplicacao";
-import { REF_DO_AVISO } from "@/lib/catalogo/fonte-do-feed";
-import { buscarFeedDaUrl } from "@/lib/catalogo/feed-remoto";
-import { moedaDaOrganizacao } from "@/lib/catalogo/moeda-da-org";
-import { recursoOcioso } from "@/lib/cron/piso-ocioso";
+import { applyPlan, type FeedDatabase, type UpdateFields, type ProductRow } from "@/lib/catalogo/feed-aplicacao";
+import { NOTICE_REF } from "@/lib/catalogo/fonte-do-feed";
+import { fetchFeedFromUrl } from "@/lib/catalogo/feed-remoto";
+import { organizationCurrency } from "@/lib/catalogo/moeda-da-org";
+import { idleResource } from "@/lib/cron/piso-ocioso";
 import { moduloLigado } from "@/lib/instalacao/modulos";
 import { idsDeOrgsParadas } from "@/lib/organizacao/operante";
 import { logger } from "@/lib/logger";
@@ -46,7 +46,7 @@ interface FeedSource {
   organization_id: string;
   falhas_seguidas: number;
   url: string;
-  formato: FormatoDoFeed;
+  formato: FeedFormat;
   mapeamento: Record<string, string>;
 }
 
@@ -107,10 +107,10 @@ export async function sincronizarFontes(
     };
 
     try {
-      const remoto = await buscarFeedDaUrl(source.url);
+      const remoto = await fetchFeedFromUrl(source.url);
       if (!remoto.ok) throw new Error(remoto.motivo);
 
-      const leitura = lerFeed(remoto.texto, source.formato === "csv" ? "csv" : "json");
+      const leitura = readFeed(remoto.texto, source.formato === "csv" ? "csv" : "json");
       if (!leitura.ok) throw new Error(leitura.motivo);
 
       const { data: existingRows, error: readError } = await admin
@@ -119,30 +119,30 @@ export async function sincronizarFontes(
         .eq("organization_id", source.organization_id);
       if (readError) throw new Error(readError.message);
 
-      const existing = ((existingRows ?? []) as unknown as ProdutoDoCatalogo[]).filter(
+      const existing = ((existingRows ?? []) as unknown as CatalogProduct[]).filter(
         (product) => product.id_externo !== null,
       );
 
-      const plano = planejarRodada(leitura.registros, {
+      const plano = planRound(leitura.registros, {
         existentes: existing,
         mapeamento: source.mapeamento ?? {},
       });
       // The deactivation lock (a feed with no recognizable item, or more than half offline):
       // nothing is applied and the run is a FAILURE — it counts toward the notice.
       if (plano.recusa) throw new Error(plano.recusa);
-      const counts = resumoDoPlano(plano);
+      const counts = planSummary(plano);
 
-      const moeda = await moedaDaOrganizacao(admin, source.organization_id);
+      const moeda = await organizationCurrency(admin, source.organization_id);
 
-      const store: BancoDoFeed = {
-        criar: async (row: LinhaDoProduto) => {
+      const store: FeedDatabase = {
+        criar: async (row: ProductRow) => {
           // The tenant goes EXPLICITLY in the payload, resolved from the source (not from the plan):
           const { error: insertError } = await admin
             .from("catalog_products")
             .insert({ ...row, organization_id: source.organization_id });
           return insertError ? insertError.message : null;
         },
-        atualizar: async (id: string, fields: CamposDoUpdate) => {
+        atualizar: async (id: string, fields: UpdateFields) => {
           const { error: updateError } = await admin
             .from("catalog_products")
             .update(fields)
@@ -160,7 +160,7 @@ export async function sincronizarFontes(
         },
       };
 
-      const aplicado = await aplicarPlano(store, plano, {
+      const aplicado = await applyPlan(store, plano, {
         orgId: source.organization_id,
         moeda,
         t: (text) => text,
@@ -225,7 +225,7 @@ async function openAlert(
     kind: "other",
     severity: "warn",
     status: "open",
-    ref_kind: REF_DO_AVISO,
+    ref_kind: NOTICE_REF,
     ref_id: source.id,
     title: "The feed catalog isn't syncing",
     body:
@@ -244,7 +244,7 @@ async function resolveAlert(admin: ReturnType<typeof createAdminClient>, source:
     .from("agent_inbox_items")
     .update({ status: "resolved", resolved_at: new Date().toISOString() })
     .eq("organization_id", source.organization_id)
-    .eq("ref_kind", REF_DO_AVISO)
+    .eq("ref_kind", NOTICE_REF)
     .eq("ref_id", source.id)
     .eq("status", "open");
   if (error) {
@@ -263,7 +263,7 @@ async function handler(req: NextRequest): Promise<Response> {
 
   // ─── THE GATE, BEFORE ANY READ ────────────────────────────────────────────
   // With no active source, this tick makes no request at all to PostgREST.
-  if (await recursoOcioso("catalogo_do_feed")) {
+  if (await idleResource("catalogo_do_feed")) {
     return ok({ pulado: "recurso_ocioso" }, { requestId });
   }
 

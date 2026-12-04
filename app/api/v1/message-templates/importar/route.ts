@@ -9,7 +9,7 @@ import { audit } from "@/lib/audit";
 import { fail, ok } from "@/lib/api/wrappers";
 import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
 import { requireRole } from "@/lib/auth/require-role";
-import { marcaDaSaida } from "@/lib/branding/saida";
+import { outputBranding } from "@/lib/branding/saida";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
@@ -81,7 +81,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const parsed = lerBlueprintDeRespostasRapidas(raw);
   if (!parsed.ok) {
     // The brand is resolved only when the refusal cites it (format):
-    const brand = parsed.motivo === "formato" ? (await marcaDaSaida(authz.org.orgId)).nome : "";
+    const brand = parsed.motivo === "formato" ? (await outputBranding(authz.org.orgId)).nome : "";
     const refusal = t(messageForReason(parsed.motivo)).replace("{marca}", brand);
     return fail("validation_failed", refusal, 422, {
       requestId,

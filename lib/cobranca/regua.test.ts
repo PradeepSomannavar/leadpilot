@@ -1,27 +1,27 @@
 import { describe, expect, it } from "vitest";
 
-import { decidirRegua, type AssinaturaNaRegua, type OrgNaRegua } from "./regua";
+import { decideDunning, type DunningSubscription, type DunningOrganization } from "./regua";
 
 const NOW = new Date("2026-10-10T12:00:00Z");
 const TIME = 3_600_000;
 const has = (hours: number) => new Date(NOW.getTime() - hours * TIME);
 const inLocal = (hoursLocal: number) => new Date(NOW.getTime() + hoursLocal * TIME);
 
-const ACTIVE: OrgNaRegua = { status: "active", suspendedKind: null };
-const SUSPENDED_BY_BILLING: OrgNaRegua = { status: "suspended", suspendedKind: "cobranca" };
-const SUSPENDED_ADMINISTRATIVE: OrgNaRegua = { status: "suspended", suspendedKind: "administrativa" };
-const REDACTED: OrgNaRegua = { status: "redacted", suspendedKind: "cobranca" };
+const ACTIVE: DunningOrganization = { status: "active", suspendedKind: null };
+const SUSPENDED_BY_BILLING: DunningOrganization = { status: "suspended", suspendedKind: "cobranca" };
+const SUSPENDED_ADMINISTRATIVE: DunningOrganization = { status: "suspended", suspendedKind: "administrativa" };
+const REDACTED: DunningOrganization = { status: "redacted", suspendedKind: "cobranca" };
 
-function a(p: Partial<AssinaturaNaRegua> = {}): AssinaturaNaRegua {
+function a(p: Partial<DunningSubscription> = {}): DunningSubscription {
   return {
     estado: "ativa", temProvedor: true, cancelaNoFim: false, assinaturasVivas: 1, trialAte: null,
     vencidaDesde: null, proximoVencimento: null, prazoExtraAte: null, ultimoAviso: null, ultimoAvisoEm: null,
     relidaEm: has(0.25), entradaPendente: false, ...p,
   };
 }
-const decide = (x: AssinaturaNaRegua, org: OrgNaRegua = ACTIVE, tolerance = 7) => decidirRegua(x, org, NOW, tolerance);
+const decide = (x: DunningSubscription, org: DunningOrganization = ACTIVE, tolerance = 7) => decideDunning(x, org, NOW, tolerance);
 
-const withNoticeFinal = (days: number, hoursLocal2: number, p: Partial<AssinaturaNaRegua> = {}) =>
+const withNoticeFinal = (days: number, hoursLocal2: number, p: Partial<DunningSubscription> = {}) =>
   a({ estado: "em_atraso", vencidaDesde: has(days * 24), ultimoAviso: "suspende_em_breve", ultimoAvisoEm: has(hoursLocal2), ...p });
 
 describe("No debt", () => {
@@ -113,7 +113,7 @@ describe("Suspension", () => {
 
 describe("⭐ Expired trial × overdue subscription: tolerance protects only customers who paid (#2753)", () => {
   const endOfTest = has(24 * 6);
-  const trialExpired = (p: Partial<AssinaturaNaRegua> = {}) =>
+  const trialExpired = (p: Partial<DunningSubscription> = {}) =>
     a({ estado: "trial", temProvedor: false, assinaturasVivas: 0, trialAte: endOfTest, relidaEm: null, ...p });
 
   it("⭐ Unpaid trial with tolerance 7 or 30 has the SAME result: final notice now, suspension in 48 h", () => {

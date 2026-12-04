@@ -1,4 +1,4 @@
-import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import type { MidiaDeTemplate } from "@/lib/templates/midias";
 import { VARIAVEIS_DE_NOME_DO_CONTATO } from "@/lib/variaveis/catalogo";
 import { resolverVariaveis, type InstanteDoEnvio } from "@/lib/variaveis/resolvedor";
@@ -15,7 +15,7 @@ const VARIABLES_OF_NAME = VARIAVEIS_DE_NOME_DO_CONTATO;
 
 
 function nameResolved(contact: TemplateContact): string {
-  return nomeDoContato({ name: contact.name, display_name: contact.displayName }) ?? "";
+  return contactName({ name: contact.name, display_name: contact.displayName }) ?? "";
 }
 
 

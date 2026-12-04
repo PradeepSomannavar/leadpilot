@@ -37,7 +37,7 @@ import { audit } from "@/lib/audit";
 import { vereditoPuro } from "./site-classify";
 import { linksDoCandidato } from "./links-do-candidato";
 import { aplicarLinks } from "@/lib/leads/links-de-contato";
-import { segmentoDoContatoNovo } from "@/lib/contacts/diagnostico-do-contato";
+import { newContactSegment } from "@/lib/contacts/diagnostico-do-contato";
 import { defsDoPadraoDaOrg } from "@/lib/leads/padrao-do-campo";
 import { pedidoDaProspeccao } from "./pedido-da-prospeccao";
 import { motivoSemWhatsapp } from "./whatsapp";
@@ -681,7 +681,7 @@ async function fieldsOfContactNew(
       : [];
     const fieldsLocal = {
       ...aplicarLinks({}, linksDoCandidato(p.data)),
-      ...segmentoDoContatoNovo(p.data.category, keysOfOrganization),
+      ...newContactSegment(p.data.category, keysOfOrganization),
     };
     return Object.keys(fieldsLocal).length > 0 ? fieldsLocal : undefined;
   } catch (error) {

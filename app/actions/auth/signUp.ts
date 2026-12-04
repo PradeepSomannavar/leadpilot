@@ -6,8 +6,8 @@ import { ipDoCliente } from "@/lib/http/ip-do-cliente";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { moduloLigado } from "@/lib/instalacao/modulos";
-import { cadastroExigeEscolhaDePlano, lerPlanosDoCadastro } from "@/lib/cobranca/cadastro";
-import { criarIntencaoDeContratacao } from "@/lib/cobranca/intencao-assinada";
+import { signupRequiresPlanSelection, readSignupPlans } from "@/lib/cobranca/cadastro";
+import { createSubscriptionSignupIntent } from "@/lib/cobranca/intencao-assinada";
 import {
   signupSchema,
   signupWithInvitationSchema,
@@ -128,12 +128,12 @@ export async function signUp(
     if (await moduloLigado(admin, "cobranca")) {
       // Reject BEFORE creating the GoTrue account what the trigger from 0679 would
       // reject later — otherwise the user would be left without an organization.
-      const plans = await lerPlanosDoCadastro(admin);
+      const plans = await readSignupPlans(admin);
       if (selectedPlan) {
         if (!plans?.oferecidos.some((p) => p.id === selectedPlan)) {
           return { ok: false, error: "validation_error", details: { cobranca_plan_id: ["plano_indisponivel"] } };
         }
-      } else if (!plans || cadastroExigeEscolhaDePlano(plans)) {
+      } else if (!plans || signupRequiresPlanSelection(plans)) {
         return { ok: false, error: "validation_error", details: { cobranca_plan_id: ["plano_obrigatorio"] } };
       }
       if ("continuar_pagamento" in parsed.data && parsed.data.continuar_pagamento === true && selectedPlan) {
@@ -252,7 +252,7 @@ export async function signUp(
       // identities=[] is the obfuscated response for an existing account; it does
       // not authorize recording intent on that person's behalf.
       ...(planoDaContratacao && (data.user?.identities?.length ?? 0) > 0
-        ? { contratacao: criarIntencaoDeContratacao(data.user!.id, planoDaContratacao) }
+        ? { contratacao: createSubscriptionSignupIntent(data.user!.id, planoDaContratacao) }
         : {}),
     },
     requestId,

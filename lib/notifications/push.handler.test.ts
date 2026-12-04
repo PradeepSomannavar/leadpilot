@@ -31,7 +31,7 @@ vi.mock("./destinatarios-da-mensagem", () => ({
   carregarDestinatariosDaMensagem: (...args: unknown[]) => loadRecipientsMock(...args),
 }));
 vi.mock("@/lib/branding/saida", () => ({
-  marcaDaSaida: async () => ({ nome: "Branding" }),
+  outputBranding: async () => ({ nome: "Branding" }),
 }));
 vi.mock("./web_push", () => ({
   enviarPushDaOrg: (organizationId: string, payload: PushPayload) => sendPushOfOrgMock(organizationId, payload),

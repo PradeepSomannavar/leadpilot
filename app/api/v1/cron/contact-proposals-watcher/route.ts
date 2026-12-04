@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
-import { vencePropostasDeDado } from "@/lib/contacts/proposta-de-dado";
+import { expireDataProposals } from "@/lib/contacts/proposta-de-dado";
 import { vencePropostasDeCampo } from "@/lib/leads/proposta-de-campos-por-documento";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -67,7 +67,7 @@ async function handle(req: NextRequest): Promise<Response> {
 
   for (const org of orgs) {
     try {
-      const r = await vencePropostasDeDado(admin, org, now);
+      const r = await expireDataProposals(admin, org, now);
       expired += r.vencidas;
       inboxItems += r.itensDeCaixa;
     } catch (e) {

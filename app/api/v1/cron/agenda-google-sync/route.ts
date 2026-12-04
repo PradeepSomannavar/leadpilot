@@ -6,7 +6,7 @@ import { withRequestId, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authorizeCron } from "@/lib/auth/cron-auth";
-import { recursoOcioso } from "@/lib/cron/piso-ocioso";
+import { idleResource } from "@/lib/cron/piso-ocioso";
 export const dynamic = "force-dynamic";
 /** The same deadline the RPC gives the calendar that failed (`sync_next_attempt_at` + 15 min). */
 const CATALOG_BACKOFF_MS = 15 * 60_000;
@@ -36,7 +36,7 @@ async function executar(req: NextRequest) {
     ), req);
   // THE IDLE FLOOR (#3731): an installation with no healthy Google connection has no
   // calendar to sync, and the every-minute run was hitting the database (count + …
-  if (await recursoOcioso("agenda_google")) return ok({ pulado: "recurso_ocioso" });
+  if (await idleResource("agenda_google")) return ok({ pulado: "recurso_ocioso" });
   const db = createAdminClient();
   // Up to here the rotation WAS the connection's `updated_at`: the run read
   // `order=updated_at.asc&limit=25` and stamped `updated_at` on every connection in the …

@@ -7,11 +7,11 @@ const mocks = vi.hoisted(() => ({
   render: vi.fn(),
 }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: mocks.limite }));
-vi.mock("@/lib/branding/saida", () => ({ marcaDaSaida: mocks.marca }));
-vi.mock("@/lib/branding/instalacao", () => ({ marcaDaInstalacao: mocks.linha }));
+vi.mock("@/lib/branding/saida", () => ({ outputBranding: mocks.marca }));
+vi.mock("@/lib/branding/instalacao", () => ({ installationBranding: mocks.linha }));
 vi.mock("@/lib/branding/icone-do-app", () => ({
-  lerArquivoDoIcone: mocks.arquivo,
-  gerarIconeDoApp: mocks.render,
+  readIconFile: mocks.arquivo,
+  generateAppIcon: mocks.render,
 }));
 import { GET } from "@/app/app-icon/[size]/route";
 import { isPublicPath } from "@/lib/auth/public-paths";

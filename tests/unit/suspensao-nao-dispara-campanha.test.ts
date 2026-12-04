@@ -9,7 +9,7 @@ vi.mock("@/lib/logger", () => ({
   },
 }));
 
-import { registrarExcecaoDoEnvio, rodarUmaRodadaDeCampanha } from "@/lib/campanhas/rodada";
+import { recordSendException, runCampaignRound } from "@/lib/campanhas/rodada";
 import { OrgNaoOperanteError } from "@/lib/organizacao/operante";
 
 type Row = Record<string, unknown>;
@@ -123,7 +123,7 @@ function campaign(id: string, org: string, status: "running" | "scheduled", orgS
 describe("suspension × campaign", () => {
   it("the round does not read the list of stopped orgs — the cut is embedded in the query", async () => {
     const { admin, chamadas: calls } = fakeAdmin({ campanhas: [] });
-    await rodarUmaRodadaDeCampanha(admin as never);
+    await runCampaignRound(admin as never);
     expect(calls.some((c) => c.tabela === "organizations")).toBe(false);
     const choice = calls.find((c) => c.tabela === "campaigns" && c.operacao === "select");
     expect(choice).toMatchObject({ embuteOrgInner: true, filtraStatusDaOrg: true, notIn: false });
@@ -133,7 +133,7 @@ describe("suspension × campaign", () => {
   it("⭐ 30 stopped org campaigns ahead do not take away the operating org's turn (the cutoff is BEFORE the limit)", async () => {
     const stops = Array.from({ length: 30 }, (_, i) => campaign(`parada${String(i).padStart(2, "0")}`, ORG_STOPPED, "running", "suspended"));
     const { admin } = fakeAdmin({ campanhas: [...stops, campaign("ativa-01", ORG_ACTIVE, "running", "active")] });
-    const r = await rodarUmaRodadaDeCampanha(admin as never);
+    const r = await runCampaignRound(admin as never);
     expect(r.detalhe).toContain("ativa-01:");
     expect(r.detalhe).not.toContain("parada");
   });
@@ -142,7 +142,7 @@ describe("suspension × campaign", () => {
     const stops = Array.from({ length: 150 }, (_, i) => campaign(`agendada-parada-${i}`, ORG_STOPPED, "scheduled", "suspended"));
     const active = campaign("agendada-ativa", ORG_ACTIVE, "scheduled", "active");
     const { admin, chamadas: calls } = fakeAdmin({ campanhas: [...stops, active] });
-    const r = await rodarUmaRodadaDeCampanha(admin as never);
+    const r = await runCampaignRound(admin as never);
 
     expect(active.status).not.toBe("scheduled");
     expect(stops.filter((c) => c.status !== "scheduled")).toHaveLength(0);
@@ -157,7 +157,7 @@ describe("search for ongoing campaigns failed", () => {
   it("⭐ logs the error and does not respond 'nothing to do' — the failure is not disguised as an empty round", async () => {
     notices.length = 0;
     const { admin } = fakeAdmin({ campanhas: [], erroNaBusca: "timeout do PostgREST" });
-    const r = await rodarUmaRodadaDeCampanha(admin as never);
+    const r = await runCampaignRound(admin as never);
 
     expect(r.detalhe).toBe("busca_falhou");
     expect(r.enviadas).toBe(0);
@@ -182,13 +182,13 @@ describe("shipping exception × organization stopped", () => {
 
   it("org stopped in the middle of sending returns the recipient to the queue, without send_exception", async () => {
     const { admin, gravados: recorded } = adminThatWrites();
-    await expect(registrarExcecaoDoEnvio(admin, "dest-1", new OrgNaoOperanteError("org"))).resolves.toBe("org_nao_operante");
+    await expect(recordSendException(admin, "dest-1", new OrgNaoOperanteError("org"))).resolves.toBe("org_nao_operante");
     expect(recorded).toEqual([{ status: "pending", sending_at: null }]);
   });
 
   it("control: another error continues marking failed/send_exception with the reason", async () => {
     const { admin, gravados: recorded } = adminThatWrites();
-    await expect(registrarExcecaoDoEnvio(admin, "dest-1", new Error("rede"))).resolves.toBe("falhou");
+    await expect(recordSendException(admin, "dest-1", new Error("rede"))).resolves.toBe("falhou");
     expect(recorded).toEqual([{ status: "failed", last_error_code: "send_exception", last_error_detail: "rede" }]);
   });
 });

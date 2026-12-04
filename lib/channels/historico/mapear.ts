@@ -14,7 +14,7 @@ import { chatIdFromWaMessageId } from "@/lib/waha/message-id";
 
 export type MediaStatus = "pendente" | "fora_do_escopo";
 
-export interface LinhaDeMensagemImportada {
+export interface ImportedMessageRow {
   external_id: string;
   direction: "inbound" | "outbound";
   type: string;
@@ -30,7 +30,7 @@ export interface LinhaDeMensagemImportada {
   contact_id: string;
 }
 
-export interface ContextoDaImportacao {
+export interface ImportContext {
   orgId: string;
   sessionId: string;
   contactId: string;
@@ -46,10 +46,10 @@ function statusOfMedia(typeLocal: string): MediaStatus | null {
   return null;
 }
 
-export function mapearMensagemDoAcervo(
+export function mapArchivedMessage(
   p: WahaPayload,
-  ctx: ContextoDaImportacao,
-): LinhaDeMensagemImportada {
+  ctx: ImportContext,
+): ImportedMessageRow {
   const output = p.fromMe === true;
   const typeLocal2 = resolveMessageType(p);
   const media = statusOfMedia(typeLocal2);
@@ -75,7 +75,7 @@ export function mapearMensagemDoAcervo(
   };
 }
 
-export function candidatosDeExternalId(p: WahaPayload): string[] {
+export function externalIdCandidates(p: WahaPayload): string[] {
   const id = p.id;
   if (!id) return [];
   const bare = externalIdDeSaida(p) as string;
@@ -91,14 +91,14 @@ export function candidatosDeExternalId(p: WahaPayload): string[] {
   return [...new Set(list)];
 }
 
-export interface IdentidadeDoChat {
+export interface ImportedChatIdentity {
   kind: ChatIdentity["kind"];
   phone: string | null;
   lid: string | null;
   chatId: string;
 }
 
-export function identidadeDoChat(p: WahaPayload): IdentidadeDoChat {
+export function chatIdentity(p: WahaPayload): ImportedChatIdentity {
   const chatId =
     chatIdFromWaMessageId(p.id ?? "") ?? (p.fromMe === true ? (p.to ?? p.from) : p.from) ?? "";
   const parsed = parseChatId(chatId);

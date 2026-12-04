@@ -27,13 +27,13 @@ vi.mock("@/lib/instalacao/modulos", async (importOriginal) => ({
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => h.banco.cliente }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
-vi.mock("@/lib/cobranca/emails", () => ({ emailDoAdminDaEmpresa: h.email }));
-vi.mock("@/lib/cobranca/configuracao", () => ({ provedorDaInstalacao: async () => h.provedor }));
-vi.mock("@/lib/cobranca/provedores", () => ({ adaptador: () => h.ad, modoDoProvedor: async () => "teste" }));
+vi.mock("@/lib/cobranca/emails", () => ({ companyAdminEmail: h.email }));
+vi.mock("@/lib/cobranca/configuracao", () => ({ installationProvider: async () => h.provedor }));
+vi.mock("@/lib/cobranca/provedores", () => ({ adapter: () => h.ad, providerMode: async () => "teste" }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: async () => ({ allowed: h.taxaOk }) }));
 
 import { PlatformAdminWriteDenied } from "@/lib/auth/requirePlatformAdmin";
-import { ErroDoProvedor } from "@/lib/cobranca/provedores/contrato";
+import { ProviderError } from "@/lib/cobranca/provedores/contrato";
 
 import { POST } from "./route";
 
@@ -208,7 +208,7 @@ describe("POST /admin/tenants/[id]/assinatura/checkout — generate payment link
 
   it("invalid_cpfCnpj → 422 documento_recusado; transient failure → 503; both release the reservation", async () => {
     h.provedor = "asaas";
-    h.ad.garantirCliente.mockRejectedValue(new ErroDoProvedor(400, "invalid_cpfCnpj", false));
+    h.ad.garantirCliente.mockRejectedValue(new ProviderError(400, "invalid_cpfCnpj", false));
     const rejected = await makeRequest({ documento: CNPJ });
     expect(rejected.status).toBe(422);
     expect((await errorResponse(rejected)).code).toBe("documento_recusado");
@@ -217,7 +217,7 @@ describe("POST /admin/tenants/[id]/assinatura/checkout — generate payment link
     h.banco = bancoFalso(responder);
     h.provedor = "stripe";
     h.ad.garantirCliente.mockResolvedValue("cus_novo");
-    h.ad.iniciarAssinatura.mockRejectedValue(new ErroDoProvedor(503, "api_error", true));
+    h.ad.iniciarAssinatura.mockRejectedValue(new ProviderError(503, "api_error", true));
     const fora = await makeRequest();
     expect(fora.status).toBe(503);
     expect((await errorResponse(fora)).code).toBe("provedor_indisponivel");
@@ -225,7 +225,7 @@ describe("POST /admin/tenants/[id]/assinatura/checkout — generate payment link
   });
 
   it("provider rejection (revoked key): 502 addresses the owner rather than telling them to contact the administrator", async () => {
-    h.ad.iniciarAssinatura.mockRejectedValue(new ErroDoProvedor(401, "unauthorized", false, true));
+    h.ad.iniciarAssinatura.mockRejectedValue(new ProviderError(401, "unauthorized", false, true));
     const res = await makeRequest();
     expect(res.status).toBe(502);
     expect(await errorResponse(res)).toEqual({

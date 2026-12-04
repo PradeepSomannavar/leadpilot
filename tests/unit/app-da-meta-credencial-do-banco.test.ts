@@ -47,7 +47,7 @@ async function importWithEnv(vars: Record<string, string | undefined>) {
     else process.env[k] = v;
   }
   const mod = await import("@/lib/channels/meta/app");
-  mod.invalidarAppDaMeta();
+  mod.invalidateMetaApp();
   return mod;
 }
 
@@ -79,7 +79,7 @@ describe("appDaMeta: bank first, .env as floor", () => {
     rowOfDatabase = ROW_FULL;
     decifrado = { "\\xSEGREDO_CIFRADO": "segredo-do-banco", "\\xTOKEN_CIFRADO": "token-do-banco" };
 
-    const { appDaMeta: appOfGoal } = await importWithEnv(IN_ENV);
+    const { metaApp: appOfGoal } = await importWithEnv(IN_ENV);
     const app = await appOfGoal();
 
     expect(app.appSecret).toBe("segredo-do-banco");
@@ -89,7 +89,7 @@ describe("appDaMeta: bank first, .env as floor", () => {
   it("without a line in the bank, both .env variables apply — it’s the rollback floor", async () => {
     rowOfDatabase = null;
 
-    const { appDaMeta: appOfGoal } = await importWithEnv(IN_ENV);
+    const { metaApp: appOfGoal } = await importWithEnv(IN_ENV);
     const app = await appOfGoal();
 
     expect(app.appSecret).toBe("segredo-do-env");
@@ -99,7 +99,7 @@ describe("appDaMeta: bank first, .env as floor", () => {
   it("non-existent table (clone without 0257) DOES NOT drop the webhook", async () => {
     errorOfReading = { code: "42P01", message: 'relation "platform_meta_app" does not exist' };
 
-    const { appDaMeta: appOfGoal } = await importWithEnv(IN_ENV);
+    const { metaApp: appOfGoal } = await importWithEnv(IN_ENV);
     const app = await appOfGoal();
 
     expect(app.appSecret).toBe("segredo-do-env");
@@ -109,7 +109,7 @@ describe("appDaMeta: bank first, .env as floor", () => {
   it("reading that OVERflow does not go up — the route responds with what the .env has", async () => {
     estoura = new Error("fetch failed");
 
-    const { appDaMeta: appOfGoal } = await importWithEnv(IN_ENV);
+    const { metaApp: appOfGoal } = await importWithEnv(IN_ENV);
     await expect(appOfGoal()).resolves.toEqual({
       appSecret: "segredo-do-env",
       verifyToken: "token-do-env",
@@ -120,7 +120,7 @@ describe("appDaMeta: bank first, .env as floor", () => {
     rowOfDatabase = ROW_FULL;
     decifrado = { "\\xSEGREDO_CIFRADO": "segredo-do-banco", "\\xTOKEN_CIFRADO": null };
 
-    const { appDaMeta: appOfGoal } = await importWithEnv(IN_ENV);
+    const { metaApp: appOfGoal } = await importWithEnv(IN_ENV);
     const app = await appOfGoal();
 
     expect(app.appSecret, "misturou o segredo do banco com o verify token do .env").toBe("segredo-do-env");
@@ -131,7 +131,7 @@ describe("appDaMeta: bank first, .env as floor", () => {
     rowOfDatabase = { app_secret_encrypted: "\\xSEGREDO_CIFRADO", verify_token_encrypted: null };
     decifrado = { "\\xSEGREDO_CIFRADO": "segredo-do-banco" };
 
-    const { appDaMeta: appOfGoal } = await importWithEnv(IN_ENV);
+    const { metaApp: appOfGoal } = await importWithEnv(IN_ENV);
     const app = await appOfGoal();
 
     expect(app.appSecret).toBe("segredo-do-env");
@@ -139,7 +139,7 @@ describe("appDaMeta: bank first, .env as floor", () => {
   });
 
   it("with nothing anywhere, BOTH fields are null — not even empty string", async () => {
-    const { appDaMeta: appOfGoal } = await importWithEnv({ META_APP_SECRET: "   ", META_WEBHOOK_VERIFY_TOKEN: "" });
+    const { metaApp: appOfGoal } = await importWithEnv({ META_APP_SECRET: "   ", META_WEBHOOK_VERIFY_TOKEN: "" });
     expect(await appOfGoal()).toEqual({ appSecret: null, verifyToken: null });
   });
 });
@@ -149,7 +149,7 @@ describe("the process memo", () => {
     rowOfDatabase = ROW_FULL;
     decifrado = { "\\xSEGREDO_CIFRADO": "s", "\\xTOKEN_CIFRADO": "t" };
 
-    const { appDaMeta: appOfGoal } = await importWithEnv(IN_ENV);
+    const { metaApp: appOfGoal } = await importWithEnv(IN_ENV);
     await appOfGoal();
     await appOfGoal();
 
@@ -162,7 +162,7 @@ describe("the process memo", () => {
     rowOfDatabase = ROW_FULL;
     decifrado = { "\\xSEGREDO_CIFRADO": "s", "\\xTOKEN_CIFRADO": "t" };
 
-    const { appDaMeta: appOfGoal, invalidarAppDaMeta: invalidarAppOfGoal } = await importWithEnv(IN_ENV);
+    const { metaApp: appOfGoal, invalidateMetaApp: invalidarAppOfGoal } = await importWithEnv(IN_ENV);
     await appOfGoal();
     invalidarAppOfGoal();
     rowOfDatabase = null;
@@ -178,7 +178,7 @@ describe("fontsDoAppDaMeta: the same keys as .env, for those who read by variabl
     rowOfDatabase = ROW_FULL;
     decifrado = { "\\xSEGREDO_CIFRADO": "segredo-do-banco", "\\xTOKEN_CIFRADO": "token-do-banco" };
 
-    const { fontesDoAppDaMeta: sourcesOfAppOfGoal } = await importWithEnv({});
+    const { metaAppSources: sourcesOfAppOfGoal } = await importWithEnv({});
     expect(await sourcesOfAppOfGoal()).toEqual({
       META_APP_SECRET: "segredo-do-banco",
       META_WEBHOOK_VERIFY_TOKEN: "token-do-banco",
@@ -186,7 +186,7 @@ describe("fontsDoAppDaMeta: the same keys as .env, for those who read by variabl
   });
 
   it("without bank and without env, what is missing comes as `undefined`, not as an empty string", async () => {
-    const { fontesDoAppDaMeta: sourcesOfAppOfGoal } = await importWithEnv({});
+    const { metaAppSources: sourcesOfAppOfGoal } = await importWithEnv({});
     const sources = await sourcesOfAppOfGoal();
     expect(sources.META_APP_SECRET).toBeUndefined();
     expect(sources.META_WEBHOOK_VERIFY_TOKEN).toBeUndefined();

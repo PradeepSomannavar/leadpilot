@@ -5,7 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ApiError } from "@/lib/api/types";
 import type { Actor, HandlerCtx } from "@/lib/api/handlers/types";
 import { audit } from "@/lib/audit";
-import { idsDosCanaisDesativados } from "@/lib/channels/desativado";
+import { disabledChannelIds } from "@/lib/channels/desativado";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { CONVERSATION_TERMINAL_STATUSES } from "@/lib/schemas";
 import type {
@@ -172,7 +172,7 @@ export async function listConversationsHandler(
   if (q.sector_id) query = query.eq("sector_id", q.sector_id);
   // A disabled channel never enters the inbox (quarantine): its conversations are excluded
   // here and in the badges, keeping direct access by id for auditing and …
-  const disabledIds = await idsDosCanaisDesativados(supabase, ctx.organization_id);
+  const disabledIds = await disabledChannelIds(supabase, ctx.organization_id);
   if (disabledIds.length > 0) {
     query = query.not("channel_session_id", "in", `(${disabledIds.join(",")})`);
   }

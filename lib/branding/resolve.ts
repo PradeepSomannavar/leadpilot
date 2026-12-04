@@ -2,20 +2,20 @@
 
 import { resolveBranding, type Branding } from "@/lib/branding";
 
-import { derivarMarca, type CodigoDeMotivo, type Marca, type Regua, type Tema } from "./contraste";
-import { logoDaCamada } from "./logo";
-import { normalizarHex } from "./rampa";
+import { deriveBranding, type ReasonCode, type DerivedBranding, type Scale, type Theme } from "./contraste";
+import { layerLogo } from "./logo";
+import { normalizeHex } from "./rampa";
 import {
-  ALGORITMO_ATUAL,
-  ehPapelConhecido,
-  envelopeDeSemente,
-  esquemaDaCorDaMarca,
-  FORMATO_ATUAL,
-  type PapelDaSemente,
+  CURRENT_ALGORITHM,
+  isKnownRole,
+  seedEnvelope,
+  brandingColorSchema,
+  CURRENT_FORMAT,
+  type SeedRole,
 } from "./schema";
 
 
-export type CodigoDaResolucao =
+export type ResolutionCode =
   | "cor_ausente"
   | "envelope_malformado"
   | "semente_invalida"
@@ -28,17 +28,17 @@ export type CodigoDaResolucao =
   | "cor_escura_acromatica";
 
 
-export type MotivoDaMarca = {
-  readonly codigo: CodigoDaResolucao | CodigoDeMotivo;
+export type BrandingReason = {
+  readonly codigo: ResolutionCode | ReasonCode;
 
   readonly origem: string;
-  readonly tema: Tema | null;
+  readonly tema: Theme | null;
   readonly alvo: string | null;
   readonly detalhe: string;
 };
 
 
-export type CamadaDeMarca = {
+export type BrandingLayer = {
   readonly origem: string;
   readonly nome?: string | null;
   readonly logoUrl?: string | null;
@@ -49,18 +49,18 @@ export type CamadaDeMarca = {
   readonly corEscura?: unknown;
 };
 
-export type CorResolvida = {
+export type ResolvedColor = {
 
   readonly semente: string;
-  readonly papel: PapelDaSemente | "desconhecido";
+  readonly papel: SeedRole | "desconhecido";
 
-  readonly derivada: Marca | null;
+  readonly derivada: DerivedBranding | null;
 
-  readonly corEscura?: { readonly semente: string; readonly derivada: Marca };
+  readonly corEscura?: { readonly semente: string; readonly derivada: DerivedBranding };
 };
 
-export type MarcaResolvida = Branding & {
-  readonly cor: CorResolvida | null;
+export type ResolvedBranding = Branding & {
+  readonly cor: ResolvedColor | null;
 
   readonly origens: {
     readonly nome: string;
@@ -70,7 +70,7 @@ export type MarcaResolvida = Branding & {
 
     readonly corEscura?: string;
   };
-  readonly motivos: readonly MotivoDaMarca[];
+  readonly motivos: readonly BrandingReason[];
 };
 
 const DEFAULT = "padrao";
@@ -82,8 +82,8 @@ function withoutIdentity(text: string): string {
 
 
 function firstDefined(
-  layers: readonly CamadaDeMarca[],
-  read: (c: CamadaDeMarca) => string | null | undefined,
+  layers: readonly BrandingLayer[],
+  read: (c: BrandingLayer) => string | null | undefined,
 ): { valor: string; origem: string } | null {
   for (const layer of layers) {
     const value = (read(layer) ?? "").trim();
@@ -93,12 +93,12 @@ function firstDefined(
 }
 
 
-const memory = new WeakMap<Regua, Map<string, Marca>>();
+const memory = new WeakMap<Scale, Map<string, DerivedBranding>>();
 
 
 const SEED_LIMIT = 64;
 
-function deriveWithCache(seed: string, rule: Regua): Marca {
+function deriveWithCache(seed: string, rule: Scale): DerivedBranding {
   let bySeed = memory.get(rule);
   if (!bySeed) {
     bySeed = new Map();
@@ -106,7 +106,7 @@ function deriveWithCache(seed: string, rule: Regua): Marca {
   }
   const saved = bySeed.get(seed);
   if (saved) return saved;
-  const newValue = derivarMarca(seed, rule);
+  const newValue = deriveBranding(seed, rule);
   bySeed.set(seed, newValue);
   if (bySeed.size > SEED_LIMIT) {
 
@@ -120,16 +120,16 @@ function deriveWithCache(seed: string, rule: Regua): Marca {
 function deriveColorDark(
   raw: unknown,
   origin: string,
-  rule: Regua,
-  reasons: MotivoDaMarca[],
-): { semente: string; derivada: Marca } | null {
-  const refuse = (code: CodigoDaResolucao, detail: string) => {
+  rule: Scale,
+  reasons: BrandingReason[],
+): { semente: string; derivada: DerivedBranding } | null {
+  const refuse = (code: ResolutionCode, detail: string) => {
     reasons.push({ codigo: code, origem: origin, tema: "escuro", alvo: "--color-accent", detalhe: detail });
     return null;
   };
   if (raw === null || raw === undefined) return null;
 
-  const readLocal = esquemaDaCorDaMarca.safeParse(raw);
+  const readLocal = brandingColorSchema.safeParse(raw);
   if (!readLocal.success) {
     const inHex = readLocal.error.issues.some((i) => i.path[0] === "semente_hex" && i.code === "custom");
     if (inHex) {
@@ -146,13 +146,13 @@ function deriveColorDark(
   }
 
   const envelope = readLocal.data;
-  if (envelope.format !== FORMATO_ATUAL) {
+  if (envelope.format !== CURRENT_FORMAT) {
     return refuse(
       "formato_desconhecido",
-      `format ${envelope.format} isn't this version's (${FORMATO_ATUAL}); the dark theme keeps deriving from the main color`,
+      `format ${envelope.format} isn't this version's (${CURRENT_FORMAT}); the dark theme keeps deriving from the main color`,
     );
   }
-  if (envelope.algo !== ALGORITMO_ATUAL) {
+  if (envelope.algo !== CURRENT_ALGORITHM) {
 
 
     reasons.push({
@@ -160,17 +160,17 @@ function deriveColorDark(
       origem: origin,
       tema: "escuro",
       alvo: "--color-accent",
-      detalhe: `the dark theme color was saved in version ${envelope.algo}; this installation derives in ${ALGORITMO_ATUAL}`,
+      detalhe: `the dark theme color was saved in version ${envelope.algo}; this installation derives in ${CURRENT_ALGORITHM}`,
     });
   }
-  if (!ehPapelConhecido(envelope.papel_da_semente) || envelope.papel_da_semente !== "accent") {
+  if (!isKnownRole(envelope.papel_da_semente) || envelope.papel_da_semente !== "accent") {
     return refuse(
       "papel_nao_pinta",
       "the dark theme color was set only as identity; the dark theme keeps deriving from the main color",
     );
   }
 
-  const seed = normalizarHex(envelope.semente_hex);
+  const seed = normalizeHex(envelope.semente_hex);
   try {
     const derived = deriveWithCache(seed, rule);
     if (derived.origemDaRampa === "produto") {
@@ -197,11 +197,11 @@ function deriveColorDark(
 function resolveColor(
   raw: unknown,
   origin: string,
-  rule: Regua,
+  rule: Scale,
   rawDark?: unknown,
-): { cor: CorResolvida | null; motivos: MotivoDaMarca[] } {
-  const reasons: MotivoDaMarca[] = [];
-  const record = (code: CodigoDaResolucao, detail: string, target: string | null = null) => {
+): { cor: ResolvedColor | null; motivos: BrandingReason[] } {
+  const reasons: BrandingReason[] = [];
+  const record = (code: ResolutionCode, detail: string, target: string | null = null) => {
     reasons.push({ codigo: code, origem: origin, tema: null, alvo: target, detalhe: detail });
   };
 
@@ -212,7 +212,7 @@ function resolveColor(
   }
   if (raw === undefined) return { cor: null, motivos: reasons };
 
-  const readLocal = esquemaDaCorDaMarca.safeParse(raw);
+  const readLocal = brandingColorSchema.safeParse(raw);
   if (!readLocal.success) {
 
 
@@ -232,27 +232,27 @@ function resolveColor(
 
 
 
-  if (envelope.format !== FORMATO_ATUAL) {
+  if (envelope.format !== CURRENT_FORMAT) {
     record(
       "formato_desconhecido",
-      `format ${envelope.format} isn't this version's (${FORMATO_ATUAL}); the product color stays`,
+      `format ${envelope.format} isn't this version's (${CURRENT_FORMAT}); the product color stays`,
     );
     return { cor: null, motivos: reasons };
   }
 
 
 
-  if (envelope.algo !== ALGORITMO_ATUAL) {
+  if (envelope.algo !== CURRENT_ALGORITHM) {
     record(
       "algoritmo_desconhecido",
-      `derivation saved in version ${envelope.algo}; this installation derives in ${ALGORITMO_ATUAL} and uses the seed as input`,
+      `derivation saved in version ${envelope.algo}; this installation derives in ${CURRENT_ALGORITHM} and uses the seed as input`,
     );
   }
 
-  const seed = normalizarHex(envelope.semente_hex);
+  const seed = normalizeHex(envelope.semente_hex);
   const role = envelope.papel_da_semente;
 
-  if (!ehPapelConhecido(role)) {
+  if (!isKnownRole(role)) {
 
 
     record(
@@ -275,7 +275,7 @@ function resolveColor(
   try {
     const derived = deriveWithCache(seed, rule);
 
-    const reasonsOfDark: MotivoDaMarca[] = [];
+    const reasonsOfDark: BrandingReason[] = [];
     const colorDark =
       rawDark === undefined || rawDark === null
         ? undefined
@@ -299,7 +299,7 @@ function resolveColor(
 }
 
 
-export function resolverMarca(layers: readonly CamadaDeMarca[], rule: Regua): MarcaResolvida {
+export function resolveLayeredBranding(layers: readonly BrandingLayer[], rule: Scale): ResolvedBranding {
   const name = firstDefined(layers, (c) => c.nome);
   const logo = firstDefined(layers, (c) => c.logoUrl);
   const base = resolveBranding(name?.valor, logo?.valor);
@@ -315,8 +315,8 @@ export function resolverMarca(layers: readonly CamadaDeMarca[], rule: Regua): Ma
     if (layer.logoUrl?.trim()) break;
   }
 
-  const reasons: MotivoDaMarca[] = [];
-  let color: CorResolvida | null = null;
+  const reasons: BrandingReason[] = [];
+  let color: ResolvedColor | null = null;
   let originOfColor = DEFAULT;
 
   for (const layer of layers) {
@@ -346,7 +346,7 @@ export function resolverMarca(layers: readonly CamadaDeMarca[], rule: Regua): Ma
 }
 
 
-export type LinhaDaInstalacao = {
+export type InstallationRow = {
   readonly app_name?: string | null;
   readonly logo_url?: string | null;
 
@@ -360,15 +360,15 @@ export type LinhaDaInstalacao = {
 };
 
 
-export function camadaDaInstalacao(row: LinhaDaInstalacao | null): CamadaDeMarca {
+export function installationLayer(row: InstallationRow | null): BrandingLayer {
   if (!row) return { origem: "banco" };
   const hex = (row.accent_hex ?? "").trim();
 
 
   const hexDark = (row.accent_dark_hex ?? "").trim();
 
-  const logoUrl = logoDaCamada(row.logo_path, row.logo_url);
-  const logoDarkUrl = logoDaCamada(row.logo_dark_path, null);
+  const logoUrl = layerLogo(row.logo_path, row.logo_url);
+  const logoDarkUrl = layerLogo(row.logo_dark_path, null);
 
 
   if (hex.length === 0) {
@@ -384,17 +384,17 @@ export function camadaDaInstalacao(row: LinhaDaInstalacao | null): CamadaDeMarca
     nome: row.app_name,
     logoUrl,
     ...(logoDarkUrl ? { logoDarkUrl } : {}),
-    cor: envelopeDeSemente(hex),
-    ...(hexDark.length > 0 ? { corEscura: envelopeDeSemente(hexDark) } : {}),
+    cor: seedEnvelope(hex),
+    ...(hexDark.length > 0 ? { corEscura: seedEnvelope(hexDark) } : {}),
   };
 }
 
 
-export function camadaDoAmbiente(source: {
+export function environmentLayer(source: {
   APP_NAME?: string;
   APP_LOGO_URL?: string;
   APP_ACCENT_HEX?: string;
-}): CamadaDeMarca {
+}): BrandingLayer {
   const hex = (source.APP_ACCENT_HEX ?? "").trim();
 
 
@@ -403,12 +403,12 @@ export function camadaDoAmbiente(source: {
     origem: "env",
     nome: source.APP_NAME,
     logoUrl: source.APP_LOGO_URL,
-    cor: envelopeDeSemente(hex),
+    cor: seedEnvelope(hex),
   };
 }
 
 
-export type MarcaDaOrganizacao = {
+export type OrganizationBranding = {
   readonly app_name?: string | null;
   readonly accent_hex?: string | null;
 
@@ -422,12 +422,12 @@ export type MarcaDaOrganizacao = {
 };
 
 
-export function camadaDaOrganizacao(brand: MarcaDaOrganizacao | null): CamadaDeMarca {
+export function organizationLayer(brand: OrganizationBranding | null): BrandingLayer {
   if (!brand) return { origem: "organizacao" };
   const hex = (brand.accent_hex ?? "").trim();
   const hexDark = (brand.accent_dark_hex ?? "").trim();
-  const logoUrl = logoDaCamada(brand.logo_path, null);
-  const logoDarkUrl = logoDaCamada(brand.logo_dark_path, null);
+  const logoUrl = layerLogo(brand.logo_path, null);
+  const logoDarkUrl = layerLogo(brand.logo_dark_path, null);
   if (hex.length === 0)
     return {
       origem: "organizacao",
@@ -440,7 +440,7 @@ export function camadaDaOrganizacao(brand: MarcaDaOrganizacao | null): CamadaDeM
     nome: brand.app_name,
     logoUrl,
     ...(logoDarkUrl ? { logoDarkUrl } : {}),
-    cor: envelopeDeSemente(hex),
-    ...(hexDark.length > 0 ? { corEscura: envelopeDeSemente(hexDark) } : {}),
+    cor: seedEnvelope(hex),
+    ...(hexDark.length > 0 ? { corEscura: seedEnvelope(hexDark) } : {}),
   };
 }

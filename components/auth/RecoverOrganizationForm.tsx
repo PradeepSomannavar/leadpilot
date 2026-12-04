@@ -8,7 +8,7 @@ import { AvisoSemResposta, useEnvioComTeto } from "@/components/auth/teto-da-esp
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { PlanoDoCadastro } from "@/lib/cobranca/cadastro";
+import type { SignupPlan } from "@/lib/cobranca/cadastro";
 import { formatCents } from "@/lib/money";
 
 const MESSAGES: Record<string, string> = {
@@ -35,7 +35,7 @@ export function RecoverOrganizationForm({
 }: {
   nomeSugerido?: string;
   comAprovacao?: boolean;
-  planos?: readonly PlanoDoCadastro[];
+  planos?: readonly SignupPlan[];
   planoInicial?: string;
 }) {
   const t = useT();

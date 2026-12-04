@@ -15,7 +15,7 @@ function isBusinessDay(d: Date): boolean {
 }
 
 
-export function avancarDiasUteis(from: Date, days: number, timezone = "UTC"): Date {
+export function advanceBusinessDays(from: Date, days: number, timezone = "UTC"): Date {
   let remaining = Math.max(0, Math.trunc(days));
   if (remaining === 0) return new Date(from.getTime());
   const wallTime = partsInTimeZone(from, timezone);
@@ -36,6 +36,6 @@ export function avancarDiasUteis(from: Date, days: number, timezone = "UTC"): Da
 }
 
 
-export function eDiaUtilBR(from: Date): boolean {
+export function isBrazilianBusinessDay(from: Date): boolean {
   return isBusinessDay(from);
 }

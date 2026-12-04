@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { TemplateContract } from "@/lib/channels/meta/template-contract";
 import {
-  resolverVariaveisDoModelo,
-  type DadosParaVariaveis,
+  resolveTemplateVariables,
+  type VariableData,
 } from "@/lib/channels/meta/variaveis-do-fluxo";
 import { avancarEnrollmentAtivo, type AdminClient, type TickDeps } from "@/lib/followup/engine";
 import { actionConfigSchema, type FlowGraph } from "@/lib/followup/graph-schema";
@@ -19,14 +19,14 @@ const body = (key: string) => ({
   contextBefore: "",
   contextAfter: "",
 });
-const DATA: DadosParaVariaveis = {
+const DATA: VariableData = {
   nomeDoContato: "Maria José Pereira",
   camposDoNegocio: { produto_nome: "Cafeteira Elétrica", precio: 18990, vacio: "   " },
 };
 
 describe("1. resolution of variables", () => {
   it("⭐ first name, full name, text field and numeric field", () => {
-    const r = resolverVariaveisDoModelo(
+    const r = resolveTemplateVariables(
       contract([body("1"), body("2"), body("3"), body("4")]),
       {
         "1": { kind: "contact_first_name" },
@@ -48,14 +48,14 @@ describe("1. resolution of variables", () => {
   });
 
   it("model without variable: empty values, as it always was", () => {
-    expect(resolverVariaveisDoModelo(contract([]), undefined, DATA)).toEqual({
+    expect(resolveTemplateVariables(contract([]), undefined, DATA)).toEqual({
       ok: true,
       values: {},
     });
   });
 
   it("variable without origin, empty origin and non-existent field: refuse, naming each one", () => {
-    const r = resolverVariaveisDoModelo(
+    const r = resolveTemplateVariables(
       contract([body("1"), body("2"), body("3")]),
       { "2": { kind: "lead_custom", key: "vacio" }, "3": { kind: "lead_custom", key: "ciudad" } },
       DATA,
@@ -70,7 +70,7 @@ describe("1. resolution of variables", () => {
   });
 
   it("variable that is not text (header image) refuses: contact and deal have no image", () => {
-    const r = resolverVariaveisDoModelo(
+    const r = resolveTemplateVariables(
       contract([
         {
           address: { kind: "header" },
@@ -90,7 +90,7 @@ describe("1. resolution of variables", () => {
   });
 
   it("name that is just a phone number does not become a greeting", () => {
-    const r = resolverVariaveisDoModelo(
+    const r = resolveTemplateVariables(
       contract([body("1")]),
       { "1": { kind: "contact_first_name" } },
       {

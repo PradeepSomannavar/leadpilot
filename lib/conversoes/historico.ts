@@ -1,31 +1,31 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { listarRegrasGoogle, type RegraDeConversaoGoogle } from "./regras-google";
+import { listGoogleRules, type GoogleConversionRule } from "./regras-google";
 
-export const PERIODOS = ["hoje", "24h", "7d", "30d", "tudo"] as const;
-export type Periodo = (typeof PERIODOS)[number];
+export const PERIODS = ["hoje", "24h", "7d", "30d", "tudo"] as const;
+export type Period = (typeof PERIODS)[number];
 
-export const SITUACOES = ["todas", "entregue", "falha", "aguardando", "nao_enviado"] as const;
-export type Situacao = (typeof SITUACOES)[number];
+export const STATUSES = ["todas", "entregue", "falha", "aguardando", "nao_enviado"] as const;
+export type Status = (typeof STATUSES)[number];
 
-export const MOTIVOS_AGUARDANDO = [
+export const WAITING_REASONS = [
   "aguardando_processamento",
   "nova_tentativa_agendada",
   "reprocessamento_solicitado",
 ] as const;
 
-export interface FiltrosDoHistorico {
-  periodo: Periodo;
-  situacao: Situacao;
+export interface HistoryFilters {
+  periodo: Period;
+  situacao: Status;
   evento: string;
   plataforma: "" | "google_ads" | "meta_ads";
   busca: string;
   pagina: number;
 }
 
-export const TAMANHO_DA_PAGINA = 50;
+export const PAGE_SIZE = 50;
 
-export interface LinhaDoHistorico {
+export interface HistoryRow {
   id: string;
   leadId: string;
   tituloDoLead: string | null;
@@ -43,15 +43,15 @@ export interface LinhaDoHistorico {
   tentadoEm: string;
 }
 
-export function situacaoDaLinha(status: string, reasonLocal: string | null): Situacao {
+export function rowStatus(status: string, reasonLocal: string | null): Status {
   if (status === "sent") return "entregue";
   if (status === "error") return "falha";
   if (status === "processing") return "aguardando";
-  if (reasonLocal && (MOTIVOS_AGUARDANDO as readonly string[]).includes(reasonLocal)) return "aguardando";
+  if (reasonLocal && (WAITING_REASONS as readonly string[]).includes(reasonLocal)) return "aguardando";
   return "nao_enviado";
 }
 
-export function inicioDoPeriodo(period: Periodo, now: Date = new Date()): string | null {
+export function periodStart(period: Period, now: Date = new Date()): string | null {
   const h = 60 * 60 * 1000;
   switch (period) {
     case "hoje": {
@@ -70,13 +70,13 @@ export function inicioDoPeriodo(period: Periodo, now: Date = new Date()): string
   }
 }
 
-export function lerFiltros(raw: Record<string, string | undefined>): FiltrosDoHistorico {
+export function readFilters(raw: Record<string, string | undefined>): HistoryFilters {
   const one = <T extends string>(list: readonly T[], v: string | undefined, defaultLocal: T): T =>
     v && (list as readonly string[]).includes(v) ? (v as T) : defaultLocal;
   const event = raw.evento ?? "";
   return {
-    periodo: one(PERIODOS, raw.periodo, "30d"),
-    situacao: one(SITUACOES, raw.situacao, "todas"),
+    periodo: one(PERIODS, raw.periodo, "30d"),
+    situacao: one(STATUSES, raw.situacao, "todas"),
     evento: /^(Purchase|QualifiedLead|LeadSubmitted|(Meta)?Etapa:[0-9a-f-]{36})$/.test(event)
       ? event
       : "",
@@ -89,12 +89,12 @@ export function lerFiltros(raw: Record<string, string | undefined>): FiltrosDoHi
   };
 }
 
-export async function lerHistorico(
+export async function readHistory(
   admin: SupabaseClient,
   organizationId: string,
-  filters: FiltrosDoHistorico,
+  filters: HistoryFilters,
   nowLocal: Date = new Date(),
-): Promise<{ linhas: LinhaDoHistorico[]; total: number }> {
+): Promise<{ linhas: HistoryRow[]; total: number }> {
   let q = admin
     .from("ad_conversion_dispatches")
     .select(
@@ -105,7 +105,7 @@ export async function lerHistorico(
 
   q = q.eq("crm_leads.organization_id", organizationId);
 
-  const start = inicioDoPeriodo(filters.periodo, nowLocal);
+  const start = periodStart(filters.periodo, nowLocal);
   if (start) q = q.gte("attempted_at", start);
   if (filters.evento) q = q.eq("event_name", filters.evento);
   if (filters.plataforma) q = q.eq("platform", filters.plataforma);
@@ -119,18 +119,18 @@ export async function lerHistorico(
       break;
     case "aguardando":
       q = q.or(
-        `status.eq.processing,and(status.eq.skipped,reason.in.(${MOTIVOS_AGUARDANDO.join(",")}))`,
+        `status.eq.processing,and(status.eq.skipped,reason.in.(${WAITING_REASONS.join(",")}))`,
       );
       break;
     case "nao_enviado":
-      q = q.eq("status", "skipped").not("reason", "in", `(${MOTIVOS_AGUARDANDO.join(",")})`);
+      q = q.eq("status", "skipped").not("reason", "in", `(${WAITING_REASONS.join(",")})`);
       break;
   }
 
-  const of = (filters.pagina - 1) * TAMANHO_DA_PAGINA;
+  const of = (filters.pagina - 1) * PAGE_SIZE;
   const { data, count, error } = await q
     .order("attempted_at", { ascending: false })
-    .range(of, of + TAMANHO_DA_PAGINA - 1);
+    .range(of, of + PAGE_SIZE - 1);
   if (error) throw new Error("Couldn't read the sending history.");
 
   const rows = ((data ?? []) as unknown[]).map((rawLocal) => {
@@ -173,9 +173,9 @@ export async function lerHistorico(
   return { linhas: rows, total: count ?? rows.length };
 }
 
-export function rotuloDoEvento(
+export function eventLabel(
   eventLocal: string,
-  rules: Pick<RegraDeConversaoGoogle, "eventName" | "label">[],
+  rules: Pick<GoogleConversionRule, "eventName" | "label">[],
 ): string {
   if (eventLocal === "Purchase") return "Purchase";
   if (eventLocal === "LeadSubmitted") return "Birth from ad";
@@ -185,11 +185,11 @@ export function rotuloDoEvento(
 }
 
 
-export type Saude = "ok" | "atencao" | "problema";
+export type Health = "ok" | "atencao" | "problema";
 
-export interface ItemDoDiagnostico {
+export interface DiagnosticItem {
   chave: "conexao" | "chegando" | "falhas" | "aguardando" | "cobertura";
-  saude: Saude;
+  saude: Health;
   titulo: string;
   detalhe: string;
 }
@@ -203,7 +203,7 @@ function hasAmount(iso: string, nowLocal2: Date): string {
   return `${days} days ago`;
 }
 
-export async function lerDiagnosticoGoogle(
+export async function readGoogleDiagnostics(
   admin: SupabaseClient,
   organizationId: string,
   entry: {
@@ -215,7 +215,7 @@ export async function lerDiagnosticoGoogle(
     etapasAbertas: number;
   },
   nowLocal3: Date = new Date(),
-): Promise<ItemDoDiagnostico[]> {
+): Promise<DiagnosticItem[]> {
   const week = new Date(nowLocal3.getTime() - 7 * DAY).toISOString();
   const base = () =>
     admin
@@ -237,11 +237,11 @@ export async function lerDiagnosticoGoogle(
     base().eq("status", "error").gte("attempted_at", week),
     base()
       .eq("status", "skipped")
-      .in("reason", [...MOTIVOS_AGUARDANDO]),
-    listarRegrasGoogle(admin, organizationId).catch(() => null),
+      .in("reason", [...WAITING_REASONS]),
+    listGoogleRules(admin, organizationId).catch(() => null),
   ]);
 
-  const items: ItemDoDiagnostico[] = [];
+  const items: DiagnosticItem[] = [];
 
   if (last.error || failures.error || waiting.error || rulesLocal === null) {
     throw new Error("Couldn't read the conversions diagnosis.");

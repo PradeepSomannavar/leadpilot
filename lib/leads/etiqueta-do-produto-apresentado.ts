@@ -1,7 +1,7 @@
 
 import type pg from "pg";
 
-import { TAMANHO_MAXIMO_DA_TAG, normalizarTag, normalizarTags } from "@/lib/contacts/tag-normalizada";
+import { MAX_TAG_SIZE, normalizeTag, normalizeTags } from "@/lib/contacts/tag-normalizada";
 import { emitAgentActivityForContact } from "@/lib/leads/agent-activity";
 import { resolveActiveLeadForContact, type LeadCandidate } from "@/lib/leads/active-lead";
 
@@ -34,8 +34,8 @@ export function etiquetaDoCodigo(code: string): string | null {
   const clean = code.trim();
 
 
-  if (clean === "" || clean.length > TAMANHO_MAXIMO_DA_TAG) return null;
-  return normalizarTag(clean);
+  if (clean === "" || clean.length > MAX_TAG_SIZE) return null;
+  return normalizeTag(clean);
 }
 
 interface ContactDeal extends LeadCandidate {
@@ -70,7 +70,7 @@ export async function etiquetarNegocioComProdutoApresentado(
   const target = resolveActiveLeadForContact(rows);
   if (!target.routed) return { etiquetou: false, motivo: "sem_negocio_aberto", etiqueta: tag };
 
-  const currentItems = normalizarTags(openItems[0]?.tags ?? []);
+  const currentItems = normalizeTags(openItems[0]?.tags ?? []);
   if (currentItems.includes(tag)) {
     return { etiquetou: false, motivo: "ja_tinha", leadId: target.leadId, etiqueta: tag };
   }

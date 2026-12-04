@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { fecharAvisoDePausaDoCanalArquivado } from "@/lib/channels/central-de-pausa";
+import { closeArchivedChannelPauseNotice } from "@/lib/channels/central-de-pausa";
 import type { WacallsClient } from "@/lib/wacalls/client";
 
 export interface ResultadoDoDesparear {
@@ -63,7 +63,7 @@ export async function despareaVoz(
 
   if (error) throw new Error(`channel_sessions archive: ${error.message}`);
 
-  await fecharAvisoDePausaDoCanalArquivado(supabase, { id: row.id, organization_id: organizationId });
+  await closeArchivedChannelPauseNotice(supabase, { id: row.id, organization_id: organizationId });
 
   return { desapareado: true, channelSessionId: row.id };
 }

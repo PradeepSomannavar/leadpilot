@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { moduloLigado } from "@/lib/instalacao/modulos";
 
-export interface PlanoDoCadastro {
+export interface SignupPlan {
   id: string;
   nome: string;
   preco_cents: number;
@@ -11,12 +11,12 @@ export interface PlanoDoCadastro {
   trial_dias: number;
 }
 
-export interface PlanosDoCadastro {
+export interface SignupPlans {
   padraoId: string | null;
-  oferecidos: PlanoDoCadastro[];
+  oferecidos: SignupPlan[];
 }
 
-export async function lerPlanosDoCadastro(admin: SupabaseClient): Promise<PlanosDoCadastro | null> {
+export async function readSignupPlans(admin: SupabaseClient): Promise<SignupPlans | null> {
   const [offered, defaultLocal] = await Promise.all([
     admin
       .from("cobranca_planos")
@@ -38,32 +38,32 @@ export async function lerPlanosDoCadastro(admin: SupabaseClient): Promise<Planos
   };
 }
 
-export function cadastroExigeEscolhaDePlano(plans: PlanosDoCadastro): boolean {
+export function signupRequiresPlanSelection(plans: SignupPlans): boolean {
   return plans.padraoId === null && plans.oferecidos.length > 0;
 }
 
-export interface CadastroNaTela {
-  oferecidos: PlanoDoCadastro[];
+export interface SignupView {
+  oferecidos: SignupPlan[];
   padraoId: string | null;
   exigeEscolha: boolean;
 }
 
-export async function lerCadastroNaTela(admin: SupabaseClient): Promise<CadastroNaTela> {
-  const nothing: CadastroNaTela = { oferecidos: [], padraoId: null, exigeEscolha: false };
+export async function readSignupView(admin: SupabaseClient): Promise<SignupView> {
+  const nothing: SignupView = { oferecidos: [], padraoId: null, exigeEscolha: false };
   if (!(await moduloLigado(admin, "cobranca"))) return nothing;
-  const readItems = await lerPlanosDoCadastro(admin);
+  const readItems = await readSignupPlans(admin);
   if (!readItems) return nothing;
-  return { ...readItems, exigeEscolha: cadastroExigeEscolhaDePlano(readItems) };
+  return { ...readItems, exigeEscolha: signupRequiresPlanSelection(readItems) };
 }
 
-export function planoInicialDoSeletor(offeredLocal: readonly PlanoDoCadastro[], defaultId: string | null): string | undefined {
+export function initialSelectorPlan(offeredLocal: readonly SignupPlan[], defaultId: string | null): string | undefined {
   return offeredLocal.find((p) => p.id === defaultId)?.id ?? offeredLocal[0]?.id;
 }
 
-export function planosNaMoedaDoLink(
-  offeredLocal2: readonly PlanoDoCadastro[],
+export function plansInLinkCurrency(
+  offeredLocal2: readonly SignupPlan[],
   link: { moeda?: string | string[]; plano?: string | string[] },
-): PlanoDoCadastro[] {
+): SignupPlan[] {
   const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   const requested = first(link.moeda)?.trim().toUpperCase();
   const ofPlan = offeredLocal2.find((p) => p.id === first(link.plano))?.moeda;

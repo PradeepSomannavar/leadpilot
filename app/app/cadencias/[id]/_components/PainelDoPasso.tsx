@@ -1,6 +1,6 @@
 "use client";
 
-import { traduzirProblemaDoPasso } from "@/lib/cadencias/rotulo-do-problema";
+import { translateStepIssue } from "@/lib/cadencias/rotulo-do-problema";
 import { useRef } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -17,28 +17,28 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/hooks/i18n/useT";
 import type {
-  CondicaoDoRamo,
-  Passo,
-  PassoEmail,
-  PassoRamo,
-  PassoWhatsapp,
+  BranchCondition,
+  Step,
+  EmailStep,
+  BranchStep,
+  WhatsAppStep,
 } from "@/lib/cadencias/tipos";
 import {
-  VARIAVEIS_DO_EMAIL,
-  renderizarExemplo,
-  variaveisDesconhecidas,
+  EMAIL_VARIABLES,
+  renderExample,
+  unknownVariables,
 } from "@/lib/cadencias/variaveis";
 import { Info, Trash, Warning, X } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 import { VISUAL_DO_PASSO } from "../../_components/visuais";
 
 interface Props {
-  passo: Passo;
+  passo: Step;
   numero: number;
   erros: string[];
   podeResponderNaMesmaConversa: boolean;
   somenteLeitura: boolean;
-  onMudar: (p: Passo) => void;
+  onMudar: (p: Step) => void;
   onExcluir: () => void;
   onFechar: () => void;
 }
@@ -75,7 +75,7 @@ export function PainelDoPasso(props: Props) {
             <Warning size={16} aria-hidden className="mt-0.5 shrink-0" />
             <ul className="space-y-0.5">
               {errors.map((e) => (
-                <li key={e}>{traduzirProblemaDoPasso(e, t)}</li>
+                <li key={e}>{translateStepIssue(e, t)}</li>
               ))}
             </ul>
           </div>
@@ -152,7 +152,7 @@ function VariableChips({ onEscolher: onChoose }: { onEscolher: (key: string) => 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       <span className="text-xs text-text-muted">{t("Insert:")}</span>
-      {VARIAVEIS_DO_EMAIL.map((v) => (
+      {EMAIL_VARIABLES.map((v) => (
         <button
           key={v.chave}
           type="button"
@@ -188,12 +188,12 @@ function FormEmail({
   passo: step,
   podeResponderNaMesmaConversa: canReplyInSameConversation,
   onMudar: onChange,
-}: Props & { passo: PassoEmail }) {
+}: Props & { passo: EmailStep }) {
   const t = useT();
   const subjectRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const lastFocused = useRef<"assunto" | "corpo">("corpo");
-  const desconhecidas = variaveisDesconhecidas(`${step.assunto}\n${step.corpo}`);
+  const desconhecidas = unknownVariables(`${step.assunto}\n${step.corpo}`);
 
   const insert = (key: string) => {
     const trecho = `{{${key}}}`;
@@ -272,10 +272,10 @@ function FormEmail({
         </p>
         <div className="rounded-md border border-border bg-bg p-3 text-sm" data-testid="previa-email">
           <p className="border-b border-border pb-2 font-medium">
-            {step.mesmaConversa ? t("Re: previous email subject") : renderizarExemplo(step.assunto) || t("No subject")}
+            {step.mesmaConversa ? t("Re: previous email subject") : renderExample(step.assunto) || t("No subject")}
           </p>
           <p className="whitespace-pre-wrap pt-2 text-text">
-            {renderizarExemplo(step.corpo) || <span className="text-text-muted">{t("Empty message")}</span>}
+            {renderExample(step.corpo) || <span className="text-text-muted">{t("Empty message")}</span>}
           </p>
           <p className="mt-3 border-t border-dashed border-border pt-2 text-xs text-text-muted">
             {t("Don't want to receive these emails anymore? Unsubscribe")}
@@ -289,10 +289,10 @@ function FormEmail({
   );
 }
 
-function BranchForm({ passo: step, onMudar: onChange }: Props & { passo: PassoRamo }) {
+function BranchForm({ passo: step, onMudar: onChange }: Props & { passo: BranchStep }) {
   const t = useT();
   const c = step.condicao;
-  const change = (condition: CondicaoDoRamo) => onChange({ ...step, condicao: condition });
+  const change = (condition: BranchCondition) => onChange({ ...step, condicao: condition });
   return (
     <>
       <div className="space-y-2">
@@ -350,7 +350,7 @@ function BranchForm({ passo: step, onMudar: onChange }: Props & { passo: PassoRa
   );
 }
 
-function FormWhatsapp({ passo: step, onMudar: onChange }: Props & { passo: PassoWhatsapp }) {
+function FormWhatsapp({ passo: step, onMudar: onChange }: Props & { passo: WhatsAppStep }) {
   const t = useT();
   const ref = useRef<HTMLTextAreaElement>(null);
   return (
@@ -384,7 +384,7 @@ function FormWhatsapp({ passo: step, onMudar: onChange }: Props & { passo: Passo
       {step.mensagem.trim() && (
         <div className="rounded-lg bg-success-bg/60 p-3">
           <p className="ml-auto max-w-[85%] whitespace-pre-wrap rounded-lg bg-surface px-3 py-2 text-sm shadow-xs">
-            {renderizarExemplo(step.mensagem)}
+            {renderExample(step.mensagem)}
           </p>
         </div>
       )}

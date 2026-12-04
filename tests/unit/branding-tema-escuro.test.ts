@@ -1,20 +1,20 @@
 
 import { describe, expect, it } from "vitest";
 
-import { derivarMarca } from "@/lib/branding/contraste";
-import { avisosDaMarca } from "@/lib/branding/linguagem";
+import { deriveBranding } from "@/lib/branding/contraste";
+import { brandingNotices } from "@/lib/branding/linguagem";
 import {
-  cssDaMarca,
-  ESCOPO_DA_INSTALACAO,
-  ESCOPO_DA_ORGANIZACAO,
-  type EscopoDaMarca,
+  brandingCss,
+  INSTALLATION_SCOPE,
+  ORGANIZATION_SCOPE,
+  type BrandingScope,
 } from "@/lib/branding/css";
-import { REGUA_DO_PRODUTO } from "@/lib/branding/regua-do-produto";
+import { PRODUCT_SCALE } from "@/lib/branding/regua-do-produto";
 import {
-  camadaDaInstalacao,
-  camadaDaOrganizacao,
-  resolverMarca,
-  type CamadaDeMarca,
+  installationLayer,
+  organizationLayer,
+  resolveLayeredBranding,
+  type BrandingLayer,
 } from "@/lib/branding/resolve";
 
 
@@ -26,27 +26,27 @@ const SEMENTE_DARK = "#d9ac62";
 const DARK_OF_TODAY = "#8a948b";
 
 
-const DARK_OF_SECOND = derivarMarca(SEMENTE_DARK, REGUA_DO_PRODUTO).escuro.accent;
+const DARK_OF_SECOND = deriveBranding(SEMENTE_DARK, PRODUCT_SCALE).escuro.accent;
 
 type Case = {
   readonly rotulo: string;
-  readonly escopo: EscopoDaMarca;
+  readonly escopo: BrandingScope;
   readonly camada: (row: {
     accent_hex: string | null;
     accent_dark_hex: string | null;
-  }) => CamadaDeMarca;
+  }) => BrandingLayer;
 };
 
 const CASES: readonly Case[] = [
   {
     rotulo: "escopo da instalação",
-    escopo: ESCOPO_DA_INSTALACAO,
-    camada: (row) => camadaDaInstalacao(row),
+    escopo: INSTALLATION_SCOPE,
+    camada: (row) => installationLayer(row),
   },
   {
     rotulo: "escopo da organização",
-    escopo: ESCOPO_DA_ORGANIZACAO,
-    camada: (row) => camadaDaOrganizacao(row),
+    escopo: ORGANIZATION_SCOPE,
+    camada: (row) => organizationLayer(row),
   },
 ];
 
@@ -63,15 +63,15 @@ function tokens(block: string): string[] {
   return [...block.matchAll(/^\s{2}(--[\w-]+):/gm)].map((m) => m[1] ?? "");
 }
 
-function colorOf(layer: CamadaDeMarca) {
-  return resolverMarca([layer], REGUA_DO_PRODUTO).cor;
+function colorOf(layer: BrandingLayer) {
+  return resolveLayeredBranding([layer], PRODUCT_SCALE).cor;
 }
 
 describe("brand color in dark theme (#2482)", () => {
   for (const caseValue of CASES) {
     describe(caseValue.rotulo, () => {
       it("without the second color, the CSS remains as it is today — both cases in the table", () => {
-        const css = cssDaMarca(colorOf(caseValue.camada({ accent_hex: SEMENTE_LIGHT, accent_dark_hex: null })), caseValue.escopo).css;
+        const css = brandingCss(colorOf(caseValue.camada({ accent_hex: SEMENTE_LIGHT, accent_dark_hex: null })), caseValue.escopo).css;
         const { claro: light, escuro: dark } = blocks(css);
 
 
@@ -84,7 +84,7 @@ describe("brand color in dark theme (#2482)", () => {
       });
 
       it("with both, the light uses the first and the dark derives from the second", () => {
-        const css = cssDaMarca(colorOf(caseValue.camada({ accent_hex: SEMENTE_LIGHT, accent_dark_hex: SEMENTE_DARK })), caseValue.escopo).css;
+        const css = brandingCss(colorOf(caseValue.camada({ accent_hex: SEMENTE_LIGHT, accent_dark_hex: SEMENTE_DARK })), caseValue.escopo).css;
         const { claro: light, escuro: dark } = blocks(css);
 
 
@@ -99,7 +99,7 @@ describe("brand color in dark theme (#2482)", () => {
       });
 
       it("both blocks continue declaring the SAME set of tokens", () => {
-        const css = cssDaMarca(colorOf(caseValue.camada({ accent_hex: SEMENTE_LIGHT, accent_dark_hex: SEMENTE_DARK })), caseValue.escopo).css;
+        const css = brandingCss(colorOf(caseValue.camada({ accent_hex: SEMENTE_LIGHT, accent_dark_hex: SEMENTE_DARK })), caseValue.escopo).css;
         const { claro: light, escuro: dark } = blocks(css);
         expect(tokens(dark)).toEqual(tokens(light));
         expect(tokens(light).length).toBeGreaterThan(0);
@@ -108,7 +108,7 @@ describe("brand color in dark theme (#2482)", () => {
       it("the second color paints the same as the first when the two are the same", () => {
 
 
-        const css = cssDaMarca(colorOf(caseValue.camada({ accent_hex: SEMENTE_LIGHT, accent_dark_hex: SEMENTE_LIGHT })), caseValue.escopo).css;
+        const css = brandingCss(colorOf(caseValue.camada({ accent_hex: SEMENTE_LIGHT, accent_dark_hex: SEMENTE_LIGHT })), caseValue.escopo).css;
         const { escuro: dark } = blocks(css);
         expect(dark).toContain("--color-accent: #8a948b;");
       });
@@ -122,10 +122,10 @@ describe("brand color in dark theme (#2482)", () => {
 });
 
 describe("what the system adjusted, with both colors (#2482)", () => {
-  const sigla = (layer: CamadaDeMarca) =>
-    resolverMarca([layer], REGUA_DO_PRODUTO).motivos.map((m) => `${m.codigo}|${m.tema}|${m.alvo}`);
-  const texts = (layer: CamadaDeMarca) =>
-    avisosDaMarca(resolverMarca([layer], REGUA_DO_PRODUTO).motivos, { claro: 0, escuro: 0 })
+  const sigla = (layer: BrandingLayer) =>
+    resolveLayeredBranding([layer], PRODUCT_SCALE).motivos.map((m) => `${m.codigo}|${m.tema}|${m.alvo}`);
+  const texts = (layer: BrandingLayer) =>
+    brandingNotices(resolveLayeredBranding([layer], PRODUCT_SCALE).motivos, { claro: 0, escuro: 0 })
       .map((a) => a.texto)
       .join("\n");
 
@@ -162,6 +162,6 @@ describe("what the system adjusted, with both colors (#2482)", () => {
 });
 
 
-function caseWithoutSecond(): CamadaDeMarca {
-  return camadaDaInstalacao({ accent_hex: SEMENTE_LIGHT });
+function caseWithoutSecond(): BrandingLayer {
+  return installationLayer({ accent_hex: SEMENTE_LIGHT });
 }

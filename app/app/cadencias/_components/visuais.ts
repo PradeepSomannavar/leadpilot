@@ -1,6 +1,6 @@
 import type { ComponentType } from "react";
 
-import type { CondicaoDoRamo, Passo, TipoDePasso } from "@/lib/cadencias/tipos";
+import type { BranchCondition, Step, StepType } from "@/lib/cadencias/tipos";
 import {
   CheckSquare,
   EnvelopeSimple,
@@ -18,7 +18,7 @@ export interface VisualDoPasso {
   chip: string;
 }
 
-export const VISUAL_DO_PASSO: Record<TipoDePasso, VisualDoPasso> = {
+export const VISUAL_DO_PASSO: Record<StepType, VisualDoPasso> = {
   email: {
     rotulo: "Send email",
     descricao: "An email through the installation's transport, with lead variables.",
@@ -56,7 +56,7 @@ export const VISUAL_DO_PASSO: Record<TipoDePasso, VisualDoPasso> = {
   },
 };
 
-export const ORDEM_DOS_TIPOS: TipoDePasso[] = ["email", "espera", "ramo", "tarefa"];
+export const ORDEM_DOS_TIPOS: StepType[] = ["email", "espera", "ramo", "tarefa"];
 
 type T = (text: string) => string;
 
@@ -64,7 +64,7 @@ export function plural(n: number, singular: string, multiple: string): string {
   return n === 1 ? singular : multiple;
 }
 
-export function descreverCondicao(c: CondicaoDoRamo, t: T): string {
+export function descreverCondicao(c: BranchCondition, t: T): string {
   const deadline = `${t("within")} ${c.dentroDeDias} ${t(plural(c.dentroDeDias, "dia", "dias"))}`;
   switch (c.tipo) {
     case "abriu":
@@ -77,7 +77,7 @@ export function descreverCondicao(c: CondicaoDoRamo, t: T): string {
 }
 
 /** The summary line that appears inside the card. */
-export function resumirPasso(p: Passo, t: T): string {
+export function resumirPasso(p: Step, t: T): string {
   switch (p.tipo) {
     case "email":
       if (p.mesmaConversa) return `${t("Reply in the same thread")}${p.assunto ? ` · ${p.assunto}` : ""}`;

@@ -13,11 +13,11 @@ import { ReguaDaCobranca } from "@/app/admin/(protected)/cobranca/_regua";
 import { FaixaDoModoDeTeste, VisaoGeral } from "@/app/admin/(protected)/cobranca/_visao-geral";
 import { CopiarLinkDePagamento } from "@/components/admin/cobranca/CopiarLinkDePagamento";
 import { ApiError } from "@/lib/api/types";
-import { montarChecklist, type DadosDaVisaoGeral } from "@/lib/cobranca/visao-geral";
+import { buildChecklist, type OverviewData } from "@/lib/cobranca/visao-geral";
 
 const KEY = ["sk", "test", "51HtelaDeConexao0042"].join("_");
 const KEY_ASAAS = "$" + ["aact", "hmlg", "000MzkwODA2MWY2OGM3MWRlMDU2NWM3MzJlNzZmNGZhZGY6Oj0042"].join("_");
-const EMPTY: DadosDaVisaoGeral = {
+const EMPTY: OverviewData = {
   provedor: null, modo: null, chaveLast4: null, urlDoWebhook: "https://crm.exemplo.com/api/v1/webhooks/cobranca/stripe",
   ultimoAvisoEm: null, ultimaLeituraEm: null, compraConcluida: false, emailPronto: false, planoDoCadastro: false,
   problemas: { credencialInvalida: 0, cobrancaDupla: 0, pagouCancelada: 0, avisosComErro: 0, avisosRecusados: 0 },
@@ -85,7 +85,7 @@ describe("Dunning schedule", () => {
 
 describe("Overview", () => {
   it("⭐ each step of the checklist tells you if it is done, and the next one leads to whoever did it", () => {
-    const { container } = render(<VisaoGeral dados={EMPTY} checklist={montarChecklist(EMPTY)} idioma="en" agora={new Date("2026-10-10T12:00:00Z")} />);
+    const { container } = render(<VisaoGeral dados={EMPTY} checklist={buildChecklist(EMPTY)} idioma="en" agora={new Date("2026-10-10T12:00:00Z")} />);
     expect(container.querySelector('[data-passo="chave"]')?.getAttribute("data-feito")).toBe("false");
     expect(screen.getByRole("link", { name: "Do it now" }).getAttribute("href")).toBe("/admin/cobranca?aba=conexao");
     expect(screen.queryByText(/duas assinaturas ativas/)).toBeNull();
@@ -93,19 +93,19 @@ describe("Overview", () => {
 
   it("owner's problems only appear when they exist", () => {
     const withProblem = { ...EMPTY, problemas: { ...EMPTY.problemas, cobrancaDupla: 2 } };
-    render(<VisaoGeral dados={withProblem} checklist={montarChecklist(withProblem)} idioma="en" agora={new Date()} />);
+    render(<VisaoGeral dados={withProblem} checklist={buildChecklist(withProblem)} idioma="en" agora={new Date()} />);
     expect(screen.getByText(/2 customers with two active subscriptions\./)).toBeTruthy();
   });
 
   it("⭐ notices refused by signature become a problem with what to do (secret exchanged does not remain silent)", () => {
     const refused = { ...EMPTY, problemas: { ...EMPTY.problemas, avisosRecusados: 4 } };
-    render(<VisaoGeral dados={refused} checklist={montarChecklist(refused)} idioma="en" agora={new Date()} />);
+    render(<VisaoGeral dados={refused} checklist={buildChecklist(refused)} idioma="en" agora={new Date()} />);
     expect(screen.getByText(/4 payment notifications rejected in the last 24 h:/)).toBeTruthy();
   });
 
   it("a problem only speaks in the singular, without '(s)'", () => {
     const one = { ...EMPTY, problemas: { ...EMPTY.problemas, cobrancaDupla: 1 } };
-    render(<VisaoGeral dados={one} checklist={montarChecklist(one)} idioma="en" agora={new Date()} />);
+    render(<VisaoGeral dados={one} checklist={buildChecklist(one)} idioma="en" agora={new Date()} />);
     expect(screen.getByText(/^1 customer with two active subscriptions\./)).toBeTruthy();
   });
 
@@ -174,20 +174,20 @@ describe("Overview with Asaas (PR 3b)", () => {
 
   it("⭐ Asaas declined notices say the warning token is not the system token and how to exchange it, without the word 'subscription'", () => {
     const d = { ...ASAAS, problemas: { ...EMPTY.problemas, avisosRecusados: 3 } };
-    render(<VisaoGeral dados={d} checklist={montarChecklist(d)} idioma="en" agora={new Date()} />);
+    render(<VisaoGeral dados={d} checklist={buildChecklist(d)} idioma="en" agora={new Date()} />);
     expect(screen.getByText(/^3 Asaas notifications rejected in the last 24 h:/).textContent).toContain("Connect again on the Connection tab; if the notification was registered by hand, replace its token with the new one.");
     expect(screen.queryByText(/a assinatura não confere/)).toBeNull();
   });
 
   it("notices without company, in Asaas, remind that the account may have other sales (the notice signs all payments for it)", () => {
     const d = { ...ASAAS, problemas: { ...EMPTY.problemas, avisosComErro: 1 } };
-    render(<VisaoGeral dados={d} checklist={montarChecklist(d)} idioma="en" agora={new Date()} />);
+    render(<VisaoGeral dados={d} checklist={buildChecklist(d)} idioma="en" agora={new Date()} />);
     expect(screen.getByText(/^1 provider notification with no matching company in the last 90 days\./).textContent).toContain("If you use this Asaas account for other sales, these notifications are from those and can be ignored.");
   });
 
   it("control: at Stripe, the usual phrases", () => {
     const d = { ...EMPTY, provedor: "stripe" as const, problemas: { ...EMPTY.problemas, avisosRecusados: 1, avisosComErro: 1 } };
-    render(<VisaoGeral dados={d} checklist={montarChecklist(d)} idioma="en" agora={new Date()} />);
+    render(<VisaoGeral dados={d} checklist={buildChecklist(d)} idioma="en" agora={new Date()} />);
     expect(screen.getByText(/the signature doesn't match\./)).toBeTruthy();
     expect(screen.queryByText(/outras vendas/)).toBeNull();
   });

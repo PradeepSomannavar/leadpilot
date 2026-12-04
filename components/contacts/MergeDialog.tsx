@@ -15,7 +15,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
-import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
 import {
   useContactDuplicates,
   type GrupoDuplicado,
@@ -24,7 +24,7 @@ import { useMergeContacts } from "@/hooks/contacts/useMergeContacts";
 import { useDispensarParecido } from "@/hooks/contacts/useDispensarParecido";
 import { ApiError } from "@/lib/api/types";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
-import type { MotivoDeDuplicidade } from "@/lib/contacts/duplicados";
+import type { DuplicateReason } from "@/lib/contacts/duplicados";
 import { ComparacaoDeFichas } from "@/components/contacts/ComparacaoDeFichas";
 import {
   ConfirmarJuncao,
@@ -36,7 +36,7 @@ interface Props {
   onOpenChange: (v: boolean) => void;
 }
 
-const LABEL_OF_REASON: Record<MotivoDeDuplicidade, string> = {
+const LABEL_OF_REASON: Record<DuplicateReason, string> = {
   telefone: "same phone number",
   email: "same email",
   telefone_em_conflito: "phone number WhatsApp left in conflict",
@@ -59,10 +59,10 @@ function GroupOfDuplicates({
 
   const secondaryItems = group.contatos.map((c) => c.id).filter((id) => id !== primary);
   const contactPrimary = group.contatos.find((c) => c.id === primary);
-  const nameOfWhoStays = contactPrimary ? rotuloDoContato(contactPrimary, t) : "";
+  const nameOfWhoStays = contactPrimary ? contactLabel(contactPrimary, t) : "";
   const namesAbsorbedItems = group.contatos
     .filter((c) => c.id !== primary)
-    .map((c) => rotuloDoContato(c, t))
+    .map((c) => contactLabel(c, t))
     .join(", ");
 
   async function mergeLocal() {
@@ -102,7 +102,7 @@ function GroupOfDuplicates({
               aria-label={t("Keep this record")}
             />
             <span className="min-w-0">
-              <span className="block truncate font-medium">{rotuloDoContato(c, t)}</span>
+              <span className="block truncate font-medium">{contactLabel(c, t)}</span>
               <span className="block truncate text-muted-foreground">{c.email ?? "—"}</span>
               <span className="block truncate text-muted-foreground">
                 {c.phone_number ? phoneForDisplay(c.phone_number) : "—"}
@@ -169,8 +169,8 @@ function GroupSimilar({
   const secondary = primaryLocal === idA ? idB : idA;
   const contactPrimaryLocal = groupLocal.contatos.find((c) => c.id === primaryLocal);
   const contactAbsorbed = groupLocal.contatos.find((c) => c.id !== primaryLocal);
-  const nameOfWhoStaysLocal = contactPrimaryLocal ? rotuloDoContato(contactPrimaryLocal, t) : "";
-  const nameAbsorbed = contactAbsorbed ? rotuloDoContato(contactAbsorbed, t) : "";
+  const nameOfWhoStaysLocal = contactPrimaryLocal ? contactLabel(contactPrimaryLocal, t) : "";
+  const nameAbsorbed = contactAbsorbed ? contactLabel(contactAbsorbed, t) : "";
 
   async function mergeLocal2() {
     setConfirmingLocal(false);

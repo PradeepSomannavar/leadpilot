@@ -8,9 +8,9 @@ import {
   type AssinaturaDoCard,
   type PlanoDoCard,
 } from "@/components/admin/tenants/CardDeCobranca";
-import { provedorDaInstalacao } from "@/lib/cobranca/configuracao";
-import { exigeDocumento, sugestaoDoCadastro } from "@/lib/cobranca/documento";
-import type { ProvedorDeCobranca } from "@/lib/cobranca/vocabulario";
+import { installationProvider } from "@/lib/cobranca/configuracao";
+import { requiresDocument, signupSuggestion } from "@/lib/cobranca/documento";
+import type { BillingProvider } from "@/lib/cobranca/vocabulario";
 import { loadAuthUser } from "@/lib/auth/server";
 import { tagDeIdioma } from "@/lib/i18n/datas";
 import { normalizarIdioma } from "@/lib/i18n/idiomas";
@@ -127,7 +127,7 @@ async function readTenantBilling(orgId: string) {
   if (!z.string().uuid().safeParse(orgId).success) return null;
   const admin = createAdminClient();
   if (!(await moduloLigado(admin, "cobranca"))) return null;
-  const [plans, subscription, org, installationProvider] = await Promise.all([
+  const [plans, subscription, org, configuredProvider] = await Promise.all([
     admin.from("cobranca_planos").select("id, nome, arquivado_em").order("nome"),
     admin
       .from("cobranca_assinaturas")
@@ -141,7 +141,7 @@ async function readTenantBilling(orgId: string) {
       .select("status, suspended_kind, settings, cnpj")
       .eq("id", orgId)
       .maybeSingle(),
-    provedorDaInstalacao(),
+    installationProvider(),
   ]);
   if (plans.error || subscription.error || org.error) {
     throw new Error(
@@ -157,11 +157,11 @@ async function readTenantBilling(orgId: string) {
   return {
     planos: (plans.data ?? []) as PlanoDoCard[],
     assinatura: (subscription.data ? missingProviderId : null) as AssinaturaDoCard | null,
-    pedeDocumento: exigeDocumento(
-      (subscription.data?.provedor ?? installationProvider) as ProvedorDeCobranca | null,
+    pedeDocumento: requiresDocument(
+      (subscription.data?.provedor ?? configuredProvider) as BillingProvider | null,
       providerCustomer !== null,
     ),
-    documentoDoCadastro: sugestaoDoCadastro(org.data?.cnpj ?? null),
+    documentoDoCadastro: signupSuggestion(org.data?.cnpj ?? null),
     suspensaPorCobranca:
       org.data?.status === "suspended" && org.data?.suspended_kind === "cobranca",
     rotuloAntigo: typeof label === "string" && label !== "" ? label : null,

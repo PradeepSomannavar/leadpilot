@@ -15,13 +15,13 @@ import {
   parseWahaMessageId,
   wahaEchoExternalIds,
 } from "@/lib/waha/message-id";
-import { consultarNomeDaAgenda } from "@/lib/contacts/nome-da-agenda";
+import { lookUpAddressBookName } from "@/lib/contacts/nome-da-agenda";
 import { marcarConversaComoLida, resolveWahaChatId } from "@/lib/waha/send";
 import type { FetchedMedia } from "@/lib/messaging/media/types";
-import { DETALHE_CREDENCIAL_RECUSADA } from "../health";
+import { REJECTED_CREDENTIAL_DETAIL } from "../health";
 import type { ChannelAdapter, ChannelHealth, OutboundEnvelope, PublishStatusInput, RecipientInput } from "../types";
 
-export function statusHttpDoErroWaha(msg: string): number | null {
+export function wahaErrorHttpStatus(msg: string): number | null {
   const m = /^waha_(?:[a-z]+_)?(\d{3})\b/.exec(msg);
   return m ? Number(m[1]) : null;
 }
@@ -101,7 +101,7 @@ export const wahaAdapter: ChannelAdapter = {
   }): Promise<{ agenda: string | null; perfil: string | null } | null> {
     const client = getWahaClient();
     if (!client) return null;
-    return consultarNomeDaAgenda(
+    return lookUpAddressBookName(
       (contactId) => client.getContact(input.sessionRef, contactId),
       input.phone,
       input.lid,
@@ -147,12 +147,12 @@ export const wahaAdapter: ChannelAdapter = {
       return { reachable: true, status: r.status ?? null, detail: null };
     } catch (err) {
       const msg = err instanceof Error ? err.message : "erro_desconhecido";
-      const http = statusHttpDoErroWaha(msg);
+      const http = wahaErrorHttpStatus(msg);
 
       if (http === 404) return { reachable: true, status: "STOPPED", detail: null };
 
       if (http === 401 || http === 403) {
-        return { reachable: false, status: null, detail: DETALHE_CREDENCIAL_RECUSADA };
+        return { reachable: false, status: null, detail: REJECTED_CREDENTIAL_DETAIL };
       }
 
       return { reachable: false, status: null, detail: msg.slice(0, 200) };
@@ -204,7 +204,7 @@ export const wahaAdapter: ChannelAdapter = {
       });
       return { externalId: parseWahaMessageId(res) };
     } catch (error) {
-      const http = statusHttpDoErroWaha(error instanceof Error ? error.message : "");
+      const http = wahaErrorHttpStatus(error instanceof Error ? error.message : "");
       if (http === null || http >= 500) return { externalId: null, incerto: true };
       if (input.publico.tipo === "todos" && (http === 400 || http === 422)) {
         throw new Error(

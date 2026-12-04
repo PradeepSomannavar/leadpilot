@@ -8,7 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getWahaClient } from "@/lib/waha/client";
 import { connectWahaChannel, ChannelConnectionError } from "@/lib/channels/connect-waha";
 import { loadOnboardingChannel } from "@/lib/channels/onboarding-session";
-import { traduzirLimiteDoPlano } from "@/lib/cobranca/limites";
+import { translatePlanLimit } from "@/lib/cobranca/limites";
 
 export async function GET(): Promise<Response> {
   const requestId = randomUUID();
@@ -44,7 +44,7 @@ export async function POST(req: Request): Promise<Response> {
     });
     return ok({ status: result.channel.status, session: result.channel.waha_session_name, channel_session_id: result.channel.id }, { requestId });
   } catch (error) {
-    const rateLimit = traduzirLimiteDoPlano(error, auth.user.idioma);
+    const rateLimit = translatePlanLimit(error, auth.user.idioma);
     if (rateLimit) return fail(rateLimit.code, rateLimit.message, 409, { requestId, details: rateLimit.details });
     if (error instanceof ChannelConnectionError) return fail(error.code,
       error.code === "connection_in_progress" ? "The connection is still being prepared. Wait and try again."

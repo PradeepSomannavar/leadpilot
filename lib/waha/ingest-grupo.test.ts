@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
-vi.mock("@/lib/channels/pos-entrada", () => ({ aplicarEfeitosPosEntrada: vi.fn() }));
+vi.mock("@/lib/channels/pos-entrada", () => ({ applyPostInboundEffects: vi.fn() }));
 vi.mock("@/lib/dev/kick-local-pipeline", () => ({ acelerarPipelineDeEventos: vi.fn() }));
 vi.mock("@/lib/escalacao/atendimento-manual", () => ({ pausarIaPorAtendimentoManual: vi.fn() }));
 vi.mock("@/lib/leads/atribuicao-de-anuncio", () => ({ estamparAtribuicaoDoContato: vi.fn() }));
 vi.mock("@/lib/plataformas-de-anuncio/google/atribuicao", () => ({ extrairEEstamparAtribuicaoGoogle: vi.fn() }));
 
 import { audit } from "@/lib/audit";
-import { aplicarEfeitosPosEntrada } from "@/lib/channels/pos-entrada";
+import { applyPostInboundEffects } from "@/lib/channels/pos-entrada";
 import { acelerarPipelineDeEventos } from "@/lib/dev/kick-local-pipeline";
 import { pausarIaPorAtendimentoManual } from "@/lib/escalacao/atendimento-manual";
 import { estamparAtribuicaoDoContato } from "@/lib/leads/atribuicao-de-anuncio";
@@ -122,7 +122,7 @@ const OF_MOBILE: WahaPayload = {
 };
 
 const effectsOfConversationIndividual = [
-  aplicarEfeitosPosEntrada,
+  applyPostInboundEffects,
   acelerarPipelineDeEventos,
   pausarIaPorAtendimentoManual,
   estamparAtribuicaoDoContato,

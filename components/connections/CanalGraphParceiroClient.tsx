@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { apiClient } from "@/lib/api/client";
 import { copyToClipboard } from "@/lib/clipboard";
-import { nomeDoCanal } from "@/lib/channels/estado";
+import { channelName } from "@/lib/channels/estado";
 import { useT } from "@/hooks/i18n/useT";
 import { ChannelAiAccess } from "./ChannelAiAccess";
 
@@ -122,7 +122,7 @@ export function CanalGraphParceiroClient() {
 
         {connectedLocal && (
           <div className="rounded-md border border-border bg-muted/40 p-3 text-sm">
-            <p className="font-medium">{nomeDoCanal(state ?? {}, t)}</p>
+            <p className="font-medium">{channelName(state ?? {}, t)}</p>
             <p className="text-xs text-muted-foreground">
               {state?.phone_number ?? t("no number provided")} · {state?.status ?? "—"}
             </p>

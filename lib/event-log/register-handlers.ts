@@ -10,7 +10,7 @@ import { lgpdExportHandler } from "@/workers/lgpd-export-worker.handler";
 import { lgpdRedactHandler } from "@/workers/lgpd-redact-worker.handler";
 import { automationRulesHandler } from "@/lib/automation/engine.handler";
 import { followupReactivityHandler } from "@/lib/followup/reactivity.handler";
-import { campanhaRespostaHandler } from "@/lib/campanhas/resposta.handler";
+import { campaignReplyHandler } from "@/lib/campanhas/resposta.handler";
 import { followupGatilhoEtapaHandler } from "@/lib/followup/gatilho-etapa.handler";
 import { followupSaidaDaEtapaHandler } from "@/lib/followup/saida-da-etapa.handler";
 import { followupGatilhoLeadHandler } from "@/lib/followup/gatilho-lead.handler";
@@ -18,21 +18,21 @@ import { followupGatilhoCasoHandler } from "@/lib/followup/gatilho-caso.handler"
 import { casoNaCentralHandler } from "@/lib/escalacao/caso-na-central.handler";
 import { mediaPersistHandler } from "@/workers/media-persist-worker.handler";
 import { mediaDeriveHandler } from "@/workers/media-derive-worker.handler";
-import { CONSUMIDORES_DOS_CANAIS } from "@/lib/channels/consumidores";
+import { CHANNEL_CONSUMERS } from "@/lib/channels/consumidores";
 import { webPushInboundHandler } from "@/lib/notifications/push.handler";
-import { conversaoDeQualificacaoHandler } from "@/lib/conversoes/qualificacao.handler";
-import { conversaoDeEtapaMetaHandler } from "@/lib/conversoes/etapa-meta.handler";
-import { conversaoDeNascimentoMetaHandler } from "@/lib/conversoes/nascimento-meta.handler";
-import { conversaoDeCliqueMetaHandler } from "@/lib/conversoes/clique-meta.handler";
-import { conversaoDeVendaHandler } from "@/lib/conversoes/envio.handler";
+import { qualificationConversionHandler } from "@/lib/conversoes/qualificacao.handler";
+import { metaStageConversionHandler } from "@/lib/conversoes/etapa-meta.handler";
+import { metaLeadCreationConversionHandler } from "@/lib/conversoes/nascimento-meta.handler";
+import { metaClickConversionHandler } from "@/lib/conversoes/clique-meta.handler";
+import { saleConversionHandler } from "@/lib/conversoes/envio.handler";
 import { avisoDeEtapaHandler } from "@/lib/leads/aviso-de-etapa.handler";
-import { avisoAoDonoDaCarteira } from "@/lib/carteira/aviso-ao-dono";
+import { notifyPortfolioOwner } from "@/lib/carteira/aviso-ao-dono";
 import { comandaDoGanhoHandler } from "@/lib/financeiro/comanda-do-ganho.handler";
 import { avisoDeCasoAoSuporteHandler } from "@/lib/escalacao/aviso-ao-suporte.handler";
 import { avisoDeHandoffHandler } from "@/lib/escalacao/aviso-de-handoff.handler";
 import { avisoDePropostaNoWhatsAppHandler } from "@/lib/propostas/aviso-no-whatsapp.handler";
 import { appointmentNoticeOnWhatsAppHandler } from "@/lib/agenda/aviso-de-agendamento.handler";
-import { cobrancaSinalHandler } from "@/lib/cobranca/sinal.handler";
+import { billingSignalHandler } from "@/lib/cobranca/sinal.handler";
 import { reenvioDesaceleradoHandler } from "@/lib/messaging/reenvio-desacelerado.handler";
 import { registerHandler } from "@/lib/event-log/dispatcher";
 
@@ -45,7 +45,7 @@ export function ensureHandlersRegistered(): void {
   registerHandler(followupReactivityHandler);
   // Atribuição de resposta da campanha: logo depois da reatividade e ANTES do
   // LLM, pelo mesmo motivo dela — é escrita curta no banco, sem rede de …
-  registerHandler(campanhaRespostaHandler);
+  registerHandler(campaignReplyHandler);
 
 
   registerHandler(followupGatilhoRetornoHandler);
@@ -65,7 +65,7 @@ export function ensureHandlersRegistered(): void {
   registerHandler(avisoDeEtapaHandler);
 
 
-  registerHandler(avisoAoDonoDaCarteira);
+  registerHandler(notifyPortfolioOwner);
   registerHandler(followupGatilhoLeadHandler);
   registerHandler(followupGatilhoCasoHandler);
 
@@ -78,11 +78,11 @@ export function ensureHandlersRegistered(): void {
   registerHandler(mediaPersistHandler);
   registerHandler(mediaDeriveHandler);
 
-  for (const consumer of CONSUMIDORES_DOS_CANAIS) registerHandler(consumer);
+  for (const consumer of CHANNEL_CONSUMERS) registerHandler(consumer);
   registerHandler(webPushInboundHandler);
 
 
-  registerHandler(cobrancaSinalHandler);
+  registerHandler(billingSignalHandler);
 
 
   registerHandler(avisoDeCasoAoSuporteHandler);
@@ -98,10 +98,10 @@ export function ensureHandlersRegistered(): void {
   registerHandler(reenvioDesaceleradoHandler);
 
 
-  registerHandler(conversaoDeVendaHandler);
-  registerHandler(conversaoDeQualificacaoHandler);
-  registerHandler(conversaoDeEtapaMetaHandler);
-  registerHandler(conversaoDeNascimentoMetaHandler);
-  registerHandler(conversaoDeCliqueMetaHandler);
+  registerHandler(saleConversionHandler);
+  registerHandler(qualificationConversionHandler);
+  registerHandler(metaStageConversionHandler);
+  registerHandler(metaLeadCreationConversionHandler);
+  registerHandler(metaClickConversionHandler);
   _registered = true;
 }

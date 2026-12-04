@@ -4,8 +4,8 @@ import { headers } from "next/headers";
 
 import { audit } from "@/lib/audit";
 import { requireAdminWriteOrReject } from "@/lib/auth/escritaDeAdminOuRecusa";
-import { invalidarMarcaDaInstalacao } from "@/lib/branding/instalacao";
-import { normalizarHex } from "@/lib/branding/rampa";
+import { invalidateInstallationBranding } from "@/lib/branding/instalacao";
+import { normalizeHex } from "@/lib/branding/rampa";
 import { respostaParaOperador } from "@/lib/erros/para-operador";
 import { ipDoCliente } from "@/lib/http/ip-do-cliente";
 import { platformBrandingSchema, type PlatformBrandingInput } from "@/lib/schemas/settings";
@@ -41,11 +41,11 @@ export async function updateBranding(
     logo_url: parsed.data.logo_url,
     // Normalize because the database CHECK is `^#[0-9a-f]{6}$`: `#FFF` and `#FFFFFF`
     // pass Zod (the domain validator accepts both forms) and only one of them …
-    accent_hex: parsed.data.accent_hex === null ? null : normalizarHex(parsed.data.accent_hex),
+    accent_hex: parsed.data.accent_hex === null ? null : normalizeHex(parsed.data.accent_hex),
     // Same normalization and SAME CHECK as the sister field (#2482): `#FFF` passes the
     // domain but not the database, and normalizing here is what makes "changed?" …
     accent_dark_hex:
-      parsed.data.accent_dark_hex === null ? null : normalizarHex(parsed.data.accent_dark_hex),
+      parsed.data.accent_dark_hex === null ? null : normalizeHex(parsed.data.accent_dark_hex),
     show_powered_by: parsed.data.show_powered_by,
     // The row becomes HUMAN. This stops the `.env` seeding from
     // overwriting the choice on the next render — including when the choice was …
@@ -75,7 +75,7 @@ export async function updateBranding(
 
   // In the SAME process that renders (on a VPS there is only one app process), so the
   // change appears on the next render without waiting for the TTL.
-  invalidarMarcaDaInstalacao();
+  invalidateInstallationBranding();
 
   await audit({
     action: "platform_branding.updated",

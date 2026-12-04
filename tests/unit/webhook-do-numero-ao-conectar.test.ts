@@ -3,7 +3,7 @@ import { NextRequest } from "next/server";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { CHANNEL_PROVIDER_META } from "@/lib/channels/capabilities";
-import { appDaMeta } from "@/lib/channels/meta/app";
+import { metaApp } from "@/lib/channels/meta/app";
 import { requireRole } from "@/lib/auth/require-role";
 import { validateMetaCredentials } from "@/lib/channels/meta/validate-credentials";
 import { encryptWebhookSecret, decryptWebhookSecret } from "@/lib/webhooks/secrets";
@@ -16,15 +16,15 @@ vi.mock("@/lib/webhooks/secrets", () => ({
   decryptWebhookSecret: vi.fn(),
 }));
 vi.mock("@/lib/channels/meta/validate-credentials", () => ({ validateMetaCredentials: vi.fn() }));
-vi.mock("@/lib/channels/meta/app", () => ({ appDaMeta: vi.fn() }));
+vi.mock("@/lib/channels/meta/app", () => ({ metaApp: vi.fn() }));
 vi.mock("@/lib/logger", () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 
 import { POST as conectar } from "@/app/api/v1/channels/official/route";
 import { POST as registrarDeNovo } from "@/app/api/v1/channels/official/webhook/route";
-import { registrarWebhookDaSessao } from "@/lib/channels/meta/webhook-da-sessao";
-import { registrarWebhookDoNumero } from "@/lib/channels/meta/webhook-override";
+import { registerSessionWebhook } from "@/lib/channels/meta/webhook-da-sessao";
+import { registerNumberWebhook } from "@/lib/channels/meta/webhook-override";
 
 const ORG = "org-1";
 const USER = "user-1";
@@ -221,7 +221,7 @@ beforeEach(() => {
   process.env.META_GRAPH_VERSION = VERSION;
   vi.mocked(encryptWebhookSecret).mockResolvedValue("cifrado" as never);
   vi.mocked(decryptWebhookSecret).mockResolvedValue("token-da-meta" as never);
-  vi.mocked(appDaMeta).mockResolvedValue({ appSecret: "segredo", verifyToken: VERIFY } as never);
+  vi.mocked(metaApp).mockResolvedValue({ appSecret: "segredo", verifyToken: VERIFY } as never);
   vi.mocked(validateMetaCredentials).mockResolvedValue({
     ok: true,
     displayPhoneNumber: "5541999999999",
@@ -234,7 +234,7 @@ describe("registerWebhookDoNumero — the conversation with Meta, in the right o
   it("register the app with WABA and THEN point the number's webhook, with the verify token", async () => {
     const calls = stubGoal({});
 
-    const outcome = await registrarWebhookDoNumero({
+    const outcome = await registerNumberWebhook({
       phoneNumberId: NUMBER,
       wabaId: WABA,
       token: "token-da-meta",
@@ -261,7 +261,7 @@ describe("registerWebhookDoNumero — the conversation with Meta, in the right o
       inscricao: { status: 400, body: errorOfGoal("(#200) Permissions error") },
     });
 
-    const outcome = await registrarWebhookDoNumero({
+    const outcome = await registerNumberWebhook({
       phoneNumberId: NUMBER,
       wabaId: WABA,
       token: "token-da-meta",
@@ -282,7 +282,7 @@ describe("registerWebhookDoNumero — the conversation with Meta, in the right o
       numero: { status: 400, body: errorOfGoal("(#100) Param webhook_configuration must be an object") },
     });
 
-    const outcome = await registrarWebhookDoNumero({
+    const outcome = await registerNumberWebhook({
       phoneNumberId: NUMBER,
       wabaId: WABA,
       token: "token-da-meta",
@@ -298,7 +298,7 @@ describe("registerWebhookDoNumero — the conversation with Meta, in the right o
   it("fallen network becomes a reason for a network, not an exception", async () => {
     stubGoal({ inscricao: "throw" });
 
-    const outcome = await registrarWebhookDoNumero({
+    const outcome = await registerNumberWebhook({
       phoneNumberId: NUMBER,
       wabaId: WABA,
       token: "token-da-meta",
@@ -316,7 +316,7 @@ describe("registerWebhookDaSessao — the outcome recorded in the session", () =
     const record = makeDb();
     stubGoal({});
 
-    const outcome = await registrarWebhookDaSessao({
+    const outcome = await registerSessionWebhook({
       admin: record.client as never,
       channelSessionId: SESSION,
       phoneNumberId: NUMBER,
@@ -340,9 +340,9 @@ describe("registerWebhookDaSessao — the outcome recorded in the session", () =
   it("without verify token on installation, DOES NOT call Meta and explain what is missing", async () => {
     const record = makeDb();
     const calls = stubGoal({});
-    vi.mocked(appDaMeta).mockResolvedValue({ appSecret: "segredo", verifyToken: null } as never);
+    vi.mocked(metaApp).mockResolvedValue({ appSecret: "segredo", verifyToken: null } as never);
 
-    const outcome = await registrarWebhookDaSessao({
+    const outcome = await registerSessionWebhook({
       admin: record.client as never,
       channelSessionId: SESSION,
       phoneNumberId: NUMBER,
@@ -362,7 +362,7 @@ describe("registerWebhookDaSessao — the outcome recorded in the session", () =
     const calls = stubGoal({});
     vi.mocked(decryptWebhookSecret).mockResolvedValue(null as never);
 
-    const outcome = await registrarWebhookDaSessao({
+    const outcome = await registerSessionWebhook({
       admin: record.client as never,
       channelSessionId: SESSION,
       phoneNumberId: NUMBER,
@@ -380,7 +380,7 @@ describe("registerWebhookDaSessao — the outcome recorded in the session", () =
     const record = makeDb({ recusaColunaDoDesfecho: true });
     stubGoal({});
 
-    const outcome = await registrarWebhookDaSessao({
+    const outcome = await registerSessionWebhook({
       admin: record.client as never,
       channelSessionId: SESSION,
       phoneNumberId: NUMBER,

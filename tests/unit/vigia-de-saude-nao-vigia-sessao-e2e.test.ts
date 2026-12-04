@@ -2,8 +2,8 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { GET } from "@/app/api/v1/cron/channel-health/route";
-import { listarConexoesCaidas } from "@/lib/channels/health";
-import { NOMES_DE_SESSAO_E2E } from "@/lib/channels/sessoes-e2e";
+import { listDisconnectedConnections } from "@/lib/channels/health";
+import { E2E_SESSION_NAMES } from "@/lib/channels/sessoes-e2e";
 
 const double = vi.hoisted(() => {
   type Row = Record<string, unknown>;
@@ -93,7 +93,7 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => double.admin }
 vi.mock("@/lib/channels", () => ({
   CHANNEL_SESSION_REF_COLUMNS: "provider, waha_session_name, meta_phone_number_id, zernio_account_id",
   DEFAULT_CHANNEL_PROVIDER: "waha",
-  canalConhecidoSemMensagem: () => false,
+  isKnownNonMessagingChannel: () => false,
   resolveSessionRef: (s: {
     waha_session_name?: string | null;
     meta_phone_number_id?: string | null;
@@ -104,7 +104,7 @@ vi.mock("@/lib/channels", () => ({
       double.estado.perguntas.push(sessionRef);
 
 
-      const status = sessionRef === NOMES_DE_SESSAO_E2E[2] ? "STOPPED" : "WORKING";
+      const status = sessionRef === E2E_SESSION_NAMES[2] ? "STOPPED" : "WORKING";
       return { reachable: true, status, detail: null };
     },
   }),
@@ -118,7 +118,7 @@ const SESSION_OF_SEED: Row = {
   phone_number: null,
   archived_at: null,
   provider: "waha",
-  waha_session_name: NOMES_DE_SESSAO_E2E[2],
+  waha_session_name: E2E_SESSION_NAMES[2],
   meta_phone_number_id: null,
   zernio_account_id: null,
 };
@@ -170,7 +170,7 @@ describe("health watchman ignores seed session (#1032)", () => {
   });
 
   it("the top track does not announce the seed — and continues announcing the dropped real connection", async () => {
-    const connections = await listarConexoesCaidas(double.admin as never, "org-1");
+    const connections = await listDisconnectedConnections(double.admin as never, "org-1");
 
     expect(connections).toEqual([
       { id: "sess-real", apelido: "Comercial", status: "STOPPED" },

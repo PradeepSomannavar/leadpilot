@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { renderizarComLead } from "./renderizar";
+import { renderWithLead } from "./renderizar";
 
 describe("renderizarComLead", () => {
   it("substitui primeiro_nome, nome, vendedor e segmento", () => {
-    const out = renderizarComLead("Oi {{primeiro_nome}} ({{nome}}), aqui é {{vendedor}} de {{segmento}}.", {
+    const out = renderWithLead("Oi {{primeiro_nome}} ({{nome}}), aqui é {{vendedor}} de {{segmento}}.", {
       nomeDoContato: "Maria Souza",
       nomeDoVendedor: "Luiz",
       segmento: "papel-e-celulose",
@@ -13,7 +13,7 @@ describe("renderizarComLead", () => {
   });
 
   it("variável desconhecida fica visível, sem lançar", () => {
-    const out = renderizarComLead("Preço: {{preco}}", {
+    const out = renderWithLead("Preço: {{preco}}", {
       nomeDoContato: "Maria",
       nomeDoVendedor: null,
       segmento: "",
@@ -22,7 +22,7 @@ describe("renderizarComLead", () => {
   });
 
   it("variável conhecida sem dado (empresa/cargo) fica visível, nunca some", () => {
-    const out = renderizarComLead("Vi que a {{empresa}} contratou {{cargo}}.", {
+    const out = renderWithLead("Vi que a {{empresa}} contratou {{cargo}}.", {
       nomeDoContato: "Maria",
       nomeDoVendedor: null,
       segmento: "",
@@ -31,12 +31,12 @@ describe("renderizarComLead", () => {
   });
 
   it("vendedor ausente fica visível (não vira string vazia)", () => {
-    const out = renderizarComLead("{{vendedor}}", { nomeDoContato: "Maria", nomeDoVendedor: null, segmento: "" });
+    const out = renderWithLead("{{vendedor}}", { nomeDoContato: "Maria", nomeDoVendedor: null, segmento: "" });
     expect(out).toBe("{{vendedor}}");
   });
 
   it("contato sem nome: primeiro_nome e nome ficam visíveis", () => {
-    const out = renderizarComLead("Oi {{primeiro_nome}}", { nomeDoContato: null, nomeDoVendedor: null, segmento: "" });
+    const out = renderWithLead("Oi {{primeiro_nome}}", { nomeDoContato: null, nomeDoVendedor: null, segmento: "" });
     expect(out).toBe("Oi {{primeiro_nome}}");
   });
 });

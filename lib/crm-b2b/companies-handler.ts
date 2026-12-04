@@ -9,7 +9,7 @@ import {
   type BrasilApiResult,
 } from "@/lib/brasil-api/client";
 import { enrichCompanyFromBrasilApi } from "@/lib/crm-b2b/enrich";
-import { formatCnpj, MENSAGEM_DE_CNPJ_INVALIDO, normalizeCnpj } from "@/lib/crm-b2b/normalize";
+import { formatCnpj, INVALID_CNPJ_MESSAGE, normalizeCnpj } from "@/lib/crm-b2b/normalize";
 import { companyCreateSchema, companyPatchSchema, type CompanyCreate } from "@/lib/crm-b2b/schemas";
 
 type SB = SupabaseClient;
@@ -100,7 +100,7 @@ export async function createCompanyHandler(
 ) {
   const body: CompanyCreate = companyCreateSchema.parse(raw);
   const normalized = body.cnpj ? normalizeCnpj(body.cnpj) : null;
-  if (body.cnpj && !normalized) err(ctx, 422, "validation_failed", MENSAGEM_DE_CNPJ_INVALIDO);
+  if (body.cnpj && !normalized) err(ctx, 422, "validation_failed", INVALID_CNPJ_MESSAGE);
 
   if (normalized) {
     const { data: dup } = await supabase
@@ -172,7 +172,7 @@ export async function patchCompanyHandler(
   }
   if (body.cnpj !== undefined) {
     const normalized = body.cnpj ? normalizeCnpj(body.cnpj) : null;
-    if (body.cnpj && !normalized) err(ctx, 422, "validation_failed", MENSAGEM_DE_CNPJ_INVALIDO);
+    if (body.cnpj && !normalized) err(ctx, 422, "validation_failed", INVALID_CNPJ_MESSAGE);
     patch.cnpj = normalized ? formatCnpj(normalized) : null;
     patch.normalized_cnpj = normalized;
   }
@@ -237,7 +237,7 @@ export async function lookupCompanyCnpjHandler(
 ) {
   const cnpj = typeof raw?.cnpj === "string" ? raw.cnpj.trim() : "";
   const normalized = normalizeCnpj(cnpj);
-  if (!normalized) err(ctx, 422, "validation_failed", MENSAGEM_DE_CNPJ_INVALIDO);
+  if (!normalized) err(ctx, 422, "validation_failed", INVALID_CNPJ_MESSAGE);
 
   const { data: dup } = await supabase
     .from("companies")

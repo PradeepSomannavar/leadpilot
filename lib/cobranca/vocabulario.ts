@@ -1,43 +1,43 @@
 
-export const ESTADOS_DA_ASSINATURA = ["trial", "ativa", "em_atraso", "cancelada"] as const;
-export type EstadoDaAssinatura = (typeof ESTADOS_DA_ASSINATURA)[number];
+export const SUBSCRIPTION_STATES = ["trial", "ativa", "em_atraso", "cancelada"] as const;
+export type SubscriptionState = (typeof SUBSCRIPTION_STATES)[number];
 
-export const PROVEDORES_DE_COBRANCA = ["stripe", "asaas"] as const;
-export type ProvedorDeCobranca = (typeof PROVEDORES_DE_COBRANCA)[number];
+export const BILLING_PROVIDERS = ["stripe", "asaas"] as const;
+export type BillingProvider = (typeof BILLING_PROVIDERS)[number];
 
-export const MODOS = ["teste", "producao"] as const;
-export type Modo = (typeof MODOS)[number];
+export const MODES = ["teste", "producao"] as const;
+export type Mode = (typeof MODES)[number];
 
-export const INTERVALOS = ["mes", "ano"] as const;
-export type Intervalo = (typeof INTERVALOS)[number];
+export const INTERVALS = ["mes", "ano"] as const;
+export type Interval = (typeof INTERVALS)[number];
 
-export const MOEDAS = ["BRL", "USD", "EUR"] as const;
-export const MOEDAS_DO_ASAAS: readonly Moeda[] = ["BRL"];
-export type Moeda = (typeof MOEDAS)[number];
+export const CURRENCIES = ["BRL", "USD", "EUR"] as const;
+export const ASAAS_CURRENCIES: readonly Currency[] = ["BRL"];
+export type Currency = (typeof CURRENCIES)[number];
 
-export const AVISOS_DA_REGUA = ["trial_acabando", "venceu", "suspende_em_breve", "suspensa"] as const;
-export type AvisoDaRegua = (typeof AVISOS_DA_REGUA)[number];
+export const DUNNING_NOTICES = ["trial_acabando", "venceu", "suspende_em_breve", "suspensa"] as const;
+export type DunningNotice = (typeof DUNNING_NOTICES)[number];
 
-export const ERROS_DE_LEITURA = [
+export const READ_ERRORS = [
   "credencial_invalida",
   "provedor_fora",
   "pagamento_de_assinatura_cancelada",
   "leitura_invalida",
 ] as const;
-export type ErroDeLeitura = (typeof ERROS_DE_LEITURA)[number];
+export type ReadError = (typeof READ_ERRORS)[number];
 
-export interface DeclaracaoDeRecurso {
+export interface ResourceDeclaration {
   readonly coluna: string;
   readonly minimo: number;
   readonly rotulo: string;
 }
 
-export const RECURSOS = {
+export const RESOURCES = {
   assentos: { coluna: "max_assentos", minimo: 1, rotulo: "People" },
   canais: { coluna: "max_canais", minimo: 1, rotulo: "Connected numbers" },
   ia_usd_cents: { coluna: "teto_ia_usd_cents", minimo: 100, rotulo: "AI" },
-} as const satisfies Record<string, DeclaracaoDeRecurso>;
+} as const satisfies Record<string, ResourceDeclaration>;
 
-export type RecursoDoPlano = keyof typeof RECURSOS;
+export type PlanResource = keyof typeof RESOURCES;
 
-export const RECURSOS_DO_PLANO = Object.keys(RECURSOS) as readonly RecursoDoPlano[];
+export const PLAN_RESOURCES = Object.keys(RESOURCES) as readonly PlanResource[];

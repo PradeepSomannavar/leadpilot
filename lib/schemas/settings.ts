@@ -1,8 +1,8 @@
 /** Zod schemas for /app/settings/* server actions and routes (EPIC-10). */
 import { z } from "zod";
 
-import { ehHexValido } from "@/lib/branding/rampa";
-import { normalizarTags } from "@/lib/contacts/tag-normalizada";
+import { isValidHex } from "@/lib/branding/rampa";
+import { normalizeTags } from "@/lib/contacts/tag-normalizada";
 import { IDIOMAS } from "@/lib/i18n/idiomas";
 import { DIAS_MAXIMO_DO_RECORTE } from "@/lib/kanban/recorte-de-encerrados";
 import { DIAS_MAXIMO_PARA_REABRIR } from "@/lib/leads/janela-do-perdido";
@@ -265,12 +265,12 @@ export const platformBrandingSchema = z.object({
   accent_hex: z
     .string()
     .trim()
-    .refine(ehHexValido, { message: "Use a color in the #rrggbb format" })
+    .refine(isValidHex, { message: "Use a color in the #rrggbb format" })
     .nullable(),
   accent_dark_hex: z
     .string()
     .trim()
-    .refine(ehHexValido, { message: "Use a color in the #rrggbb format" })
+    .refine(isValidHex, { message: "Use a color in the #rrggbb format" })
     .nullable(),
   show_powered_by: z.boolean(),
 });
@@ -281,12 +281,12 @@ export const marcaDaOrganizacaoSchema = z.object({
   accent_hex: z
     .string()
     .trim()
-    .refine(ehHexValido, { message: "Use a color in the #rrggbb format" })
+    .refine(isValidHex, { message: "Use a color in the #rrggbb format" })
     .nullable(),
   accent_dark_hex: z
     .string()
     .trim()
-    .refine(ehHexValido, { message: "Use a color in the #rrggbb format" })
+    .refine(isValidHex, { message: "Use a color in the #rrggbb format" })
     .nullable(),
   email_from_name: z.string().trim().max(120).nullable(),
   email_reply_to: z
@@ -380,7 +380,7 @@ export function tagsInternasDaOrg(settings: unknown): string[] {
     settings && typeof settings === "object" && !Array.isArray(settings)
       ? (settings as Record<string, unknown>).crm
       : undefined;
-  return normalizarTags(crmSettingsSchema.parse(crm ?? {}).internal_contact_tags);
+  return normalizeTags(crmSettingsSchema.parse(crm ?? {}).internal_contact_tags);
 }
 
 export function tagsDaEquipeDaOrg(settings: unknown): string[] {
@@ -388,7 +388,7 @@ export function tagsDaEquipeDaOrg(settings: unknown): string[] {
     settings && typeof settings === "object" && !Array.isArray(settings)
       ? (settings as Record<string, unknown>).crm
       : undefined;
-  return normalizarTags(crmSettingsSchema.parse(crm ?? {}).team_contact_tags);
+  return normalizeTags(crmSettingsSchema.parse(crm ?? {}).team_contact_tags);
 }
 
 export function telefoneDeFichaVaziaLigado(settings: unknown): boolean {

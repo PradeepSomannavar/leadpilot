@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
-import { esquecerRetrato, RECURSOS_DO_CRON } from "@/lib/cron/piso-ocioso";
+import { forgetSnapshot, CRON_RESOURCES } from "@/lib/cron/piso-ocioso";
 
 const state = vi.hoisted(() => ({
 
@@ -67,8 +67,8 @@ const beat = () =>
   GET(new NextRequest("http://local/api/v1/cron/followup-flow-worker", { headers: { authorization: "Bearer t" } }));
 
 beforeEach(() => {
-  esquecerRetrato();
-  state.retrato = Object.fromEntries(RECURSOS_DO_CRON.map((r) => [r, false])) as Record<string, boolean>;
+  forgetSnapshot();
+  state.retrato = Object.fromEntries(CRON_RESOURCES.map((r) => [r, false])) as Record<string, boolean>;
   state.leituras = 0;
   state.ticks = 0;
   state.enrolled = 0;

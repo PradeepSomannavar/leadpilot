@@ -1,16 +1,16 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { fecharAvisoDePausaDoCanalArquivado } from "@/lib/channels/central-de-pausa";
-import { resolverSaudeDaConexaoRemovida } from "@/lib/channels/health";
+import { closeArchivedChannelPauseNotice } from "@/lib/channels/central-de-pausa";
+import { resolveRemovedConnectionHealth } from "@/lib/channels/health";
 import { logger } from "@/lib/logger";
 
 
-export type DescarteDeSessaoSemNumero =
+export type NumberlessSessionDiscard =
   | "arquivada"
   | "em_execucao"
   | "preservada";
 
-export async function descartarSessaoQueNuncaPareou(
+export async function discardNeverPairedSession(
   admin: SupabaseClient,
   session: {
     id: string;
@@ -18,7 +18,7 @@ export async function descartarSessaoQueNuncaPareou(
     status: string | null;
     phone_number: string | null;
   },
-): Promise<DescarteDeSessaoSemNumero> {
+): Promise<NumberlessSessionDiscard> {
   try {
     if ((session.phone_number ?? "").trim() !== "") return "preservada";
 
@@ -66,7 +66,7 @@ export async function descartarSessaoQueNuncaPareou(
     if (!archivedItems || archivedItems.length !== 1 || archivedItems[0]?.id !== session.id) return "preservada";
 
     try {
-      await resolverSaudeDaConexaoRemovida(admin, session);
+      await resolveRemovedConnectionHealth(admin, session);
     } catch (err) {
       logger.warn("descarte de sessão sem número: não fechei os avisos de saúde", {
         channel_session_id: session.id,
@@ -75,7 +75,7 @@ export async function descartarSessaoQueNuncaPareou(
       });
     }
     try {
-      await fecharAvisoDePausaDoCanalArquivado(admin, {
+      await closeArchivedChannelPauseNotice(admin, {
         id: session.id,
         organization_id: session.organization_id,
       });

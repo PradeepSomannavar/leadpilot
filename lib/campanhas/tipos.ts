@@ -1,6 +1,6 @@
 
 
-export const STATUS_DA_CAMPANHA = [
+export const CAMPAIGN_STATUSES = [
   "draft",
   "preparing",
   "ready",
@@ -12,23 +12,23 @@ export const STATUS_DA_CAMPANHA = [
   "failed",
 ] as const;
 
-export type StatusDaCampanha = (typeof STATUS_DA_CAMPANHA)[number];
+export type CampaignStatus = (typeof CAMPAIGN_STATUSES)[number];
 
 
-export const MODOS_DA_MENSAGEM = ["text", "template", "email"] as const;
+export const MESSAGE_MODES = ["text", "template", "email"] as const;
 
-export type ModoDaMensagem = (typeof MODOS_DA_MENSAGEM)[number];
+export type MessageMode = (typeof MESSAGE_MODES)[number];
 
 
-export const VELOCIDADES_DA_CAMPANHA = ["gradual", "rapida", "transmissao"] as const;
+export const CAMPAIGN_SPEEDS = ["gradual", "rapida", "transmissao"] as const;
 
-export type VelocidadeDaCampanha = (typeof VELOCIDADES_DA_CAMPANHA)[number];
+export type CampaignSpeed = (typeof CAMPAIGN_SPEEDS)[number];
 
-export function ehVelocidadeDaCampanha(v: unknown): v is VelocidadeDaCampanha {
-  return typeof v === "string" && (VELOCIDADES_DA_CAMPANHA as readonly string[]).includes(v);
+export function isCampaignSpeed(v: unknown): v is CampaignSpeed {
+  return typeof v === "string" && (CAMPAIGN_SPEEDS as readonly string[]).includes(v);
 }
 
-export const STATUS_DO_DESTINATARIO = [
+export const RECIPIENT_STATUSES = [
   "pending",
   "queued",
   "sending",
@@ -44,10 +44,10 @@ export const STATUS_DO_DESTINATARIO = [
   "personal",
 ] as const;
 
-export type StatusDoDestinatario = (typeof STATUS_DO_DESTINATARIO)[number];
+export type RecipientStatus = (typeof RECIPIENT_STATUSES)[number];
 
 
-export const TERMINAIS_DE_DESPACHO: ReadonlySet<StatusDoDestinatario> = new Set([
+export const TERMINAL_DISPATCH_STATES: ReadonlySet<RecipientStatus> = new Set([
   "sent",
   "delivered",
   "read",
@@ -60,7 +60,7 @@ export const TERMINAIS_DE_DESPACHO: ReadonlySet<StatusDoDestinatario> = new Set(
 ]);
 
 
-export const MOTIVOS_DE_EXCLUSAO = [
+export const EXCLUSION_REASONS = [
   "sem_telefone",
   "telefone_invalido",
   "opt_out",
@@ -78,10 +78,10 @@ export const MOTIVOS_DE_EXCLUSAO = [
   "email_invalido",
 ] as const;
 
-export type MotivoDeExclusao = (typeof MOTIVOS_DE_EXCLUSAO)[number];
+export type ExclusionReason = (typeof EXCLUSION_REASONS)[number];
 
 
-export const TEXTO_DA_EXCLUSAO: Record<MotivoDeExclusao, string> = {
+export const EXCLUSION_TEXT: Record<ExclusionReason, string> = {
   sem_telefone: "No phone on file",
   telefone_invalido: "Phone not in a valid format for sending",
   opt_out: "Asked not to receive messages",

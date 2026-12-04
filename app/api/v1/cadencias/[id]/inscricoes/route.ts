@@ -3,16 +3,16 @@
  * cadence, for the "Activity" tab. …
  */
 import { randomUUID } from "node:crypto";
-import { codificarPagina, lerPagina, paginaSchema } from "@/lib/cadencias/paginacao";
-import { cadenciasLigadas } from "@/lib/cadencias/modulo";
+import { encodePage, readPage, pageSchema } from "@/lib/cadencias/paginacao";
+import { cadencesOn } from "@/lib/cadencias/modulo";
 
 import type { NextRequest } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { inscreverLeadSchema } from "@/lib/cadencias/schemas";
-import { negocioVisivel } from "@/lib/cadencias/visibilidade";
+import { enrollLeadSchema } from "@/lib/cadencias/schemas";
+import { visibleDeal } from "@/lib/cadencias/visibilidade";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -27,13 +27,13 @@ export async function GET(
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "cadencias" });
   if (!authz.ok) return authz.response;
-  if (!(await cadenciasLigadas(createAdminClient(), authz.org.orgId))) return fail("not_found", "Module unavailable.", 404, { requestId });
+  if (!(await cadencesOn(createAdminClient(), authz.org.orgId))) return fail("not_found", "Module unavailable.", 404, { requestId });
   const { id } = await ctx.params;
 
-  const pageResult = paginaSchema.safeParse(Object.fromEntries(new URL(req.url).searchParams));
+  const pageResult = pageSchema.safeParse(Object.fromEntries(new URL(req.url).searchParams));
   if (!pageResult.success) return fail("validation_failed", "Invalid query.", 422, { requestId });
   const { limit, cursor } = pageResult.data;
-  const afterCursor = cursor ? lerPagina(cursor) : null;
+  const afterCursor = cursor ? readPage(cursor) : null;
   if (cursor && !afterCursor) return fail("invalid_cursor", "Invalid cursor.", 400, { requestId });
 
   const supabase = await createClient();
@@ -55,7 +55,7 @@ export async function GET(
   const hasMore = rows.length > limit;
   const result = rows.slice(0, limit);
   const lastRow = result.at(-1) as unknown as { created_at: string; id: string } | undefined;
-  return ok(result, { requestId, meta: { cursor: hasMore && lastRow ? codificarPagina(lastRow.created_at, lastRow.id) : null, has_more: hasMore } });
+  return ok(result, { requestId, meta: { cursor: hasMore && lastRow ? encodePage(lastRow.created_at, lastRow.id) : null, has_more: hasMore } });
 }
 
 export async function POST(
@@ -68,12 +68,12 @@ export async function POST(
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "cadencias" });
   if (!authz.ok) return authz.response;
-  if (!(await cadenciasLigadas(createAdminClient(), authz.org.orgId))) return fail("not_found", "Module unavailable.", 404, { requestId });
+  if (!(await cadencesOn(createAdminClient(), authz.org.orgId))) return fail("not_found", "Module unavailable.", 404, { requestId });
   const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user, org } = authz;
   const { id: cadenceId } = await ctx.params;
 
-  const parsed = inscreverLeadSchema.safeParse(await req.json().catch(() => null));
+  const parsed = enrollLeadSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return fail("validation_failed", t("Invalid data."), 422, { requestId, details: parsed.error.flatten() });
   }
@@ -81,7 +81,7 @@ export async function POST(
 
   // The RPC runs as service_role; the requester may enroll only a deal visible to the SESSION
   // (RLS on crm_leads, fn_can_view_lead) — the same rule as the deal routes.
-  const visible = await negocioVisivel(org.orgId, leadId);
+  const visible = await visibleDeal(org.orgId, leadId);
   if (visible === "erro") return fail("internal_error", t("We couldn't enroll the deal."), 500, { requestId });
   if (!visible) return fail("not_found", t("Deal not found."), 404, { requestId });
 

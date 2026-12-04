@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import { loadAuthUser } from "@/lib/auth/server";
 import { requireRole } from "@/lib/auth/require-role";
 import { traduzir } from "@/lib/i18n/dicionario";
@@ -145,7 +145,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     const anonymized = contact.is_anonymized === true;
     result.push({
       contact_id: contact.id,
-      nome: nomeDoContato(contact),
+      nome: contactName(contact),
       papel: roleFromMetadata(link.metadata),
       anonimizado: anonymized,
             // The LGPD cascade already redacted the anonymized person's number; the route won't

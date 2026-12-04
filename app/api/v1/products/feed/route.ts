@@ -8,18 +8,18 @@ import { audit } from "@/lib/audit";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import {
-  FORMATOS_DO_FEED,
-  type FormatoDoFeed,
-  lerFeed,
-  planejarRodada,
-  type ProdutoDoCatalogo,
-  type PlanoDaRodada,
-  resumoDoPlano,
+  FEED_FORMATS,
+  type FeedFormat,
+  readFeed,
+  planRound,
+  type CatalogProduct,
+  type RoundPlan,
+  planSummary,
 } from "@/lib/catalogo/feed";
-import { aplicarPlano, type BancoDoFeed, type CamposDoUpdate, type LinhaDoProduto } from "@/lib/catalogo/feed-aplicacao";
-import { buscarFeedDaUrl } from "@/lib/catalogo/feed-remoto";
-import { moedaDaOrganizacao } from "@/lib/catalogo/moeda-da-org";
-import { REF_DO_AVISO } from "@/lib/catalogo/fonte-do-feed";
+import { applyPlan, type FeedDatabase, type UpdateFields, type ProductRow } from "@/lib/catalogo/feed-aplicacao";
+import { fetchFeedFromUrl } from "@/lib/catalogo/feed-remoto";
+import { organizationCurrency } from "@/lib/catalogo/moeda-da-org";
+import { NOTICE_REF } from "@/lib/catalogo/fonte-do-feed";
 import { moduloLigado } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -50,7 +50,7 @@ const bodySchema = z
     // Preview before writing by default: a sync can change the price the
     // agent quotes to the customer.
     dry_run: z.boolean().default(true),
-    formato: z.enum(FORMATOS_DO_FEED).default("json"),
+    formato: z.enum(FEED_FORMATS).default("json"),
     url: z.string().trim().url().max(2000).optional(),
     conteudo: z.string().min(1).max(8 * 1024 * 1024).optional(),
     itens: z.array(z.record(z.string(), z.unknown())).min(1).max(MAXIMO_DE_ITENS).optional(),
@@ -88,7 +88,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     });
   }
   const body = parsed.data;
-  const formato: FormatoDoFeed = body.formato;
+  const formato: FeedFormat = body.formato;
 
   // ─── Feed TEXT ──────────────────────────────────────────────────────────
   let records: Record<string, unknown>[];
@@ -97,14 +97,14 @@ export async function POST(req: NextRequest): Promise<Response> {
   } else {
     let conteudo = body.conteudo;
     if (body.url) {
-      const remoto = await buscarFeedDaUrl(body.url);
+      const remoto = await fetchFeedFromUrl(body.url);
       if (!remoto.ok) {
         // 422, not 500: the integrator reading the response supplied the URL.
         return fail("validation_failed", remoto.motivo, 422, { requestId, details: { url: [remoto.motivo] } });
       }
       conteudo = remoto.texto;
     }
-    const leitura = lerFeed(conteudo!, formato);
+    const leitura = readFeed(conteudo!, formato);
     if (!leitura.ok) {
       return fail("validation_failed", leitura.motivo, 422, { requestId, details: { feed: [leitura.motivo] } });
     }
@@ -124,16 +124,16 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   // A null `id_externo` means the product did not come from a feed (manual or
   // spreadsheet). Exclude it so the sync does not deactivate products it does not own.
-  const existingProducts = ((readRows ?? []) as unknown as ProdutoDoCatalogo[]).filter(
+  const existingProducts = ((readRows ?? []) as unknown as CatalogProduct[]).filter(
     (product) => product.id_externo !== null,
   );
 
-  const plano: PlanoDaRodada = planejarRodada(records, {
+  const plano: RoundPlan = planRound(records, {
     existentes: existingProducts,
     mapeamento: body.mapeamento,
     t,
   });
-  const summary = resumoDoPlano(plano);
+  const summary = planSummary(plano);
 
   if (body.dry_run) {
     return ok(
@@ -159,15 +159,15 @@ export async function POST(req: NextRequest): Promise<Response> {
     return fail("validation_failed", plano.recusa, 422, { requestId, details: { feed: [plano.recusa] } });
   }
 
-  const moeda = await moedaDaOrganizacao(supabase, orgId);
+  const moeda = await organizationCurrency(supabase, orgId);
 
   /** The database adapter for applying changes. Each method returns `null` on success: */
-  const dbAdapter: BancoDoFeed = {
-    criar: async (row: LinhaDoProduto) => {
+  const dbAdapter: FeedDatabase = {
+    criar: async (row: ProductRow) => {
       const { error } = await supabase.from("catalog_products").insert(row);
       return error ? error.message : null;
     },
-    atualizar: async (id: string, fields: CamposDoUpdate) => {
+    atualizar: async (id: string, fields: UpdateFields) => {
       const { error } = await supabase
         .from("catalog_products")
         .update(fields)
@@ -186,7 +186,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     },
   };
 
-  const result = await aplicarPlano(dbAdapter, plano, {
+  const result = await applyPlan(dbAdapter, plano, {
     orgId,
     moeda,
     t,
@@ -228,7 +228,7 @@ export async function POST(req: NextRequest): Promise<Response> {
         .from("agent_inbox_items")
         .update({ status: "resolved", resolved_at: new Date().toISOString() })
         .eq("organization_id", orgId)
-        .eq("ref_kind", REF_DO_AVISO)
+        .eq("ref_kind", NOTICE_REF)
         .eq("status", "open");
     }
   }

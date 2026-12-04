@@ -1,5 +1,5 @@
 
-export function traduzirProblemaDoPasso(problem: string, t: (text: string) => string): string {
+export function translateStepIssue(problem: string, t: (text: string) => string): string {
   switch (problem) {
     case "Remove the unavailable variables before activating.": return t("Remove the unavailable variables before activating.");
     case "Enter the email subject.": return t("Enter the email subject.");

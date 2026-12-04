@@ -13,7 +13,7 @@ import {
 import { MAX_REENVIOS, TETO_DA_ESPERA_DA_FILA_MS } from "@/lib/messaging/reenvio-desacelerado";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authorizeCron } from "@/lib/auth/cron-auth";
-import { recursoOcioso } from "@/lib/cron/piso-ocioso";
+import { idleResource } from "@/lib/cron/piso-ocioso";
 
 export const dynamic = "force-dynamic";
 
@@ -325,7 +325,7 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
     // IDLE FLOOR (#3731): without an old `sending` message, there's no stuck send to mark.
-  if (await recursoOcioso("mensagem_presa")) return ok({ pulado: "recurso_ocioso" }, { requestId });
+  if (await idleResource("mensagem_presa")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
   let result: RecoverResult;
   try {

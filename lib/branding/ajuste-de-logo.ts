@@ -1,36 +1,36 @@
 
 
-import { TAMANHO_MAXIMO_DO_LOGO } from "./logo";
+import { MAX_LOGO_SIZE } from "./logo";
 
 
-export interface Caixa {
+export interface Box {
   readonly x: number;
   readonly y: number;
   readonly largura: number;
   readonly altura: number;
 }
 
-export interface ImagemDeLogo {
+export interface LogoImage {
   readonly largura: number;
   readonly altura: number;
 
-  readonly caixa: Caixa | null;
+  readonly caixa: Box | null;
 }
 
 
-export interface AlvoDeReencodagem {
-  readonly caixa: Caixa | null;
+export interface ReencodeTarget {
+  readonly caixa: Box | null;
   readonly escala: number;
 }
 
 
-export interface MotorDeAjuste {
-  inspecionar(file: File): Promise<ImagemDeLogo>;
+export interface AdjustmentEngine {
+  inspecionar(file: File): Promise<LogoImage>;
 
-  reencodar(file: File, target: AlvoDeReencodagem): Promise<Uint8Array<ArrayBuffer>>;
+  reencodar(file: File, target: ReencodeTarget): Promise<Uint8Array<ArrayBuffer>>;
 }
 
-export interface AjusteDeLogo {
+export interface LogoAdjustment {
 
   readonly arquivo: File;
 
@@ -40,25 +40,25 @@ export interface AjusteDeLogo {
 }
 
 
-export const LARGURA_MAXIMA_DO_LOGO = 800;
+export const MAX_LOGO_WIDTH = 800;
 
 
-export const LARGURA_MINIMA_DO_LOGO = 512;
+export const MIN_LOGO_WIDTH = 512;
 
 
-const WIDTH_LADDER = [LARGURA_MAXIMA_DO_LOGO, 640, LARGURA_MINIMA_DO_LOGO];
+const WIDTH_LADDER = [MAX_LOGO_WIDTH, 640, MIN_LOGO_WIDTH];
 
 
-export async function ajustarLogo(
+export async function adjustLogo(
   file: File,
-  engine: MotorDeAjuste,
-  limit: number = TAMANHO_MAXIMO_DO_LOGO,
-): Promise<AjusteDeLogo> {
+  engine: AdjustmentEngine,
+  limit: number = MAX_LOGO_SIZE,
+): Promise<LogoAdjustment> {
 
 
   if (file.size <= limit) return { arquivo: file, ajustado: false, recusar: false };
 
-  let image: ImagemDeLogo;
+  let image: LogoImage;
   try {
     image = await engine.inspecionar(file);
   } catch {
@@ -68,7 +68,7 @@ export async function ajustarLogo(
   }
 
   const usableWidth = image.caixa?.largura ?? image.largura;
-  const targets: AlvoDeReencodagem[] = [{ caixa: image.caixa, escala: 1 }];
+  const targets: ReencodeTarget[] = [{ caixa: image.caixa, escala: 1 }];
   for (const width of WIDTH_LADDER) {
     if (width >= usableWidth) continue;
     targets.push({ caixa: image.caixa, escala: width / usableWidth });

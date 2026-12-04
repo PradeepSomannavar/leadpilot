@@ -6,7 +6,7 @@ import { beginServiceAtOrigin } from "@/lib/atendimento/origem";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { audit } from "@/lib/audit";
-import { invalidarRetrato } from "@/lib/cron/piso-ocioso";
+import { invalidateSnapshot } from "@/lib/cron/piso-ocioso";
 import {
   createSupabaseFollowupGateDb,
   resolveAgentForAutomaticTrigger,
@@ -174,7 +174,7 @@ export async function enrollFollowupFlow(
 
 
 
-  invalidarRetrato();
+  invalidateSnapshot();
 
   if (input.actorUserId) {
     void audit({

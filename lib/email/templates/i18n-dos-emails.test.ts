@@ -4,7 +4,7 @@ import { join } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-import type { MarcaDeSaida } from "@/lib/branding/saida";
+import type { OutputBranding } from "@/lib/branding/saida";
 import { idiomaDoEmail } from "@/lib/email/idioma-do-email";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
@@ -12,7 +12,7 @@ import { MODELOS_DE_ACESSO, assuntoDoModelo, montarTemplateDeAcesso } from "./ac
 import { buildBudgetAlarmEmail } from "./ai-budget-alarm";
 import { buildInviteEmail } from "./invite";
 
-const BRAND: MarcaDeSaida = {
+const BRAND: OutputBranding = {
   nome: "Acme",
   logoUrl: null,
   accent: "#506d48",

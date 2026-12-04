@@ -92,15 +92,15 @@ import {
 } from './imagem-por-url';
 import { baixarImagemSegura, guardarImagemNaConversa } from './baixar-imagem-segura';
 import { enqueueJob, rescheduleJob, type JobRow, type Queryable } from '../queue/queue';
-import { apresentacaoOferecidaNoTurno } from '@/lib/catalogo/apresentacao-ligada';
+import { presentationOfferedInTurn } from '@/lib/catalogo/apresentacao-ligada';
 import {
-  respostaAoVetoDaApresentacao,
+  presentationVetoResponse,
   resumePersistedCatalogPresentation,
 } from '@/lib/catalogo/retomada-de-apresentacao';
 import { readCatalogPresentationSnapshot, resolveAndSnapshotCatalogPresentation } from '@/lib/catalogo/snapshot-de-apresentacao';
 import { StaleServiceBoundaryError } from '@/lib/atendimento/fronteira';
 import { catalogPresentationSelectionSchema } from '@/lib/catalogo/plano-de-apresentacao';
-import { apresentacaoEncerraTurno, terminalizarApresentacaoNoTurno } from '@/lib/catalogo/terminalidade-de-apresentacao';
+import { presentationEndsTurn, endTurnWithPresentation } from '@/lib/catalogo/terminalidade-de-apresentacao';
 import {
   intervaloEfetivo,
   runAfterComIntervalo,
@@ -230,7 +230,7 @@ import {
   provideCaseUpdateInputSchema,
 } from './human-cases';
 import { buildMcpTurnTools, idsDoCatalogoQueContamParaAProjecao } from '../edge/crm/mcp-tools';
-import { definicaoNaConexao } from '@/lib/channels/linha-do-espelho';
+import { connectionDefinition } from '@/lib/channels/linha-do-espelho';
 import { cancelPendingCronsForLead } from '../cron/scheduler';
 import {
   gatilhoDaAtivacao,
@@ -3127,7 +3127,7 @@ async function executarTurnoDoAgente(
 
 
         const linha =
-          (await definicaoNaConexao<{
+          (await connectionDefinition<{
             components: unknown;
             parameter_format: string;
             status: string;
@@ -4645,14 +4645,14 @@ async function executarTurnoDoAgente(
       !preview && liveJob().kind === 'inbound_turn' &&
       rawTools.crm_search_products && rawTools.send_message && agentConfig &&
       !agentConfig.pausedAt && agentConfig.operationMode !== 'assisted' && !presentationVetoed &&
-      await apresentacaoOferecidaNoTurno(deps.crmCfg.supabase, pool, tenantId, runLog)
+      await presentationOfferedInTurn(deps.crmCfg.supabase, pool, tenantId, runLog)
     ) {
       rawTools.present_catalog_items = tool({
         description:
           'Presents the catalog products by their codes in the chosen order. If it returns ok: true, this is the last action of the turn; don\'t call another tool or write a reply afterwards. If it returns ok: false, reply to the customer normally using send_message.',
         inputSchema: catalogPresentationSelectionSchema,
         execute: async ({ product_codes }) => {
-          if (presentationVetoed) return respostaAoVetoDaApresentacao(0, vetoDaApresentacao);
+          if (presentationVetoed) return presentationVetoResponse(0, vetoDaApresentacao);
           const current = liveJob();
           const claim = claimOfJob(current);
           if (!claim) throw new Error('catalog_presentation_claim_missing');
@@ -4704,7 +4704,7 @@ async function executarTurnoDoAgente(
             presentationVetoed = true;
             vetoDaApresentacao = { code: resumed.code, message: resumed.message };
             seq = Math.max(seq, resumed.nextSeq - 1);
-            return respostaAoVetoDaApresentacao(resumed.sent, vetoDaApresentacao);
+            return presentationVetoResponse(resumed.sent, vetoDaApresentacao);
           }
           disposicaoDaApresentacao = resumed.disposition;
           return { ok: true, disposition: resumed.disposition };
@@ -4800,11 +4800,11 @@ async function executarTurnoDoAgente(
       log: runLog, // os warns dos gates do breaker saem carimbados com o run
     });
     const presentationTools = rawTools.present_catalog_items
-      ? terminalizarApresentacaoNoTurno(
+      ? endTurnWithPresentation(
           breakerTools,
           'present_catalog_items',
           () => { apresentacaoAcionada = true; },
-          apresentacaoEncerraTurno,
+          presentationEndsTurn,
         )
       : breakerTools;
 

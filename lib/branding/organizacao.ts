@@ -1,18 +1,18 @@
 
 
-import { REGUA_DO_PRODUTO } from "./regua-do-produto";
+import { PRODUCT_SCALE } from "./regua-do-produto";
 import {
-  camadaDaInstalacao,
-  camadaDaOrganizacao,
-  camadaDoAmbiente,
-  resolverMarca,
-  type LinhaDaInstalacao,
-  type MarcaDaOrganizacao,
-  type MarcaResolvida,
+  installationLayer,
+  organizationLayer,
+  environmentLayer,
+  resolveLayeredBranding,
+  type InstallationRow,
+  type OrganizationBranding,
+  type ResolvedBranding,
 } from "./resolve";
 
 
-export type AmbienteDaMarca = {
+export type BrandingEnvironment = {
   APP_NAME?: string;
   APP_LOGO_URL?: string;
   APP_ACCENT_HEX?: string;
@@ -23,7 +23,7 @@ function text(value: unknown): string | null {
 }
 
 
-export function marcaDaOrganizacaoDeSettings(settings: unknown): MarcaDaOrganizacao | null {
+export function organizationBrandingFromSettings(settings: unknown): OrganizationBranding | null {
   if (typeof settings !== "object" || settings === null || Array.isArray(settings)) return null;
   const raw = (settings as Record<string, unknown>).branding;
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
@@ -45,17 +45,17 @@ export function marcaDaOrganizacaoDeSettings(settings: unknown): MarcaDaOrganiza
 }
 
 
-export function resolverMarcaDaOrganizacao(
+export function resolveOrganizationBranding(
   settings: unknown,
-  row: LinhaDaInstalacao | null,
-  environment: AmbienteDaMarca,
-): MarcaResolvida {
-  return resolverMarca(
+  row: InstallationRow | null,
+  environment: BrandingEnvironment,
+): ResolvedBranding {
+  return resolveLayeredBranding(
     [
-      camadaDaOrganizacao(marcaDaOrganizacaoDeSettings(settings)),
-      camadaDaInstalacao(row),
-      camadaDoAmbiente(environment),
+      organizationLayer(organizationBrandingFromSettings(settings)),
+      installationLayer(row),
+      environmentLayer(environment),
     ],
-    REGUA_DO_PRODUTO,
+    PRODUCT_SCALE,
   );
 }

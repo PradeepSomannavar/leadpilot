@@ -1,8 +1,8 @@
 
 
-import type { Regua } from "./contraste";
+import type { Scale } from "./contraste";
 
-export const REGUA_DO_PRODUTO: Regua = {
+export const PRODUCT_SCALE: Scale = {
   rampaDoProduto: [
     "#f3f6f1",
     "#e4ebe0",

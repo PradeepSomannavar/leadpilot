@@ -2,7 +2,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({ resolver: vi.fn(), processar: vi.fn(), warn: vi.fn(), error: vi.fn() }));
 vi.mock("@/lib/channels/entrada-da-instalacao", () => ({
-  resolverEntradaDaInstalacao: h.resolver,
+  resolveInstallationInbound: h.resolver,
 }));
 vi.mock("../_entrada-do-canal", () => ({ processarEntradaDoCanal: h.processar }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));

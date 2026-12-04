@@ -48,7 +48,7 @@ import { motivoDaConversaDoCaso } from "@/lib/ai/conversa-do-caso/motivo";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import { conversasVisiveisDosCasos } from "@/lib/escalacao/chamados";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
@@ -477,7 +477,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   );
   // FIRST name only — the data block contains neither phone nor email.
   const firstName =
-    (nomeDoContato(contactRowsByName[0] ?? null) ?? "o cliente").trim().split(/\s+/)[0] ?? "o cliente";
+    (contactName(contactRowsByName[0] ?? null) ?? "o cliente").trim().split(/\s+/)[0] ?? "o cliente";
 
   const dataBlock = montarBlocoDeDados({
     fuso: timezone,

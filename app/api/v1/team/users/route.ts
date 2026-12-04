@@ -13,9 +13,9 @@ import { invalidateUser } from "@/lib/auth/cache-curto";
 import { generateTemporaryPassword, canCreateUserWithPassword } from "@/lib/auth/criar-pessoa-com-senha";
 import { requireRole } from "@/lib/auth/require-role";
 import {
-  lerLimiteDoPlano,
-  mensagemDoLimite,
-  traduzirLimiteDoPlano,
+  readPlanLimit,
+  limitMessage,
+  translatePlanLimit,
 } from "@/lib/cobranca/limites";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createTeamUserSchema, validateRequest } from "@/lib/schemas";
@@ -113,9 +113,9 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
   const activeMembers = (members ?? []).filter((m) => !m.provisional_until_handover).length;
   try {
-    const planLimit = await lerLimiteDoPlano(admin, activeOrg.orgId, "assentos");
+    const planLimit = await readPlanLimit(admin, activeOrg.orgId, "assentos");
     if (planLimit !== null && activeMembers >= planLimit) {
-      return fail("plan_limit_reached", mensagemDoLimite("assentos", planLimit, authUser.idioma), 409, {
+      return fail("plan_limit_reached", limitMessage("assentos", planLimit, authUser.idioma), 409, {
         requestId,
         details: { recurso: "assentos", limite: planLimit },
       });
@@ -194,7 +194,7 @@ export async function POST(req: NextRequest): Promise<Response> {
         causa: undoError.message,
       });
     }
-    const planLimit = traduzirLimiteDoPlano(vinculoErr, authUser.idioma);
+    const planLimit = translatePlanLimit(vinculoErr, authUser.idioma);
     if (planLimit) return fail(planLimit.code, planLimit.message, 409, { requestId, details: planLimit.details });
     logger.error("team.users: vínculo recusado", {
       organization_id: activeOrg.orgId,

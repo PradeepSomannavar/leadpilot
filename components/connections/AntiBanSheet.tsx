@@ -18,7 +18,7 @@ import { Switch } from "@/components/ui/switch";
 import { useUpdatePacingKnobs, type PacingKnobsItem } from "@/hooks/channels/usePacingKnobs";
 import { diaDeHojeLocal, valorDeOverride } from "@/lib/ai/pacing-knobs";
 import { ApiError } from "@/lib/api/types";
-import { nomeDoCanal } from "@/lib/channels/estado";
+import { channelName } from "@/lib/channels/estado";
 import { useT } from "@/hooks/i18n/useT";
 
 interface Props {
@@ -91,7 +91,7 @@ export function AntiBanSheet({ item, canWrite, onClose }: Props) {
 
   const label = useMemo(() => {
     if (!item) return "";
-    return nomeDoCanal(item.channel_session, t);
+    return channelName(item.channel_session, t);
   }, [item, t]);
 
   if (!item) {

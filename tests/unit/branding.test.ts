@@ -79,7 +79,7 @@ describe("white-label guard (self-host)", () => {
   });
 
   it("client components are branded by PROP, not by browser-only font", () => {
-    expect(layoutRoot).toMatch(/<MarcaDaInstalacaoProvider\s+marca=\{/);
+    expect(layoutRoot).toMatch(/<InstallationBrandingProvider\s+marca=\{/);
     expect(layoutRoot).toMatch(/<MarcaDosClientComponents>\s*\n\s*<ThemeProvider>\{children\}/);
   });
 });

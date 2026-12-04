@@ -13,9 +13,9 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 import { ProdutosClient } from "@/app/app/products/_client";
 import { apiClient } from "@/lib/api/client";
 import {
-  corpoDaEdicao,
-  rascunhoDaEdicao,
-  sincronizadoDeOrigem,
+  editBody,
+  editDraft,
+  syncedFromSource,
 } from "@/lib/catalogo/edicao-do-produto";
 import type { Produto } from "@/lib/schemas/produtos";
 import { toast } from "sonner";
@@ -70,27 +70,27 @@ beforeEach(() => {
 describe("the PATCH body only takes what has changed", () => {
   it("new price comes in alone, the rest is left out", () => {
     const p = product();
-    const draft = { ...rascunhoDaEdicao(p), preco: "299,90" };
-    expect(corpoDaEdicao(draft, p, withoutIdioma)).toEqual({ corpo: { preco_cents: 29990 } });
+    const draft = { ...editDraft(p), preco: "299,90" };
+    expect(editBody(draft, p, withoutIdioma)).toEqual({ corpo: { preco_cents: 29990 } });
   });
 
   it("text that cannot be read as price is refused before the server", () => {
     const p = product();
-    const draft = { ...rascunhoDaEdicao(p), preco: "abc" };
-    const { corpo: body, erro: error } = corpoDaEdicao(draft, p, withoutIdioma);
+    const draft = { ...editDraft(p), preco: "abc" };
+    const { corpo: body, erro: error } = editBody(draft, p, withoutIdioma);
     expect(body).toEqual({});
     expect(error).toBe("Invalid price. Write it like this: 5,499.00");
   });
 
   it('nothing changed is empty body — route would return 422 "Nothing to change."', () => {
     const p = product({ descricao: 'Tela 6,1"', marca: "Apple", custo_cents: 10000 });
-    expect(corpoDaEdicao(rascunhoDaEdicao(p), p, withoutIdioma)).toEqual({ corpo: {} });
+    expect(editBody(editDraft(p), p, withoutIdioma)).toEqual({ corpo: {} });
   });
 
   it("clearing a field is a change (and becomes an empty string, it does not disappear from the comparison)", () => {
     const p = product({ categoria: "Mobile" });
-    const draft = { ...rascunhoDaEdicao(p), categoria: "" };
-    expect(corpoDaEdicao(draft, p, withoutIdioma)).toEqual({ corpo: { categoria: "" } });
+    const draft = { ...editDraft(p), categoria: "" };
+    expect(editBody(draft, p, withoutIdioma)).toEqual({ corpo: { categoria: "" } });
   });
 });
 
@@ -114,13 +114,13 @@ describe("the Capacity field follows the company key", () => {
 
 describe("external origin is not edited here", () => {
   it("manual and spreadsheet are from CRM; cloudshop and unknown origin are from the integration", () => {
-    expect(sincronizadoDeOrigem("manual")).toBe(false);
-    expect(sincronizadoDeOrigem("planilha")).toBe(false);
+    expect(syncedFromSource("manual")).toBe(false);
+    expect(syncedFromSource("planilha")).toBe(false);
 
 
-    expect(sincronizadoDeOrigem("")).toBe(false);
-    expect(sincronizadoDeOrigem("nuvemshop")).toBe(true);
-    expect(sincronizadoDeOrigem("mercado_livre")).toBe(true);
+    expect(syncedFromSource("")).toBe(false);
+    expect(syncedFromSource("nuvemshop")).toBe(true);
+    expect(syncedFromSource("mercado_livre")).toBe(true);
   });
 });
 

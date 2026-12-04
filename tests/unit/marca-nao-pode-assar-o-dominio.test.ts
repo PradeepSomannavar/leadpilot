@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
-import { baseDoStorage } from "@/lib/branding/logo";
+import { storageBase } from "@/lib/branding/logo";
 
 const SOURCE = readFileSync("lib/branding/logo.ts", "utf8")
   .replace(/\/\*[\s\S]*?\*\//g, "")
@@ -19,7 +19,7 @@ describe("the basis of Storage comes from the runtime, never from the build", ()
     const before = process.env.NEXT_PUBLIC_SUPABASE_URL;
     process.env.NEXT_PUBLIC_SUPABASE_URL = "https://o-supabase-do-cliente.supabase.co";
     try {
-      expect(baseDoStorage()).toBe("https://o-supabase-do-cliente.supabase.co");
+      expect(storageBase()).toBe("https://o-supabase-do-cliente.supabase.co");
     } finally {
       if (before === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL;
       else process.env.NEXT_PUBLIC_SUPABASE_URL = before;

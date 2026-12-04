@@ -1,26 +1,26 @@
 
-import { aplicarRespostaNaCampanha } from "@/lib/campanhas/resposta";
+import { applyReplyToCampaign } from "@/lib/campanhas/resposta";
 import type { EventHandler, HandlerResult } from "@/lib/event-log/dispatcher";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export const CAMPANHA_RESPOSTA_HANDLER_KEY = "campanha-resposta.v1";
+export const CAMPAIGN_REPLY_HANDLER_KEY = "campanha-resposta.v1";
 
-export const campanhaRespostaHandler: EventHandler = {
-  key: CAMPANHA_RESPOSTA_HANDLER_KEY,
+export const campaignReplyHandler: EventHandler = {
+  key: CAMPAIGN_REPLY_HANDLER_KEY,
   naOrgParada: "roda",
   events: ["message.received"],
   async handle(row): Promise<HandlerResult> {
     const contactId = typeof row.payload.contact_id === "string" ? row.payload.contact_id : null;
     if (!contactId) {
       return {
-        consumer_key: CAMPANHA_RESPOSTA_HANDLER_KEY,
+        consumer_key: CAMPAIGN_REPLY_HANDLER_KEY,
         status: "skipped",
         detail: "event without contact_id",
       };
     }
 
     try {
-      const summary = await aplicarRespostaNaCampanha(createAdminClient(), {
+      const summary = await applyReplyToCampaign(createAdminClient(), {
         organizationId: row.organization_id,
         contactId,
 
@@ -28,7 +28,7 @@ export const campanhaRespostaHandler: EventHandler = {
         recebidoEm: momentOfEvent(row),
       });
       return {
-        consumer_key: CAMPANHA_RESPOSTA_HANDLER_KEY,
+        consumer_key: CAMPAIGN_REPLY_HANDLER_KEY,
 
 
         status: summary.atribuiu || summary.optOut > 0 ? "ok" : "skipped",
@@ -36,7 +36,7 @@ export const campanhaRespostaHandler: EventHandler = {
       };
     } catch (err) {
       return {
-        consumer_key: CAMPANHA_RESPOSTA_HANDLER_KEY,
+        consumer_key: CAMPAIGN_REPLY_HANDLER_KEY,
         status: "error",
         detail: err instanceof Error ? err.message : String(err),
       };

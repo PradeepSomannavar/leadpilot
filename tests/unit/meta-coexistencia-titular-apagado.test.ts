@@ -7,14 +7,14 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/channels/contato-por-telefone", () => ({
-  encontrarContatoPorTelefone: async () => null,
-  encontrarContatoPorTelefoneComAnonimizacao: async () => null,
+  findContactByPhone: async () => null,
+  findContactByPhoneWithAnonymization: async () => null,
 }));
 vi.mock("@/lib/escalacao/numero-interno-de-aviso", () => ({
   ehNumeroInternoDeAviso: async () => false,
   registrarMensagemIgnorada: async () => undefined,
 }));
-vi.mock("@/lib/channels/marcar-conversa", () => ({ marcarConversaComMensagem: async () => undefined }));
+vi.mock("@/lib/channels/marcar-conversa", () => ({ markConversationWithMessage: async () => undefined }));
 vi.mock("@/lib/escalacao/atendimento-manual", () => ({ pausarIaPorAtendimentoManual: async () => true }));
 vi.mock("@/lib/audit", () => ({ audit: async () => undefined }));
 

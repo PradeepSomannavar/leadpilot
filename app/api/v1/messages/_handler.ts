@@ -36,11 +36,11 @@ import {
   type ChannelSessionRef,
 } from "@/lib/channels";
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "@/lib/channels/archived";
-import { canalDesativado } from "@/lib/channels/desativado";
-import { botoesDaDefinicao } from "@/lib/channels/botoes-da-definicao";
-import { conferirDefinicao } from "@/lib/channels/conferir-definicao";
+import { channelDisabled } from "@/lib/channels/desativado";
+import { definitionButtons } from "@/lib/channels/botoes-da-definicao";
+import { verifyDefinition } from "@/lib/channels/conferir-definicao";
 import { CHAVE_DOS_BOTOES_DO_MODELO } from "@/lib/messaging/botoes-do-modelo";
-import { estadoDaJanela } from "@/lib/channels/janela";
+import { windowState } from "@/lib/channels/janela";
 import {
   CHAVE_DO_NOME_NA_METADATA,
   nomeDeArquivoLimpo,
@@ -62,24 +62,24 @@ import {
 import type { ListMessagesQuery, SendMessageInput } from "@/lib/schemas";
 import { sendTemplateForSession } from "@/lib/channels/meta/send-template-for-session";
 import {
-  CODIGO_NUMERO_DE_OUTRO,
-  conversaQueContinua,
-  MENSAGEM_DO_NUMERO,
-  mensagemDaContinua,
-  quadroDoNumero,
-  vereditoDoNumero,
+  ANOTHER_NUMBER_CODE,
+  continuingConversation,
+  NUMBER_MESSAGE,
+  continuationMessage,
+  numberOverview,
+  numberVerdict,
 } from "@/lib/channels/numero-do-atendente";
 import { emitirFalhaDeEntrega } from "@/lib/messaging/falha-de-entrega";
 import { previaDaMensagem } from "@/lib/messaging/previa-da-mensagem";
 import { mascararTextoRetido, perfisDoTextoRetido } from "@/lib/messaging/texto-retido";
 import { pedirReenvioDoDesacelerado, reenvioDesaceleradoAtende } from "@/lib/messaging/reenvio-desacelerado";
-import { esperaPedidaPeloCanal } from "@/lib/channels/erro-da-plataforma";
+import { channelRequestedWait } from "@/lib/channels/erro-da-plataforma";
 import { aplicarAssinatura, configAssinatura, linhaDeAssinatura } from "@/lib/messaging/assinatura";
 import { nomeDoAgenteDeIA } from "@/lib/messaging/nome-do-agente-de-ia";
-import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import { nomesDosAtendentes } from "@/lib/users/nome-do-atendente";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { enderecoDaUltimaRecebida } from "@/lib/channels/endereco-da-ultima-recebida";
+import { lastReceivedAddress } from "@/lib/channels/endereco-da-ultima-recebida";
 import type { Message } from "@/lib/types/messaging";
 
 type SB = SupabaseClient;
@@ -484,7 +484,7 @@ export async function sendMessageHandler(
   // The send goes through the CONVERSATION session (`c.channel_session_id`), and that session is
   // one PERSON's phone number.
   if (ctx.actor.type === "user") {
-    const numero = await quadroDoNumero(supabase, {
+    const numero = await numberOverview(supabase, {
       organizationId: ctx.organization_id,
       channelSessionId: c.channel_session_id ?? null,
       provider: c.channel_sessions?.provider ?? null,
@@ -504,13 +504,13 @@ export async function sendMessageHandler(
         ),
       );
     }
-    const verdict = vereditoDoNumero(numero.quadro);
+    const verdict = numberVerdict(numero.quadro);
     if (!verdict.ok) {
       // #3732: the refusal says WHERE TO GO. In the case measured by the issue, the conversation
       // already belongs to whoever is trying to reply — they couldn't follow the seller …
       const continuation =
-        verdict.codigo === CODIGO_NUMERO_DE_OUTRO && isServiceRoleConfigured()
-          ? await conversaQueContinua(createAdminClient(), {
+        verdict.codigo === ANOTHER_NUMBER_CODE && isServiceRoleConfigured()
+          ? await continuingConversation(createAdminClient(), {
               organizationId: ctx.organization_id,
               conversationId: input.conversation_id,
               userId: ctx.actor.id,
@@ -520,8 +520,8 @@ export async function sendMessageHandler(
       // Translate ONCE: when there's a continuation, the sentence comes from the already
       // translated model (`mensagemDaContinua`), with the name appended afterwards.
       const message = continuation
-        ? mensagemDaContinua(continuation, (text) => traduzir(text, ctx.idioma ?? "en"))
-        : traduzir(MENSAGEM_DO_NUMERO[verdict.codigo], ctx.idioma ?? "en");
+        ? continuationMessage(continuation, (text) => traduzir(text, ctx.idioma ?? "en"))
+        : traduzir(NUMBER_MESSAGE[verdict.codigo], ctx.idioma ?? "en");
 
       throw new ApiError(
         409,
@@ -544,7 +544,7 @@ export async function sendMessageHandler(
     (ctx.actor.type === "api_token" || ctx.actor.type === "ai_agent") &&
     input.type !== "template"
   ) {
-    const window = estadoDaJanela(
+    const window = windowState(
       c.channel_sessions?.provider ?? DEFAULT_CHANNEL_PROVIDER,
       c.last_inbound_at,
       new Date(),
@@ -710,7 +710,7 @@ export async function sendMessageHandler(
           traduzir("Contact has no phone number to send as a card.", ctx.idioma ?? "en"),
         );
       }
-      const displayName = nomeDoContato(row) ?? row.phone_number;
+      const displayName = contactName(row) ?? row.phone_number;
       outboundBody = displayName;
       outboundMetadata = {
         ...outboundMetadata,
@@ -803,7 +803,7 @@ export async function sendMessageHandler(
     : nomeDeArquivoSeguro(input.media_filename);
   const sentTemplateButtons =
     input.type === "template"
-      ? await botoesDaDefinicao(supabase, {
+      ? await definitionButtons(supabase, {
           organizationId: ctx.organization_id,
           channelSessionId: c.channel_session_id ?? null,
           name: input.template_name ?? "",
@@ -903,7 +903,7 @@ export async function sendMessageHandler(
   const adapter = getAdapter(c.channel_sessions?.provider ?? DEFAULT_CHANNEL_PROVIDER);
   // Extra-phone record: the reply goes back through the number the person wrote.
   // The channel gate decides who has this.
-  const lastInboundChatId = await enderecoDaUltimaRecebida(supabase, {
+  const lastInboundChatId = await lastReceivedAddress(supabase, {
     provider: c.channel_sessions?.provider,
     isGroup: c.is_group,
     organizationId: ctx.organization_id,
@@ -950,7 +950,7 @@ export async function sendMessageHandler(
       .select(MSG_COLS)
       .maybeSingle();
     if (updated) message = updated as unknown as Message;
-  } else if (canalDesativado(c.channel_sessions?.metadata)) {
+  } else if (channelDisabled(c.channel_sessions?.metadata)) {
     // Channel DISABLED by the operator: the rule is not to enter the inbox — and it applies
     // in both directions.
     const { data: updated } = await supabase
@@ -1023,7 +1023,7 @@ export async function sendMessageHandler(
       if (input.type === "template") {
         // A template has its own path: it doesn't go through `adapter.send` (which handles
         // text/media) because the platform payload is different — and because sending …
-        const contrato = await conferirDefinicao(supabase, {
+        const contrato = await verifyDefinition(supabase, {
           organizationId: ctx.organization_id,
           // The connection that owns the definition: two numbers have different templates, and
           // checking the wrong number's would approve a send the platform …
@@ -1274,7 +1274,7 @@ export async function sendMessageHandler(
           organizationId: ctx.organization_id,
           messageId: message.id,
           queuedReason: adapter.codes.throttled,
-          esperaMs: esperaPedidaPeloCanal(msg),
+          esperaMs: channelRequestedWait(msg),
         });
         return message;
       }

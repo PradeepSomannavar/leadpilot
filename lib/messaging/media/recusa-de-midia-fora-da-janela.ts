@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { canalAceitaTextoLivreAgora } from "@/lib/channels/janela";
+import { channelAcceptsFreeTextNow } from "@/lib/channels/janela";
 
 
 export async function recusaDeMidiaForaDaJanela(
@@ -33,6 +33,6 @@ export async function recusaDeMidiaForaDaJanela(
 
   const lastInbound = (conversation?.last_inbound_at as string | null | undefined) ?? null;
 
-  if (canalAceitaTextoLivreAgora(provider, lastInbound, input.agora)) return null;
+  if (channelAcceptsFreeTextNow(provider, lastInbound, input.agora)) return null;
   return "This channel's 24-hour window is closed: outside it only an approved template can go out, and media with a caption is a free-form message. The media wasn't sent, and the text didn't go out on its own.";
 }

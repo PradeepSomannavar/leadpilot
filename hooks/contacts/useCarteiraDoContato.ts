@@ -3,9 +3,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { apiClient } from "@/lib/api/client";
-import type { CarteiraDaTela } from "@/lib/carteira/tela";
+import type { PortfolioView } from "@/lib/carteira/tela";
 
-export interface CarteiraDoContatoNaTela extends CarteiraDaTela {
+export interface CarteiraDoContatoNaTela extends PortfolioView {
   contact_id: string;
 }
 

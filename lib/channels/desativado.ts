@@ -2,12 +2,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const DISABLED_KEY = "disabled";
 
-export function canalDesativado(metadata: unknown): boolean {
+export function channelDisabled(metadata: unknown): boolean {
   if (metadata === null || typeof metadata !== "object") return false;
   return (metadata as Record<string, unknown>)[DISABLED_KEY] === true;
 }
 
-export async function canalDoEventoDesativado(
+export async function eventChannelDisabled(
   db: SupabaseClient,
   organizationId: string,
   payload: unknown,
@@ -20,7 +20,7 @@ export async function canalDoEventoDesativado(
       .eq("id", channel)
       .maybeSingle();
     const row = data as { metadata?: unknown } | null;
-    return canalDesativado(row?.metadata);
+    return channelDisabled(row?.metadata);
   } catch {
     return false;
   }
@@ -32,7 +32,7 @@ function channelOfPayload(payload: unknown): string | null {
   return typeof channelLocal === "string" && channelLocal !== "" ? channelLocal : null;
 }
 
-export async function idsDosCanaisDesativados(
+export async function disabledChannelIds(
   db: SupabaseClient,
   organizationId: string,
 ): Promise<string[]> {

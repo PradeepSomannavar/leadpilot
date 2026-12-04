@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { canalDoEventoDesativado } from "@/lib/channels/desativado";
+import { eventChannelDisabled } from "@/lib/channels/desativado";
 
 
 const channel = { desativado: true, leituraFalha: false };
@@ -59,7 +59,7 @@ vi.mock("@/lib/notifications/web_push", () => ({
   enviarPushAoUsuario: async () => ({ sent: 0, gone: 0 }),
 }));
 vi.mock("@/lib/notifications/vapid", () => ({ vapidPronto: () => true }));
-vi.mock("@/lib/branding/saida", () => ({ marcaDaSaida: async () => ({ nome: "Branding" }) }));
+vi.mock("@/lib/branding/saida", () => ({ outputBranding: async () => ({ nome: "Branding" }) }));
 
 
 const applyReactivityEvent = vi.fn(async (dbLocal: unknown, clockLocal: unknown, rowLocal: unknown) => ({
@@ -157,15 +157,15 @@ describe("ruler —EventchannelDisabled", () => {
     channel.desativado = state.desativado;
     channel.leituraFalha = state.leituraFalha;
     await expect(
-      canalDoEventoDesativado(adminDublho(), "org-1", { channel_session_id: "canal-1" }),
+      eventChannelDisabled(adminDublho(), "org-1", { channel_session_id: "canal-1" }),
     ).resolves.toBe(expected);
   });
 
   it("event without channel in payload does not pay any way (lead.*, handoff)", async () => {
     const from = vi.fn();
     const db = { from } as never;
-    await expect(canalDoEventoDesativado(db, "org-1", { lead_id: "lead-1" })).resolves.toBe(false);
-    await expect(canalDoEventoDesativado(db, "org-1", null)).resolves.toBe(false);
+    await expect(eventChannelDisabled(db, "org-1", { lead_id: "lead-1" })).resolves.toBe(false);
+    await expect(eventChannelDisabled(db, "org-1", null)).resolves.toBe(false);
     expect(from).not.toHaveBeenCalled();
   });
 });

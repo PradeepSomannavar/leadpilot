@@ -8,7 +8,7 @@ beforeEach(() => {
 });
 
 vi.mock("@/lib/branding/saida", () => ({
-  marcaDaSaida: async () => ({ nome: "Marca sintética" }),
+  outputBranding: async () => ({ nome: "Marca sintética" }),
 }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({ auth: { getUser: async () => ({ data: { user: null } }) } }),

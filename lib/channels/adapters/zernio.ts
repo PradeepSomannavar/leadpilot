@@ -4,13 +4,13 @@ import type { FetchedMedia } from "@/lib/messaging/media/types";
 import { resolveZernioCreds } from "../zernio/credentials";
 import { zernioTemplateOps } from "../zernio/templates";
 import { zernioReportConversion } from "../zernio/conversoes";
-import { parametrosDoParceiro } from "../zernio/parametros-do-modelo";
+import { partnerParameters } from "../zernio/parametros-do-modelo";
 import type { TemplateContract } from "../meta/template-contract";
 import { assertSafeResolvedDestination } from "@/lib/automation/outbound-ip";
 import { assertSafeOutboundUrl } from "@/lib/automation/outbound-url";
 import { zernioMediaFetchInit } from "../zernio/webhook";
-import { DETALHE_NAO_RECEBE, PREFIXO_ENVIO_RESTRITO } from "../defeito-do-numero";
-import { marcaDeEspera, segundosDoRetryAfter } from "../erro-da-plataforma";
+import { CANNOT_RECEIVE_DETAIL, RESTRICTED_SEND_PREFIX } from "../defeito-do-numero";
+import { waitMarker, retryAfterSeconds } from "../erro-da-plataforma";
 import type {
   ChannelAdapter,
   ChannelHealth,
@@ -125,8 +125,8 @@ export const zernioAdapter: ChannelAdapter = {
         codeOfPlatform === "131056" ||
         `${detailLocal}`.includes("131056")
       ) {
-        const wait = res.status === 429 ? segundosDoRetryAfter(res.headers?.get("retry-after")) : null;
-        throw new Error(`zernio_throttled: ${res.status} ${detailLocal}${marcaDeEspera(wait)}`.trim());
+        const wait = res.status === 429 ? retryAfterSeconds(res.headers?.get("retry-after")) : null;
+        throw new Error(`zernio_throttled: ${res.status} ${detailLocal}${waitMarker(wait)}`.trim());
       }
       throw new Error(`zernio_send_failed: ${res.status} ${detailLocal}`.trim());
     }
@@ -154,7 +154,7 @@ export const zernioAdapter: ChannelAdapter = {
       );
     }
 
-    const { templateParams: params, headerMedia, templateButtonParams } = parametrosDoParceiro(
+    const { templateParams: params, headerMedia, templateButtonParams } = partnerParameters(
       input.contrato ?? null,
       input.values,
     );
@@ -274,10 +274,10 @@ export const zernioAdapter: ChannelAdapter = {
         : null;
     const ofStanding = (): ChannelHealth => {
       if (link?.inboundWebhookSubscribed === false) {
-        return { reachable: true, status: "WORKING", detail: DETALHE_NAO_RECEBE };
+        return { reachable: true, status: "WORKING", detail: CANNOT_RECEIVE_DETAIL };
       }
       if (restrictionCode !== null) {
-        return { reachable: true, status: "WORKING", detail: `${PREFIXO_ENVIO_RESTRITO}${restrictionCode}` };
+        return { reachable: true, status: "WORKING", detail: `${RESTRICTED_SEND_PREFIX}${restrictionCode}` };
       }
       const defectsWithoutMeasurement = [
         ...(link?.inboundWebhookSubscribed === true ? [] : (["nao_recebe"] as const)),

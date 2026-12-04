@@ -4,88 +4,88 @@ import * as path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { ehIdentificadorTecnico, nomeDoContato, rotuloDoContato, SEM_NOME } from "@/lib/contacts/rotulo-do-contato";
+import { isTechnicalIdentifier, contactName, contactLabel, NO_NAME } from "@/lib/contacts/rotulo-do-contato";
 
 describe("ehIdentificadorTecnico", () => {
   it("recognizes WhatsApp addressing suffixes", () => {
-    expect(ehIdentificadorTecnico("Contato 543134@lid")).toBe(true);
-    expect(ehIdentificadorTecnico("5531988887777@c.us")).toBe(true);
-    expect(ehIdentificadorTecnico("120363@g.us")).toBe(true);
-    expect(ehIdentificadorTecnico("5511900000001@s.whatsapp.net")).toBe(true);
+    expect(isTechnicalIdentifier("Contato 543134@lid")).toBe(true);
+    expect(isTechnicalIdentifier("5531988887777@c.us")).toBe(true);
+    expect(isTechnicalIdentifier("120363@g.us")).toBe(true);
+    expect(isTechnicalIdentifier("5511900000001@s.whatsapp.net")).toBe(true);
   });
 
   it("recognizes the label that the old code invented", () => {
 
-    expect(ehIdentificadorTecnico("Contato 900928")).toBe(true);
-    expect(ehIdentificadorTecnico("Contato 543134@lid")).toBe(true);
+    expect(isTechnicalIdentifier("Contato 900928")).toBe(true);
+    expect(isTechnicalIdentifier("Contato 543134@lid")).toBe(true);
   });
 
   it("DO NOT confuse people's names with identifiers", () => {
 
 
-    expect(ehIdentificadorTecnico("Contato Comercial da Loja")).toBe(false);
-    expect(ehIdentificadorTecnico("Kaio Gomes")).toBe(false);
-    expect(ehIdentificadorTecnico("Ana")).toBe(false);
-    expect(ehIdentificadorTecnico("Loja 24h")).toBe(false);
-    expect(ehIdentificadorTecnico("Contato 2 da obra"), "dígito no meio não é id").toBe(false);
+    expect(isTechnicalIdentifier("Contato Comercial da Loja")).toBe(false);
+    expect(isTechnicalIdentifier("Kaio Gomes")).toBe(false);
+    expect(isTechnicalIdentifier("Ana")).toBe(false);
+    expect(isTechnicalIdentifier("Loja 24h")).toBe(false);
+    expect(isTechnicalIdentifier("Contato 2 da obra"), "dígito no meio não é id").toBe(false);
   });
 });
 
 describe("rotuloDoContato", () => {
   it("prefers the name a person chose", () => {
-    expect(rotuloDoContato({ display_name: "🌸 Kaio", name: "Kaio Gomes", phone_number: "+5531988887777" })).toBe(
+    expect(contactLabel({ display_name: "🌸 Kaio", name: "Kaio Gomes", phone_number: "+5531988887777" })).toBe(
       "Kaio Gomes",
     );
   });
 
   it("no name chosen, use what the channel informed", () => {
-    expect(rotuloDoContato({ display_name: "🌸 Kaio", name: null, phone_number: "+5531988887777" })).toBe("🌸 Kaio");
+    expect(contactLabel({ display_name: "🌸 Kaio", name: null, phone_number: "+5531988887777" })).toBe("🌸 Kaio");
   });
 
   it("skip the TECHNICAL display_name and use whatever comes after", () => {
     expect(
-      rotuloDoContato({ display_name: "Contato 543134@lid", name: null, phone_number: "+5531988887777" }),
+      contactLabel({ display_name: "Contato 543134@lid", name: null, phone_number: "+5531988887777" }),
     ).toBe("+5531988887777");
   });
 
   it("the PHONE is worth more than 'No name' — and two screens ignored him", () => {
-    expect(rotuloDoContato({ display_name: null, name: null, phone_number: "+5531988887777" })).toBe(
+    expect(contactLabel({ display_name: null, name: null, phone_number: "+5531988887777" })).toBe(
       "+5531988887777",
     );
   });
 
   it("BR cell phone without the ninth appears WITH the 9", () => {
-    expect(rotuloDoContato({ display_name: null, name: null, phone_number: "+553284793302" })).toBe(
+    expect(contactLabel({ display_name: null, name: null, phone_number: "+553284793302" })).toBe(
       "+5532984793302",
     );
   });
 
   it("with nothing presentable, ONE literal — not four", () => {
-    expect(rotuloDoContato({ display_name: null, name: null, phone_number: null })).toBe(SEM_NOME);
-    expect(rotuloDoContato({ display_name: "   ", name: "", phone_number: "" })).toBe(SEM_NOME);
-    expect(rotuloDoContato(null)).toBe(SEM_NOME);
-    expect(rotuloDoContato(undefined)).toBe(SEM_NOME);
+    expect(contactLabel({ display_name: null, name: null, phone_number: null })).toBe(NO_NAME);
+    expect(contactLabel({ display_name: "   ", name: "", phone_number: "" })).toBe(NO_NAME);
+    expect(contactLabel(null)).toBe(NO_NAME);
+    expect(contactLabel(undefined)).toBe(NO_NAME);
   });
 
   it("does not return technical identifier EVEN WHEN it is the only thing that exists", () => {
-    expect(rotuloDoContato({ display_name: "Contato 543134@lid", name: null, phone_number: null })).toBe(
-      SEM_NOME,
+    expect(contactLabel({ display_name: "Contato 543134@lid", name: null, phone_number: null })).toBe(
+      NO_NAME,
     );
   });
 });
 
 describe("contactname — the name of people, without telephone or literal", () => {
   it("prefers the chosen name to the channel", () => {
-    expect(nomeDoContato({ display_name: "🌸 Kaio", name: "Kaio Gomes" })).toBe("Kaio Gomes");
+    expect(contactName({ display_name: "🌸 Kaio", name: "Kaio Gomes" })).toBe("Kaio Gomes");
   });
 
   it("chosen technical name falls to that of the channel", () => {
-    expect(nomeDoContato({ display_name: "Kaio", name: "Contato 543134@lid" })).toBe("Kaio");
+    expect(contactName({ display_name: "Kaio", name: "Contato 543134@lid" })).toBe("Kaio");
   });
 
   it("without people's names, return null, never the phone", () => {
-    expect(nomeDoContato({ display_name: null, name: " ", phone_number: "+5531988887777" })).toBeNull();
-    expect(nomeDoContato(null)).toBeNull();
+    expect(contactName({ display_name: null, name: " ", phone_number: "+5531988887777" })).toBeNull();
+    expect(contactName(null)).toBeNull();
   });
 });
 

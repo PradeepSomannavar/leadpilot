@@ -1,15 +1,15 @@
 
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
 
-export interface ContatoNomeavel {
+export interface NameableContact {
   display_name?: string | null;
   name?: string | null;
   phone_number?: string | null;
 }
 
-export const SEM_NOME = "No name";
+export const NO_NAME = "No name";
 
-export function ehIdentificadorTecnico(value: string): boolean {
+export function isTechnicalIdentifier(value: string): boolean {
   const v = value.trim();
   if (v === "") return true;
   if (/@(lid|c\.us|s\.whatsapp\.net|g\.us)\b/i.test(v)) return true;
@@ -18,37 +18,37 @@ export function ehIdentificadorTecnico(value: string): boolean {
   return false;
 }
 
-export function nomeDoContato(c: ContatoNomeavel | null | undefined): string | null {
+export function contactName(c: NameableContact | null | undefined): string | null {
   if (!c) return null;
   for (const raw of [c.name, c.display_name]) {
     const v = (raw ?? "").trim();
-    if (v !== "" && !ehIdentificadorTecnico(v)) return v;
+    if (v !== "" && !isTechnicalIdentifier(v)) return v;
   }
   return null;
 }
 
-export function rotuloDoContato(
-  c: ContatoNomeavel | null | undefined,
+export function contactLabel(
+  c: NameableContact | null | undefined,
   t: (text: string) => string = (textLocal) => textLocal,
 ): string {
-  if (!c) return t(SEM_NOME);
+  if (!c) return t(NO_NAME);
 
-  const nameLocal = nomeDoContato(c);
+  const nameLocal = contactName(c);
   if (nameLocal) return nameLocal;
 
   const tel = (c.phone_number ?? "").trim();
   if (tel !== "") return phoneForDisplay(tel);
 
-  return t(SEM_NOME);
+  return t(NO_NAME);
 }
 
-export function rotuloParaAEquipe(
-  c: (ContatoNomeavel & { address_book_name?: string | null }) | null | undefined,
+export function labelForTeam(
+  c: (NameableContact & { address_book_name?: string | null }) | null | undefined,
   t: (textLocal2: string) => string = (textLocal3) => textLocal3,
 ): string {
   const chosen = (c?.name ?? "").trim();
-  if (chosen !== "" && !ehIdentificadorTecnico(chosen)) return chosen;
+  if (chosen !== "" && !isTechnicalIdentifier(chosen)) return chosen;
   const calendar = (c?.address_book_name ?? "").trim();
-  if (calendar !== "" && !ehIdentificadorTecnico(calendar)) return calendar;
-  return rotuloDoContato(c, t);
+  if (calendar !== "" && !isTechnicalIdentifier(calendar)) return calendar;
+  return contactLabel(c, t);
 }

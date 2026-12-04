@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
-import { canalDesativado, idsDosCanaisDesativados } from "@/lib/channels/desativado";
+import { channelDisabled, disabledChannelIds } from "@/lib/channels/desativado";
 import type * as InboundTurnModule from "@/lib/agent-engine/agent/inbound-turn";
 import type { JobRow } from "@/lib/agent-engine/queue/queue";
 
@@ -21,7 +21,7 @@ describe("channelDisabled — only the boolean true turns it off", () => {
     [undefined, false],
     ["lixo", false],
   ])("metadata %j → %s", (metadata, expected) => {
-    expect(canalDesativado(metadata)).toBe(expected);
+    expect(channelDisabled(metadata)).toBe(expected);
   });
 });
 
@@ -40,7 +40,7 @@ describe("idsDosCanaisDesativados — the inbox quarantine list", () => {
         return chain;
       },
     } as never;
-    const ids = await idsDosCanaisDesativados(db, "org-1");
+    const ids = await disabledChannelIds(db, "org-1");
     expect(filterVisa).toEqual(["metadata->>disabled", "eq", "true"]);
     expect(ids).toEqual(["canal-off"]);
   });
@@ -51,12 +51,12 @@ describe("idsDosCanaisDesativados — the inbox quarantine list", () => {
         select: () => ({ eq: () => ({ filter: async () => ({ data: null, error: { message: "x" } }) }) }),
       }),
     } as never;
-    await expect(idsDosCanaisDesativados(db, "org-1")).resolves.toEqual([]);
+    await expect(disabledChannelIds(db, "org-1")).resolves.toEqual([]);
   });
 
   it("client without .filter (narrow double) doesn't drop the list", async () => {
     const db = { from: () => ({ select: () => ({ eq: () => ({}) }) }) } as never;
-    await expect(idsDosCanaisDesativados(db, "org-1")).resolves.toEqual([]);
+    await expect(disabledChannelIds(db, "org-1")).resolves.toEqual([]);
   });
 });
 

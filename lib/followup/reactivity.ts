@@ -12,7 +12,7 @@ import type { EnrollmentPatch } from "./engine";
 import { triggerConfigSchema } from "./api-schemas";
 import { atorDoProprioFluxo } from "./saida-da-etapa";
 import type { EnrollmentOutcome, EnrollmentStatus } from "./node-handlers";
-import { idsDoContatoEGemeos } from "@/lib/channels/contato-por-telefone";
+import { contactAndTwinIds } from "@/lib/channels/contato-por-telefone";
 
 
 export const RESUME_GRACE_MS = 30 * 60_000;
@@ -502,7 +502,7 @@ export function createSupabaseReactivityClient(admin: SupabaseClient): Reactivit
       return (data as { is_personal?: boolean } | null)?.is_personal ?? false;
     },
     async loadLiveEnrollmentsForContact(orgId, contactId, statuses = LIVE_STATUSES) {
-      const ids = await idsDoContatoEGemeos(admin, orgId, contactId);
+      const ids = await contactAndTwinIds(admin, orgId, contactId);
       const { data: enrollments, error } = await admin
         .from("followup_enrollments")
         .select("id, status, current_node_id, steps_taken, pointer_id, updated_at")

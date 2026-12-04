@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { resolverBaseDeTeste } from "./base-de-teste";
+import { resolveTestBase } from "./base-de-teste";
 
 const APP_LOCAL = "http://localhost:3001";
 
@@ -16,6 +16,6 @@ describe("resolverBaseDeTeste — a provider test address is valid only on the t
     ["não é URL", "não é url", APP_LOCAL, null],
     ["esquema que não é http", "file:///etc/passwd", APP_LOCAL, null],
   ])("%s", (_case, raw, app, expected) => {
-    expect(resolverBaseDeTeste(raw, app)).toBe(expected);
+    expect(resolveTestBase(raw, app)).toBe(expected);
   });
 });

@@ -6,9 +6,9 @@ vi.mock("@/app/actions/settings/updateModuloDaInstalacao", () => ({ updateModulo
 
 import { FormularioDeComportamento, type AssinaturaNaTela } from "@/app/admin/(protected)/sistema/_form";
 import {
-  JANELA_DAS_ENTREGAS_EM_DIAS,
-  lerAssinaturaDasEntregas,
-  responderAssinatura,
+  DELIVERY_WINDOW_DAYS,
+  readDeliverySignature,
+  evaluateDeliverySignatures,
 } from "@/lib/channels/assinatura-das-entregas";
 import type { ComportamentoDaInstalacao } from "@/lib/instalacao/comportamento";
 
@@ -19,31 +19,31 @@ const T_3 = "2026-10-05T12:00:00.000Z";
 describe("the yes rule", () => {
   it("only signed on the window: yes", () => {
     expect(
-      responderAssinatura({ primeiraAssinadaEm: T_1, ultimaAssinadaEm: T_3, ultimaSemAssinaturaEm: null }).assinadas,
+      evaluateDeliverySignatures({ primeiraAssinadaEm: T_1, ultimaAssinadaEm: T_3, ultimaSemAssinaturaEm: null }).assinadas,
     ).toBe(true);
   });
 
   it("only without signature: no", () => {
     expect(
-      responderAssinatura({ primeiraAssinadaEm: null, ultimaAssinadaEm: null, ultimaSemAssinaturaEm: T_3 }).assinadas,
+      evaluateDeliverySignatures({ primeiraAssinadaEm: null, ultimaAssinadaEm: null, ultimaSemAssinaturaEm: T_3 }).assinadas,
     ).toBe(false);
   });
 
   it("no delivery: no opinion", () => {
     expect(
-      responderAssinatura({ primeiraAssinadaEm: null, ultimaAssinadaEm: null, ultimaSemAssinaturaEm: null }).assinadas,
+      evaluateDeliverySignatures({ primeiraAssinadaEm: null, ultimaAssinadaEm: null, ultimaSemAssinaturaEm: null }).assinadas,
     ).toBeNull();
   });
 
   it("the ones without signature are all from BEFORE the first one signed (who updated): yes", () => {
     expect(
-      responderAssinatura({ primeiraAssinadaEm: T_2, ultimaAssinadaEm: T_3, ultimaSemAssinaturaEm: T_1 }).assinadas,
+      evaluateDeliverySignatures({ primeiraAssinadaEm: T_2, ultimaAssinadaEm: T_3, ultimaSemAssinaturaEm: T_1 }).assinadas,
     ).toBe(true);
   });
 
   it("arrived without signature AFTER the first signed, even before the last (two numbers): no", () => {
     expect(
-      responderAssinatura({ primeiraAssinadaEm: T_1, ultimaAssinadaEm: T_3, ultimaSemAssinaturaEm: T_2 }).assinadas,
+      evaluateDeliverySignatures({ primeiraAssinadaEm: T_1, ultimaAssinadaEm: T_3, ultimaSemAssinaturaEm: T_2 }).assinadas,
     ).toBe(false);
   });
 });
@@ -79,10 +79,10 @@ describe("reading deliveries", () => {
       { data: { received_at: T_3 }, error: null },
       { data: { received_at: T_1 }, error: null },
     ]);
-    const r = await lerAssinaturaDasEntregas(admin, now);
+    const r = await readDeliverySignature(admin, now);
     expect(r).toEqual({ assinadas: true, ultimaAssinadaEm: T_3, ultimaSemAssinaturaEm: T_1 });
 
-    const since = new Date(now.getTime() - JANELA_DAS_ENTREGAS_EM_DIAS * 86_400_000).toISOString();
+    const since = new Date(now.getTime() - DELIVERY_WINDOW_DAYS * 86_400_000).toISOString();
     expect(queries).toHaveLength(3);
     for (const c of queries) {
       expect(c).toContainEqual(["from", "webhook_events_log"]);
@@ -104,7 +104,7 @@ describe("reading deliveries", () => {
       { data: null, error: null },
       { data: null, error: null },
     ]);
-    expect(await lerAssinaturaDasEntregas(admin, now)).toBeNull();
+    expect(await readDeliverySignature(admin, now)).toBeNull();
   });
 });
 

@@ -5,7 +5,7 @@ import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { runFollowupTick, createSupabaseAdminClient } from "@/lib/followup/engine";
 import { enviarTextoFixoPendente } from "@/lib/followup/enviar-texto-fixo";
-import { esquecerRetrato } from "@/lib/cron/piso-ocioso";
+import { forgetSnapshot } from "@/lib/cron/piso-ocioso";
 
 vi.mock("@/lib/env", () => ({ env: { INTERNAL_SECRET: "dev-secret", INTERNAL_CRON_SECRET: "" } }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
@@ -38,7 +38,7 @@ beforeEach(() => {
   vi.clearAllMocks();
 
 
-  esquecerRetrato();
+  forgetSnapshot();
 });
 
 describe("GET/POST /api/v1/cron/followup-flow-worker", () => {

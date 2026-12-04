@@ -4,11 +4,11 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
-  PISO_DE_SEPARACAO_SIMULADA,
-  PISOS,
-  deltaESimulado,
-  melhorFrenteSobre,
-  razaoDeContraste,
+  MIN_SIMULATED_SEPARATION,
+  FLOORS,
+  simulatedDeltaE,
+  bestForegroundOver,
+  contrastRatio,
 } from "@/lib/branding/contraste";
 import { deltaEOklab } from "@/lib/branding/rampa";
 import { NOME_DO_TOM, PALETA_DE_ETIQUETAS, estiloDoChip } from "@/lib/tags/cor-da-etiqueta";
@@ -71,12 +71,12 @@ describe("the front of the chip text (issue #2373)", () => {
     for (const tone of alvos) {
       const name = names[tone] ?? tone;
       const front = estiloDoChip(tone)?.color;
-      const reason = razaoDeContraste(front ?? "#000000", tone);
+      const reason = contrastRatio(front ?? "#000000", tone);
       if (front !== "#ffffff") {
         out.push(`${name} (${tone}): chip saiu com frente ${front ?? "ausente"}, esperado #ffffff`);
       }
-      if (reason < PISOS.texto) {
-        out.push(`${name} (${tone}): frente ${front ?? "ausente"} dá contraste ${reason.toFixed(3)}, abaixo do piso ${PISOS.texto}`);
+      if (reason < FLOORS.texto) {
+        out.push(`${name} (${tone}): frente ${front ?? "ausente"} dá contraste ${reason.toFixed(3)}, abaixo do piso ${FLOORS.texto}`);
       }
     }
     expect(out, `${out.length} reproduções do defeito: ${out.join(" | ")}`).toEqual([]);
@@ -94,13 +94,13 @@ describe("the front of the chip text (issue #2373)", () => {
       const name = names[tone] ?? tone;
       const style = estiloDoChip(tone);
       const front = style?.color;
-      if (front !== melhorFrenteSobre(tone)) {
-        forasDoFloor.push(`${name} (${tone}): frente ${front ?? "ausente"} não é a da régua (${melhorFrenteSobre(tone)})`);
+      if (front !== bestForegroundOver(tone)) {
+        forasDoFloor.push(`${name} (${tone}): frente ${front ?? "ausente"} não é a da régua (${bestForegroundOver(tone)})`);
         continue;
       }
-      const reason = razaoDeContraste(front, tone);
-      if (reason < PISOS.texto) {
-        forasDoFloor.push(`${name} (${tone}): frente ${front} dá contraste ${reason.toFixed(3)}, abaixo do piso ${PISOS.texto}`);
+      const reason = contrastRatio(front, tone);
+      if (reason < FLOORS.texto) {
+        forasDoFloor.push(`${name} (${tone}): frente ${front} dá contraste ${reason.toFixed(3)}, abaixo do piso ${FLOORS.texto}`);
       }
     }
     expect(forasDoFloor, `tons fora do piso (${forasDoFloor.length}): ${forasDoFloor.join(" | ")}`).toEqual([]);
@@ -115,9 +115,9 @@ describe("the front of the chip text (issue #2373)", () => {
     for (const tone of reproduction) {
       const name = names[tone]!;
       const front = estiloDoChip(tone)!.color!;
-      const reason = razaoDeContraste(front, tone);
-      if (reason < PISOS.texto) {
-        out.push(`${name} (${tone}): frente ${front} dá contraste ${reason.toFixed(3)}, abaixo do piso ${PISOS.texto}`);
+      const reason = contrastRatio(front, tone);
+      if (reason < FLOORS.texto) {
+        out.push(`${name} (${tone}): frente ${front} dá contraste ${reason.toFixed(3)}, abaixo do piso ${FLOORS.texto}`);
       }
     }
     expect(out, `verde/vermelha fora do piso (${out.length}): ${out.join(" | ")}`).toEqual([]);
@@ -145,12 +145,12 @@ describe("the front of the chip text (issue #2373)", () => {
         out.push(`${color}: o chip não pintou frente`);
         continue;
       }
-      const reason = razaoDeContraste(front, color);
+      const reason = contrastRatio(front, color);
       if (reason < worse) {
         worse = reason;
         worseColor = color;
       }
-      if (reason < PISOS.texto) out.push(`${color}: frente ${front} dá contraste ${reason.toFixed(3)}`);
+      if (reason < FLOORS.texto) out.push(`${color}: frente ${front} dá contraste ${reason.toFixed(3)}`);
     }
     expect(
       out,
@@ -170,7 +170,7 @@ describe("the front of the chip text (issue #2373)", () => {
         const a = PALETA_DE_ETIQUETAS[i]!;
         const b = PALETA_DE_ETIQUETAS[j]!;
         const normal = deltaEOklab(a, b);
-        const dichromacy = deltaESimulado(a, b);
+        const dichromacy = simulatedDeltaE(a, b);
         if (normal < worseNormal) {
           worseNormal = normal;
           pairNormal = [a, b];
@@ -187,8 +187,8 @@ describe("the front of the chip text (issue #2373)", () => {
     ).toBeGreaterThanOrEqual(NAKED_EYE_FLOOR);
     expect(
       worseDichromacy,
-      `pior par sob dicromacia: ${pairDichromacy[0]} × ${pairDichromacy[1]} = ${worseDichromacy.toFixed(4)} (< ${PISO_DE_SEPARACAO_SIMULADA})`,
-    ).toBeGreaterThanOrEqual(PISO_DE_SEPARACAO_SIMULADA);
+      `pior par sob dicromacia: ${pairDichromacy[0]} × ${pairDichromacy[1]} = ${worseDichromacy.toFixed(4)} (< ${MIN_SIMULATED_SEPARATION})`,
+    ).toBeGreaterThanOrEqual(MIN_SIMULATED_SEPARATION);
   });
 });
 

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 
-import { CABECALHO_SEM_CSS } from "@/lib/branding/sem-css-personalizado";
+import { NO_CSS_HEADER } from "@/lib/branding/sem-css-personalizado";
 
 vi.mock("@/lib/env", () => ({
   env: {
@@ -14,7 +14,7 @@ async function headerRepassado(url: string, headers?: Record<string, string>) {
   const { proxy } = await import("@/proxy");
   const { NextRequest } = await import("next/server");
   const answer = await proxy(new NextRequest(url, { headers: headers }));
-  return answer.headers.get(`x-middleware-request-${CABECALHO_SEM_CSS}`);
+  return answer.headers.get(`x-middleware-request-${NO_CSS_HEADER}`);
 }
 
 describe("custom CSS emergency exit", () => {
@@ -28,7 +28,7 @@ describe("custom CSS emergency exit", () => {
 
   it("the header sent by the browser is not valid: only the parameter decides", async () => {
     expect(
-      await headerRepassado("https://crm.exemplo/login", { [CABECALHO_SEM_CSS]: "1" }),
+      await headerRepassado("https://crm.exemplo/login", { [NO_CSS_HEADER]: "1" }),
     ).toBe("0");
   });
 });

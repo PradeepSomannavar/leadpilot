@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { esquecerRetrato, RECURSOS_DO_CRON, type RecursoDoCron, semearRetrato } from "@/lib/cron/piso-ocioso";
+import { forgetSnapshot, CRON_RESOURCES, type CronResource, seedSnapshot } from "@/lib/cron/piso-ocioso";
 
 const h = vi.hoisted(() => ({
   reqs: [] as string[],
@@ -34,10 +34,10 @@ vi.mock("@/lib/logger", () => ({
 }));
 vi.mock("@/lib/prospecting/worker", () => ({ tickProspecting: h.tickProspecting }));
 vi.mock("@/lib/routing/worker", () => ({ runRoutingWorker: h.routing }));
-vi.mock("@/lib/campanhas/rodada", () => ({ rodarUmaRodadaDeCampanha: h.rodadaDeCampanha }));
+vi.mock("@/lib/campanhas/rodada", () => ({ runCampaignRound: h.rodadaDeCampanha }));
 vi.mock("@/lib/channels/historico/rodada", () => ({
-  rodarUmaRodada: h.rodadaDeHistorico,
-  TETO_PADRAO: {},
+  runRound: h.rodadaDeHistorico,
+  DEFAULT_LIMIT: {},
 }));
 vi.mock("@/lib/agenda/google/calendar-executor", () => ({
   refreshCatalog: vi.fn(async () => undefined),
@@ -127,23 +127,23 @@ async function call(route: string): Promise<{ status: number; body: { data?: { p
 }
 
 const all = (value: boolean) =>
-  Object.fromEntries(RECURSOS_DO_CRON.map((r) => [r, value])) as Record<RecursoDoCron, boolean>;
+  Object.fromEntries(CRON_RESOURCES.map((r) => [r, value])) as Record<CronResource, boolean>;
 const ALL_TURNED_OFF = all(false);
 const ALL_LINKED = all(true);
 
 beforeEach(() => {
   h.reqs = [];
   vi.clearAllMocks();
-  esquecerRetrato();
+  forgetSnapshot();
 });
 
 afterEach(() => {
-  esquecerRetrato();
+  forgetSnapshot();
 });
 
 describe.each(CASES)("cron $route", ({ rota: route, trabalho: work, exigeBanco: requiresDatabase, provaDoCaminhoNormal: proofPathNormal }) => {
   it("feature off: exits early, without touching Supabase and without running the job", async () => {
-    semearRetrato(ALL_TURNED_OFF);
+    seedSnapshot(ALL_TURNED_OFF);
     const response = await call(route);
 
     expect(response.status).toBe(200);
@@ -153,7 +153,7 @@ describe.each(CASES)("cron $route", ({ rota: route, trabalho: work, exigeBanco: 
   });
 
   it("feature on: cron keeps running (positive control)", async () => {
-    semearRetrato(ALL_LINKED);
+    seedSnapshot(ALL_LINKED);
     const response = await call(route);
 
     expect(response.status).toBe(200);
@@ -165,7 +165,7 @@ describe.each(CASES)("cron $route", ({ rota: route, trabalho: work, exigeBanco: 
 
 describe("cron agenda-google-push: the gate is the one for the route, not the one for the healthy connection", () => {
   it("without a healthy connection, but with a commitment to push: the push RODA", async () => {
-    semearRetrato({ ...ALL_TURNED_OFF, agenda_google_push: true });
+    seedSnapshot({ ...ALL_TURNED_OFF, agenda_google_push: true });
     const response = await call("agenda-google-push");
 
     expect(response.status).toBe(200);
@@ -174,7 +174,7 @@ describe("cron agenda-google-push: the gate is the one for the route, not the on
   });
 
   it("with a healthy connection, but no commitment to push: the push comes out early", async () => {
-    semearRetrato({ ...ALL_LINKED, agenda_google_push: false });
+    seedSnapshot({ ...ALL_LINKED, agenda_google_push: false });
     const response = await call("agenda-google-push");
 
     expect(response.body.data?.pulado).toBe("recurso_ocioso");

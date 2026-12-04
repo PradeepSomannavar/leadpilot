@@ -16,7 +16,7 @@ import { PROVEDOR_GOOGLE } from "@/lib/agenda/tipos";
 import { requireAuth, resolveActiveOrg, sessionMetadata } from "@/lib/auth/server";
 import { todayInTimeZone, seedWeek } from "@/lib/agenda/semana-semente";
 import { fusoUtilizavel } from "@/lib/tempo/fusos";
-import { nomeDoContato, type ContatoNomeavel } from "@/lib/contacts/rotulo-do-contato";
+import { contactName, type NameableContact } from "@/lib/contacts/rotulo-do-contato";
 import { logger } from "@/lib/logger";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { createClient } from "@/lib/supabase/server";
@@ -32,8 +32,8 @@ export const dynamic = "force-dynamic";
  * A PostgREST embed returns an object for a to-one foreign key or an array
  * when the type generator cannot prove the relationship is to-one.
  */
-function embeddedContactName(c: ContatoNomeavel | ContatoNomeavel[] | null): string | undefined {
-  return nomeDoContato(Array.isArray(c) ? (c[0] ?? null) : c) ?? undefined;
+function embeddedContactName(c: NameableContact | NameableContact[] | null): string | undefined {
+  return contactName(Array.isArray(c) ? (c[0] ?? null) : c) ?? undefined;
 }
 
 export default async function AgendaPage() {

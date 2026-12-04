@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 
 import { decidirElegibilidade, type EstadoDeElegibilidade } from "@/lib/ai/elegibilidade/gate";
-import { ehContatoDaEquipe } from "@/lib/contacts/tags-da-equipe";
+import { isTeamContact } from "@/lib/contacts/tags-da-equipe";
 
 const CONV = "44444444-4444-4444-8444-444444444444";
 const ORG = "22222222-2222-4222-8222-222222222222";
@@ -202,12 +202,12 @@ describe("#3534 Team contact is not passed or muted by weather", () => {
 
 describe("#3534 · the team ruler", () => {
   it("normalizes both sides like the internal list", () => {
-    expect(ehContatoDaEquipe(["Socio"], ["socio"])).toBe(true);
-    expect(ehContatoDaEquipe([" sócio "], ["sócio"])).toBe(true);
-    expect(ehContatoDaEquipe(["cliente"], ["socio"])).toBe(false);
-    expect(ehContatoDaEquipe(null, ["socio"])).toBe(false);
-    expect(ehContatoDaEquipe(["socio"], [])).toBe(false);
-    expect(ehContatoDaEquipe(["socio"], null)).toBe(false);
+    expect(isTeamContact(["Socio"], ["socio"])).toBe(true);
+    expect(isTeamContact([" sócio "], ["sócio"])).toBe(true);
+    expect(isTeamContact(["cliente"], ["socio"])).toBe(false);
+    expect(isTeamContact(null, ["socio"])).toBe(false);
+    expect(isTeamContact(["socio"], [])).toBe(false);
+    expect(isTeamContact(["socio"], null)).toBe(false);
   });
 
   it("both transports read `contacts.tags` and the decision carries the ruler", () => {
@@ -228,7 +228,7 @@ describe("#3534 · the team ruler", () => {
 
     const gate = source("lib/ai/elegibilidade/gate.ts");
     expect(gate).toMatch(
-      /contatoDaEquipe:\s*ehContatoDaEquipe\(raw\.contactTags,\s*tagsDaEquipeDaOrg\(raw\.orgSettings\)\)/,
+      /contatoDaEquipe:\s*isTeamContact\(raw\.contactTags,\s*tagsDaEquipeDaOrg\(raw\.orgSettings\)\)/,
     );
 
     expect(gate).not.toMatch(/if \(e\.contatoDaEquipe\)/);

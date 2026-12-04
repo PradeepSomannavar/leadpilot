@@ -6,14 +6,14 @@ import { valorDaInstalacao } from "@/lib/instalacao/config";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { melhorFrenteSobre } from "./contraste";
-import { marcaDaInstalacao } from "./instalacao";
-import { resolverMarcaDaOrganizacao } from "./organizacao";
+import { bestForegroundOver } from "./contraste";
+import { installationBranding } from "./instalacao";
+import { resolveOrganizationBranding } from "./organizacao";
 import { stop } from "./rampa";
-import { REGUA_DO_PRODUTO } from "./regua-do-produto";
-import { camadaDaInstalacao, camadaDoAmbiente, resolverMarca } from "./resolve";
+import { PRODUCT_SCALE } from "./regua-do-produto";
+import { installationLayer, environmentLayer, resolveLayeredBranding } from "./resolve";
 
-export type MarcaDeSaida = {
+export type OutputBranding = {
   readonly nome: string;
 
   readonly logoUrl: string | null;
@@ -28,29 +28,29 @@ export type MarcaDeSaida = {
 
 
 const PRODUCT_ACCENT = stop(
-  REGUA_DO_PRODUTO.rampaDoProduto,
-  REGUA_DO_PRODUTO.claro.indices.accent,
+  PRODUCT_SCALE.rampaDoProduto,
+  PRODUCT_SCALE.claro.indices.accent,
 );
 
 
-export const NEUTROS_DE_SAIDA = {
+export const OUTPUT_NEUTRALS = {
 
-  texto: stop(REGUA_DO_PRODUTO.claro.neutros, 9),
+  texto: stop(PRODUCT_SCALE.claro.neutros, 9),
 
-  suave: stop(REGUA_DO_PRODUTO.claro.neutros, 5),
+  suave: stop(PRODUCT_SCALE.claro.neutros, 5),
 
-  fundo: stop(REGUA_DO_PRODUTO.claro.neutros, 0),
+  fundo: stop(PRODUCT_SCALE.claro.neutros, 0),
 
-  linha: stop(REGUA_DO_PRODUTO.claro.neutros, 2),
+  linha: stop(PRODUCT_SCALE.claro.neutros, 2),
 } as const;
 
 
-function defaultOfProduct(): MarcaDeSaida {
+function defaultOfProduct(): OutputBranding {
   return {
     nome: DEFAULT_APP_NAME,
     logoUrl: null,
     accent: PRODUCT_ACCENT,
-    accentFg: melhorFrenteSobre(PRODUCT_ACCENT),
+    accentFg: bestForegroundOver(PRODUCT_ACCENT),
     origens: { nome: "padrao", cor: "padrao" },
   };
 }
@@ -83,16 +83,16 @@ async function organizationSettings(organizationId: string): Promise<unknown> {
 }
 
 
-export async function marcaDaSaida(
+export async function outputBranding(
   organizationId: string | null,
   options: { semMemo?: boolean } = {},
-): Promise<MarcaDeSaida> {
+): Promise<OutputBranding> {
   try {
-    const row = await marcaDaInstalacao({ semMemo: options.semMemo });
+    const row = await installationBranding({ semMemo: options.semMemo });
     const brand =
       organizationId === null
-        ? resolverMarca([camadaDaInstalacao(row), camadaDoAmbiente(env)], REGUA_DO_PRODUTO)
-        : resolverMarcaDaOrganizacao(await organizationSettings(organizationId), row, env);
+        ? resolveLayeredBranding([installationLayer(row), environmentLayer(env)], PRODUCT_SCALE)
+        : resolveOrganizationBranding(await organizationSettings(organizationId), row, env);
 
 
 
@@ -106,7 +106,7 @@ export async function marcaDaSaida(
       accent,
 
 
-      accentFg: derived?.claro.accentFg ?? melhorFrenteSobre(accent),
+      accentFg: derived?.claro.accentFg ?? bestForegroundOver(accent),
       origens: {
         nome: brand.origens.nome,
 
@@ -123,7 +123,7 @@ export async function marcaDaSaida(
 }
 
 
-export async function emailDeSuporte(): Promise<string> {
+export async function supportEmail(): Promise<string> {
   const { valor: value } = await valorDaInstalacao("SUPPORT_EMAIL");
   return (value ?? "").trim();
 }

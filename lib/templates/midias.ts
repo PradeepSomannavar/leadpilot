@@ -1,4 +1,4 @@
-import { farejarTipo as farejarLogo, type TipoDeLogo } from "@/lib/branding/logo-arquivo";
+import { sniffType as farejarLogo, type LogoType } from "@/lib/branding/logo-arquivo";
 
 export const BUCKET_DAS_MIDIAS = "whatsapp-media";
 
@@ -10,7 +10,7 @@ export const TAMANHO_MAXIMO_DO_AUDIO = 16 * 1024 * 1024;
 
 export type TipoDeAudio = "audio/ogg" | "audio/mpeg" | "audio/aac" | "audio/amr" | "audio/wav";
 
-export type TipoDeMidia = TipoDeLogo | TipoDeAudio;
+export type TipoDeMidia = LogoType | TipoDeAudio;
 
 export interface MidiaDeTemplate {
   storage_path: string;

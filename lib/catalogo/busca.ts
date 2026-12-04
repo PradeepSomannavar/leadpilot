@@ -1,7 +1,7 @@
 
 
 
-export function normalizar(text: string): string {
+export function normalize(text: string): string {
   return text
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
@@ -14,17 +14,17 @@ export function normalizar(text: string): string {
 
 const NOISE = new Set(["de", "do", "da", "com", "para", "por", "the", "e", "o", "a", "um", "uma"]);
 
-export interface TokensDaBusca {
+export interface SearchTokens {
 
   palavras: string[];
 
   numeros: string[];
 }
 
-export function tokenizar(query: string): TokensDaBusca {
+export function tokenize(query: string): SearchTokens {
   const words: string[] = [];
   const numbers: string[] = [];
-  for (const t of normalizar(query).split(" ")) {
+  for (const t of normalize(query).split(" ")) {
     if (t === "" || NOISE.has(t)) continue;
 
     const withUnit = /^(\d+)([a-z]{1,4})?$/.exec(t);
@@ -39,7 +39,7 @@ function hasNumber(targetNormalized: string, number: string): boolean {
   return new RegExp(`(^|\\s)${number}([a-z]{1,4})?($|\\s)`).test(targetNormalized);
 }
 
-export interface ProdutoBuscavel {
+export interface SearchableProduct {
   nome: string;
   codigo: string;
   marca?: string | null;
@@ -49,8 +49,8 @@ export interface ProdutoBuscavel {
 }
 
 
-export function pontuar(product: ProdutoBuscavel, tokens: TokensDaBusca): number | null {
-  const target = normalizar(
+export function score(product: SearchableProduct, tokens: SearchTokens): number | null {
+  const target = normalize(
     [
       product.nome,
       product.marca ?? "",
@@ -126,14 +126,14 @@ function distanceUntil(a: string, b: string, limit: number): boolean {
   return (previous[b.length] ?? limit + 1) <= limit;
 }
 
-export interface Achado<T> {
+export interface SearchMatch<T> {
   produto: T;
   nota: number;
 }
 
 
 
-function numbersKnownToCatalog<T extends ProdutoBuscavel>(
+function numbersKnownToCatalog<T extends SearchableProduct>(
   products: readonly T[],
   numbers: readonly string[],
 ): Set<string> {
@@ -141,7 +141,7 @@ function numbersKnownToCatalog<T extends ProdutoBuscavel>(
   if (numbers.length === 0) return known;
 
   for (const product of products) {
-    const target = normalizar(
+    const target = normalize(
       [
         product.nome,
         product.marca ?? "",
@@ -158,30 +158,30 @@ function numbersKnownToCatalog<T extends ProdutoBuscavel>(
   return known;
 }
 
-function scoreAll<T extends ProdutoBuscavel>(
+function scoreAll<T extends SearchableProduct>(
   products: readonly T[],
-  tokens: TokensDaBusca,
-): Achado<T>[] {
-  const found: Achado<T>[] = [];
+  tokens: SearchTokens,
+): SearchMatch<T>[] {
+  const found: SearchMatch<T>[] = [];
   for (const product of products) {
-    const note = pontuar(product, tokens);
+    const note = score(product, tokens);
     if (note !== null) found.push({ produto: product, nota: note });
   }
   return found.sort((a, b) => b.nota - a.nota || a.produto.nome.localeCompare(b.produto.nome));
 }
 
-export interface BuscaRelaxada<T> {
-  achados: Achado<T>[];
+export interface RelaxedSearch<T> {
+  achados: SearchMatch<T>[];
 
   ignorados: string[];
 }
 
 
-export function buscarComRelaxamento<T extends ProdutoBuscavel>(
+export function searchWithRelaxation<T extends SearchableProduct>(
   products: readonly T[],
   query: string,
-): BuscaRelaxada<T> {
-  const tokens = tokenizar(query);
+): RelaxedSearch<T> {
+  const tokens = tokenize(query);
   if (tokens.palavras.length === 0 && tokens.numeros.length === 0) {
     return { achados: [], ignorados: [] };
   }
@@ -208,9 +208,9 @@ export function buscarComRelaxamento<T extends ProdutoBuscavel>(
   return { achados: relaxed, ignorados: ignored };
 }
 
-export function ordenarPorRelevancia<T extends ProdutoBuscavel>(
+export function sortByRelevance<T extends SearchableProduct>(
   products: readonly T[],
   query: string,
-): Achado<T>[] {
-  return buscarComRelaxamento(products, query).achados;
+): SearchMatch<T>[] {
+  return searchWithRelaxation(products, query).achados;
 }

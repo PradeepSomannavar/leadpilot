@@ -7,8 +7,8 @@ import { Sidebar } from "@/components/shell/Sidebar";
 import { CLASSES_DE_COR, LogotipoDoProduto, SimboloDoProduto } from "@/components/branding/MarcaDoProduto";
 import type { ActiveOrg, AuthUser } from "@/lib/auth/types";
 import { DEFAULT_APP_NAME, marcaEhADoProduto, type Branding } from "@/lib/branding";
-import { MarcaDaInstalacaoProvider } from "@/lib/branding/contexto";
-import { CORES_DA_MARCA } from "@/lib/branding/desenho";
+import { InstallationBrandingProvider } from "@/lib/branding/contexto";
+import { BRAND_COLORS } from "@/lib/branding/desenho";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/app/inbox", useRouter: () => ({ prefetch: vi.fn() }) }));
 vi.mock("@/app/actions/shell/toggleSidebar", () => ({ toggleSidebar: vi.fn() }));
@@ -43,9 +43,9 @@ const PATTERN: Branding = { name: DEFAULT_APP_NAME, logoUrl: null, initial: "D" 
 
 function renderSidebar(brand: Branding, collapsed: boolean) {
   return render(
-    <MarcaDaInstalacaoProvider marca={brand}>
+    <InstallationBrandingProvider marca={brand}>
       <Sidebar collapsed={collapsed} />
-    </MarcaDaInstalacaoProvider>,
+    </InstallationBrandingProvider>,
   );
 }
 
@@ -112,15 +112,15 @@ describe("the colors of the drawing", () => {
 
 
     const inClasses = Object.values(CLASSES_DE_COR).join(" ").match(/#[0-9a-f]{6}/g) ?? [];
-    const inPalette = [...Object.values(CORES_DA_MARCA.claro), ...Object.values(CORES_DA_MARCA.escuro)];
+    const inPalette = [...Object.values(BRAND_COLORS.claro), ...Object.values(BRAND_COLORS.escuro)];
     expect([...inClasses].sort()).toEqual([...inPalette].sort());
   });
 
   it("each theme has its own class: `dark:` in the dark, nothing in the light", () => {
     for (const [role, classes] of Object.entries(CLASSES_DE_COR)) {
-      const key = role as keyof typeof CORES_DA_MARCA.claro;
-      expect(classes).toContain(`fill-[${CORES_DA_MARCA.claro[key]}]`);
-      expect(classes).toContain(`dark:fill-[${CORES_DA_MARCA.escuro[key]}]`);
+      const key = role as keyof typeof BRAND_COLORS.claro;
+      expect(classes).toContain(`fill-[${BRAND_COLORS.claro[key]}]`);
+      expect(classes).toContain(`dark:fill-[${BRAND_COLORS.escuro[key]}]`);
     }
   });
 
@@ -138,8 +138,8 @@ describe("the favicon follows the same rule", () => {
 
   it("draws the symbol when the brand is that of the product, and the initial when it is not", () => {
     expect(icon).toMatch(/marcaEhADoProduto\(\{ name: marca\.nome, logoUrl: marca\.logoUrl \}\)/);
-    expect(icon).toMatch(/<path d=\{SIMBOLO\.d\}/);
-    expect(icon).toMatch(/letraDoIcone\(marca\.nome\)/);
+    expect(icon).toMatch(/<path d=\{SYMBOL\.d\}/);
+    expect(icon).toMatch(/iconLetter\(marca\.nome\)/);
   });
 });
 
@@ -148,7 +148,7 @@ describe("the onboarding header follows the same rule as the favicon", () => {
 
   it("the default brand follows the SVG that accompanies the theme, and the <img> is only valid for your own brand", () => {
     expect(layout).toMatch(
-      /iconeUrl === ICONE_DESENHADO &&\s*marcaEhADoProduto\(\{ name: marcaDoIcone\.nome, logoUrl: marcaDoIcone\.logoUrl \}\)/,
+      /iconeUrl === DRAWN_ICON &&\s*marcaEhADoProduto\(\{ name: marcaDoIcone\.nome, logoUrl: marcaDoIcone\.logoUrl \}\)/,
     );
     expect(layout).toMatch(/simboloDoProduto \? \(\s*<SimboloDoProduto[^>]*decorativo/);
   });

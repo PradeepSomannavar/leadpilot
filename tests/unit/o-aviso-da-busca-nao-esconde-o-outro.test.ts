@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { avisosDaBusca } from "@/lib/mcp/tools/comercio";
-import { buscarComRelaxamento } from "@/lib/catalogo/busca";
+import { searchWithRelaxation } from "@/lib/catalogo/busca";
 
 const STORE_WITHOUT_512 = [
   { codigo: "IP15P-128", nome: "iPhone 15 Pro 128GB", marca: "Apple", categoria: "Mobile" },
@@ -41,7 +41,7 @@ describe("the two warnings add up, and relaxation comes first", () => {
 
 describe("the REAL case that produces both at the same time", () => {
   it('"iphone 15 pro 512" in store without 512: relax and tie', () => {
-    const r = buscarComRelaxamento(STORE_WITHOUT_512, "iphone 15 pro 512");
+    const r = searchWithRelaxation(STORE_WITHOUT_512, "iphone 15 pro 512");
 
     expect(r.ignorados).toEqual(["512"]);
     expect(r.achados).toHaveLength(2);

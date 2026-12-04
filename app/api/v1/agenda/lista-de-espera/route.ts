@@ -9,7 +9,7 @@ import { waitlistConfigSchema, waitlistWindowsSchema } from "@/lib/agenda/lista-
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { nomeDoContato, type ContatoNomeavel } from "@/lib/contacts/rotulo-do-contato";
+import { contactName, type NameableContact } from "@/lib/contacts/rotulo-do-contato";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { moduloLigado } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -67,7 +67,7 @@ export async function GET(): Promise<Response> {
     supabase.from("calendar_event_types").select("id, name").eq("organization_id", org)
       .in("id", [...new Set(queue.map((l) => l.event_type_id))]),
   ]);
-  const names = new Map((contacts ?? []).map((c) => [c.id, nomeDoContato(c as ContatoNomeavel)]));
+  const names = new Map((contacts ?? []).map((c) => [c.id, contactName(c as NameableContact)]));
   const servicos = new Map((tipos ?? []).map((t) => [t.id, t.name]));
 
   const settings = organization.settings as Record<string, unknown> | null;

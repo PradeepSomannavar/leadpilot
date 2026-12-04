@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/v1/cadencias/[id]/inscricoes/route";
 import { DELETE } from "@/app/api/v1/cadencias/[id]/inscricoes/[inscricaoId]/route";
 import { POST as DESCADASTRAR } from "@/app/api/v1/webhooks/cadencia-descadastro/[token]/route";
-import { signCadenciaLink } from "@/lib/cadencias/token";
+import { signCadenceLink } from "@/lib/cadencias/token";
 import { countAs, GOV_AGENT_A, GOV_AGENT_B, GOV_CONTACT_2, GOV_CONTACT_3, GOV_MANAGER, GOV_ORG, GOV_PIPELINE, GOV_STAGE, lastLine, seedGov, sql } from "./gov-helpers";
 import { adminEmConexao, novaConexaoDeCadencias, sessaoEmConexao } from "../support/cadencias-pg";
 
@@ -71,7 +71,7 @@ function unsubscribe(recipient: string): string {
 const suprimidoByAddress = (email: string) =>
   n(`select count(*) from public.email_cadence_suppressions where organization_id='${GOV_ORG}' and email_hash=public.fn_cadencia_hash_do_email('${GOV_ORG}','${email}')`);
 async function click(recipient: string) {
-  const token = signCadenciaLink({ destinatario_id: recipient }, "descadastro");
+  const token = signCadenceLink({ destinatario_id: recipient }, "descadastro");
   return DESCADASTRAR(new Request("http://synthetic.test/api", { method: "POST" }) as NextRequest, { params: Promise.resolve({ token }) });
 }
 

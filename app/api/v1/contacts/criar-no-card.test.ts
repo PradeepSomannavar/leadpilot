@@ -2,13 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createContactHandler } from "./_handler";
 import { audit } from "@/lib/audit";
 import { ensureConversation, isSessionReadyToSend } from "@/lib/automation/start-conversation";
-import { encontrarContatoPorTelefone } from "@/lib/channels/contato-por-telefone";
+import { findContactByPhone } from "@/lib/channels/contato-por-telefone";
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 vi.mock("@/lib/automation/start-conversation", () => ({
   ensureConversation: vi.fn(),
   isSessionReadyToSend: vi.fn(),
 }));
-vi.mock("@/lib/channels/contato-por-telefone", () => ({ encontrarContatoPorTelefone: vi.fn() }));
+vi.mock("@/lib/channels/contato-por-telefone", () => ({ findContactByPhone: vi.fn() }));
 const context = {
   organization_id: "org-a",
   actor: { type: "user" as const, id: "user-a" },
@@ -87,12 +87,12 @@ describe("create contact from a card", () => {
     );
   });
   it("a duplicate phone number requires review within the same organization", async () => {
-    vi.mocked(encontrarContatoPorTelefone).mockResolvedValue({ id: "existing" } as never);
+    vi.mocked(findContactByPhone).mockResolvedValue({ id: "existing" } as never);
     const rpc = vi.fn().mockResolvedValue({ data: null, error: { code: "23505" } });
     await expect(
       createContactHandler({ rpc } as never, context, input, "lead-a"),
     ).rejects.toMatchObject({ status: 409, code: "contact_exists" });
-    expect(encontrarContatoPorTelefone).toHaveBeenCalledWith(
+    expect(findContactByPhone).toHaveBeenCalledWith(
       expect.anything(),
       "org-a",
       input.phone_number,

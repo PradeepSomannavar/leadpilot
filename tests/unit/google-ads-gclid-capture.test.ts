@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { lerAtribuicao } from "@/lib/conversoes/leitura-da-atribuicao";
+import { readAttribution } from "@/lib/conversoes/leitura-da-atribuicao";
 
 import {
   casarClickRef,
@@ -216,7 +216,7 @@ describe("preserved WhatsApp identifier when sending", () => {
       },
     };
     await extrairEEstamparAtribuicaoGoogle(admin as never, ORG, CONTACT, "Olá [ref:7K9M2Q]");
-    expect(await lerAtribuicao(admin as never, ORG, CONTACT)).toEqual({
+    expect(await readAttribution(admin as never, ORG, CONTACT)).toEqual({
       temAtribuicao: true,
       atribuicao: {
         plataforma: "google_ads",

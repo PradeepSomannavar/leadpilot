@@ -10,14 +10,14 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/channels/contato-por-telefone", () => ({
-  encontrarContatoPorTelefone: async () => null,
+  findContactByPhone: async () => null,
 }));
 vi.mock("@/lib/escalacao/numero-interno-de-aviso", () => ({
   ehNumeroInternoDeAviso: async () => false,
   registrarMensagemIgnorada: async () => undefined,
 }));
 vi.mock("@/lib/channels/marcar-conversa", () => ({
-  marcarConversaComMensagem: async (_a: unknown, args: Record<string, unknown>) => {
+  markConversationWithMessage: async (_a: unknown, args: Record<string, unknown>) => {
     state.marcacoes.push(args);
   },
 }));
@@ -28,7 +28,7 @@ vi.mock("@/lib/escalacao/atendimento-manual", () => ({
   },
 }));
 vi.mock("@/lib/channels/pos-entrada", () => ({
-  aplicarEfeitosPosEntrada: async () => undefined,
+  applyPostInboundEffects: async () => undefined,
 }));
 vi.mock("@/lib/audit", () => ({
   audit: async (entry: Record<string, unknown>) => {

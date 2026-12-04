@@ -4,11 +4,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { logger } from "@/lib/logger";
 
 import {
-  avisarClienteSemResposta,
-  avisarResumoDaRecuperacao,
-  fecharAvisosDeClienteRespondido,
-  fecharResumoDaRecuperacao,
-  type MotivoDoResumo,
+  notifyUnansweredCustomer,
+  notifyRecoverySummary,
+  closeAnsweredCustomerNotices,
+  closeRecoverySummary,
+  type SummaryReason,
 } from "./avisos-da-queda";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
@@ -189,8 +189,8 @@ describe("Recovery summary: one open per connection", () => {
       ate: "2026-10-27T13:00:00.000Z",
     };
 
-    await avisarResumoDaRecuperacao(fake.admin, { ...args, mensagens: 5 });
-    await avisarResumoDaRecuperacao(fake.admin, { ...args, mensagens: 9, conversas: 4 });
+    await notifyRecoverySummary(fake.admin, { ...args, mensagens: 5 });
+    await notifyRecoverySummary(fake.admin, { ...args, mensagens: 9, conversas: 4 });
 
     const openItems = fake.tabela("agent_inbox_items").filter((l) => l.kind === "recuperacao_da_queda");
     expect(openItems).toHaveLength(1);
@@ -220,7 +220,7 @@ describe("Recovery summary: one open per connection", () => {
       unicos: UNIQUE_ITEMS,
     });
 
-    await fecharResumoDaRecuperacao(fake.admin, { organizationId: ORG, channelSessionId: CHANNEL });
+    await closeRecoverySummary(fake.admin, { organizationId: ORG, channelSessionId: CHANNEL });
 
     const rowsLocal = fake.tabela("agent_inbox_items");
     expect(rowsLocal.find((l) => l.id === "r-1")).toMatchObject({ status: "resolved" });
@@ -230,9 +230,9 @@ describe("Recovery summary: one open per connection", () => {
 });
 
 describe("Summary text by reason", () => {
-  async function bodyOf(reason: MotivoDoResumo, extra: Partial<Parameters<typeof avisarResumoDaRecuperacao>[1]> = {}) {
+  async function bodyOf(reason: SummaryReason, extra: Partial<Parameters<typeof notifyRecoverySummary>[1]> = {}) {
     const fake = fakeAdmin({ unicos: UNIQUE_ITEMS });
-    await avisarResumoDaRecuperacao(fake.admin, {
+    await notifyRecoverySummary(fake.admin, {
       organizationId: ORG,
       channelSessionId: CHANNEL,
       motivo: reason,
@@ -285,7 +285,7 @@ describe("Summary text by reason", () => {
 
   it("Completion without messages creates no notice because no administrator action is needed", async () => {
     const fake = fakeAdmin({ unicos: UNIQUE_ITEMS });
-    await avisarResumoDaRecuperacao(fake.admin, {
+    await notifyRecoverySummary(fake.admin, {
       organizationId: ORG,
       channelSessionId: CHANNEL,
       motivo: "concluida",
@@ -302,8 +302,8 @@ describe("Unanswered-customer notice", () => {
     const fake = fakeAdmin({ unicos: UNIQUE_ITEMS });
     const args = { organizationId: ORG, conversationId: CONVERSATION_A, contactId: CONTACT };
 
-    await expect(avisarClienteSemResposta(fake.admin, args)).resolves.toBeUndefined();
-    await expect(avisarClienteSemResposta(fake.admin, args)).resolves.toBeUndefined();
+    await expect(notifyUnansweredCustomer(fake.admin, args)).resolves.toBeUndefined();
+    await expect(notifyUnansweredCustomer(fake.admin, args)).resolves.toBeUndefined();
 
     const openItemsLocal = fake.tabela("agent_inbox_items").filter((l) => l.kind === "cliente_sem_resposta_na_queda");
     expect(openItemsLocal).toHaveLength(1);
@@ -331,7 +331,7 @@ describe("Close notices for customers already answered", () => {
       unicos: UNIQUE_ITEMS,
     });
 
-    const closed = await fecharAvisosDeClienteRespondido(fake.admin, ORG);
+    const closed = await closeAnsweredCustomerNotices(fake.admin, ORG);
 
     expect(closed).toBe(1);
     const rowsLocal2 = fake.tabela("agent_inbox_items");
@@ -359,11 +359,11 @@ describe("Write failure does not throw", () => {
     const args = { organizationId: ORG, channelSessionId: CHANNEL, conversationId: CONVERSATION_A, contactId: CONTACT };
 
     await expect(
-      avisarResumoDaRecuperacao(fake.admin, { ...args, motivo: "erro", erro: "x" }),
+      notifyRecoverySummary(fake.admin, { ...args, motivo: "erro", erro: "x" }),
     ).resolves.toBeUndefined();
-    await expect(fecharResumoDaRecuperacao(fake.admin, args)).resolves.toBeUndefined();
-    await expect(avisarClienteSemResposta(fake.admin, args)).resolves.toBeUndefined();
-    await expect(fecharAvisosDeClienteRespondido(fake.admin, ORG)).resolves.toBe(0);
+    await expect(closeRecoverySummary(fake.admin, args)).resolves.toBeUndefined();
+    await expect(notifyUnansweredCustomer(fake.admin, args)).resolves.toBeUndefined();
+    await expect(closeAnsweredCustomerNotices(fake.admin, ORG)).resolves.toBe(0);
 
     expect(noticeLocal).toHaveBeenCalled();
   });
@@ -374,10 +374,10 @@ describe("Write failure does not throw", () => {
     const args = { organizationId: ORG, channelSessionId: CHANNEL, conversationId: CONVERSATION_A, contactId: CONTACT };
 
     await expect(
-      avisarResumoDaRecuperacao(fake.admin, { ...args, motivo: "numero_mudou" }),
+      notifyRecoverySummary(fake.admin, { ...args, motivo: "numero_mudou" }),
     ).resolves.toBeUndefined();
-    await expect(avisarClienteSemResposta(fake.admin, args)).resolves.toBeUndefined();
-    await expect(fecharAvisosDeClienteRespondido(fake.admin, ORG)).resolves.toBe(0);
+    await expect(notifyUnansweredCustomer(fake.admin, args)).resolves.toBeUndefined();
+    await expect(closeAnsweredCustomerNotices(fake.admin, ORG)).resolves.toBe(0);
     expect(noticeLocal2).toHaveBeenCalled();
   });
 });

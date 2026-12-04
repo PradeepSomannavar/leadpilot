@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { extrairAtribuicaoMeta } from "@/lib/channels/atribuicao-de-anuncio-oficial";
+import { extractMetaAttribution } from "@/lib/channels/atribuicao-de-anuncio-oficial";
 import { extrairAtribuicaoWaha } from "@/lib/waha/atribuicao-de-anuncio";
 import { montaPayloadDoClone } from "@/lib/leads/clonar-para-funil";
 import { buildContext } from "@/lib/automation/engine";
@@ -18,7 +18,7 @@ describe("Feature The gateway to the official main", () => {
   it("anchors only the explicit ctwa_clid of the current inbound referral", () => {
     expect(
       ancoraCtwaDaMensagem(
-        extrairAtribuicaoMeta({
+        extractMetaAttribution({
           source_type: "ad",
           source_id: "anuncio-1",
           ctwa_clid: click,
@@ -27,7 +27,7 @@ describe("Feature The gateway to the official main", () => {
     ).toEqual({ meta_ctwa_message_v1: proof });
     expect(
       ancoraCtwaDaMensagem(
-        extrairAtribuicaoMeta({
+        extractMetaAttribution({
           source_type: "ad",
           source_id: "anuncio-1",
         }),
@@ -35,7 +35,7 @@ describe("Feature The gateway to the official main", () => {
     ).toEqual({});
     expect(
       ancoraCtwaDaMensagem(
-        extrairAtribuicaoMeta({
+        extractMetaAttribution({
           source_type: "post",
           ctwa_clid: click,
         }),

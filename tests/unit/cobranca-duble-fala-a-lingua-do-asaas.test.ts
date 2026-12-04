@@ -5,7 +5,7 @@ import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type * as ConfigDaInstalacao from "@/lib/instalacao/config";
-import { ErroDoProvedor } from "@/lib/cobranca/provedores/contrato";
+import { ProviderError } from "@/lib/cobranca/provedores/contrato";
 
 import { subirProvedorDeCobranca, type ProvedorDeCobrancaFalso } from "../e2e/fixtures/provedor-de-cobranca";
 import { gerarCpf, hojeEmSaoPaulo } from "../e2e/fixtures/provedor-de-cobranca-asaas";
@@ -22,8 +22,8 @@ vi.mock("@/lib/instalacao/config", async (importOriginal) => ({
     key === "ASAAS_API_KEY" ? { valor: state.chave, fonte: "banco" as const } : { valor: null, fonte: "ausente" as const },
 }));
 vi.mock("@/lib/cobranca/provedores/base-de-teste", () => ({
-  baseDeTesteDaCobranca: () => state.base,
-  resolverBaseDeTeste: () => state.base,
+  billingTestBase: () => state.base,
+  resolveTestBase: () => state.base,
 }));
 
 const EVENTS_OF_SPEC = [
@@ -64,7 +64,7 @@ const PROFESSIONAL = { id: "77777777-7777-4777-8777-777777777777", nome: "Profes
 const RETURNS = "http://localhost:3001/app/settings/billing?voltou=1";
 
 async function asaas() {
-  const { adaptador } = await import("@/lib/cobranca/provedores");
+  const { adapter: adaptador } = await import("@/lib/cobranca/provedores");
   return adaptador("asaas");
 }
 const puts = () => double.asaas.chamadas.filter((c) => c.metodo === "PUT");
@@ -84,7 +84,7 @@ describe("stuntman's Asaas dialect × Asaas adapter", () => {
 
     const cpf = gerarCpf();
     const wrong = cpf.slice(0, 10) + String((Number(cpf.slice(10)) + 1) % 10);
-    await expect(a.garantirCliente({ id: ORG, nome: "Loja Contrato", email: "admin@contrato.test", documento: wrong })).rejects.toBeInstanceOf(ErroDoProvedor);
+    await expect(a.garantirCliente({ id: ORG, nome: "Loja Contrato", email: "admin@contrato.test", documento: wrong })).rejects.toBeInstanceOf(ProviderError);
     expect(double.asaas.clienteDaOrg(ORG)).toBeNull();
     const customer = await a.garantirCliente({ id: ORG, nome: "Loja Contrato", email: "admin@contrato.test", documento: cpf });
     expect(double.asaas.clienteDaOrg(ORG)).toBe(customer);

@@ -1,4 +1,4 @@
-import { marcaDaOrganizacaoDeSettings } from "@/lib/branding/organizacao";
+import { organizationBrandingFromSettings } from "@/lib/branding/organizacao";
 
 export interface RemetenteDaOrganizacao {
   readonly fromName: string | null;
@@ -18,7 +18,7 @@ function textOrNullValue(value: string | null | undefined): string | null {
 }
 
 export function remetenteDaOrganizacaoDeSettings(settings: unknown): RemetenteDaOrganizacao {
-  const brand = marcaDaOrganizacaoDeSettings(settings);
+  const brand = organizationBrandingFromSettings(settings);
   if (!brand) return SEM_REMETENTE_DA_ORGANIZACAO;
   const replyTo = textOrNullValue(brand.email_reply_to);
   return {

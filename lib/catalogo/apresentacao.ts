@@ -1,12 +1,12 @@
 import { z } from "zod";
 
-import { MAXIMO_DE_FOTOS } from "@/lib/catalogo/fotos";
+import { MAX_PHOTOS } from "@/lib/catalogo/fotos";
 import { MAX_VOICE_BYTES, VOICE_MIME } from "@/lib/messaging/media/voice-constants";
 
-export const BUCKET_DA_APRESENTACAO = "catalog-presentation-media";
-export const TAMANHO_MAXIMO_DO_AUDIO = MAX_VOICE_BYTES;
-export const MIME_DO_AUDIO_DA_APRESENTACAO = VOICE_MIME;
-export const MAXIMO_DE_MENSAGENS_FISICAS_POR_ITEM = 2 + MAXIMO_DE_FOTOS + 1;
+export const PRESENTATION_BUCKET = "catalog-presentation-media";
+export const MAX_AUDIO_SIZE = MAX_VOICE_BYTES;
+export const PRESENTATION_AUDIO_MIME = VOICE_MIME;
+export const MAX_PHYSICAL_MESSAGES_PER_ITEM = 2 + MAX_PHOTOS + 1;
 
 export const presentationKindSchema = z.enum(["text", "audio"]);
 export type PresentationKind = z.infer<typeof presentationKindSchema>;
@@ -108,7 +108,7 @@ export function publicCatalogProductPresentation(
 
 const UUID_OGG = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.ogg$/;
 
-export function audioPertenceAoProduto(path: string, organizationId: string, productId: string): boolean {
+export function audioBelongsToProduct(path: string, organizationId: string, productId: string): boolean {
   const prefix = `${organizationId}/${productId}/`;
   return path.startsWith(prefix) && UUID_OGG.test(path.slice(prefix.length));
 }
@@ -159,7 +159,7 @@ export function catalogProductPresentationPreview(input: PresentationPreviewInpu
     presentationMessages +
     (input.use_catalog_photos ? input.photo_count : 0) +
     (input.show_price ? 1 : 0);
-  if (physicalMessageCount > MAXIMO_DE_MENSAGENS_FISICAS_POR_ITEM) {
+  if (physicalMessageCount > MAX_PHYSICAL_MESSAGES_PER_ITEM) {
     blockers.push("physical_limit_exceeded");
   }
 

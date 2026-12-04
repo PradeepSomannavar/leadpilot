@@ -2,17 +2,17 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { PainelDaAssinatura } from "@/components/cobranca/PainelDaAssinatura";
-import type { DadosDoPainel } from "@/lib/cobranca/painel";
+import type { DashboardData } from "@/lib/cobranca/painel";
 
 afterEach(cleanup);
 
 const PLAN = { id: "plano-a", nome: "Básico", preco_cents: 4990, moeda: "BRL", intervalo: "mes", max_assentos: 1, max_canais: null, teto_ia_usd_cents: 500 };
-const SIGNATURE_IN_TEST: NonNullable<DadosDoPainel["assinatura"]> = {
+const SIGNATURE_IN_TEST: NonNullable<DashboardData["assinatura"]> = {
   estado: "trial", trial_ate: "2026-10-10T12:00:00Z", prazo_extra_ate: null, proximo_vencimento: null, vencida_desde: null,
   cancela_no_fim: false, modo: null, provedor: null, link_de_pagamento: null, assinaturas_vivas: 0, plano_agendado: null,
   periodo_pago_desde: null, troca_pagamento_url: null, troca_status: null, pagamento_inicial_pendente: false,
 };
-const IN_TEST: DadosDoPainel = {
+const IN_TEST: DashboardData = {
   assinatura: SIGNATURE_IN_TEST,
   plano: PLAN,
   uso: { assentos: 1, canais: 2 },

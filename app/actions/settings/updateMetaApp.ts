@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 import { headers } from "next/headers";
 import { z } from "zod";
 
-import { invalidarAppDaMeta } from "@/lib/channels/meta/app";
+import { invalidateMetaApp } from "@/lib/channels/meta/app";
 import { audit } from "@/lib/audit";
 import { respostaParaOperador } from "@/lib/erros/para-operador";
 import { ipDoCliente } from "@/lib/http/ip-do-cliente";
@@ -66,7 +66,7 @@ async function save(
 
   // In the SAME process that renders (a VPS has only one app process), so the
   // new credential applies to the next delivery without waiting for the 30s TTL.
-  invalidarAppDaMeta();
+  invalidateMetaApp();
 
   const responseHeaders = await headers();
   await audit({

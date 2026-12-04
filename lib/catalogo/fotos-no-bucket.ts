@@ -1,19 +1,19 @@
 import "server-only";
 
-import { BUCKET_DAS_FOTOS, fotoPertenceAoProduto } from "@/lib/catalogo/fotos";
+import { PHOTO_BUCKET, photoBelongsToProduct } from "@/lib/catalogo/fotos";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 
-export async function apagarDoBucket(
+export async function deleteFromBucket(
   orgId: string,
   id: string,
   paths: readonly string[],
   requestId: string,
 ): Promise<void> {
-  const ofThis = paths.filter((c) => fotoPertenceAoProduto(c, orgId, id));
+  const ofThis = paths.filter((c) => photoBelongsToProduct(c, orgId, id));
   if (ofThis.length === 0) return;
-  const { error } = await createAdminClient().storage.from(BUCKET_DAS_FOTOS).remove(ofThis);
+  const { error } = await createAdminClient().storage.from(PHOTO_BUCKET).remove(ofThis);
   if (error) {
     logger.warn("[produtos/fotos] remoção do arquivo falhou", { detalhe: error.message, requestId });
   }

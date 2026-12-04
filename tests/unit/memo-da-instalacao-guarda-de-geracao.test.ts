@@ -3,7 +3,7 @@ import {
   googleConfig,
   invalidateGoogleCredential,
 } from "@/lib/agenda/google/config";
-import { appDaMeta, invalidarAppDaMeta } from "@/lib/channels/meta/app";
+import { metaApp, invalidateMetaApp } from "@/lib/channels/meta/app";
 
 
 const database = vi.hoisted(() => ({
@@ -69,8 +69,8 @@ const PATHS: Path[] = [
     nome: "app da Meta (lib/channels/meta/app.ts)",
     antes: { app_secret_encrypted: "cif-segredo-velho", verify_token_encrypted: "cif-token-velho" },
     depois: { app_secret_encrypted: "cif-segredo-novo", verify_token_encrypted: "cif-token-novo" },
-    ler: async () => (await appDaMeta()).appSecret,
-    invalidar: invalidarAppDaMeta,
+    ler: async () => (await metaApp()).appSecret,
+    invalidar: invalidateMetaApp,
     velho: "claro:cif-segredo-velho",
     novo: "claro:cif-segredo-novo",
   },
@@ -84,7 +84,7 @@ beforeEach(() => {
 
 
   invalidateGoogleCredential();
-  invalidarAppDaMeta();
+  invalidateMetaApp();
 });
 
 afterEach(() => {

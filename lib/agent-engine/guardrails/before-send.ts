@@ -58,7 +58,7 @@ import type { AjusteDeEstilo, LeituraDosAjustes } from './ajustes-de-estilo-da-o
 import { renderVetoDeAfirmacao, type ConferenciaDeFato } from './factual-claim';
 
 
-import { sqlContatoInterno } from '@/lib/contacts/tags-internas';
+import { internalContactSql } from '@/lib/contacts/tags-internas';
 import { avaliarHorarios, type HorariosDaAgenda } from './horario-da-agenda';
 import { concessoesSemLastro, renderVetoDeConcessaoSemLastro, type LastroComercial } from './lastro-comercial';
 
@@ -1193,7 +1193,7 @@ export async function readStopFlags(
                 i.contato_interno,
                 (force_human and not (is_blocked or is_personal or ai_opt_out)) as stop_por_handoff
            from contacts
-           cross join lateral (select (${sqlContatoInterno('contacts')}) as contato_interno) i
+           cross join lateral (select (${internalContactSql('contacts')}) as contato_interno) i
           where organization_id = $1 and id = $2`,
     [organizationId, contactId],
   );

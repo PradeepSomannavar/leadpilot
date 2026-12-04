@@ -13,18 +13,18 @@ import { loadAuthUser, isMfaOutstanding } from "@/lib/auth/server";
 import { apiActiveOrganization } from "@/lib/auth/require-role";
 import { canWriteAsPlatformAdmin, roleAtLeast } from "@/lib/auth/types";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
-import { invalidarMarcaDaInstalacao } from "@/lib/branding/instalacao";
+import { invalidateInstallationBranding } from "@/lib/branding/instalacao";
 import {
-  BUCKET_DE_LOGOS,
-  caminhoNovoDoLogo,
-  PREFIXO_DA_INSTALACAO,
-  prefixoDaOrganizacao,
-  TAMANHO_MAXIMO_DO_LOGO,
-  urlPublicaDoLogo,
-  baseDoStorage,
+  LOGO_BUCKET,
+  newLogoPath,
+  INSTALLATION_PREFIX,
+  organizationPrefix,
+  MAX_LOGO_SIZE,
+  publicLogoUrl,
+  storageBase,
 } from "@/lib/branding/logo";
-import { extensaoDe, farejarTipo, pareceSvg, podeApagar } from "@/lib/branding/logo-arquivo";
-import { marcaDaOrganizacaoDeSettings } from "@/lib/branding/organizacao";
+import { extensionOf, sniffType, looksLikeSvg, canDelete } from "@/lib/branding/logo-arquivo";
+import { organizationBrandingFromSettings } from "@/lib/branding/organizacao";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -105,7 +105,7 @@ async function resolveContext(scope: Scope): Promise<{ ctx: BrandingContext } | 
         },
       };
     }
-    return { ctx: { escopo: scope, userId: user.id, prefixo: PREFIXO_DA_INSTALACAO } };
+    return { ctx: { escopo: scope, userId: user.id, prefixo: INSTALLATION_PREFIX } };
   }
 
   const activeContext = await apiActiveOrganization(user);
@@ -145,7 +145,7 @@ async function resolveContext(scope: Scope): Promise<{ ctx: BrandingContext } | 
     };
   }
   return {
-    ctx: { escopo: scope, userId: user.id, orgId: org.orgId, prefixo: prefixoDaOrganizacao(org.orgId) },
+    ctx: { escopo: scope, userId: user.id, orgId: org.orgId, prefixo: organizationPrefix(org.orgId) },
   };
 }
 
@@ -164,7 +164,7 @@ async function storedPath(ctx: BrandingContext, target: AssetTarget): Promise<st
     .maybeSingle();
   // `parseTarget` already rejected icons outside installation scope: this field is for a logo.
   if (field === "favicon_path") return null;
-  return marcaDaOrganizacaoDeSettings(data?.settings ?? null)?.[field] ?? null;
+  return organizationBrandingFromSettings(data?.settings ?? null)?.[field] ?? null;
 }
 
 /** Stores the pointer. `null` clears it. */
@@ -189,7 +189,7 @@ async function savePath(
       return { codigo: "internal_error", mensagem: "Error saving the logo.", status: 500 };
     }
     // The change appears on the next render without waiting for the memo's 30s TTL.
-    invalidarMarcaDaInstalacao();
+    invalidateInstallationBranding();
     return null;
   }
 
@@ -234,7 +234,7 @@ async function savePath(
 /** Deletes the previous file only if it is WITHIN the caller's prefix. */
 async function deletePrevious(ctx: BrandingContext, previousPath: string | null): Promise<void> {
   if (!previousPath) return;
-  if (!podeApagar(previousPath, ctx.prefixo)) {
+  if (!canDelete(previousPath, ctx.prefixo)) {
     logger.error("[marca/logo] recusei apagar arquivo fora do escopo de quem pediu", {
       escopo: ctx.escopo,
       prefixo_esperado: ctx.prefixo,
@@ -244,7 +244,7 @@ async function deletePrevious(ctx: BrandingContext, previousPath: string | null)
     });
     return;
   }
-  const { error } = await createAdminClient().storage.from(BUCKET_DE_LOGOS).remove([previousPath]);
+  const { error } = await createAdminClient().storage.from(LOGO_BUCKET).remove([previousPath]);
   if (error) {
     logger.warn("[marca/logo] arquivo anterior ficou órfão", {
       detalhe: error.message,
@@ -308,7 +308,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   // Read before the session (scope selects the context), so cap it before
   // anything else: 64 KB of headroom for the envelope above the logo limit.
-  const body = await readSizeLimitedBody(req, TAMANHO_MAXIMO_DO_LOGO + 64 * 1024, {
+  const body = await readSizeLimitedBody(req, MAX_LOGO_SIZE + 64 * 1024, {
     requestId,
     acimaDoTeto:
       "The logo needs to be up to 512 KB. A larger file goes entirely to the browser on every page.",
@@ -345,7 +345,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (!(file instanceof File)) {
     return fail("validation_failed", "'file' field (multipart) is required.", 422, { requestId });
   }
-  if (file.size > TAMANHO_MAXIMO_DO_LOGO) {
+  if (file.size > MAX_LOGO_SIZE) {
     return fail(
       "payload_too_large",
       "The logo needs to be up to 512 KB. A larger file goes entirely to the browser on every page.",
@@ -356,7 +356,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const bytes = new Uint8Array(await file.arrayBuffer());
 
-  if (pareceSvg(bytes)) {
+  if (looksLikeSvg(bytes)) {
     return fail(
       "logo_svg_recusado",
       "SVG is not accepted as a logo: it can run code when opened directly from the image's address. Export the same file as PNG (transparent background) or JPG.",
@@ -365,7 +365,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     );
   }
 
-  const fileType = farejarTipo(bytes);
+  const fileType = sniffType(bytes);
   if (!fileType) {
     return fail("unsupported_media_type", "The logo must be PNG or JPG.", 415, {
       requestId,
@@ -375,10 +375,10 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   const previousPath = await storedPath(ctx, target);
-  const filePath = caminhoNovoDoLogo(ctx.prefixo, extensaoDe(fileType));
+  const filePath = newLogoPath(ctx.prefixo, extensionOf(fileType));
 
   const { error: uploadError } = await createAdminClient()
-    .storage.from(BUCKET_DE_LOGOS)
+    .storage.from(LOGO_BUCKET)
     .upload(filePath, bytes, { contentType: fileType, upsert: false });
   if (uploadError) {
     logger.error("[marca/logo] upload falhou", { detalhe: uploadError.message, requestId });
@@ -389,7 +389,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (denial) {
     // The write failed AFTER the upload: the new file becomes orphaned, not
     // the old one.
-    void createAdminClient().storage.from(BUCKET_DE_LOGOS).remove([filePath]);
+    void createAdminClient().storage.from(LOGO_BUCKET).remove([filePath]);
     return fail(denial.codigo, denial.mensagem, denial.status, { requestId });
   }
 
@@ -397,7 +397,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   await recordAudit(ctx, req, requestId, "definido", target);
 
   return ok(
-    { logo_path: filePath, logo_url: urlPublicaDoLogo(filePath, baseDoStorage()) },
+    { logo_path: filePath, logo_url: publicLogoUrl(filePath, storageBase()) },
     { requestId },
   );
 }

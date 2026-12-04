@@ -28,8 +28,8 @@ import { channelLabel, useChannelSessions } from "@/hooks/channels/useChannelSes
 import { useContactList } from "@/hooks/contacts/useContactList";
 import { useT } from "@/hooks/i18n/useT";
 import { ArrowBendUpLeft } from "@/lib/ui/icons";
-import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
-import { TEXTO_DA_EXCLUSAO } from "@/lib/campanhas/tipos";
+import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
+import { EXCLUSION_TEXT } from "@/lib/campanhas/tipos";
 
 import { ModeloDaCampanhaNoDetalhe } from "../_components/ModeloDaCampanhaNoDetalhe";
 import {
@@ -278,7 +278,7 @@ export function DetalheDaCampanha({ id }: { id: string }) {
           <div className="divide-y divide-border">
             {rows.map((d) => (
               <div key={d.id} className="flex items-center justify-between gap-3 py-2 text-sm">
-                <span className="min-w-0 truncate">{rotuloDoContato(d.contacts, t)}</span>
+                <span className="min-w-0 truncate">{contactLabel(d.contacts, t)}</span>
                 <span className="shrink-0 text-right text-muted-foreground">
                   {d.eligibility_status === "excluded"
                     ? t(d.legenda_da_exclusao ?? reasonLabel(d.exclusion_reason))
@@ -345,7 +345,7 @@ function CampaignTest({
       <div className="divide-y divide-border">
         {matches.slice(0, 8).map((c) => (
           <div key={c.id} className="flex items-center justify-between gap-2 py-2 text-sm">
-            <span className="min-w-0 truncate">{rotuloDoContato(c, t)}</span>
+            <span className="min-w-0 truncate">{contactLabel(c, t)}</span>
             <Button size="sm" variant="outline" disabled={sending} onClick={() => onSend(c.id)}>
               {t("Send to this one")}
             </Button>
@@ -630,5 +630,5 @@ const RECIPIENT_LABEL: Record<string, string> = {
 
 function reasonLabel(reason: string | null): string {
   if (!reason) return "Off the list";
-  return (TEXTO_DA_EXCLUSAO as Record<string, string>)[reason] ?? reason;
+  return (EXCLUSION_TEXT as Record<string, string>)[reason] ?? reason;
 }

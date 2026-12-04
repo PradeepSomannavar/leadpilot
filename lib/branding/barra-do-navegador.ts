@@ -1,19 +1,19 @@
 
 
-import type { Regua, TemaDaRegua } from "./contraste";
+import type { Scale, ScaleTheme } from "./contraste";
 
 
-export type CorDaBarra = { readonly media: string; readonly color: string };
+export type BarColor = { readonly media: string; readonly color: string };
 
 
 const BACKGROUND_TOKEN = "--color-bg";
 
-function colorOfBackground(theme: TemaDaRegua): string | undefined {
+function colorOfBackground(theme: ScaleTheme): string | undefined {
   return theme.base.find((t) => t.chave === BACKGROUND_TOKEN)?.hex;
 }
 
 
-export function coresDaBarraDoNavegador(rule: Regua): CorDaBarra[] {
+export function browserBarColors(rule: Scale): BarColor[] {
   return (
     [
       ["(prefers-color-scheme: light)", colorOfBackground(rule.claro)],

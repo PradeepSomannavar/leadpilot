@@ -9,7 +9,7 @@ import { z } from "zod";
 import { audit } from "@/lib/audit";
 import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
 import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
-import { VALORES_DE_CATEGORIA } from "@/lib/conversoes/regras-google";
+import { CATEGORY_VALUES } from "@/lib/conversoes/regras-google";
 import {
   criarAcaoDeConversao,
   lerConexaoGoogleParaApi,
@@ -53,7 +53,7 @@ export async function listarAcoesDeConversaoGoogle(): Promise<
 
 const requestSchema = z.object({
   nome: z.string().trim().min(1).max(80),
-  categoria: z.enum(VALORES_DE_CATEGORIA),
+  categoria: z.enum(CATEGORY_VALUES),
   incluir_em_conversoes: z.boolean(),
 });
 

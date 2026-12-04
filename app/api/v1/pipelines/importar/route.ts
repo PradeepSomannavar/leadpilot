@@ -9,7 +9,7 @@ import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { marcaDaSaida } from "@/lib/branding/saida";
+import { outputBranding } from "@/lib/branding/saida";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
@@ -85,7 +85,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (!parsedBlueprint.ok) {
     // Resolve branding only when the rejection mentions it (format), as in
     // quick reply imports:
-    const branding = parsedBlueprint.motivo === "formato" ? (await marcaDaSaida(orgId)).nome : "";
+    const branding = parsedBlueprint.motivo === "formato" ? (await outputBranding(orgId)).nome : "";
     const recusa = t(rejectionMessage(parsedBlueprint.motivo)).replace("{marca}", branding);
     return fail("validation_failed", recusa, 422, {
       requestId,

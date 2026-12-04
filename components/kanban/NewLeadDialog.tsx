@@ -38,7 +38,7 @@ import { camposExigidosNoDestino, validaCamposExigidos } from "@/lib/leads/campo
 import { lerRecorrenciaDoFormulario } from "@/lib/leads/valor-recorrente";
 import { CustomFieldsEditor } from "@/components/contacts/CustomFieldsEditor";
 import { MOEDA_PADRAO, parseReaisToCents, simboloDaMoeda } from "@/lib/money";
-import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
 import type { Contact } from "@/lib/types/contacts";
 import { AbrirConversaAposSalvar } from "@/components/channels/AbrirConversaAposSalvar";
 import type { AlvoDeConversa } from "@/components/channels/SeletorDeCanalParaConversa";
@@ -292,7 +292,7 @@ export function NewLeadDialog({
   function chooseContact(chosen: Contact | null) {
     setContact(chosen);
     if (chosen && !form.getValues("title").trim()) {
-      form.setValue("title", rotuloDoContato(chosen, t));
+      form.setValue("title", contactLabel(chosen, t));
     }
   }
 

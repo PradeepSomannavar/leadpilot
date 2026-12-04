@@ -3,19 +3,19 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { logger } from "@/lib/logger";
 import { tagsDaEquipeDaOrg } from "@/lib/schemas/settings";
 
-import { normalizarTags } from "./tag-normalizada";
+import { normalizeTags } from "./tag-normalizada";
 
-export function ehContatoDaEquipe(
+export function isTeamContact(
   tagsOfContact: readonly string[] | null | undefined,
   tagsOfTeam: readonly string[] | null | undefined,
 ): boolean {
-  const ofTeam = new Set(normalizarTags(tagsOfTeam ?? []));
+  const ofTeam = new Set(normalizeTags(tagsOfTeam ?? []));
   if (ofTeam.size === 0) return false;
-  return normalizarTags(tagsOfContact ?? []).some((tag) => ofTeam.has(tag));
+  return normalizeTags(tagsOfContact ?? []).some((tag) => ofTeam.has(tag));
 }
 
 /** Lê a lista da equipe da organização (servidor, service role). */
-export async function lerTagsDaEquipe(
+export async function readTeamTags(
   db: SupabaseClient,
   organizationId: string,
 ): Promise<string[]> {

@@ -7,7 +7,7 @@ import type { NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { invalidarRetrato, recursoTemTrabalho } from "@/lib/cron/piso-ocioso";
+import { invalidateSnapshot, resourceHasWork } from "@/lib/cron/piso-ocioso";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseAdminClient, runFollowupTick, type FollowupJobRequest, type TickSummary } from "@/lib/followup/engine";
@@ -48,9 +48,9 @@ async function handle(req: NextRequest): Promise<Response> {
 
     // Three of the empty queries measured in the issue live in this route:
   const [followupEnabled, silenceEnabled, queueEnabled] = await Promise.all([
-    recursoTemTrabalho("followup"),
-    recursoTemTrabalho("followup_silencio"),
-    recursoTemTrabalho("fila_followup"),
+    resourceHasWork("followup"),
+    resourceHasWork("followup_silencio"),
+    resourceHasWork("fila_followup"),
   ]);
 
     // The appointment-confirmation scan rides along with this cron, but is a DIFFERENT
@@ -150,7 +150,7 @@ async function handle(req: NextRequest): Promise<Response> {
 
     // After ALL work-creating steps — scan, tick, and drain —
     // one invalidation covers the entire run:
-  if (hadMovement) invalidarRetrato();
+  if (hadMovement) invalidateSnapshot();
 
   return ok(
     {

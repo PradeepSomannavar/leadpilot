@@ -11,15 +11,15 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { cssDaMarca } from "@/lib/branding/css";
-import { ehHexValido, K, normalizarHex } from "@/lib/branding/rampa";
-import { REGUA_DO_PRODUTO } from "@/lib/branding/regua-do-produto";
-import { resolverMarca } from "@/lib/branding/resolve";
-import { envelopeDeSemente } from "@/lib/branding/schema";
+import { brandingCss } from "@/lib/branding/css";
+import { isValidHex, K, normalizeHex } from "@/lib/branding/rampa";
+import { PRODUCT_SCALE } from "@/lib/branding/regua-do-produto";
+import { resolveLayeredBranding } from "@/lib/branding/resolve";
+import { seedEnvelope } from "@/lib/branding/schema";
 import { platformBrandingSchema, type PlatformBrandingInput } from "@/lib/schemas/settings";
 
 import { EstadoDaMarca } from "./_estado";
-import { avisosDaMarca, type DistanciaAteSuaCor } from "@/lib/branding/linguagem";
+import { brandingNotices, type DistanceToRequestedColor } from "@/lib/branding/linguagem";
 import { TiraDeTons, type ItemDaLegenda } from "@/components/branding/TiraDeTons";
 import { useT } from "@/hooks/i18n/useT";
 import { WRITE_REJECTION_MESSAGE } from "@/lib/auth/recusa-de-escrita-de-admin";
@@ -91,32 +91,32 @@ export function FormularioDaMarca({
   const [isPending, startTransition] = useTransition();
 
   const hexLimpo = hex.trim();
-  const hexValido = hexLimpo.length === 0 || ehHexValido(hexLimpo);
+  const hexValido = hexLimpo.length === 0 || isValidHex(hexLimpo);
   const darkHexTrimmed = darkHex.trim();
-  const isDarkHexValid = darkHexTrimmed.length === 0 || ehHexValido(darkHexTrimmed);
+  const isDarkHexValid = darkHexTrimmed.length === 0 || isValidHex(darkHexTrimmed);
 
   /** The LIVE resolution, through the same path the server uses when rendering. */
   const resolvedBrand = useMemo(
     () =>
-      resolverMarca(
+      resolveLayeredBranding(
         [
           {
             origem: "tela",
-            cor: hexLimpo.length > 0 ? envelopeDeSemente(hexLimpo) : undefined,
+            cor: hexLimpo.length > 0 ? seedEnvelope(hexLimpo) : undefined,
             // The pair (#2482): the second seed enters through the SAME envelope and the
             // same validation — the preview shows what the server will emit.
             corEscura:
-              darkHexTrimmed.length > 0 ? envelopeDeSemente(darkHexTrimmed) : undefined,
+              darkHexTrimmed.length > 0 ? seedEnvelope(darkHexTrimmed) : undefined,
           },
         ],
-        REGUA_DO_PRODUTO,
+        PRODUCT_SCALE,
       ),
     [hexLimpo, darkHexTrimmed],
   );
 
   // The same serialization that decides whether the color reaches the page's `<style>` —
   // run here so the screen can say "this color would not be applied" BEFORE …
-  const serialization = useMemo(() => cssDaMarca(resolvedBrand.cor), [resolvedBrand.cor]);
+  const serialization = useMemo(() => brandingCss(resolvedBrand.cor), [resolvedBrand.cor]);
 
   const derived = resolvedBrand.cor?.derivada ?? null;
   /**
@@ -135,21 +135,21 @@ export function FormularioDaMarca({
       // The person's color occupies a step only when the scale was generated from
       // it. Neutral branding uses the product scale, and it is not there.
       suaCor: derived.origemDaRampa === "semente" ? K : null,
-      claro: preso(REGUA_DO_PRODUTO.claro.indices.accent + derived.claro.deslocamento),
-      escuro: preso(REGUA_DO_PRODUTO.escuro.indices.accent + darkDerived.escuro.deslocamento),
+      claro: preso(PRODUCT_SCALE.claro.indices.accent + derived.claro.deslocamento),
+      escuro: preso(PRODUCT_SCALE.escuro.indices.accent + darkDerived.escuro.deslocamento),
     };
   }, [derived, darkDerived]);
 
   // The distance is measured from THE PERSON'S COLOR, which is the reference for whoever
   // reads it — not from each mode's default shade, which is the engine's reference. …
-  const distance = useMemo<DistanciaAteSuaCor>(() => {
+  const distance = useMemo<DistanceToRequestedColor>(() => {
     if (!scaleSteps || scaleSteps.suaCor === null) return { claro: null, escuro: null };
     const ownColor = scaleSteps.suaCor;
     return { claro: scaleSteps.claro - ownColor, escuro: scaleSteps.escuro - ownColor };
   }, [scaleSteps]);
 
   const warnings = useMemo(
-    () => avisosDaMarca([...resolvedBrand.motivos, ...serialization.motivos], distance),
+    () => brandingNotices([...resolvedBrand.motivos, ...serialization.motivos], distance),
     [resolvedBrand.motivos, serialization.motivos, distance],
   );
 
@@ -270,15 +270,15 @@ export function FormularioDaMarca({
             <label
               className="relative h-10 w-10 shrink-0 cursor-pointer overflow-hidden rounded-sm border border-border"
               style={{
-                backgroundColor: ehHexValido(hexLimpo)
-                  ? normalizarHex(hexLimpo)
+                backgroundColor: isValidHex(hexLimpo)
+                  ? normalizeHex(hexLimpo)
                   : NEUTRAL_PICKER_COLOR,
               }}
             >
               <span className="sr-only">{t("Choose the color visually")}</span>
               <input
                 type="color"
-                value={ehHexValido(hexLimpo) ? normalizarHex(hexLimpo) : NEUTRAL_PICKER_COLOR}
+                value={isValidHex(hexLimpo) ? normalizeHex(hexLimpo) : NEUTRAL_PICKER_COLOR}
                 onChange={(e) => setHex(e.target.value)}
                 className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
               />
@@ -318,8 +318,8 @@ export function FormularioDaMarca({
             <label
               className="relative h-10 w-10 shrink-0 cursor-pointer overflow-hidden rounded-sm border border-border"
               style={{
-                backgroundColor: ehHexValido(darkHexTrimmed)
-                  ? normalizarHex(darkHexTrimmed)
+                backgroundColor: isValidHex(darkHexTrimmed)
+                  ? normalizeHex(darkHexTrimmed)
                   : NEUTRAL_PICKER_COLOR,
               }}
             >
@@ -327,8 +327,8 @@ export function FormularioDaMarca({
               <input
                 type="color"
                 value={
-                  ehHexValido(darkHexTrimmed)
-                    ? normalizarHex(darkHexTrimmed)
+                  isValidHex(darkHexTrimmed)
+                    ? normalizeHex(darkHexTrimmed)
                     : NEUTRAL_PICKER_COLOR
                 }
                 onChange={(e) => setDarkHex(e.target.value)}

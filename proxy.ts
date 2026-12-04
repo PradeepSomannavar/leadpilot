@@ -6,7 +6,7 @@ import { fetchDoServidor } from "@/lib/supabase/fetch-do-servidor";
 import { urlDoSupabaseNoServidor } from "@/lib/supabase/url-do-servidor";
 import { isPublicPath } from "@/lib/auth/public-paths";
 import { validarIdentidade } from "@/lib/supabase/identidade-validada";
-import { CABECALHO_SEM_CSS, PARAMETRO_SEM_CSS } from "@/lib/branding/sem-css-personalizado";
+import { NO_CSS_HEADER, NO_CSS_PARAM } from "@/lib/branding/sem-css-personalizado";
 import {
   verifyImpersonateCookieEdge,
   IMPERSONATE_COOKIE_NAME_EDGE,
@@ -18,8 +18,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export async function proxy(request: NextRequest) {
 
   request.headers.set(
-    CABECALHO_SEM_CSS,
-    request.nextUrl.searchParams.has(PARAMETRO_SEM_CSS) ? "1" : "0",
+    NO_CSS_HEADER,
+    request.nextUrl.searchParams.has(NO_CSS_PARAM) ? "1" : "0",
   );
 
 

@@ -4,7 +4,7 @@ import { registerAction } from "@/lib/automation/actions";
 import { markerInheritedFromEvent } from "@/lib/automation/parada-no-assistido";
 import { errorMessage } from "@/lib/automation/actions/erro-legivel";
 import { ApiError } from "@/lib/api/types";
-import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { createLeadHandler, moveLeadHandler } from "@/app/api/v1/leads/_handler";
@@ -213,7 +213,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
         stage_id: stageId,
 
 
-        title: nomeDoContato(contact) ?? contact.phone_number ?? "Lead from the automation",
+        title: contactName(contact) ?? contact.phone_number ?? "Lead from the automation",
         contact_id: contact.id,
         source: "automation",
       } as Parameters<typeof createLeadHandler>[2]);

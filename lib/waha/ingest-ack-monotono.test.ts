@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
-import { FRASES_DE_FALHA } from "@/lib/channels/frases-de-falha";
+import { FAILURE_PHRASES } from "@/lib/channels/frases-de-falha";
 import { dispatchWahaEvent, type WahaEnvelope } from "@/lib/waha/ingest";
 import { ackToStatus } from "@/lib/types/messaging";
 
@@ -216,7 +216,7 @@ describe("Error acknowledgment ack=-1 (part 2)", () => {
       status: "failed",
       ack: -1,
       error_code: "ack_error",
-      error_message: FRASES_DE_FALHA.ack_error,
+      error_message: FAILURE_PHRASES.ack_error,
     });
     expect(emittedItemsLocal2).toHaveLength(1);
     expect(emittedItemsLocal2[0]).toMatchObject({

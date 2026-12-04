@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { corpoDaEdicao, rascunhoDaEdicao } from "@/lib/catalogo/edicao-do-produto";
-import { lerPlanilha } from "@/lib/catalogo/planilha";
+import { editBody, editDraft } from "@/lib/catalogo/edicao-do-produto";
+import { readSpreadsheet } from "@/lib/catalogo/planilha";
 import { crmSearchProducts } from "@/lib/mcp/tools/comercio";
 import type { McpContext } from "@/lib/mcp/types";
 import { produtoCreateSchema, produtoPatchSchema, type Produto } from "@/lib/schemas/produtos";
@@ -75,13 +75,13 @@ describe("capability — on-screen editing", () => {
   const t = (s: string) => s;
 
   it("only sends the capacity when it has changed, and clearing sends it empty", () => {
-    const draft = rascunhoDaEdicao(PRODUCT);
+    const draft = editDraft(PRODUCT);
     expect(draft.capacidade).toBe("256GB");
-    expect(corpoDaEdicao(draft, PRODUCT, t)).toEqual({ corpo: {} });
-    expect(corpoDaEdicao({ ...draft, capacidade: "512GB" }, PRODUCT, t)).toEqual({
+    expect(editBody(draft, PRODUCT, t)).toEqual({ corpo: {} });
+    expect(editBody({ ...draft, capacidade: "512GB" }, PRODUCT, t)).toEqual({
       corpo: { capacidade: "512GB" },
     });
-    expect(corpoDaEdicao({ ...draft, capacidade: "" }, PRODUCT, t)).toEqual({
+    expect(editBody({ ...draft, capacidade: "" }, PRODUCT, t)).toEqual({
       corpo: { capacidade: "" },
     });
   });
@@ -91,19 +91,19 @@ describe("capacity — spreadsheet", () => {
   const ENABLED = { capacidade: true };
 
   it("reads the column when it exists; empty cell becomes null", () => {
-    const r = lerPlanilha("codigo,nome,preco,capacidade\nA,iPhone,10,256GB\nB,Capa,5,\n", undefined, ENABLED);
+    const r = readSpreadsheet("codigo,nome,preco,capacidade\nA,iPhone,10,256GB\nB,Capa,5,\n", undefined, ENABLED);
     if ("erro" in r) throw new Error(r.erro);
     expect(r.produtos.map((p) => p.capacidade)).toEqual(["256GB", null]);
   });
 
   it("without the column, the key disappears — reimporting the old spreadsheet does not erase the capacity", () => {
-    const r = lerPlanilha("codigo,nome,preco\nA,iPhone,10\n", undefined, ENABLED);
+    const r = readSpreadsheet("codigo,nome,preco\nA,iPhone,10\n", undefined, ENABLED);
     if ("erro" in r) throw new Error(r.erro);
     expect("capacidade" in r.produtos[0]!).toBe(false);
   });
 
   it("disconnected in the company, the column is just a column that I didn't use", () => {
-    const r = lerPlanilha("codigo,nome,preco,capacidade\nA,iPhone,10,256GB\n");
+    const r = readSpreadsheet("codigo,nome,preco,capacidade\nA,iPhone,10,256GB\n");
     if ("erro" in r) throw new Error(r.erro);
     expect("capacidade" in r.produtos[0]!).toBe(false);
     expect(r.colunasIgnoradas).toEqual(["capacidade"]);
@@ -111,7 +111,7 @@ describe("capacity — spreadsheet", () => {
 
   it("60 characters enter integers; 61 refuse the line with the reason, without cutting", () => {
     const of60 = "x".repeat(60);
-    const r = lerPlanilha(
+    const r = readSpreadsheet(
       `codigo,nome,preco,capacidade\nA,iPhone,10,${of60}\nB,Capa,5,${of60}y\nC,Fone,7,1TB\n`,
       undefined,
       ENABLED,

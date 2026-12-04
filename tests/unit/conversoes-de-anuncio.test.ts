@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { conversaoDeVendaHandler } from "@/lib/conversoes/envio.handler";
+import { saleConversionHandler } from "@/lib/conversoes/envio.handler";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import { INTERNOS, transporteMeta } from "@/lib/plataformas-de-anuncio/meta/conversions";
 import {
@@ -97,8 +97,8 @@ describe("the two closing doors", () => {
   it("escuta lead.won E lead.stage_changed", () => {
 
 
-    expect(conversaoDeVendaHandler.events).toContain("lead.won");
-    expect(conversaoDeVendaHandler.events).toContain("lead.stage_changed");
+    expect(saleConversionHandler.events).toContain("lead.won");
+    expect(saleConversionHandler.events).toContain("lead.stage_changed");
   });
 
   it("reports the sale even when the payload does NOT have status (in the case of bulk)", async () => {
@@ -113,7 +113,7 @@ describe("the two closing doors", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(new Response('{"events_received":1}', { status: 200 }));
 
-    const r = await conversaoDeVendaHandler.handle(event("lead.stage_changed"));
+    const r = await saleConversionHandler.handle(event("lead.stage_changed"));
 
     expect(r.status).toBe("ok");
     expect(fetchSpy).toHaveBeenCalledOnce();
@@ -126,7 +126,7 @@ describe("the two closing doors", () => {
     );
     const fetchSpy = vi.spyOn(globalThis, "fetch");
 
-    const r = await conversaoDeVendaHandler.handle(event("lead.stage_changed"));
+    const r = await saleConversionHandler.handle(event("lead.stage_changed"));
 
     expect(r.status).toBe("skipped");
     expect(r.detail).toBe("nao_e_ganho");
@@ -149,7 +149,7 @@ describe("the same sale is never counted twice", () => {
     );
     const fetchSpy = vi.spyOn(globalThis, "fetch");
 
-    const r = await conversaoDeVendaHandler.handle(event("lead.won"));
+    const r = await saleConversionHandler.handle(event("lead.won"));
 
     expect(r.status).toBe("skipped");
     expect(r.detail).toBe("ja_enviada");
@@ -170,7 +170,7 @@ describe("the same sale is never counted twice", () => {
       return new Response('{"events_received":1}', { status: 200 });
     });
 
-    await conversaoDeVendaHandler.handle(event("lead.won"));
+    await saleConversionHandler.handle(event("lead.won"));
 
 
 
@@ -189,7 +189,7 @@ describe("what becomes a pending issue visible on the screen", () => {
     );
     const fetchSpy = vi.spyOn(globalThis, "fetch");
 
-    const r = await conversaoDeVendaHandler.handle(event("lead.won"));
+    const r = await saleConversionHandler.handle(event("lead.won"));
 
     expect(r.detail).toBe("sem_valor");
     expect(fetchSpy).not.toHaveBeenCalled();
@@ -204,7 +204,7 @@ describe("what becomes a pending issue visible on the screen", () => {
       }) as never,
     );
 
-    const r = await conversaoDeVendaHandler.handle(event("lead.won"));
+    const r = await saleConversionHandler.handle(event("lead.won"));
 
     expect(r.detail).toBe("sem_atribuicao");
     expect(upserts).toHaveLength(0);
@@ -215,7 +215,7 @@ describe("what becomes a pending issue visible on the screen", () => {
       fakeAdmin({ crm_leads: leadGain, contacts: contactWithAd }) as never,
     );
 
-    const r = await conversaoDeVendaHandler.handle(event("lead.won"));
+    const r = await saleConversionHandler.handle(event("lead.won"));
 
     expect(r.detail).toBe("sem_conexao");
     expect(upserts.at(-1)?.valores).toMatchObject({ status: "skipped", reason: "sem_conexao" });
@@ -233,7 +233,7 @@ describe("the physics of failure decides the treatment", () => {
     );
     vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("ops", { status: 503 }));
 
-    const r = await conversaoDeVendaHandler.handle(event("lead.won"));
+    const r = await saleConversionHandler.handle(event("lead.won"));
 
     expect(r.status).toBe("retry");
     expect(r.retry_at).toBeTruthy();
@@ -255,7 +255,7 @@ describe("the physics of failure decides the treatment", () => {
       }),
     );
 
-    const r = await conversaoDeVendaHandler.handle(event("lead.won"));
+    const r = await saleConversionHandler.handle(event("lead.won"));
 
     expect(r.status).toBe("skipped");
     expect(upserts.at(-1)?.valores).toMatchObject({
@@ -351,7 +351,7 @@ describe("the platform matrix is exhaustive", () => {
       }) as never,
     );
 
-    const r = await conversaoDeVendaHandler.handle(event("lead.won"));
+    const r = await saleConversionHandler.handle(event("lead.won"));
 
 
 
@@ -372,11 +372,11 @@ describe("confirmation and recovery", () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response('{"events_received":1}', { status: 200 }),
     );
-    expect((await conversaoDeVendaHandler.handle(event("lead.won"))).status).toBe("skipped");
+    expect((await saleConversionHandler.handle(event("lead.won"))).status).toBe("skipped");
     expect(upserts.at(-1)?.valores).toMatchObject({ status: "skipped", reason: "evento_de_teste" });
   });
   it("listens for reprocessing without issuing another lead.won", () => {
-    expect(conversaoDeVendaHandler.events).toContain("ad_conversion.retry_requested");
+    expect(saleConversionHandler.events).toContain("ad_conversion.retry_requested");
   });
   it("failure to read the record does not authorize sending", async () => {
     const base = fakeAdmin({
@@ -393,7 +393,7 @@ describe("confirmation and recovery", () => {
     };
     vi.mocked(createAdminClient).mockReturnValue(base as never);
     const fetch = vi.spyOn(globalThis, "fetch");
-    expect((await conversaoDeVendaHandler.handle(event("lead.won"))).status).toBe("retry");
+    expect((await saleConversionHandler.handle(event("lead.won"))).status).toBe("retry");
     expect(fetch).not.toHaveBeenCalled();
   });
   it.each(["won", "open"])(
@@ -427,7 +427,7 @@ describe("confirmation and recovery", () => {
         }) as never,
       );
       expect(
-        (await conversaoDeVendaHandler.handle(event("ad_conversion.retry_requested"))).status,
+        (await saleConversionHandler.handle(event("ad_conversion.retry_requested"))).status,
       ).toBe("ok");
       expect(queryLocal).toHaveBeenCalledWith(expect.anything(), "protocolo");
       expect(send).not.toHaveBeenCalled();
@@ -455,7 +455,7 @@ describe("the identity that the Meta requires in business_messaging (#2098)", ()
       body = String((init as RequestInit).body);
       return new Response('{"events_received":1}', { status: 200 });
     });
-    const r = await conversaoDeVendaHandler.handle(event("lead.won"));
+    const r = await saleConversionHandler.handle(event("lead.won"));
     expect(r.status).toBe("ok");
     return JSON.parse(body).data[0] as EventOfGoal;
   }
@@ -512,7 +512,7 @@ describe("the identity that the Meta requires in business_messaging (#2098)", ()
       );
     });
 
-    const r = await conversaoDeVendaHandler.handle(event("lead.won"));
+    const r = await saleConversionHandler.handle(event("lead.won"));
 
     const ev = JSON.parse(body).data[0] as EventOfGoal;
 

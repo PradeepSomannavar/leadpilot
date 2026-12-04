@@ -13,7 +13,7 @@ import {
   requirePlatformAdminWrite,
   type PlatformAdminContext,
 } from "@/lib/auth/requirePlatformAdmin";
-import { lerOrgDoTenant, reativarSeSuspensaPorCobranca } from "@/lib/cobranca/dono";
+import { readTenantOrganization, reactivateIfSuspendedForBilling } from "@/lib/cobranca/dono";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { moduloLigado } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -49,7 +49,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return fail("validation_failed", "The deadline must be between now and 60 days.", 422, { requestId });
   }
 
-  const org = await lerOrgDoTenant(admin, tenantId);
+  const org = await readTenantOrganization(admin, tenantId);
   if (org === "erro") return fail("internal_error", "Couldn't read the company", 500, { requestId });
   if (!org) return fail("not_found", "Tenant not found", 404, { requestId });
 
@@ -64,7 +64,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return fail("not_found", "This company has no subscription (it's exempt): there's nothing to extend.", 404, { requestId });
   }
 
-  const reactivation = await reativarSeSuspensaPorCobranca(admin, org, adminCtx.user.id);
+  const reactivation = await reactivateIfSuspendedForBilling(admin, org, adminCtx.user.id);
   // The deadline has already been saved, so audit the change even if reactivation fails.
   void audit({
     action: "cobranca.prazo_concedido",

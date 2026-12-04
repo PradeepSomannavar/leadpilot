@@ -7,7 +7,7 @@ import { z } from "zod";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { moedaDaOrganizacao } from "@/lib/catalogo/moeda-da-org";
+import { organizationCurrency } from "@/lib/catalogo/moeda-da-org";
 import { percentualDoItem } from "@/lib/financeiro/comissao-do-item";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { moduloLigado } from "@/lib/instalacao/modulos";
@@ -66,7 +66,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   // THE CURRENCY COMES FROM THE ORGANIZATION, read ONCE for the whole batch — every row
   // is born in the same unit the organization declared.
-  const currency = await moedaDaOrganizacao(supabase, org);
+  const currency = await organizationCurrency(supabase, org);
 
   for (const ag of appointments ?? []) {
     const eventType = Array.isArray(ag.calendar_event_types)

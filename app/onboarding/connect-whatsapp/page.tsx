@@ -1,8 +1,8 @@
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { redirect } from "next/navigation";
-import { fontesDoAppDaMeta } from "@/lib/channels/meta/app";
-import { metaPodeReceber } from "@/lib/channels/meta/webhook";
-import { nomeCurtoDaSessao } from "@/lib/channels/nome-da-sessao";
+import { metaAppSources } from "@/lib/channels/meta/app";
+import { metaCanReceive } from "@/lib/channels/meta/webhook";
+import { shortSessionName } from "@/lib/channels/nome-da-sessao";
 import { getWahaClient } from "@/lib/waha/client";
 import { ConnectWhatsappClient } from "./_client";
 import { traduzir } from "@/lib/i18n/dicionario";
@@ -20,7 +20,7 @@ export default async function ConnectWhatsappPage() {
 
   // Receber pelo canal oficial exige DOIS segredos, não um — a regra e o porquê
   // moram em `lib/channels/meta/webhook.ts`, ao lado de quem os consome.
-  const oficialPodeReceber = metaPodeReceber(await fontesDoAppDaMeta());
+  const oficialPodeReceber = metaCanReceive(await metaAppSources());
   // We don't try to start the session at SSR — client kicks off the call
   // (and shows graceful banner if WAHA is not reachable).
 
@@ -40,7 +40,7 @@ export default async function ConnectWhatsappPage() {
       </p>
       <ConnectWhatsappClient
         wahaConfigured={wahaConfigured}
-        sessionName={nomeCurtoDaSessao(activeOrg.orgId)}
+        sessionName={shortSessionName(activeOrg.orgId)}
         oficialPodeReceber={oficialPodeReceber}
         telefoneExemplo={perfilDoPais(activeOrg.country).telefoneExemplo}
       />

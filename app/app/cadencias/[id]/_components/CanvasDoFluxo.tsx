@@ -12,8 +12,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useT } from "@/hooks/i18n/useT";
-import type { IdDaLista, PontoDeInsercao } from "@/lib/cadencias/arvore";
-import type { ConfiguracaoDaCadencia, Passo, TipoDePasso } from "@/lib/cadencias/tipos";
+import type { ListId, InsertionPoint } from "@/lib/cadencias/arvore";
+import type { CadenceConfig, Step, StepType } from "@/lib/cadencias/tipos";
 import {
   ArrowsOutSimple,
   CaretDown,
@@ -30,13 +30,13 @@ import { cn } from "@/lib/utils";
 import { ORDEM_DOS_TIPOS, VISUAL_DO_PASSO, resumirPasso } from "../../_components/visuais";
 
 interface Props {
-  configuracao: ConfiguracaoDaCadencia;
+  configuracao: CadenceConfig;
   numeros: Map<string, number>;
   erros: Map<string, string[]>;
   selecionado: string | null;
   somenteLeitura: boolean;
   onSelecionar: (id: string) => void;
-  onInserir: (insertionPoint: PontoDeInsercao, stepType: TipoDePasso) => void;
+  onInserir: (insertionPoint: InsertionPoint, stepType: StepType) => void;
   onDuplicar: (id: string) => void;
   onExcluir: (id: string) => void;
   onAbrirConfiguracoes: () => void;
@@ -45,7 +45,7 @@ interface Props {
 const ZOOMS = [0.5, 0.75, 0.9, 1, 1.1, 1.25];
 
 /** The cadence flow runs from top to bottom, like the HubSpot builder. */
-export function CanvasDoFluxo({ passos: steps, ...props }: Props & { passos: Passo[] }) {
+export function CanvasDoFluxo({ passos: steps, ...props }: Props & { passos: Step[] }) {
   const t = useT();
   const [zoomIdx, setZoomIdx] = useState(3);
   const zoom = ZOOMS[zoomIdx] ?? 1;
@@ -112,7 +112,7 @@ function StepList({
   lista: listId,
   passos: steps,
   ...props
-}: Props & { lista: IdDaLista; passos: Passo[] }) {
+}: Props & { lista: ListId; passos: Step[] }) {
   return (
     <>
       <Connector ponto={{ lista: listId, indice: 0 }} {...props} />
@@ -130,7 +130,7 @@ function StepList({
   );
 }
 
-function OpenBranch({ ramo: branch, ...props }: Props & { ramo: Extract<Passo, { tipo: "ramo" }> }) {
+function OpenBranch({ ramo: branch, ...props }: Props & { ramo: Extract<Step, { tipo: "ramo" }> }) {
   const t = useT();
   const sides = [
     { lado: "sim" as const, rotulo: t("Yes"), passos: branch.sim, cor: "bg-success text-white" },
@@ -174,7 +174,7 @@ function Connector({
   ponto: insertionPoint,
   somenteLeitura: readOnly,
   onInserir: onInsert,
-}: Pick<Props, "somenteLeitura" | "onInserir"> & { ponto: PontoDeInsercao }) {
+}: Pick<Props, "somenteLeitura" | "onInserir"> & { ponto: InsertionPoint }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   return (
@@ -241,7 +241,7 @@ function StepCard({
   onSelecionar: onSelect,
   onDuplicar: onDuplicate,
   onExcluir: onDelete,
-}: Props & { passo: Passo }) {
+}: Props & { passo: Step }) {
   const t = useT();
   const v = VISUAL_DO_PASSO[step.tipo];
   const Icon = v.icon;
@@ -329,7 +329,7 @@ function TriggerCard({
   configuracao: settings,
   onClick,
 }: {
-  configuracao: ConfiguracaoDaCadencia;
+  configuracao: CadenceConfig;
   onClick: () => void;
 }) {
   const t = useT();
@@ -362,7 +362,7 @@ function EndCard({
   configuracao: settings,
   onClick,
 }: {
-  configuracao: ConfiguracaoDaCadencia;
+  configuracao: CadenceConfig;
   onClick: () => void;
 }) {
   const t = useT();

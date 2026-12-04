@@ -14,7 +14,7 @@ const TIME_LIMIT_MS = 4_000;
 const ATTEMPTS = 2;
 const WAIT_BETWEEN_ATTEMPTS_MS = 800;
 
-export function ehMarcadorDeLocalizacao(textLocal: string | null): boolean {
+export function isLocationMarker(textLocal: string | null): boolean {
   return textLocal !== null && MARKER.test(textLocal.trim());
 }
 
@@ -46,7 +46,7 @@ async function oneAttempt(
   return lerLocalizacao(obj(target.metadata)?.location);
 }
 
-export async function buscarLocalizacaoZernio(
+export async function fetchZernioLocation(
   creds: ZernioCredentials,
   conversationId: string,
   externalId: string,
@@ -60,7 +60,7 @@ export async function buscarLocalizacaoZernio(
   return null;
 }
 
-export async function completarLocalizacao(
+export async function completeLocation(
   admin: SupabaseClient,
   organizationId: string,
   msg: ZernioInboundMessage,
@@ -80,20 +80,20 @@ export async function completarLocalizacao(
   }
 }
 
-export function pinoFicouSemCoordenadas(msg: ZernioInboundMessage): boolean {
+export function pinHasNoCoordinates(msg: ZernioInboundMessage): boolean {
   return (
     msg.kind === "message" &&
     msg.direction === "inbound" &&
     msg.attachments.length === 0 &&
     !msg.location &&
     Boolean(msg.accountId) &&
-    ehMarcadorDeLocalizacao(msg.text)
+    isLocationMarker(msg.text)
   );
 }
 
-export const EVENTO_NOVA_BUSCA_DO_PINO = "message.location_retry_requested";
+export const PIN_REFETCH_EVENT = "message.location_retry_requested";
 
-export async function pedirNovaBuscaDoPino(
+export async function requestPinRefetch(
   admin: SupabaseClient,
   organizationId: string,
   messageId: string,
@@ -102,7 +102,7 @@ export async function pedirNovaBuscaDoPino(
   const { error } = await admin.rpc(
     "emit_event" as never,
     {
-      p_event_type: EVENTO_NOVA_BUSCA_DO_PINO,
+      p_event_type: PIN_REFETCH_EVENT,
       p_entity_kind: "message",
       p_entity_id: messageId,
       p_payload: {

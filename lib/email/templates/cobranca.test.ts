@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import type { MarcaDeSaida } from "@/lib/branding/saida";
+import type { OutputBranding } from "@/lib/branding/saida";
 
 import { buildEmailDaCobranca } from "./cobranca";
 
-const BRAND: MarcaDeSaida = {
+const BRAND: OutputBranding = {
   nome: "Revenda <Teste>", logoUrl: null, accent: "#336699", accentFg: "#ffffff", origens: { nome: "padrao", cor: "padrao" },
 };
 

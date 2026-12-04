@@ -9,7 +9,7 @@ const rastros = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/channels/pos-entrada", () => ({
-  aplicarEfeitosPosEntrada: async () => undefined,
+  applyPostInboundEffects: async () => undefined,
 }));
 
 vi.mock("@/lib/logger", () => ({

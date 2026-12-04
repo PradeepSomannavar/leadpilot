@@ -7,8 +7,8 @@ import { redirect } from "next/navigation";
 import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { marcaDaInstalacao } from "@/lib/branding/instalacao";
-import { marcaDaOrganizacaoDeSettings } from "@/lib/branding/organizacao";
+import { installationBranding } from "@/lib/branding/instalacao";
+import { organizationBrandingFromSettings } from "@/lib/branding/organizacao";
 import { estadoDaContaResend } from "@/lib/email/resend-da-organizacao";
 import { dominioDeEndereco } from "@/lib/email/dominio-de-envio";
 import { env } from "@/lib/env";
@@ -40,8 +40,8 @@ export default async function MarcaDaOrganizacaoPage() {
     .eq("id", activeOrg.orgId)
     .maybeSingle();
 
-  const gravada = marcaDaOrganizacaoDeSettings(data?.settings ?? null);
-  const linha = await marcaDaInstalacao();
+  const gravada = organizationBrandingFromSettings(data?.settings ?? null);
+  const linha = await installationBranding();
   const idioma = user.idioma;
   // O vocabulário da EMPRESA no país (#2503): a dica do relatório nomeia o
   // campo do cadastro e a lei, e os dois mudam com o país.

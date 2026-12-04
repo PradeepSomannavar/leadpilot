@@ -30,8 +30,8 @@ vi.mock("@/lib/channels/capabilities", async (original) => {
   const real = await original<typeof Capabilities>();
   return {
     ...real,
-    canalTemRiscoDeBanimento: (provider: string | null | undefined) =>
-      provider === OFFICIAL_OF_TEST ? false : real.canalTemRiscoDeBanimento(provider),
+    channelHasBanRisk: (provider: string | null | undefined) =>
+      provider === OFFICIAL_OF_TEST ? false : real.channelHasBanRisk(provider),
   };
 });
 vi.mock("@/lib/atendimento/origem", () => ({
@@ -51,7 +51,7 @@ vi.mock("@/app/api/v1/messages/_handler", () => ({
   },
 }));
 
-import { NUMEROS_POR_RODADA, rodarUmaRodadaDeCampanha } from "@/lib/campanhas/rodada";
+import { NUMBERS_PER_ROUND, runCampaignRound } from "@/lib/campanhas/rodada";
 
 type Row = Record<string, unknown>;
 
@@ -176,7 +176,7 @@ describe("round: campaigns with different primary numbers share a linked number"
   }
 
   it("⭐ linked number sends ONCE per round and the second campaign waits", async () => {
-    const r = await rodarUmaRodadaDeCampanha(scenario(), NOW);
+    const r = await runCampaignRound(scenario(), NOW);
     expect(world.ledger.get("vinculado")).toHaveLength(1);
     expect(world.envios).toEqual(["conv:ana:vinculado"]);
     expect(r.enviadas).toBe(1);
@@ -201,7 +201,7 @@ describe("round: pacing allows only after its remaining interval (allow with wai
 
   it("⭐ agent sent 2s ago with a 5s interval: campaign cannot use this number now", async () => {
     world.ledger.set("principal", [new Date(NOW.getTime() - 2_000)]);
-    const r = await rodarUmaRodadaDeCampanha(scenario(), NOW);
+    const r = await runCampaignRound(scenario(), NOW);
     expect(world.envios).toEqual([]);
     expect(r.enviadas).toBe(0);
     expect(r.detalhe).toContain("camp-a:canal:sem_numero_livre");
@@ -209,7 +209,7 @@ describe("round: pacing allows only after its remaining interval (allow with wai
 
   it("control: elapsed interval after 10s allows sending", async () => {
     world.ledger.set("principal", [new Date(NOW.getTime() - 10_000)]);
-    const r = await rodarUmaRodadaDeCampanha(scenario(), NOW);
+    const r = await runCampaignRound(scenario(), NOW);
     expect(world.envios).toEqual(["conv:ana:principal"]);
     expect(r.enviadas).toBe(1);
   });
@@ -243,7 +243,7 @@ describe("round: a number used by one campaign is another campaign's PRIMARY", (
 
     for (let run = 0; run < 3; run++) {
       const beforeV = world.ledger.get("V")?.length ?? 0;
-      await rodarUmaRodadaDeCampanha(admin, new Date(NOW.getTime() + run * 60_000));
+      await runCampaignRound(admin, new Date(NOW.getTime() + run * 60_000));
       expect((world.ledger.get("V")?.length ?? 0) - beforeV).toBeLessThanOrEqual(1);
     }
     expect(world.envios.filter((c) => c.startsWith("conv:bia"))).toEqual([
@@ -277,7 +277,7 @@ describe("round: number limit counts campaigns, not the union with linked number
   async function threeRuns(admin: ReturnType<typeof fakeAdmin>) {
     for (let run = 0; run < 3; run++) {
       const before = new Map([...world.ledger].map(([n, e]) => [n, e.length]));
-      await rodarUmaRodadaDeCampanha(admin, new Date(NOW.getTime() + run * 60_000));
+      await runCampaignRound(admin, new Date(NOW.getTime() + run * 60_000));
       for (const [number, sends] of world.ledger) {
         expect(sends.length - (before.get(number) ?? 0), `${number} na rodada ${run}`).toBeLessThanOrEqual(1);
       }
@@ -311,10 +311,10 @@ describe("round: number limit counts campaigns, not the union with linked number
       });
 
       it("limit control: with NUMEROS_POR_RODADA + 1 campaigns, the last waits", async () => {
-        const n = NUMEROS_POR_RODADA + 1;
+        const n = NUMBERS_PER_ROUND + 1;
         const admin = scenario(n, (i) => channel(`p${i}`, "STOPPED"), (i) => channel(`v${i}`, "WORKING"));
-        const r = await rodarUmaRodadaDeCampanha(admin, NOW);
-        expect(r.enviadas).toBe(NUMEROS_POR_RODADA);
+        const r = await runCampaignRound(admin, NOW);
+        expect(r.enviadas).toBe(NUMBERS_PER_ROUND);
         expect(r.detalhe).not.toContain(`camp-${n - 1}`);
         expect(world.envios.some((c) => c.startsWith(`conv:c${n - 1}x`))).toBe(false);
       });
@@ -369,13 +369,13 @@ describe("round: FAST campaign bursts and its number leaves subsequent campaigns
   }
 
   it("⭐ fast campaign sends all 3 through V in one round; gradual campaign sharing V waits", async () => {
-    const r = await rodarUmaRodadaDeCampanha(scenario("V"), NOW);
+    const r = await runCampaignRound(scenario("V"), NOW);
     expect(world.envios).toEqual(["conv:rui:V", "conv:rui2:V", "conv:rui3:V"]);
     expect(r.detalhe).toContain("camp-g:canal:sem_numero_livre");
   });
 
   it("control: with another linked number free, gradual sends in the same round", async () => {
-    const r = await rodarUmaRodadaDeCampanha(scenario("X"), NOW);
+    const r = await runCampaignRound(scenario("X"), NOW);
     expect(world.envios).toEqual(["conv:rui:V", "conv:rui2:V", "conv:rui3:V", "conv:gil:X"]);
     expect(r.enviadas).toBe(4);
   });
@@ -398,7 +398,7 @@ describe("round: text campaigns in bubbles (#3329)", () => {
   }
 
   it("⭐ enabled: three ordered bubbles, each counted in the number ledger", async () => {
-    const r = await rodarUmaRodadaDeCampanha(scenario(true, null), NOW);
+    const r = await runCampaignRound(scenario(true, null), NOW);
     expect(world.corpos).toEqual(["A", "B", "C"]);
     expect(world.ledger.get("principal")).toHaveLength(3);
     expect(r.enviadas).toBe(1);
@@ -411,7 +411,7 @@ describe("round: text campaigns in bubbles (#3329)", () => {
     vi.setSystemTime(NOW);
     try {
       world.knobs = { ...PACING_DEFAULTS, throttleMs: 30, jitterMaxMs: 0 };
-      const run = rodarUmaRodadaDeCampanha(scenario(true, null), NOW);
+      const run = runCampaignRound(scenario(true, null), NOW);
       await vi.advanceTimersByTimeAsync(0);
       expect(world.ledger.get("principal")).toHaveLength(1);
       await vi.advanceTimersByTimeAsync(29);
@@ -433,21 +433,21 @@ describe("round: text campaigns in bubbles (#3329)", () => {
   });
 
   it("disabled: one bubble containing the full text", async () => {
-    await rodarUmaRodadaDeCampanha(scenario(false, null), NOW);
+    await runCampaignRound(scenario(false, null), NOW);
     expect(world.corpos).toEqual(["A\n\nB\n\nC"]);
     expect(world.ledger.get("principal")).toHaveLength(1);
   });
 
   it("⭐ number limit covers all 3 bubbles: with capacity for 2, does not start", async () => {
     world.ledger.set("principal", [new Date(NOW.getTime() - 3_600_000), new Date(NOW.getTime() - 3_000_000), new Date(NOW.getTime() - 2_000_000)]);
-    const r = await rodarUmaRodadaDeCampanha(scenario(true, 5), NOW);
+    const r = await runCampaignRound(scenario(true, 5), NOW);
     expect(world.corpos).toEqual([]);
     expect(r.detalhe).toContain("camp-a:canal:sem_numero_livre");
   });
 
   it("control: with capacity for 3, all send and the number reaches its limit", async () => {
     world.ledger.set("principal", [new Date(NOW.getTime() - 3_600_000), new Date(NOW.getTime() - 3_000_000)]);
-    await rodarUmaRodadaDeCampanha(scenario(true, 5), NOW);
+    await runCampaignRound(scenario(true, 5), NOW);
     expect(world.corpos).toEqual(["A", "B", "C"]);
     expect(world.ledger.get("principal")).toHaveLength(5);
   });

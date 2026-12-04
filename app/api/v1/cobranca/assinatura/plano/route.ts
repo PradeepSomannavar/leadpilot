@@ -10,8 +10,8 @@ import { z } from "zod";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { limiteDoProvedorPorOrg } from "@/lib/cobranca/falhas";
-import { trocarPlanoDaOrg } from "@/lib/cobranca/troca";
+import { providerLimitPerOrg } from "@/lib/cobranca/falhas";
+import { switchOrganizationPlan } from "@/lib/cobranca/troca";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { moduloLigado } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -32,10 +32,10 @@ export async function POST(req: NextRequest) {
   if (!parsedBody.success) return fail("validation_failed", "Choose a plan.", 400, { requestId, details: parsedBody.error.flatten() });
 
   const orgId = authz.org.orgId;
-  if (!(await limiteDoProvedorPorOrg(orgId))) {
+  if (!(await providerLimitPerOrg(orgId))) {
     return fail("rate_limited", "Too many attempts in a row. Wait a minute and try again.", 429, { requestId, headers: { "Retry-After": "60" } });
   }
-  const r = await trocarPlanoDaOrg(admin, orgId, parsedBody.data.plano_id);
+  const r = await switchOrganizationPlan(admin, orgId, parsedBody.data.plano_id);
   if (!r.ok) return fail(r.code, r.message, r.status, { requestId, ...(r.details === undefined ? {} : { details: r.details }) });
   if (r.changed) {
     void audit({

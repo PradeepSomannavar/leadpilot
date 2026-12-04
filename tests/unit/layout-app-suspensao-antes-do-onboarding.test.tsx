@@ -6,7 +6,7 @@ const adminClient = {
     select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: state.linha, error: state.erro }) }) }),
   }),
 };
-vi.mock("@/lib/channels/health", () => ({ listarConexoesCaidas: async () => [] }));
+vi.mock("@/lib/channels/health", () => ({ listDisconnectedConnections: async () => [] }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => adminClient }));
 vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: async () => ({ id: "user-1", idioma: "pt-BR", is_platform_admin: false, support: null, organizations: [] }),
@@ -22,9 +22,9 @@ vi.mock("next/navigation", () => ({
   },
 }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined, getAll: () => [] }) }));
-vi.mock("@/lib/branding/instalacao", () => ({ marcaDaInstalacao: async () => ({}) }));
+vi.mock("@/lib/branding/instalacao", () => ({ installationBranding: async () => ({}) }));
 vi.mock("@/lib/branding/organizacao", () => ({
-  resolverMarcaDaOrganizacao: () => ({
+  resolveOrganizationBranding: () => ({
     name: "Deskcomm", logoUrl: null, cor: "#000000",
     origens: { nome: "instalacao", logoUrl: "instalacao", cor: "instalacao" },
   }),

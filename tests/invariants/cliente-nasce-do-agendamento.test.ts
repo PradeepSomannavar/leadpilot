@@ -6,7 +6,7 @@ import pg from "pg";
 import { BUSY_STATUSES } from "@/lib/agenda/ocupados";
 import { APPOINTMENT_STATES } from "@/lib/agenda/tipos";
 import { evaluateConditions } from "@/lib/automation/conditions";
-import { TAG_DE_CLIENTE } from "@/lib/contacts/cliente";
+import { CUSTOMER_TAG } from "@/lib/contacts/cliente";
 import { funilDeEntrada, garantirLeadDaConversa } from "@/lib/leads/nascimento-do-lead";
 import { ENTIDADE_ESPERADA_POR_GATILHO } from "@/lib/schemas/webhooks";
 
@@ -151,11 +151,11 @@ async function cancel(appointment: string): Promise<void> {
 }
 
 async function removesLabelHand(contact: string): Promise<void> {
-  await pool.query("update contacts set tags = array_remove(tags, $2) where id = $1", [contact, TAG_DE_CLIENTE]);
+  await pool.query("update contacts set tags = array_remove(tags, $2) where id = $1", [contact, CUSTOMER_TAG]);
 }
 
 async function byLabelHand(contact: string): Promise<void> {
-  await pool.query("update contacts set tags = array_append(tags, $2) where id = $1", [contact, TAG_DE_CLIENTE]);
+  await pool.query("update contacts set tags = array_append(tags, $2) where id = $1", [contact, CUSTOMER_TAG]);
 }
 
 
@@ -310,7 +310,7 @@ describe("off — the default for every organization", () => {
 
     const after = await readContact(contact);
     expect(after.first_service_at).toBeNull();
-    expect(after.tags).not.toContain(TAG_DE_CLIENTE);
+    expect(after.tags).not.toContain(CUSTOMER_TAG);
     expect(after.updated_at.toISOString()).toBe(before.updated_at.toISOString());
     expect(await eventsOfLabel({ contato: contact })).toBe(0);
   });
@@ -323,7 +323,7 @@ describe("off — the default for every organization", () => {
     await mark(ORG_B, contact, "2026-04-01T10:00:00Z");
     const after = await readContact(contact);
     expect(after.first_service_at).toBeNull();
-    expect(after.tags).not.toContain(TAG_DE_CLIENTE);
+    expect(after.tags).not.toContain(CUSTOMER_TAG);
   });
 });
 
@@ -340,7 +340,7 @@ describe("on — the transition", () => {
 
     const after = await readContact(contact);
     expect(after.first_service_at?.toISOString()).toBe("2026-03-12T14:00:00.000Z");
-    expect(after.tags.filter((t) => t === TAG_DE_CLIENTE)).toHaveLength(1);
+    expect(after.tags.filter((t) => t === CUSTOMER_TAG)).toHaveLength(1);
 
     const { rows } = await pool.query<{
       entity_kind: string;
@@ -354,14 +354,14 @@ describe("on — the transition", () => {
     expect(rows, "exatamente um evento por virada").toHaveLength(1);
     const event = rows[0]!;
     expect(event.entity_kind).toBe(ENTIDADE_ESPERADA_POR_GATILHO["contact.tag_added"]);
-    expect(event.payload.added_tags).toEqual([TAG_DE_CLIENTE]);
-    expect(event.payload.tags).toContain(TAG_DE_CLIENTE);
+    expect(event.payload.added_tags).toEqual([CUSTOMER_TAG]);
+    expect(event.payload.tags).toContain(CUSTOMER_TAG);
 
 
     expect(event.payload.service_origin?.kind).toBe("command");
     expect(event.metadata.caused_by_rule, "o motor pula evento causado por regra").toBeUndefined();
     expect(
-      evaluateConditions([{ field: "event.added_tags", op: "contains", value: TAG_DE_CLIENTE }], {
+      evaluateConditions([{ field: "event.added_tags", op: "contains", value: CUSTOMER_TAG }], {
         event: event.payload,
       }),
       "a condição que o editor de regras monta para 'ganhou a tag cliente'",
@@ -380,12 +380,12 @@ describe("on — the transition", () => {
     const second = await readContact(contact);
     expect(second.first_service_at?.toISOString()).toBe("2025-03-12T14:00:00.000Z");
     expect(second.updated_at.toISOString()).toBe(first.updated_at.toISOString());
-    expect(second.tags.filter((t) => t === TAG_DE_CLIENTE)).toHaveLength(1);
+    expect(second.tags.filter((t) => t === CUSTOMER_TAG)).toHaveLength(1);
 
     await mark(ORG, contact, "2021-01-05T09:00:00Z");
     const third = await readContact(contact);
     expect(third.first_service_at?.toISOString()).toBe("2021-01-05T09:00:00.000Z");
-    expect(third.tags.filter((t) => t === TAG_DE_CLIENTE)).toHaveLength(1);
+    expect(third.tags.filter((t) => t === CUSTOMER_TAG)).toHaveLength(1);
     expect(await eventsOfLabel({ contato: contact })).toBe(events);
   });
 
@@ -403,7 +403,7 @@ describe("on — the transition", () => {
     const after = await readContact(contact);
     expect(after.first_service_at?.toISOString()).toBe(created.toISOString());
     expect(after.first_service_at!.getTime()).toBeLessThanOrEqual(Date.now());
-    expect(after.tags).toContain(TAG_DE_CLIENTE);
+    expect(after.tags).toContain(CUSTOMER_TAG);
   });
 
   it("I4 · contactless scheduling does not touch any contact", async () => {
@@ -429,20 +429,20 @@ describe("canceled and missing do not count", () => {
     await mark(ORG, contact, "2026-06-01T10:00:00Z", "cancelled");
     const after = await readContact(contact);
     expect(after.first_service_at).toBeNull();
-    expect(after.tags).not.toContain(TAG_DE_CLIENTE);
+    expect(after.tags).not.toContain(CUSTOMER_TAG);
   });
 
   it("I7 · canceling the only time returns the date to null and removes the label, with no new event", async () => {
     const contact = await createContact(ORG, "Cancelou");
     const ag = await mark(ORG, contact, "2026-06-02T10:00:00Z");
-    expect((await readContact(contact)).tags).toContain(TAG_DE_CLIENTE);
+    expect((await readContact(contact)).tags).toContain(CUSTOMER_TAG);
     const events = await eventsOfLabel({ contato: contact });
 
     await cancel(ag);
 
     const after = await readContact(contact);
     expect(after.first_service_at).toBeNull();
-    expect(after.tags).not.toContain(TAG_DE_CLIENTE);
+    expect(after.tags).not.toContain(CUSTOMER_TAG);
     expect(await eventsOfLabel({ contato: contact })).toBe(events);
   });
 
@@ -456,7 +456,7 @@ describe("canceled and missing do not count", () => {
 
     const after = await readContact(contact);
     expect(after.first_service_at).toBeNull();
-    expect(after.tags).not.toContain(TAG_DE_CLIENTE);
+    expect(after.tags).not.toContain(CUSTOMER_TAG);
   });
 
   it("I9 · two times: canceling the first moves the date to the second and keeps the label", async () => {
@@ -468,7 +468,7 @@ describe("canceled and missing do not count", () => {
 
     const after = await readContact(contact);
     expect(after.first_service_at?.toISOString()).toBe("2026-08-01T10:00:00.000Z");
-    expect(after.tags.filter((t) => t === TAG_DE_CLIENTE)).toHaveLength(1);
+    expect(after.tags.filter((t) => t === CUSTOMER_TAG)).toHaveLength(1);
   });
 
   it("I7b · delete time via an agent session: the previous one moves the date, the last one removes the label, no event", async () => {
@@ -486,12 +486,12 @@ describe("canceled and missing do not count", () => {
     expect((await clear(first)).rowCount, "a policy deixa o agent apagar").toBe(1);
     const mid = await readContact(contact);
     expect(mid.first_service_at?.toISOString()).toBe("2025-05-01T10:00:00.000Z");
-    expect(mid.tags).toContain(TAG_DE_CLIENTE);
+    expect(mid.tags).toContain(CUSTOMER_TAG);
 
     expect((await clear(second)).rowCount).toBe(1);
     const after = await readContact(contact);
     expect(after.first_service_at).toBeNull();
-    expect(after.tags).not.toContain(TAG_DE_CLIENTE);
+    expect(after.tags).not.toContain(CUSTOMER_TAG);
     expect(await eventsOfLabel({ contato: contact })).toBe(events);
   });
 });
@@ -502,7 +502,7 @@ describe("hand drawn etiquette is respected", () => {
     await mark(ORG, contact, "2026-03-12T14:00:00Z");
     await pool.query("update contacts set tags = array_remove(tags, $2) where id = $1", [
       contact,
-      TAG_DE_CLIENTE,
+      CUSTOMER_TAG,
     ]);
     const events = await eventsOfLabel({ contato: contact });
 
@@ -511,7 +511,7 @@ describe("hand drawn etiquette is respected", () => {
 
     const after = await readContact(contact);
     expect(after.first_service_at?.toISOString()).toBe("2025-12-01T14:00:00.000Z");
-    expect(after.tags).not.toContain(TAG_DE_CLIENTE);
+    expect(after.tags).not.toContain(CUSTOMER_TAG);
     expect(await eventsOfLabel({ contato: contact })).toBe(events);
   });
 
@@ -536,7 +536,7 @@ describe("hand drawn etiquette is respected", () => {
   it("I34 · the label that the team REPLACES on hand: the system does not remove it on the next cancellation", async () => {
     const contact = await createContact(ORG, "Repôs à mão");
     const time = await mark(ORG, contact, "2026-06-01T10:00:00Z");
-    expect((await readContact(contact)).tags).toContain(TAG_DE_CLIENTE);
+    expect((await readContact(contact)).tags).toContain(CUSTOMER_TAG);
     expect(await ownerOfLabel(contact)).toBe("added");
 
     await removesLabelHand(contact);
@@ -548,7 +548,7 @@ describe("hand drawn etiquette is respected", () => {
 
     const after = await readContact(contact);
     expect(after.first_service_at, "a data é do sistema, e ela volta a null").toBeNull();
-    expect(after.tags, "a etiqueta é da equipe: o sistema não a tira").toContain(TAG_DE_CLIENTE);
+    expect(after.tags, "a etiqueta é da equipe: o sistema não a tira").toContain(CUSTOMER_TAG);
   });
 
   it("I34b · control: without the team in the middle, the system TAKES away the tag that belongs to them", async () => {
@@ -559,7 +559,7 @@ describe("hand drawn etiquette is respected", () => {
     expect(await ownerOfLabel(contact)).toBe("added");
     await cancel(time);
     const after = await readContact(contact);
-    expect(after.tags).not.toContain(TAG_DE_CLIENTE);
+    expect(after.tags).not.toContain(CUSTOMER_TAG);
     expect(await ownerOfLabel(contact)).toBe("removed");
   });
 });
@@ -568,7 +568,7 @@ describe("the event comes out ONCE per contact", () => {
   it("I29 · pending order that expires and is redone: the tag returns, and the event continues to be a", async () => {
     const contact = await createContact(ORG, "Pediu duas vezes");
     const request = await mark(ORG, contact, "2025-06-10T10:00:00Z", "pending");
-    expect((await readContact(contact)).tags).toContain(TAG_DE_CLIENTE);
+    expect((await readContact(contact)).tags).toContain(CUSTOMER_TAG);
     expect(await eventsOfLabel({ contato: contact }), "controle: a primeira virada emite").toBe(1);
 
     await pool.query(
@@ -579,13 +579,13 @@ describe("the event comes out ONCE per contact", () => {
     );
     const expired = await readContact(contact);
     expect(expired.first_service_at).toBeNull();
-    expect(expired.tags, "a etiqueta que o sistema pôs sai").not.toContain(TAG_DE_CLIENTE);
+    expect(expired.tags, "a etiqueta que o sistema pôs sai").not.toContain(CUSTOMER_TAG);
 
     await mark(ORG, contact, "2025-06-20T10:00:00Z", "pending");
 
     const after = await readContact(contact);
     expect(after.first_service_at?.toISOString()).toBe("2025-06-20T10:00:00.000Z");
-    expect(after.tags, "voltou a ser cliente: a etiqueta volta").toContain(TAG_DE_CLIENTE);
+    expect(after.tags, "voltou a ser cliente: a etiqueta volta").toContain(CUSTOMER_TAG);
     expect(await eventsOfLabel({ contato: contact }), "cancelar e marcar de novo = 1 evento no total").toBe(1);
   });
 
@@ -600,14 +600,14 @@ describe("the event comes out ONCE per contact", () => {
 
     const after = await readContact(contact);
     expect(after.first_service_at?.toISOString()).toBe("2025-07-20T10:00:00.000Z");
-    expect(after.tags).not.toContain(TAG_DE_CLIENTE);
+    expect(after.tags).not.toContain(CUSTOMER_TAG);
     expect(await eventsOfLabel({ contato: contact })).toBe(1);
   });
 
   it("I31 · join the new duplicate with the 2023 client: the winner becomes a client, and no one wins the event", async () => {
     const old = await createContact(ORG, "Lúcia de 2023");
     await mark(ORG, old, "2023-05-01T10:00:00Z");
-    expect((await readContact(old)).tags).toContain(TAG_DE_CLIENTE);
+    expect((await readContact(old)).tags).toContain(CUSTOMER_TAG);
     const newValue = await createContact(ORG, "Lúcia duplicada");
     const eventsOfOrg = await eventsOfLabel({ org: ORG });
 
@@ -616,7 +616,7 @@ describe("the event comes out ONCE per contact", () => {
     expect(rows[0]!.r.repontado["calendar_appointments.contact_id"], "controle: o horário foi repontado").toBe(1);
     const vencedora = await readContact(newValue);
     expect(vencedora.first_service_at?.toISOString()).toBe("2023-05-01T10:00:00.000Z");
-    expect(vencedora.tags.filter((t) => t === TAG_DE_CLIENTE)).toHaveLength(1);
+    expect(vencedora.tags.filter((t) => t === CUSTOMER_TAG)).toHaveLength(1);
     expect(await eventsOfLabel({ contato: newValue })).toBe(0);
     expect(await eventsOfLabel({ org: ORG })).toBe(eventsOfOrg);
   });
@@ -630,7 +630,7 @@ describe("the event comes out ONCE per contact", () => {
 
     const after = await readContact(contact);
     expect(after.first_service_at).not.toBeNull();
-    expect(after.tags).toContain(TAG_DE_CLIENTE);
+    expect(after.tags).toContain(CUSTOMER_TAG);
     expect(await eventsOfLabel({ contato: contact }), "o primeiro vínculo emite").toBe(1);
 
 
@@ -653,7 +653,7 @@ describe("LGPD e tenancy", () => {
     await mark(ORG, contact, "2020-07-01T09:00:00Z");
 
     const after = await readContact(contact);
-    expect(after.tags).not.toContain(TAG_DE_CLIENTE);
+    expect(after.tags).not.toContain(CUSTOMER_TAG);
     expect(after.first_service_at?.toISOString()).toBe("2026-03-12T14:00:00.000Z");
     expect(await eventsOfLabel({ contato: contact })).toBe(events);
   });
@@ -665,7 +665,7 @@ describe("LGPD e tenancy", () => {
     await mark(ORG, inOther, "2026-06-01T12:00:00Z").catch(() => undefined);
     const after = await readContact(inOther);
     expect(after.first_service_at).toBeNull();
-    expect(after.tags).not.toContain(TAG_DE_CLIENTE);
+    expect(after.tags).not.toContain(CUSTOMER_TAG);
   });
 
   it("I39 · RECALCULO refuses contact from another organization — and it is not the constraint that does so", async () => {
@@ -693,7 +693,7 @@ describe("LGPD e tenancy", () => {
       [ORG_B, ofB],
     );
     expect(right.rows[0]!.r).toBe("etiquetado");
-    expect((await readContact(ofB)).tags).toContain(TAG_DE_CLIENTE);
+    expect((await readContact(ofB)).tags).toContain(CUSTOMER_TAG);
   });
 });
 
@@ -735,12 +735,12 @@ describe("calling sorts the history of ONLY the calling organization", () => {
     ] as const) {
       const row = await readContact(id);
       expect(row.first_service_at?.toISOString()).toBe(date);
-      expect(row.tags.filter((t) => t === TAG_DE_CLIENTE)).toHaveLength(1);
+      expect(row.tags.filter((t) => t === CUSTOMER_TAG)).toHaveLength(1);
     }
     for (const id of [c.soCancelado, c.semHorario]) {
       const row = await readContact(id);
       expect(row.first_service_at).toBeNull();
-      expect(row.tags).not.toContain(TAG_DE_CLIENTE);
+      expect(row.tags).not.toContain(CUSTOMER_TAG);
     }
     expect(await snapshot(ORG_B), "a B não liga nada").toEqual(bBefore);
     expect(await snapshot(ORG_D), "a D não liga nada").toEqual(dBefore);
@@ -776,7 +776,7 @@ describe("calling sorts the history of ONLY the calling organization", () => {
     expect(confirmedDisabled.first_service_at?.toISOString(), "desligada, a data fica congelada").toBe(
       "2023-05-01T10:00:00.000Z",
     );
-    expect(confirmedDisabled.tags).toContain(TAG_DE_CLIENTE);
+    expect(confirmedDisabled.tags).toContain(CUSTOMER_TAG);
     expect((await readContact(newValueLocal)).first_service_at).toBeNull();
 
     const reconnected = await call(ADMIN_C, ORG_C, true);
@@ -784,10 +784,10 @@ describe("calling sorts the history of ONLY the calling organization", () => {
 
     const lost = await readContact(c.confirmado!);
     expect(lost.first_service_at).toBeNull();
-    expect(lost.tags).not.toContain(TAG_DE_CLIENTE);
+    expect(lost.tags).not.toContain(CUSTOMER_TAG);
     const won = await readContact(newValueLocal);
     expect(won.first_service_at?.toISOString()).toBe("2026-01-15T10:00:00.000Z");
-    expect(won.tags).toContain(TAG_DE_CLIENTE);
+    expect(won.tags).toContain(CUSTOMER_TAG);
   });
 
   it("I38 · schedule that only has cancellation: the three numbers are reset, and the FOURTH is 1", async () => {
@@ -807,7 +807,7 @@ describe("calling sorts the history of ONLY the calling organization", () => {
 
     const row = await readContact(contact);
     expect(row.first_service_at).toBeNull();
-    expect(row.tags).not.toContain(TAG_DE_CLIENTE);
+    expect(row.tags).not.toContain(CUSTOMER_TAG);
 
 
 
@@ -819,10 +819,10 @@ describe("calling sorts the history of ONLY the calling organization", () => {
   it("I10b · on C: labeled, removed by hand, disconnected and reconnected — label does not return", async () => {
     const contact = await createContact(ORG_C, "C tirou a etiqueta");
     await mark(ORG_C, contact, "2026-02-01T10:00:00Z");
-    expect((await readContact(contact)).tags).toContain(TAG_DE_CLIENTE);
+    expect((await readContact(contact)).tags).toContain(CUSTOMER_TAG);
     await pool.query("update contacts set tags = array_remove(tags, $2) where id = $1", [
       contact,
-      TAG_DE_CLIENTE,
+      CUSTOMER_TAG,
     ]);
 
     await call(ADMIN_C, ORG_C, false);
@@ -830,7 +830,7 @@ describe("calling sorts the history of ONLY the calling organization", () => {
 
     const after = await readContact(contact);
     expect(after.first_service_at?.toISOString()).toBe("2026-02-01T10:00:00.000Z");
-    expect(after.tags).not.toContain(TAG_DE_CLIENTE);
+    expect(after.tags).not.toContain(CUSTOMER_TAG);
   });
 });
 
@@ -960,7 +960,7 @@ describe("the three columns are from the system", () => {
         "renomeado pelo viewer",
       ]),
     ).toBe("passou");
-    expect((await readContact(contact)).tags, "e a etiqueta segue lá").toContain(TAG_DE_CLIENTE);
+    expect((await readContact(contact)).tags, "e a etiqueta segue lá").toContain(CUSTOMER_TAG);
   });
 
   it("I37 · the trigger and the service role continue recording the three", async () => {
@@ -1148,7 +1148,7 @@ describe("as corridas", () => {
 
     const after = await readContact(contact);
     expect(after.first_service_at?.toISOString()).toBe("2025-01-01T09:00:00.000Z");
-    expect(after.tags.filter((t) => t === TAG_DE_CLIENTE)).toHaveLength(1);
+    expect(after.tags.filter((t) => t === CUSTOMER_TAG)).toHaveLength(1);
   });
 
   it("I28 · turn on the rule while an appointment is being scheduled: the contact is not left out", async () => {
@@ -1189,7 +1189,7 @@ describe("as corridas", () => {
 
     const after = await readContact(contact);
     expect(after.first_service_at?.toISOString()).toBe("2025-11-01T09:00:00.000Z");
-    expect(after.tags).toContain(TAG_DE_CLIENTE);
+    expect(after.tags).toContain(CUSTOMER_TAG);
     expect(result).toMatchObject({ ligado: true, mudou: true, ganharam_etiqueta: 1 });
   });
 
@@ -1257,7 +1257,7 @@ describe("as corridas", () => {
     expect(join?.repontado["calendar_appointments.contact_id"]).toBe(1);
     const vencedora = await readContact(newValue);
     expect(vencedora.first_service_at?.toISOString()).toBe("2023-03-01T10:00:00.000Z");
-    expect(vencedora.tags).toContain(TAG_DE_CLIENTE);
+    expect(vencedora.tags).toContain(CUSTOMER_TAG);
     expect(await eventsOfLabel({ org: ORG_G })).toBe(0);
   });
 
@@ -1295,7 +1295,7 @@ describe("as corridas", () => {
     expect(result).toMatchObject({ ligado: true, mudou: true, ganharam_etiqueta: 1 });
     const after = await readContact(contact);
     expect(after.first_service_at?.toISOString()).toBe("2024-01-10T10:00:00.000Z");
-    expect(after.tags).toContain(TAG_DE_CLIENTE);
+    expect(after.tags).toContain(CUSTOMER_TAG);
 
     expect(await eventsOfLabel({ contato: contact })).toBe(0);
   });

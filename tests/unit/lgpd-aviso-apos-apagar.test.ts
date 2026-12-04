@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { MarcaDeSaida } from "@/lib/branding/saida";
+import type { OutputBranding } from "@/lib/branding/saida";
 import type { PerfilDoPais } from "@/lib/legal/perfil-do-pais";
 
 const sent = vi.hoisted(
@@ -19,7 +19,7 @@ vi.mock("@/lib/email/roteador", () => ({
 }));
 vi.mock("@/lib/branding/saida", async (orig) => ({
   ...(await orig<typeof import("@/lib/branding/saida")>()),
-  marcaDaSaida: vi.fn(async (): Promise<MarcaDeSaida> => brandMock as unknown as MarcaDeSaida),
+  outputBranding: vi.fn(async (): Promise<OutputBranding> => brandMock as unknown as OutputBranding),
 }));
 vi.mock("@/lib/legal/perfil-do-pais", async (orig) => {
   const real = await orig<typeof import("@/lib/legal/perfil-do-pais")>();

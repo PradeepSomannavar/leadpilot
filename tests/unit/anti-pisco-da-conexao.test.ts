@@ -19,7 +19,7 @@ vi.mock("@/lib/channels/zernio/credentials", async (orig) => ({
 const sincronizou = vi.fn();
 vi.mock("@/lib/channels/health", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  sincronizarSaudeDaConexao: (...args: unknown[]) => {
+  synchronizeConnectionHealth: (...args: unknown[]) => {
     sincronizou(...args);
     return Promise.resolve("avisado");
   },
@@ -47,7 +47,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-import { CONFIRMACOES_PARA_QUEDA, julgarQueda } from "@/lib/channels/health";
+import { DISCONNECT_CONFIRMATIONS, judgeDisconnect } from "@/lib/channels/health";
 
 const OF_PE = { reachable: true, status: "WORKING", detail: null };
 const CAIDO = { reachable: true, status: "STOPPED", detail: null };
@@ -55,36 +55,36 @@ const NOT_KNOW = { reachable: false, status: null, detail: "ECONNRESET" };
 
 describe("the rule: the pisco does not turn into a fall", () => {
   it("the FIRST bad observation confirms nothing", () => {
-    const r = julgarQueda(CAIDO, 0);
+    const r = judgeDisconnect(CAIDO, 0);
     expect(r.confirmada, "acreditou na queda na primeira tentativa").toBe(false);
     expect(r.contador).toBe(1);
   });
 
   it("the second one in a row confirms — the threshold is the declared one", () => {
-    expect(julgarQueda(CAIDO, 1).confirmada).toBe(true);
-    expect(julgarQueda(CAIDO, CONFIRMACOES_PARA_QUEDA - 1).confirmada).toBe(true);
-    expect(julgarQueda(CAIDO, CONFIRMACOES_PARA_QUEDA - 2).confirmada).toBe(false);
+    expect(judgeDisconnect(CAIDO, 1).confirmada).toBe(true);
+    expect(judgeDisconnect(CAIDO, DISCONNECT_CONFIRMATIONS - 1).confirmada).toBe(true);
+    expect(judgeDisconnect(CAIDO, DISCONNECT_CONFIRMATIONS - 2).confirmada).toBe(false);
 
-    expect(julgarQueda(CAIDO, CONFIRMACOES_PARA_QUEDA)).toEqual({ confirmada: true, contador: CONFIRMACOES_PARA_QUEDA });
+    expect(judgeDisconnect(CAIDO, DISCONNECT_CONFIRMATIONS)).toEqual({ confirmada: true, contador: DISCONNECT_CONFIRMATIONS });
   });
 
   it("a GOOD observation resets the counter immediately — the return does not wait for confirmation", () => {
 
-    expect(julgarQueda(OF_PE, 1)).toEqual({ confirmada: false, contador: 0 });
-    expect(julgarQueda(OF_PE, 5).contador).toBe(0);
+    expect(judgeDisconnect(OF_PE, 1)).toEqual({ confirmada: false, contador: 0 });
+    expect(judgeDisconnect(OF_PE, 5).contador).toBe(0);
   });
 
   it("'I couldn't ask' counts as bad", () => {
 
 
-    expect(julgarQueda(NOT_KNOW, 0).contador).toBe(1);
-    expect(julgarQueda(NOT_KNOW, 1).confirmada).toBe(true);
+    expect(judgeDisconnect(NOT_KNOW, 0).contador).toBe(1);
+    expect(judgeDisconnect(NOT_KNOW, 1).confirmada).toBe(true);
   });
 
   it("status that is not in the alarm list does not count as bad", () => {
 
 
-    expect(julgarQueda({ reachable: true, status: "STARTING", detail: null }, 1).contador).toBe(0);
+    expect(judgeDisconnect({ reachable: true, status: "STARTING", detail: null }, 1).contador).toBe(0);
   });
 });
 

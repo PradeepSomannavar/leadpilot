@@ -2,7 +2,7 @@ import { z } from "zod";
 
 const idOfPlan = z.string().uuid();
 
-export function selecionarPlanoDoLink(
+export function selectLinkPlan(
   request: string | string[] | undefined,
   offered: readonly { id: string }[],
   initialDefault: string | undefined,

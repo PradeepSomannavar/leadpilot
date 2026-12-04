@@ -24,7 +24,7 @@ import { useAlterarMensagem } from "@/hooks/inbox/useAlterarMensagem";
 import { useDebugToggle } from "@/hooks/ai/useDebugToggle";
 import { useActiveOrg, useUser } from "@/hooks/auth/AuthProvider";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { capabilitiesOf, transportaMensagem, type ChannelProvider } from "@/lib/channels/capabilities";
+import { capabilitiesOf, carriesMessages, type ChannelProvider } from "@/lib/channels/capabilities";
 import { montarCartoesDaPassagem, type CartaoDaPassagem } from "@/lib/escalacao/cartao-da-passagem";
 import type { Message, Note } from "@/lib/types/messaging";
 
@@ -91,9 +91,9 @@ export function ChatThread({
   const { editar: edit, apagar: deleteLocal, ocultar: hide, restaurar: restore, reenviar: resend, reagir: react } = useAlterarMensagem(conversationId);
   const canManage = activeOrg != null && ROLE_RANK[activeOrg.role] >= ROLE_RANK.manager;
   const canSend = activeOrg != null && ROLE_RANK[activeOrg.role] >= ROLE_RANK.agent;
-  const channelChangesSent = transportaMensagem(provider)
+  const channelChangesSent = carriesMessages(provider)
     && capabilitiesOf(provider as ChannelProvider).alteraMensagemEnviada;
-  const channelAllowsReaction = transportaMensagem(provider)
+  const channelAllowsReaction = carriesMessages(provider)
     && capabilitiesOf(provider as ChannelProvider).podeReagir;
   const { enabled: debugCitations } = useDebugToggle(activeOrg?.role ?? null);
 

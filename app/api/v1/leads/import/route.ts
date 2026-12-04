@@ -11,9 +11,9 @@ import { withRequestId, fail, ok } from "@/lib/api/wrappers";
 import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { contatosDonosDosExtras } from "@/lib/channels/contato-por-telefone";
+import { contactsOwningExtras } from "@/lib/channels/contato-por-telefone";
 import { canonicalPhoneBR, phoneLookupVariants } from "@/lib/channels/phone-variants";
-import { CSV_MAX_BYTES, CSV_MAX_DATA_ROWS, decodificarCsv } from "@/lib/contacts/csv";
+import { CSV_MAX_BYTES, CSV_MAX_DATA_ROWS, decodeCsv } from "@/lib/contacts/csv";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { lerPlanilhaDeLeads, type ErroDaLinha } from "@/lib/leads/planilha";
 import { createLeadHandler } from "@/app/api/v1/leads/_handler";
@@ -89,7 +89,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     );
   }
 
-  const decodificado = decodificarCsv(await uploadedFile.arrayBuffer());
+  const decodificado = decodeCsv(await uploadedFile.arrayBuffer());
   if ("erro" in decodificado) {
     return fail("validation_failed", t(decodificado.erro), 422, { requestId });
   }
@@ -167,7 +167,7 @@ export async function POST(req: NextRequest): Promise<Response> {
           // the deal is linked to it, rather than attempting an insert the database would reject.
           const ownerOfExtra = existing
             ? null
-            : ((await contatosDonosDosExtras(supabase, orgId, [row.telefone])).get(
+            : ((await contactsOwningExtras(supabase, orgId, [row.telefone])).get(
                 canonicalPhoneBR(row.telefone),
               ) ?? null);
 

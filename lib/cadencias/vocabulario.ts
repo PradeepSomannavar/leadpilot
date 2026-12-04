@@ -1,14 +1,14 @@
 
 
-export const STATUS_DA_CADENCIA = ["rascunho", "ativa", "pausada"] as const;
+export const CADENCE_STATUSES = ["rascunho", "ativa", "pausada"] as const;
 
-export const STATUS_DA_INSCRICAO = ["ativa", "concluida", "parada"] as const;
-export type StatusDaInscricao = (typeof STATUS_DA_INSCRICAO)[number];
+export const ENROLLMENT_STATUSES = ["ativa", "concluida", "parada"] as const;
+export type EnrollmentStatus = (typeof ENROLLMENT_STATUSES)[number];
 
-export const ORIGENS_DA_INSCRICAO = ["manual", "tag"] as const;
-export type OrigemDaInscricao = (typeof ORIGENS_DA_INSCRICAO)[number];
+export const ENROLLMENT_SOURCES = ["manual", "tag"] as const;
+export type EnrollmentSource = (typeof ENROLLMENT_SOURCES)[number];
 
-export const MOTIVOS_DE_PARADA = [
+export const STOP_REASONS = [
   "respondeu",
   "bounce",
   "descadastro",
@@ -17,9 +17,9 @@ export const MOTIVOS_DE_PARADA = [
   "sem_email",
   "falha",
 ] as const;
-export type MotivoDeParada = (typeof MOTIVOS_DE_PARADA)[number];
+export type StopReason = (typeof STOP_REASONS)[number];
 
-export const TIPOS_DE_EVENTO_DA_CADENCIA = [
+export const CADENCE_EVENT_TYPES = [
   "inscrito",
   "reinscrito",
   "email_enviado",
@@ -34,4 +34,4 @@ export const TIPOS_DE_EVENTO_DA_CADENCIA = [
   "concluida",
   "limite_diario_atingido",
 ] as const;
-export type TipoDeEventoDaCadencia = (typeof TIPOS_DE_EVENTO_DA_CADENCIA)[number];
+export type CadenceEventType = (typeof CADENCE_EVENT_TYPES)[number];

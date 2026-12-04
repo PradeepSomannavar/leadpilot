@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { razaoDeContraste } from "@/lib/branding/contraste";
+import { contrastRatio } from "@/lib/branding/contraste";
 
 const CSS = fs.readFileSync(path.join(process.cwd(), "app/globals.css"), "utf8");
 
@@ -42,5 +42,5 @@ export function tokenDaClasse(className: string, prefix: string): string {
 }
 
 export function contrasteNoTema(front: string, background: string, theme: Tema): number {
-  return razaoDeContraste(hexOfToken(front, theme), hexOfToken(background, theme));
+  return contrastRatio(hexOfToken(front, theme), hexOfToken(background, theme));
 }

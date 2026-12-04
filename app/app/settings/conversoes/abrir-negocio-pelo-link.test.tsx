@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 
-import type { LinhaDoHistorico } from "@/lib/conversoes/historico";
+import type { HistoryRow } from "@/lib/conversoes/historico";
 import { HistoricoDeEnvios } from "./_historico";
 import { LinkDoNegocio, caminhoDoNegocio } from "./_linkDoNegocio";
 
@@ -19,7 +19,7 @@ const FILTROS = {
   pagina: 1,
 } as const;
 
-const LINHA: LinhaDoHistorico = {
+const LINHA: HistoryRow = {
   id: "d-1",
   leadId: "negocio-h1",
   tituloDoLead: "Compra da loja",

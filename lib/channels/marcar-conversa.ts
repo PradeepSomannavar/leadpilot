@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
 
-export async function marcarConversaComMensagem(
+export async function markConversationWithMessage(
   admin: SupabaseClient,
   args: {
     organizationId: string;

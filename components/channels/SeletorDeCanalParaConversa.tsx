@@ -15,11 +15,11 @@ import {
 import { useChannelSessions, type ChannelSession } from "@/hooks/channels/useChannelSessions";
 import { useT } from "@/hooks/i18n/useT";
 import {
-  candidatosParaConversaNova,
-  elegiveisParaConversaNova,
-  rotuloDoTipoDeCanal,
+  candidatesForNewConversation,
+  eligibleForNewConversation,
+  channelTypeLabel,
 } from "@/lib/channels/conversa-nova";
-import { lerEstadoDoCanal, nomeDoCanal, rotuloDoEstadoDoCanal } from "@/lib/channels/estado";
+import { readChannelState, channelName, channelStateLabel } from "@/lib/channels/estado";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
 
 export interface AlvoDeConversa {
@@ -54,10 +54,10 @@ function OptionOfChannel({
   aoMudar: () => void;
 }) {
   const t = useT();
-  const nameLocal = nomeDoCanal(channel, t);
+  const nameLocal = channelName(channel, t);
   const number = phoneForDisplay(channel.phone_number);
-  const typeLocal = rotuloDoTipoDeCanal(channel.provider);
-  const state = lerEstadoDoCanal(channel.status);
+  const typeLocal = channelTypeLabel(channel.provider);
+  const state = readChannelState(channel.status);
 
   return (
     <label
@@ -84,7 +84,7 @@ function OptionOfChannel({
         <span className="mt-1 flex flex-wrap items-center gap-1.5">
           {typeLocal && <span className="text-xs text-muted-foreground">{typeLocal}</span>}
           <Badge variant={TONE[state.tom] ?? "neutral"} className="text-[11px] font-normal">
-            {rotuloDoEstadoDoCanal(channel.status, t)}
+            {channelStateLabel(channel.status, t)}
           </Badge>
         </span>
       </span>
@@ -99,7 +99,7 @@ export function SeletorDeCanalParaConversa({
   aoCancelar: onCancel,
 }: PropsOfSelector) {
   const t = useT();
-  const eligibleItems = elegiveisParaConversaNova(candidates);
+  const eligibleItems = eligibleForNewConversation(candidates);
   const [marked, setMarked] = useState<string | null>(null);
 
   const active =
@@ -152,7 +152,7 @@ export function useConversaNovaComEscolhaDeCanal(opts: {
   const [pending, setPending] = useState<AlvoDeConversa | null>(null);
   const [openingLocal, setOpening] = useState(false);
 
-  const candidatesLocal = candidatosParaConversaNova(channels.data);
+  const candidatesLocal = candidatesForNewConversation(channels.data);
 
   async function listOfChannels(): Promise<ChannelSession[] | undefined> {
     if (channels.data) return channels.data;
@@ -188,7 +188,7 @@ export function useConversaNovaComEscolhaDeCanal(opts: {
     setOpening(true);
     try {
       const list = await listOfChannels();
-      const eligibleItemsLocal = elegiveisParaConversaNova(candidatosParaConversaNova(list));
+      const eligibleItemsLocal = eligibleForNewConversation(candidatesForNewConversation(list));
       if (eligibleItemsLocal.length > 1) {
         setPending(targetLocal);
         return;

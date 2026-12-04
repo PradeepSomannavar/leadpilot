@@ -4,16 +4,16 @@ import { traduzir } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { InstagramLogo, MessengerLogo, TelegramLogo, WhatsappLogo } from "@/lib/ui/icons";
 
-export type CanalConhecido = "whatsapp" | "instagram" | "messenger" | "telegram";
+export type KnownChannel = "whatsapp" | "instagram" | "messenger" | "telegram";
 
-export interface MarcaDeCanal {
-  id: CanalConhecido | "unknown";
+export interface ChannelBranding {
+  id: KnownChannel | "unknown";
   rotulo: string;
   cor: string;
   Icone: PhosphorIcon | null;
 }
 
-const BRANDS: Record<CanalConhecido, MarcaDeCanal> = {
+const BRANDS: Record<KnownChannel, ChannelBranding> = {
   whatsapp: {
     id: "whatsapp",
     rotulo: "WhatsApp",
@@ -40,20 +40,20 @@ const BRANDS: Record<CanalConhecido, MarcaDeCanal> = {
   },
 };
 
-const WITHOUT_BRAND: MarcaDeCanal = {
+const WITHOUT_BRAND: ChannelBranding = {
   id: "unknown",
   rotulo: "Channel",
   cor: "var(--color-text-muted)",
   Icone: null,
 };
 
-export function marcaDoCanal(channel?: string | null): MarcaDeCanal {
+export function channelBranding(channel?: string | null): ChannelBranding {
   if (!channel) return WITHOUT_BRAND;
   if (!Object.prototype.hasOwnProperty.call(BRANDS, channel)) return WITHOUT_BRAND;
-  return BRANDS[channel as CanalConhecido];
+  return BRANDS[channel as KnownChannel];
 }
 
-export function rotuloAcessivelDoCanal(brand: MarcaDeCanal, language: Idioma): string {
+export function accessibleChannelLabel(brand: ChannelBranding, language: Idioma): string {
   const name = traduzir(brand.rotulo, language);
   if (brand.id === "unknown") return name;
   return `${traduzir("Channel", language)}: ${name}`;

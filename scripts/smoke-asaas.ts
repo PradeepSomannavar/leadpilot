@@ -4,8 +4,8 @@
 
 import { randomUUID } from "node:crypto";
 
-import { ErroDoProvedor } from "@/lib/cobranca/provedores/contrato";
-import { ASAAS_API_BASE, criarAdaptadorAsaas } from "@/lib/cobranca/provedores/asaas";
+import { ProviderError } from "@/lib/cobranca/provedores/contrato";
+import { ASAAS_API_BASE, createAsaasAdapter } from "@/lib/cobranca/provedores/asaas";
 
 import { gerarCpf, hojeEmSaoPaulo, somarCiclo } from "../tests/e2e/fixtures/provedor-de-cobranca-asaas";
 
@@ -58,7 +58,7 @@ const webhooksOfSmoke = async (url: string) =>
   (((await sandbox("GET", "/webhooks?limit=100")).data ?? []) as Array<{ id: string; url: string | null; events?: string[] }>).filter((x) => ((x.url ?? "").split("?")[0] ?? "") === url);
 
 const orgId = randomUUID();
-const adapter = criarAdaptadorAsaas({ lerChave: async () => key, marca: `smoke-${orgId.slice(0, 8)}` });
+const adapter = createAsaasAdapter({ lerChave: async () => key, marca: `smoke-${orgId.slice(0, 8)}` });
 const plan = { id: randomUUID(), nome: "Smoke mensal", precoCents: 4990, moeda: "BRL" as const, intervalo: "mes" as const };
 const newValue = { id: randomUUID(), nome: "Smoke maior", precoCents: 9990, moeda: "BRL" as const, intervalo: "mes" as const };
 const urlOfWebhook = `https://example.com/api/v1/webhooks/cobranca/asaas-smoke-${orgId}`;
@@ -157,7 +157,7 @@ try {
     await adapter.trocarPlano({ assinaturaRef: subscription, plano: newValue });
     failure("trocarPlano aceitou com o período em uso pendente");
   } catch (e) {
-    if (!(e instanceof ErroDoProvedor) || e.codigo !== "pagamento_do_periodo_pendente") throw e;
+    if (!(e instanceof ProviderError) || e.codigo !== "pagamento_do_periodo_pendente") throw e;
   }
   ok("trocarPlano recusa com o período em uso pendente (pagamento_do_periodo_pendente)");
 

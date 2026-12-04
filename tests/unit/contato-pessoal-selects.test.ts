@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { STATUS_DO_DESTINATARIO, TERMINAIS_DE_DESPACHO, MOTIVOS_DE_EXCLUSAO } from "@/lib/campanhas/tipos";
+import { RECIPIENT_STATUSES, TERMINAL_DISPATCH_STATES, EXCLUSION_REASONS } from "@/lib/campanhas/tipos";
 
 const ROOT = process.cwd();
 const source = (...parts: string[]) => fs.readFileSync(path.join(ROOT, ...parts), "utf8");
@@ -44,16 +44,16 @@ describe("personal contact: column travels across every SELECT that reads the co
 
 describe("personal contact: campaign exit vocabulary (D7)", () => {
   it("status `personal` exists and is a dispatch terminal", () => {
-    expect(STATUS_DO_DESTINATARIO).toContain("personal");
-    expect(TERMINAIS_DE_DESPACHO.has("personal")).toBe(true);
+    expect(RECIPIENT_STATUSES).toContain("personal");
+    expect(TERMINAL_DISPATCH_STATES.has("personal")).toBe(true);
   });
 
   it("staff exit is NOT opt_out (the opt-out rate does not change)", () => {
-    expect(STATUS_DO_DESTINATARIO).toContain("opted_out");
+    expect(RECIPIENT_STATUSES).toContain("opted_out");
     expect("personal").not.toBe("opted_out");
   });
 
   it("own reason for exclusion exists", () => {
-    expect(MOTIVOS_DE_EXCLUSAO).toContain("contato_pessoal");
+    expect(EXCLUSION_REASONS).toContain("contato_pessoal");
   });
 });

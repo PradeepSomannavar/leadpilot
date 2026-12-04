@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { loadAuthUser } from "@/lib/auth/server";
 import { apiActiveOrganization } from "@/lib/auth/require-role";
-import { parDeContatos } from "@/lib/contacts/duplicados";
+import { contactPair } from "@/lib/contacts/duplicados";
 import { createClient } from "@/lib/supabase/server";
 
 const dismissals = vi.hoisted(() => ({ pares: new Set<string>(), chamadas: 0 }));
@@ -15,7 +15,7 @@ vi.mock("@/lib/auth/require-role", () => ({ apiActiveOrganization: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => server.cliente }));
 vi.mock("@/lib/contacts/dispensar-par", () => ({
-  lerParesDispensados: async () => {
+  readDismissedPairs: async () => {
     dismissals.chamadas += 1;
     return new Set(dismissals.pares);
   },
@@ -305,7 +305,7 @@ describe("name matches: suggestions follow strong matches and respect dismissals
 
   it("hides a dismissed pair even in reverse order and regardless of the viewer's role", async () => {
     // Mutation check: ignoring `lerParesDispensados` leaves the name pair in the list.
-    dismissals.pares.add(parDeContatos("contato-0020", "contato-0010"));
+    dismissals.pares.add(contactPair("contato-0020", "contato-0010"));
     vi.mocked(loadAuthUser).mockResolvedValue({
       id: USER_ID,
       email: "a@example.com",

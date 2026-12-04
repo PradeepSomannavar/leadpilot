@@ -6,7 +6,7 @@ import * as zlib from "node:zlib";
 import { esperarARevelacaoNasCargas, test, expect, type Page, type Browser, type Locator } from "./helpers/test";
 
 import { generateTotp, msUntilNextTotpWindow } from "./utils/totp";
-import { TAMANHO_MAXIMO_DO_LOGO } from "@/lib/branding/logo";
+import { MAX_LOGO_SIZE } from "@/lib/branding/logo";
 import { lerPng, montarPng, ruidoQuantizado } from "../helpers/png-sintetico";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
@@ -710,7 +710,7 @@ test.describe("the logo moved up the screen reaches the screen", () => {
   }) => {
     const original = pngOfDesigner();
     expect(original.length, "a precondição: o arquivo passa do teto ANTES do ajuste").toBeGreaterThan(
-      TAMANHO_MAXIMO_DO_LOGO,
+      MAX_LOGO_SIZE,
     );
 
     await signInInLayer(page, "organizacao");
@@ -733,7 +733,7 @@ test.describe("the logo moved up the screen reaches the screen", () => {
     expect(recorded.ok(), `o arquivo gravado não baixou: ${date.logo_url}`).toBe(true);
     const bytes = await recorded.body();
     expect(bytes.length, "o que chegou ao bucket passa do teto").toBeLessThanOrEqual(
-      TAMANHO_MAXIMO_DO_LOGO,
+      MAX_LOGO_SIZE,
     );
 
     const png = lerPng(bytes);

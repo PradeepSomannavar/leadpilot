@@ -6,17 +6,17 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import objetos from "@/tests/fixtures/stripe/objetos.json";
 
-import { ErroDoProvedor } from "./contrato";
+import { ProviderError } from "./contrato";
 import {
-  criarAdaptadorStripe,
-  emFormulario,
-  erroDaStripe,
-  marcaDaInstalacao,
-  modoDaChaveStripe,
+  createStripeAdapter,
+  inForm,
+  stripeError,
+  installationBranding,
+  stripeKeyMode,
   STRIPE_API_BASE,
   STRIPE_VERSION,
-  verificarWebhookStripe,
-  type DependenciasDaStripe,
+  verifyStripeWebhook,
+  type StripeDependencies,
 } from "./stripe";
 
 const KEY_TEST = ["sk", "test", "51HfakeKeyForUnitTests00"].join("_");
@@ -53,10 +53,10 @@ function stripeFake(routes: Record<string, Reply>) {
   return { fetchFalso: fetchFake, chamadas: callsLocal };
 }
 
-function mount(routesLocal: Record<string, Reply>, extra: Partial<DependenciasDaStripe> = {}) {
+function mount(routesLocal: Record<string, Reply>, extra: Partial<StripeDependencies> = {}) {
   const { fetchFalso: fetchFakeLocal, chamadas: callsLocal2 } = stripeFake(routesLocal);
   const waits: number[] = [];
-  const adapter = criarAdaptadorStripe({
+  const adapter = createStripeAdapter({
     lerChave: async () => KEY_TEST,
     fetch: fetchFakeLocal,
     esperar: async (ms) => {
@@ -88,7 +88,7 @@ describe("Stripe transport", () => {
   });
 
   it("emFormulario flattens objects and lists to Stripe format and skips null", () => {
-    const bodyLocal = emFormulario({
+    const bodyLocal = inForm({
       line_items: [{ price_data: { currency: "brl", recurring: { interval: "month" } }, quantity: 1 }],
       enabled_events: ["invoice.paid", "invoice.payment_failed"],
       cancel_at_period_end: true,
@@ -115,13 +115,13 @@ describe("Stripe transport", () => {
     [429, { error: { code: "rate_limit" } }, { status: 429, codigo: "rate_limit", transitorio: true, credencialInvalida: false }],
     [503, null, { status: 503, codigo: "provedor_fora", transitorio: true, credencialInvalida: false }],
   ])("HTTP %i becomes the correct ErroDoProvedor", (status, bodyLocal2, expected) => {
-    const errorLocal = erroDaStripe(status, bodyLocal2);
-    expect(errorLocal).toBeInstanceOf(ErroDoProvedor);
+    const errorLocal = stripeError(status, bodyLocal2);
+    expect(errorLocal).toBeInstanceOf(ProviderError);
     expect(errorLocal).toMatchObject(expected);
   });
 
   it("⭐ Errors never include Stripe text that echoes part of the key", () => {
-    const errorLocal2 = erroDaStripe(401, {
+    const errorLocal2 = stripeError(401, {
       error: { type: "invalid_request_error", message: "Invalid API Key provided: sk_test_****abcd" },
     });
     expect(errorLocal2.message).toBe("provedor 401 chave_invalida");
@@ -184,15 +184,15 @@ describe("Stripe transport", () => {
 
   it("A base outside official or loopback allowlists throws during construction", () => {
     expect(() =>
-      criarAdaptadorStripe({ lerChave: async () => KEY_TEST, baseUrl: "https://coletor.example.com/v1", marca: BRAND }),
+      createStripeAdapter({ lerChave: async () => KEY_TEST, baseUrl: "https://coletor.example.com/v1", marca: BRAND }),
     ).toThrow(/refused/);
   });
 
   it("⭐ Installation branding: identical origins share a marker; another domain gets another marker", () => {
-    const production = marcaDaInstalacao("https://crm.loja.com.br");
+    const production = installationBranding("https://crm.loja.com.br");
     expect(production).toMatch(/^[0-9a-f]{16}$/);
-    expect(marcaDaInstalacao("https://CRM.loja.com.br/")).toBe(production);
-    expect(marcaDaInstalacao("https://homolog.loja.com.br")).not.toBe(production);
+    expect(installationBranding("https://CRM.loja.com.br/")).toBe(production);
+    expect(installationBranding("https://homolog.loja.com.br")).not.toBe(production);
   });
 });
 
@@ -207,7 +207,7 @@ describe("Test key", () => {
     ["sk_test_curta", null],
     ["", null],
   ])("modoDaChaveStripe(%s) = %s", (key, modeLocal) => {
-    expect(modoDaChaveStripe(key)).toBe(modeLocal);
+    expect(stripeKeyMode(key)).toBe(modeLocal);
   });
 
   it("Test and restricted-production keys succeed with their prefix mode", async () => {
@@ -263,27 +263,27 @@ describe("Verify webhook", () => {
   const SIGNAL = { eventoId: "evt_1QfixtureInvoicePaid", tipo: "invoice.paid", clienteRef: "cus_QfixtureCliente" };
 
   it("A signed event becomes a pointer-only signal without body content", () => {
-    expect(verificarWebhookStripe(BODY, cab(`t=${T},v1=${hmac(SECRET, T)}`), SECRET, NOW)).toEqual(SIGNAL);
+    expect(verifyStripeWebhook(BODY, cab(`t=${T},v1=${hmac(SECRET, T)}`), SECRET, NOW)).toEqual(SIGNAL);
   });
 
   it("Rotation checks the second v1; an old signature alone fails with the new secret", () => {
     const double = `t=${T},v1=${hmac(SECRET_OLD, T)},v1=${hmac(SECRET, T)}`;
-    expect(verificarWebhookStripe(BODY, cab(double), SECRET, NOW)).toEqual(SIGNAL);
-    expect(verificarWebhookStripe(BODY, cab(`t=${T},v1=${hmac(SECRET_OLD, T)}`), SECRET, NOW)).toBeNull();
+    expect(verifyStripeWebhook(BODY, cab(double), SECRET, NOW)).toEqual(SIGNAL);
+    expect(verifyStripeWebhook(BODY, cab(`t=${T},v1=${hmac(SECRET_OLD, T)}`), SECRET, NOW)).toBeNull();
   });
 
   it("v0 test scheme is ignored even with a correct HMAC", () => {
-    expect(verificarWebhookStripe(BODY, cab(`t=${T},v0=${hmac(SECRET, T)}`), SECRET, NOW)).toBeNull();
+    expect(verifyStripeWebhook(BODY, cab(`t=${T},v0=${hmac(SECRET, T)}`), SECRET, NOW)).toBeNull();
   });
 
   it("Clock: 301 s past or future rejects; 299 s future with our clock behind passes", () => {
-    expect(verificarWebhookStripe(BODY, cab(`t=${T - 301},v1=${hmac(SECRET, T - 301)}`), SECRET, NOW)).toBeNull();
-    expect(verificarWebhookStripe(BODY, cab(`t=${T + 301},v1=${hmac(SECRET, T + 301)}`), SECRET, NOW)).toBeNull();
-    expect(verificarWebhookStripe(BODY, cab(`t=${T + 299},v1=${hmac(SECRET, T + 299)}`), SECRET, NOW)).toEqual(SIGNAL);
+    expect(verifyStripeWebhook(BODY, cab(`t=${T - 301},v1=${hmac(SECRET, T - 301)}`), SECRET, NOW)).toBeNull();
+    expect(verifyStripeWebhook(BODY, cab(`t=${T + 301},v1=${hmac(SECRET, T + 301)}`), SECRET, NOW)).toBeNull();
+    expect(verifyStripeWebhook(BODY, cab(`t=${T + 299},v1=${hmac(SECRET, T + 299)}`), SECRET, NOW)).toEqual(SIGNAL);
   });
 
   it("A body altered by one byte rejects", () => {
-    expect(verificarWebhookStripe(`${BODY} `, cab(`t=${T},v1=${hmac(SECRET, T)}`), SECRET, NOW)).toBeNull();
+    expect(verifyStripeWebhook(`${BODY} `, cab(`t=${T},v1=${hmac(SECRET, T)}`), SECRET, NOW)).toBeNull();
   });
 
   it.each([
@@ -292,32 +292,32 @@ describe("Verify webhook", () => {
     ["v1 curto", cab(`t=${T},v1=abc`)],
     ["t não numérico", cab(`t=ontem,v1=${hmac(SECRET, T)}`)],
   ])("%s → null without throwing", (_name, headers) => {
-    expect(verificarWebhookStripe(BODY, headers, SECRET, NOW)).toBeNull();
+    expect(verifyStripeWebhook(BODY, headers, SECRET, NOW)).toBeNull();
   });
 
   it("An invalid NaN clock rejects instead of skipping the window", () => {
-    expect(verificarWebhookStripe(BODY, cab(`t=${T},v1=${hmac(SECRET, T)}`), SECRET, new Date(Number.NaN))).toBeNull();
+    expect(verifyStripeWebhook(BODY, cab(`t=${T},v1=${hmac(SECRET, T)}`), SECRET, new Date(Number.NaN))).toBeNull();
   });
 
   it("An empty secret never validates", () => {
-    expect(verificarWebhookStripe(BODY, cab(`t=${T},v1=${hmac("", T)}`), "", NOW)).toBeNull();
+    expect(verifyStripeWebhook(BODY, cab(`t=${T},v1=${hmac("", T)}`), "", NOW)).toBeNull();
   });
 
   it("A repeated event returns the SAME eventoId; route (provider, external_id) deduplicates", () => {
     const h = cab(`t=${T},v1=${hmac(SECRET, T)}`);
-    expect(verificarWebhookStripe(BODY, h, SECRET, NOW)?.eventoId).toBe(verificarWebhookStripe(BODY, h, SECRET, NOW)?.eventoId);
+    expect(verifyStripeWebhook(BODY, h, SECRET, NOW)?.eventoId).toBe(verifyStripeWebhook(BODY, h, SECRET, NOW)?.eventoId);
   });
 
   it("Signed input without evt_ is not an event and returns null", () => {
     const bodyLocal4 = JSON.stringify({ id: "in_1", type: "invoice.paid", data: { object: {} } });
-    expect(verificarWebhookStripe(bodyLocal4, cab(`t=${T},v1=${hmac(SECRET, T, bodyLocal4)}`), SECRET, NOW)).toBeNull();
+    expect(verifyStripeWebhook(bodyLocal4, cab(`t=${T},v1=${hmac(SECRET, T, bodyLocal4)}`), SECRET, NOW)).toBeNull();
   });
 
   it("Expanded customer provides its ID; null customer gives null clienteRef", () => {
     const expanded = JSON.stringify({ ...objetos.evento, data: { object: { customer: { id: "cus_X" } } } });
     const nullValueLocal = JSON.stringify({ ...objetos.evento, data: { object: { customer: null } } });
-    expect(verificarWebhookStripe(expanded, cab(`t=${T},v1=${hmac(SECRET, T, expanded)}`), SECRET, NOW)?.clienteRef).toBe("cus_X");
-    expect(verificarWebhookStripe(nullValueLocal, cab(`t=${T},v1=${hmac(SECRET, T, nullValueLocal)}`), SECRET, NOW)?.clienteRef).toBeNull();
+    expect(verifyStripeWebhook(expanded, cab(`t=${T},v1=${hmac(SECRET, T, expanded)}`), SECRET, NOW)?.clienteRef).toBe("cus_X");
+    expect(verifyStripeWebhook(nullValueLocal, cab(`t=${T},v1=${hmac(SECRET, T, nullValueLocal)}`), SECRET, NOW)?.clienteRef).toBeNull();
   });
 
   it("Comparison is constant-time with timingSafeEqual, never string ===", () => {
@@ -667,7 +667,7 @@ describe("Read status", () => {
 
   it("Persistent 503 → transient ErroDoProvedor with state intact and drain retry", async () => {
     const errorLocal5 = await mount({ "GET /subscriptions": { status: 503 }, "GET /invoices": { status: 503 } }).adaptador.lerSituacao({ clienteRef: "c" }).catch((e: unknown) => e);
-    expect(errorLocal5).toBeInstanceOf(ErroDoProvedor);
+    expect(errorLocal5).toBeInstanceOf(ProviderError);
     expect(errorLocal5).toMatchObject({ transitorio: true });
   });
 });
@@ -764,11 +764,11 @@ describe("Change plan, cancel at end, prepare webhook and portal", () => {
       }
       return Response.json({ error: { code: `rota_nao_declarada:${methodLocal} ${path}` } }, { status: 404 });
     };
-    const adapterLocal33 = criarAdaptadorStripe({ lerChave: async () => KEY_TEST, fetch: fetchWithState, esperar: async () => undefined, marca: BRAND });
+    const adapterLocal33 = createStripeAdapter({ lerChave: async () => KEY_TEST, fetch: fetchWithState, esperar: async () => undefined, marca: BRAND });
     return { adaptador: adapterLocal33, endpoints, portais: portals };
   }
 
-  async function prepare(a: ReturnType<typeof criarAdaptadorStripe>, url = URL_OF_WEBHOOK) {
+  async function prepare(a: ReturnType<typeof createStripeAdapter>, url = URL_OF_WEBHOOK) {
     const r = await a.prepararWebhook(url, "dono@example.com");
     if ("manual" in r) throw new Error("stripe não devolve manual");
     return r;

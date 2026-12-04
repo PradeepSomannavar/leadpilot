@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { renderizar } from "@/lib/campanhas/renderizador";
+import { render } from "@/lib/campanhas/renderizador";
 import { renderTemplate } from "@/lib/automation/template";
 import { renderFollowupText } from "@/lib/automation/texto-do-followup";
 import { resolverVariaveis } from "@/lib/variaveis/resolvedor";
@@ -111,7 +111,7 @@ describe("(c) each screen keeps its existing policy", () => {
   });
 
   it("campaign (`pular` policy) KEEPS the line and flags the recipient", () => {
-    const resolved = renderizar(
+    const resolved = render(
       "Apólice: {{#seguro_apolice}}{{lead.seguro_apolice}}{{/seguro_apolice}}",
       { nome: "Ana", lead: {} },
     );

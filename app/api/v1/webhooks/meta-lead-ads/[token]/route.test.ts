@@ -44,7 +44,7 @@ vi.mock("@/app/api/v1/leads/_handler", () => ({
 // Meta's App has its own suite; here it is the secret's FLOOR, and what this
 // file measures is what the route does with it (including when it does not exist).
 vi.mock("@/lib/channels/meta/app", () => ({
-  appDaMeta: h.app,
+  metaApp: h.app,
 }));
 vi.mock("@/lib/leads/lead-ads/respostas-na-meta", async (importOriginal) => {
   const original = (await importOriginal()) as Record<string, unknown>;

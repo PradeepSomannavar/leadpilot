@@ -18,7 +18,7 @@ describe("the refusal by signature is archived and logged", () => {
   it("the file is opened BEFORE the signing conference", () => {
 
     const s = source();
-    const opening = where(s, "await abrirArquivoDoWebhook(");
+    const opening = where(s, "await openWebhookArchive(");
     const check = where(s, "if (!verifyInboundWebhookSignature(");
     expect(opening).toBeGreaterThan(-1);
     expect(check).toBeGreaterThan(-1);
@@ -36,7 +36,7 @@ describe("the refusal by signature is archived and logged", () => {
       where(s, "if (!verifyInboundWebhookSignature("),
       where(s, 'return fail("unauthorized", "bad_signature"'),
     );
-    expect(block).toMatch(/fecharArquivoDoWebhook\(/);
+    expect(block).toMatch(/closeWebhookArchive\(/);
     expect(block).toMatch(/validSignature:\s*false/);
     expect(block).toMatch(/erro:\s*"bad_signature"/);
   });
@@ -70,10 +70,10 @@ describe("the other side: GOOD signature cannot be marked as invalid", () => {
 
 
     const s = source();
-    const afterOfFile = s.slice(where(s, "await abrirArquivoDoWebhook("));
+    const afterOfFile = s.slice(where(s, "await openWebhookArchive("));
     const deliveries = (afterOfFile.match(/return ok\(\{ status: "accepted" \}/g) ?? []).length;
     const exits = (afterOfFile.match(/return (fail|ok)\(/g) ?? []).length - deliveries;
-    const fechamentos = (afterOfFile.match(/await fecharArquivoDoWebhook\(/g) ?? []).length;
+    const fechamentos = (afterOfFile.match(/await closeWebhookArchive\(/g) ?? []).length;
     expect(exits).toBeGreaterThan(0);
     expect(
       fechamentos,
@@ -85,9 +85,9 @@ describe("the other side: GOOD signature cannot be marked as invalid", () => {
 
 
     const s = source();
-    const afterOfFile = s.slice(where(s, "await abrirArquivoDoWebhook("));
+    const afterOfFile = s.slice(where(s, "await openWebhookArchive("));
     const delivery = where(afterOfFile, 'return ok({ status: "accepted" }');
-    const appointment = where(afterOfFile, /(?:agendar|schedule)\(async \(\) => \{\s*await processarDepoisDaResposta\(/);
+    const appointment = where(afterOfFile, /(?:agendar|schedule)\(async \(\) => \{\s*await processAfterResponse\(/);
     expect(delivery, "a saída que responde antes sumiu — o caso de cima deixou de vigiá-la").toBeGreaterThan(-1);
     expect(appointment).toBeGreaterThan(-1);
     expect(appointment).toBeLessThan(delivery);
@@ -104,7 +104,7 @@ describe("both channel inputs go through the SAME path", () => {
       const source = fs.readFileSync(path.resolve(__dirname, rel), "utf8");
       expect(source).toMatch(/return processarEntradaDoCanal\(admin,/);
       expect(source).not.toMatch(
-        /\b(handleInboundWebhook|abrirArquivoDoWebhook|verifyInboundWebhookSignature)\(/,
+        /\b(handleInboundWebhook|openWebhookArchive|verifyInboundWebhookSignature)\(/,
       );
     },
   );

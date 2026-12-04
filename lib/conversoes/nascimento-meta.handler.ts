@@ -1,5 +1,5 @@
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
-import { ativacaoLeadMeta, leadNasceuAposAtivacao } from "@/lib/conversoes/ativacao-lead-meta";
+import { metaLeadActivation, leadCreatedAfterActivation } from "@/lib/conversoes/ativacao-lead-meta";
 import { lerProvaMetaLeadSubmitted } from "@/lib/leads/prova-meta-lead-submitted";
 import { lerCredencial } from "@/lib/plataformas-de-anuncio/credenciais";
 import { transporteDe } from "@/lib/plataformas-de-anuncio/registry";
@@ -20,8 +20,8 @@ async function checkActivation(
     .maybeSingle();
   if (error) return "indisponivel";
   const rowLocal = data as unknown as { meta_lead_birth_enabled_at?: unknown } | null;
-  if (!rowLocal || ativacaoLeadMeta(rowLocal.meta_lead_birth_enabled_at) === null) return "desativado";
-  return leadNasceuAposAtivacao(rowLocal.meta_lead_birth_enabled_at, createdIn)
+  if (!rowLocal || metaLeadActivation(rowLocal.meta_lead_birth_enabled_at) === null) return "desativado";
+  return leadCreatedAfterActivation(rowLocal.meta_lead_birth_enabled_at, createdIn)
     ? "liberado"
     : "anterior";
 }
@@ -194,7 +194,7 @@ async function handle(row: EventRow): Promise<HandlerResult> {
   }
 }
 
-export const conversaoDeNascimentoMetaHandler: EventHandler = {
+export const metaLeadCreationConversionHandler: EventHandler = {
   key: KEY,
   naOrgParada: "pula",
   events: ["lead.created", "ad_conversion.retry_requested"],

@@ -32,8 +32,8 @@ vi.mock("@/lib/channels/archived", () => ({
 vi.mock("@/lib/webhooks/secrets", () => ({ decryptWebhookSecret: async () => SECRET }));
 
 vi.mock("@/lib/channels/arquivo-de-webhook", () => ({
-  abrirArquivoDoWebhook: async () => "arquivo-1",
-  fecharArquivoDoWebhook: async (_a: unknown, id: unknown, outcome: (typeof fileClosed)[number]) => {
+  openWebhookArchive: async () => "arquivo-1",
+  closeWebhookArchive: async (_a: unknown, id: unknown, outcome: (typeof fileClosed)[number]) => {
     fileClosed.push(outcome);
   },
 }));
@@ -43,7 +43,7 @@ vi.mock("@/lib/channels/zernio/ingest", () => ({
     ingeridos.push(input);
     return { status: "ingested", reason: "mensagem" };
   },
-  aplicarEdicaoZernio: async () => "aplicada",
+  applyZernioEdit: async () => "aplicada",
 }));
 
 
@@ -57,10 +57,10 @@ vi.mock("next/server", async (orig) => ({
 }));
 vi.mock("@/lib/channels/entrada-aceita", async (orig) => ({
   ...(await orig<typeof EntradaAceita>()),
-  aceitarEntrada: async () => true,
+  acceptInbound: async () => true,
 }));
 
-import { lerEnvelopeZernio } from "@/lib/channels/zernio/envelope";
+import { readZernioEnvelope } from "@/lib/channels/zernio/envelope";
 import { parseZernioInbound } from "@/lib/channels/zernio/webhook";
 import { POST } from "@/app/api/v1/webhooks/channel/[token]/route";
 
@@ -96,13 +96,13 @@ const ctx = { params: Promise.resolve({ token: "token-de-teste" }) } as never;
 
 describe("the actual payload goes through integer", () => {
   it("accepts the measured event and returns the SAME object that `JSON.parse` returned", () => {
-    const r = lerEnvelopeZernio(JSON.stringify(REAL));
+    const r = readZernioEnvelope(JSON.stringify(REAL));
     expect(r.ok).toBe(true);
     expect(r.ok && r.envelope).toEqual(REAL);
   });
 
   it("the parser produces the SAME result with and without the schema in between", () => {
-    const r = lerEnvelopeZernio(JSON.stringify(REAL));
+    const r = readZernioEnvelope(JSON.stringify(REAL));
     expect(r.ok && parseZernioInbound(r.envelope)).toEqual(parseZernioInbound(REAL));
   });
 
@@ -112,7 +112,7 @@ describe("the actual payload goes through integer", () => {
       campoDoFuturo: [1, 2],
       message: { ...REAL.message, quotedMessageId: "wamid.X", reactions: [{ emoji: "👍" }] },
     };
-    const r = lerEnvelopeZernio(JSON.stringify(withNovelty));
+    const r = readZernioEnvelope(JSON.stringify(withNovelty));
     expect(r.ok).toBe(true);
     expect(r.ok && r.envelope).toEqual(withNovelty);
   });
@@ -120,38 +120,38 @@ describe("the actual payload goes through integer", () => {
   it("crooked `attachments` does NOT drop the message — the reader already handles any shape", () => {
 
     for (const attachments of [null, "nem é lista", {}, [1, 2], [{ semUrl: true }]]) {
-      const r = lerEnvelopeZernio(JSON.stringify({ ...REAL, message: { ...REAL.message, attachments } }));
+      const r = readZernioEnvelope(JSON.stringify({ ...REAL, message: { ...REAL.message, attachments } }));
       expect(r.ok, `attachments=${JSON.stringify(attachments)} foi recusado`).toBe(true);
     }
   });
 
   it("message WITHOUT attachment no one gets through — most of them", () => {
     const { attachments: out, ...withoutAttachment } = REAL.message;
-    expect(lerEnvelopeZernio(JSON.stringify({ ...REAL, message: withoutAttachment })).ok).toBe(true);
+    expect(readZernioEnvelope(JSON.stringify({ ...REAL, message: withoutAttachment })).ok).toBe(true);
   });
 
   it("`error.code` arrives as a NUMBER in the real payload, and keeps arriving", () => {
-    const r = lerEnvelopeZernio(
+    const r = readZernioEnvelope(
       JSON.stringify({ event: "message.failed", message: REAL.message, error: { code: 131047, title: "x" } }),
     );
     expect(r.ok).toBe(true);
   });
 
   it("warning event, without any `message`, passes", () => {
-    const r = lerEnvelopeZernio(
+    const r = readZernioEnvelope(
       JSON.stringify({ event: "whatsapp.number.suspended", reason: "pagamento", number: { reason: "kyc" } }),
     );
     expect(r.ok).toBe(true);
   });
 
   it("`null` is absence, not error", () => {
-    expect(lerEnvelopeZernio(JSON.stringify({ event: "x", message: null, account: null })).ok).toBe(true);
+    expect(readZernioEnvelope(JSON.stringify({ event: "x", message: null, account: null })).ok).toBe(true);
   });
 });
 
 describe("the payload outside the contract is rejected, and the field is named", () => {
   const refusal = (body: unknown): string[] => {
-    const r = lerEnvelopeZernio(JSON.stringify(body));
+    const r = readZernioEnvelope(JSON.stringify(body));
     if (r.ok) throw new Error("o schema ACEITOU um payload que devia recusar");
     expect(r.motivo).toBe("contrato_violado");
     return [...r.campos].sort();
@@ -176,8 +176,8 @@ describe("the payload outside the contract is rejected, and the field is named",
   });
 
   it("body that is not even an object does not become an empty envelope", () => {
-    expect(lerEnvelopeZernio("[1,2,3]").ok).toBe(false);
-    expect(lerEnvelopeZernio("null").ok).toBe(false);
+    expect(readZernioEnvelope("[1,2,3]").ok).toBe(false);
+    expect(readZernioEnvelope("null").ok).toBe(false);
   });
 });
 

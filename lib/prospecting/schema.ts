@@ -9,7 +9,7 @@ import {
   problemaNoTextoDaSaida,
   TAMANHO_MAXIMO_DO_TEXTO_DA_SAIDA,
 } from "@/lib/prospecting/rodape-de-saida";
-import { normalizarTags, TAMANHO_MAXIMO_DA_TAG } from "@/lib/contacts/tag-normalizada";
+import { normalizeTags, MAX_TAG_SIZE } from "@/lib/contacts/tag-normalizada";
 
 const LIMIT_DAILY = z.number().int().min(1).max(50);
 const INTERVAL_MINUTES = z.number().int().min(5).max(1440);
@@ -49,18 +49,18 @@ export const ROTULOS_DAS_OFERTAS = {
 
 export const CONTACT_TAGS_MAXIMO = 5;
 const contactTagsSchema = z
-  .array(z.string().max(TAMANHO_MAXIMO_DA_TAG))
+  .array(z.string().max(MAX_TAG_SIZE))
   .max(CONTACT_TAGS_MAXIMO)
-  .transform((tags) => normalizarTags(tags));
+  .transform((tags) => normalizeTags(tags));
 
 export function problemaNasEtiquetas(text: string): "demais" | "longa" | null {
   const parts = text.split(",").map((part) => part.trim());
-  if (parts.some((partLocal) => partLocal.length > TAMANHO_MAXIMO_DA_TAG)) return "longa";
-  return normalizarTags(parts).length > CONTACT_TAGS_MAXIMO ? "demais" : null;
+  if (parts.some((partLocal) => partLocal.length > MAX_TAG_SIZE)) return "longa";
+  return normalizeTags(parts).length > CONTACT_TAGS_MAXIMO ? "demais" : null;
 }
 
 export function etiquetasDoNicho(nicheLocal: string): string[] {
-  return problemaNasEtiquetas(nicheLocal) === null ? normalizarTags(nicheLocal.split(",")) : [];
+  return problemaNasEtiquetas(nicheLocal) === null ? normalizeTags(nicheLocal.split(",")) : [];
 }
 
 export const campaignConfigSchema = z

@@ -10,7 +10,7 @@ const connectionsSeam = [
 const listConnectionsFalls = vi.fn(async () => connectionsSeam);
 
 vi.mock("@/lib/channels/health", () => ({
-  listarConexoesCaidas: (...args: unknown[]) => listConnectionsFalls(...(args as [])),
+  listDisconnectedConnections: (...args: unknown[]) => listConnectionsFalls(...(args as [])),
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => adminClient }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => customerOfSession }));
@@ -36,9 +36,9 @@ vi.mock("next/navigation", () => ({
 vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => undefined }),
 }));
-vi.mock("@/lib/branding/instalacao", () => ({ marcaDaInstalacao: async () => ({}) }));
+vi.mock("@/lib/branding/instalacao", () => ({ installationBranding: async () => ({}) }));
 vi.mock("@/lib/branding/organizacao", () => ({
-  resolverMarcaDaOrganizacao: () => ({
+  resolveOrganizationBranding: () => ({
     name: "Deskcomm",
     logoUrl: null,
     cor: "#000000",

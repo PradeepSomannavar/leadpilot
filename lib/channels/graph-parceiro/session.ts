@@ -126,7 +126,7 @@ export async function saveGraphPartnerSigningSecret(
   return { error: error?.message ?? null };
 }
 
-export async function graphPartnerRefsDaSessao(
+export async function sessionGraphPartnerRefs(
   admin: SupabaseClient,
   organizationId: string,
   channelSessionId: string,

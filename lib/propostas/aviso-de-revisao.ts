@@ -1,7 +1,7 @@
 // lib/propostas/aviso-de-revisao.ts
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import { logger } from "@/lib/logger";
 import { montarDocumentoDaProposta, type PropostaParaDocumento } from "./documento/documento-da-proposta";
 import type { ContatoParaDocumento } from "./documento/montar-dados";
@@ -58,7 +58,7 @@ export async function avisarQuePropostaPrecisaDeRevisao(
       .eq("id", proposalId)
       .maybeSingle();
     const proposal = row as { titulo: string | null; lead_id: string | null; contact_id: string | null } | null;
-    const customer = nomeDoContato(await contactOfProposal(supabase, organizationId, proposal?.contact_id ?? null));
+    const customer = contactName(await contactOfProposal(supabase, organizationId, proposal?.contact_id ?? null));
 
     const { error } = await supabase.from("agent_inbox_items").insert({
       organization_id: organizationId,

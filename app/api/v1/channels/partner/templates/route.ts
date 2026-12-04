@@ -20,8 +20,8 @@ import { traduzir } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { acaoApagarSchema, acaoEditarSchema, executarGestao } from "@/lib/channels/gestao-de-modelos";
-import { limparModelosDeOutraConta } from "@/lib/channels/modelos-de-outra-conta";
+import { deleteActionSchema, editActionSchema, executeManagement } from "@/lib/channels/gestao-de-modelos";
+import { clearOtherAccountTemplates } from "@/lib/channels/modelos-de-outra-conta";
 
 export const dynamic = "force-dynamic";
 
@@ -39,8 +39,8 @@ const bodySchema = z.discriminatedUnion("acao", [
     components: z.array(z.record(z.string(), z.unknown())).min(1).max(10),
   }),
   // Edit and delete through the screen (see lib/channels/gestao-de-modelos.ts).
-  acaoEditarSchema,
-  acaoApagarSchema,
+  editActionSchema,
+  deleteActionSchema,
 ]);
 
 interface Contexto {
@@ -156,7 +156,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   try {
     if (body.acao === "editar" || body.acao === "apagar") {
-      const management = await executarGestao(
+      const management = await executeManagement(
         adapter.templates,
         createAdminClient(),
         { orgId: r.ctx.orgId, sessionId: r.ctx.sessionId, sessionRef: r.ctx.sessionRef },
@@ -218,7 +218,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
     // The loop below upserts what the provider returned. By itself, it never
     // REMOVES anything — and that's how a real installation ended up with templates from …
-    const deletedCount = await limparModelosDeOutraConta(admin, {
+    const deletedCount = await clearOtherAccountTemplates(admin, {
       organizationId: r.ctx.orgId,
       sessionId: r.ctx.sessionId,
       accountId: r.ctx.sessionRef,

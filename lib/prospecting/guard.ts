@@ -3,8 +3,8 @@ import {
   deriveLgpdFromContact,
   isLegalBasisValid,
 } from "@/lib/agent-engine/guardrails/lgpd/legal-basis";
-import { ehContatoDaEquipe } from "@/lib/contacts/tags-da-equipe";
-import { ehContatoInterno } from "@/lib/contacts/tags-internas";
+import { isTeamContact } from "@/lib/contacts/tags-da-equipe";
+import { isInternalContact } from "@/lib/contacts/tags-internas";
 import { recusaRegistrada } from "@/lib/lgpd/recusa-registrada";
 import { tagsDaEquipeDaOrg, tagsInternasDaOrg } from "@/lib/schemas/settings";
 import { ProspectingError } from "./provider";
@@ -41,9 +41,9 @@ export function motivoDoVetoDoContato(
   if (contact.is_personal) return "Contact marked as personal.";
   if (contact.ai_opt_out) return "Contact marked as always human support.";
   if (contact.force_human) return "Contact handed to human support.";
-  if (ehContatoInterno(contact.tags, tagsLocal.internas))
+  if (isInternalContact(contact.tags, tagsLocal.internas))
     return "Internal contact (marked by tag).";
-  if (ehContatoDaEquipe(contact.tags, tagsLocal.daEquipe))
+  if (isTeamContact(contact.tags, tagsLocal.daEquipe))
     return "Team contact (marked by tag).";
   if (recusaRegistrada(contact.consent)) return "The contact opted out of marketing messages.";
   if (!isLegalBasisValid(deriveLgpdFromContact(contact, true).legalBasis))

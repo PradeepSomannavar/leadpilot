@@ -12,7 +12,7 @@ vi.mock("@/lib/audit", () => ({
 }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/contacts/conversa-ao-criar", () => ({
-  abrirConversaDoContatoNovo: vi.fn(async () => ({ aberta: false })),
+  openNewContactConversation: vi.fn(async () => ({ aberta: false })),
 }));
 vi.mock("@/lib/legal/perfil-do-pais", async () => {
   const real = await vi.importActual<typeof PerfilDoPais>("@/lib/legal/perfil-do-pais");

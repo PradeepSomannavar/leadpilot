@@ -4,16 +4,16 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 import {
-  lerLimiteDoPlano,
-  lerLimiteEstourado,
-  mensagemDoLimite,
-  traduzirLimiteDoPlano,
+  readPlanLimit,
+  readExceededLimit,
+  limitMessage,
+  translatePlanLimit,
 } from "./limites";
 
 describe("Translate plan limit", () => {
   it("⭐ Channel-trigger PT402 becomes 409 plan_limit_reached with the limit", () => {
     expect(
-      traduzirLimiteDoPlano({ code: "PT402", message: "limite_do_plano:canais:2" }, "en"),
+      translatePlanLimit({ code: "PT402", message: "limite_do_plano:canais:2" }, "en"),
     ).toEqual({
       code: "plan_limit_reached",
       message:
@@ -23,7 +23,7 @@ describe("Translate plan limit", () => {
   });
 
   it("A rejection arriving as STRING is also read because save*Session returns only error.message", () => {
-    expect(lerLimiteEstourado("limite_do_plano:assentos:3")).toEqual({ recurso: "assentos", limite: 3 });
+    expect(readExceededLimit("limite_do_plano:assentos:3")).toEqual({ recurso: "assentos", limite: 3 });
   });
 
   it.each([
@@ -33,15 +33,15 @@ describe("Translate plan limit", () => {
     { code: "23505", message: "duplicate key value" },
     { code: "PT402", message: 42 },
   ])("%j is not a plan limit", (errorLocal) => {
-    expect(traduzirLimiteDoPlano(errorLocal, "en")).toBeNull();
+    expect(translatePlanLimit(errorLocal, "en")).toBeNull();
   });
 
 
   it("A limit of 1 uses singular wording; a one-person plan must not display a plural", () => {
-    expect(mensagemDoLimite("assentos", 1, "en")).toBe(
+    expect(limitMessage("assentos", 1, "en")).toBe(
       "Your plan allows 1 person and the seat is taken. Revoke someone's access in Team or change plans in Settings › Plan and billing.",
     );
-    expect(mensagemDoLimite("canais", 1, "en")).toBe(
+    expect(limitMessage("canais", 1, "en")).toBe(
       "Your plan allows 1 connected number. Delete a number in Connections or change plans in Settings › Plan and billing.",
     );
   });
@@ -50,21 +50,21 @@ describe("Translate plan limit", () => {
 describe("Read plan limit", () => {
   it("Returns the limit and null for unlimited by querying the database function", async () => {
     const rpc = vi.fn(async (): Promise<{ data: number | null; error: null }> => ({ data: 3, error: null }));
-    expect(await lerLimiteDoPlano({ rpc } as never, "org-1", "assentos")).toBe(3);
+    expect(await readPlanLimit({ rpc } as never, "org-1", "assentos")).toBe(3);
     expect(rpc).toHaveBeenCalledWith("fn_limite_do_plano", { p_org: "org-1", p_recurso: "assentos" });
     rpc.mockResolvedValueOnce({ data: null, error: null });
-    expect(await lerLimiteDoPlano({ rpc } as never, "org-1", "assentos")).toBeNull();
+    expect(await readPlanLimit({ rpc } as never, "org-1", "assentos")).toBeNull();
   });
 
   it("Database errors THROW with SQLSTATE so the caller decides whether to continue", async () => {
     const rpc = vi.fn(async () => ({ data: null, error: { code: "42883", message: "function does not exist" } }));
-    await expect(lerLimiteDoPlano({ rpc } as never, "org-1", "canais")).rejects.toThrow(/42883/);
+    await expect(readPlanLimit({ rpc } as never, "org-1", "canais")).rejects.toThrow(/42883/);
   });
 
   it("A resource outside vocabulary rejects BEFORE database access, not as Postgres log 22023", async () => {
     const rpc = vi.fn(async () => ({ data: 3, error: null }));
     await expect(
-      lerLimiteDoPlano({ rpc } as never, "org-1", "armazenamento" as never),
+      readPlanLimit({ rpc } as never, "org-1", "armazenamento" as never),
     ).rejects.toThrow(/recurso_do_plano_invalido:armazenamento/);
     expect(rpc).not.toHaveBeenCalled();
   });

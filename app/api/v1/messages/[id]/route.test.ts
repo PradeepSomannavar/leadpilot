@@ -19,11 +19,11 @@ vi.mock("@/lib/auth/require-role", () => ({
 }));
 vi.mock("@/lib/audit", () => ({ audit: state.audit }));
 vi.mock("@/lib/channels/endereco-da-ultima-recebida", () => ({
-  enderecoDaUltimaRecebida: async () => state.chat,
+  lastReceivedAddress: async () => state.chat,
 }));
 vi.mock("@/lib/channels", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  transportaMensagem: () => true,
+  carriesMessages: () => true,
   resolveSessionRef: () => "numero-1",
   getAdapter: () => ({
     isConfigured: () => true,

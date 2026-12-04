@@ -3,13 +3,13 @@ import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { audit } from "@/lib/audit";
 import {
-  TETO_NOME_DE_SESSAO_WAHA, nomeDaSessaoCabeNoWaha, nomeDaSessaoNovo, podeRenomearSessaoDoWaha,
+  WAHA_SESSION_NAME_LIMIT, sessionNameFitsWaha, newSessionName, canRenameWahaSession,
 } from "@/lib/channels/nome-da-sessao";
-import { lerGuardarHistorico } from "@/lib/channels/acervo-do-historico";
+import { readKeepHistory } from "@/lib/channels/acervo-do-historico";
 import type { WahaClient } from "@/lib/waha/client";
 import { WahaSessionError } from "@/lib/waha/client";
 import { sincronizarRecebimentoDeGrupos } from "@/lib/grupos/sincronizar-filtro";
-import { lerLimiteEstourado } from "@/lib/cobranca/limites";
+import { readExceededLimit } from "@/lib/cobranca/limites";
 
 const channelSchema = z.object({
   id: z.string().uuid(), organization_id: z.string().uuid(), waha_session_name: z.string(),
@@ -39,7 +39,7 @@ export async function connectWahaChannel(authDb: SupabaseClient, serviceDb: Supa
     p_display_name: input.displayName ?? null, p_onboarding: input.onboarding ?? false,
   });
   if (error) {
-    if (lerLimiteEstourado(error)) throw error;
+    if (readExceededLimit(error)) throw error;
     const code = ["idempotency_conflict", "connection_in_progress", "connection_mfa_required", "connection_forbidden"].find((c) => error.message.includes(c));
     throw new ChannelConnectionError(code ?? "connection_reservation_failed", error.code === "42501" ? 403 : code ? 409 : 500);
   }
@@ -57,17 +57,17 @@ export async function connectWahaChannel(authDb: SupabaseClient, serviceDb: Supa
     if (result.error) throw new ChannelConnectionError("connection_checkpoint_failed", 503);
     return result.data;
   }
-  if (!nomeDaSessaoCabeNoWaha(channel.waha_session_name)) {
-    if (!podeRenomearSessaoDoWaha(channel)) {
+  if (!sessionNameFitsWaha(channel.waha_session_name)) {
+    if (!canRenameWahaSession(channel)) {
       await finish("FAILED", "session_name_too_long");
       throw new ChannelConnectionError("connection_session_name_too_long", 409, {
         waha_session_name: channel.waha_session_name,
         comprimento: channel.waha_session_name.length,
-        teto: TETO_NOME_DE_SESSAO_WAHA,
+        teto: WAHA_SESSION_NAME_LIMIT,
       });
     }
     try {
-      channel.waha_session_name = await renomearSessaoParaOTeto(serviceDb, channel);
+      channel.waha_session_name = await renameSessionForLimit(serviceDb, channel);
     } catch (cause) {
       await finish("FAILED", "session_name_too_long");
       throw cause;
@@ -75,7 +75,7 @@ export async function connectWahaChannel(authDb: SupabaseClient, serviceDb: Supa
   }
   try {
     if (input.restart) await waha.stopSession(channel.waha_session_name);
-    const creation = lerGuardarHistorico(channel.metadata)
+    const creation = readKeepHistory(channel.metadata)
       ? await waha.createSession(channel.waha_session_name, { guardarHistorico: true })
       : await waha.createSession(channel.waha_session_name);
     created = creation.created;
@@ -105,11 +105,11 @@ export async function connectWahaChannel(authDb: SupabaseClient, serviceDb: Supa
   }
 }
 
-export async function renomearSessaoParaOTeto(
+export async function renameSessionForLimit(
   db: SupabaseClient,
   channelLocal: { id: string; organization_id: string; waha_session_name: string },
 ): Promise<string> {
-  const newLocal = nomeDaSessaoNovo(channelLocal.organization_id);
+  const newLocal = newSessionName(channelLocal.organization_id);
   const { data, error } = await db.from("channel_sessions")
     .update({ waha_session_name: newLocal })
     .eq("organization_id", channelLocal.organization_id).eq("id", channelLocal.id)
@@ -119,7 +119,7 @@ export async function renomearSessaoParaOTeto(
     throw new ChannelConnectionError("connection_session_name_too_long", 409, {
       waha_session_name: channelLocal.waha_session_name,
       comprimento: channelLocal.waha_session_name.length,
-      teto: TETO_NOME_DE_SESSAO_WAHA,
+      teto: WAHA_SESSION_NAME_LIMIT,
       renomeio_recusado: true,
     });
   }

@@ -2,7 +2,7 @@ import { type Role, isVisibilityRestrictedToAttendant } from "@/lib/auth/types";
 import { MODULOS_AINDA_NAO_LIGAVEIS, MODULOS_OPCIONAIS, MODULOS_OPCIONAIS_POR_FLAG, MODULOS_SO_DA_INSTALACAO, type ModuloOpcional } from "@/lib/instalacao/modulos";
 import { moduloDoCatalogo } from "@/lib/modulos/catalogo";
 import { NAV_CATALOG, type NavMetadata } from "@/lib/navigation/catalogo";
-import { vendaPeloCanalLigada } from "@/lib/conversoes/venda-pelo-canal";
+import { channelSalesEnabled } from "@/lib/conversoes/venda-pelo-canal";
 import { lerConfigDoJev } from "@/lib/ai/decisao/config";
 import { capacidadesLigadas, type CapacidadeDaOrganizacao } from "@/lib/organizacao/capacidades";
 import { conversaFicaComQuemAtendeu } from "@/lib/schemas/routing";
@@ -444,7 +444,7 @@ const OF_COMPANY: RecursoOpcional[] = [
     padrao: "desligado",
     quemDecide: "admin",
     href: "/app/settings/conversoes",
-    ler: bySettings((s) => vendaPeloCanalLigada(s)),
+    ler: bySettings((s) => channelSalesEnabled(s)),
   },
   {
     id: "conversoes_google",

@@ -24,7 +24,7 @@ vi.mock("@/lib/channels/graph-parceiro/session", () => ({
   saveGraphPartnerSigningSecret: h.saveSecret,
 }));
 vi.mock("@/lib/channels/graph-parceiro/credentials", () => ({
-  canalGraphParceiroLigado: h.ligado,
+  graphPartnerChannelEnabled: h.ligado,
   GRAPH_PARTNER_LABEL: "Parceiro",
 }));
 vi.mock("@/lib/channels/graph-parceiro/validate-credentials", () => ({

@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { PROVIDERS_DE_MENSAGEM } from "@/lib/channels/capabilities";
+import { MESSAGE_PROVIDERS } from "@/lib/channels/capabilities";
 
 import { sql } from "./gov-helpers";
 import {
@@ -116,6 +116,6 @@ describe("inv. 6 — message channels", () => {
     const def = sql(`select pg_get_constraintdef(oid) from pg_constraint where conname = 'channel_sessions_provider_check';`);
     const ofDatabase = [...def.matchAll(/'([^']+)'::text/g)].map((m) => m[1]!).filter((p) => p !== "wacalls").sort();
     expect(ofDatabase.length).toBeGreaterThan(0);
-    expect(ofDatabase).toEqual([...PROVIDERS_DE_MENSAGEM].sort());
+    expect(ofDatabase).toEqual([...MESSAGE_PROVIDERS].sort());
   });
 });

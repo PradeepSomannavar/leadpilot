@@ -11,7 +11,7 @@ import { safeNext } from "@/lib/auth/safe-next";
 import { recognizeTrustedDevice } from "@/lib/auth/dispositivo-confiavel";
 import { invalidateUser } from "@/lib/auth/cache-curto";
 import { audit } from "@/lib/audit";
-import { marcaDaSaida } from "@/lib/branding/saida";
+import { outputBranding } from "@/lib/branding/saida";
 import { env } from "@/lib/env";
 
 /** GET /auth/callback — a VOLTA da entrada com Google (issue #1388). */
@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
   // A volta para uma tela que EXIGE sessão. Toda saída de sucesso desta rota
   // passa por aqui;
   const paraTelaAutenticada = async (path: string) => {
-    const marca = await marcaDaSaida(null);
+    const marca = await outputBranding(null);
     return bridgeResponse(path, marca.nome, "Going back to the system…");
   };
 

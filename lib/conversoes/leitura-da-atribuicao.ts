@@ -7,7 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ehPlataformaConhecida } from "@/lib/plataformas-de-anuncio/registry";
 import type { PlataformaDeAnuncio } from "@/lib/plataformas-de-anuncio/types";
 
-export interface AtribuicaoParaEnvio {
+export interface AttributionForSend {
   plataforma: PlataformaDeAnuncio;
   cliqueDeOrigem: string;
   telefone: string | null;
@@ -15,19 +15,19 @@ export interface AtribuicaoParaEnvio {
   identificadoresGoogle?: IdentificadoresGoogle;
 }
 
-export type LeituraDeAtribuicao =
-  | { temAtribuicao: true; atribuicao: AtribuicaoParaEnvio }
+export type AttributionRead =
+  | { temAtribuicao: true; atribuicao: AttributionForSend }
   | { temAtribuicao: false; motivo: "sem_contato" | "sem_atribuicao" | "plataforma_desconhecida" };
 
 /**
  * ⚠️ FILTRA `organization_id` MESMO TENDO O ID DO CONTATO. O chamador é um
  * worker com client service-role, que bypassa RLS:
  */
-export async function lerAtribuicao(
+export async function readAttribution(
   admin: SupabaseClient,
   organizationId: string,
   contactId: string | null,
-): Promise<LeituraDeAtribuicao> {
+): Promise<AttributionRead> {
   if (!contactId) return { temAtribuicao: false, motivo: "sem_contato" };
 
   const { data, error } = await admin
@@ -93,7 +93,7 @@ export async function lerAtribuicao(
   };
 }
 
-export const UTM_SOURCES_DA_META: ReadonlySet<string> = new Set([
+export const META_UTM_SOURCES: ReadonlySet<string> = new Set([
   "meta",
   "facebook",
   "fb",
@@ -102,5 +102,5 @@ export const UTM_SOURCES_DA_META: ReadonlySet<string> = new Set([
 ]);
 
 function utmOfMeta(value: unknown): boolean {
-  return typeof value === "string" && UTM_SOURCES_DA_META.has(value.trim().toLowerCase());
+  return typeof value === "string" && META_UTM_SOURCES.has(value.trim().toLowerCase());
 }

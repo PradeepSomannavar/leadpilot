@@ -3,14 +3,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { argumentos, bancoFalso, filtros, operacao, valorDoFiltro, type BancoFalso, type Cadeia, type Resposta } from "@/tests/helpers/banco-falso-da-cobranca";
 
 vi.mock("@/lib/cobranca/provedores", () => ({
-  adaptador: () => {
+  adapter: () => {
     throw new Error("use deps.adaptador no teste");
   },
 }));
 
-import { ErroDoProvedor, type AdaptadorDeCobranca } from "@/lib/cobranca/provedores/contrato";
+import { ProviderError, type BillingAdapter } from "@/lib/cobranca/provedores/contrato";
 
-import { trocarPlanoDaOrg } from "./troca";
+import { switchOrganizationPlan } from "./troca";
 
 const ORG = "eeeeeeee-0000-4000-8000-000000000001";
 const NOW = new Date("2026-10-10T12:00:00Z");
@@ -26,10 +26,10 @@ const PLANS = [
 interface World { linha: Record<string, unknown> | null; assentos: number; canais: number; casPerdido: boolean; falharAoRegistrarPagamento: boolean }
 let m: World;
 let database: BancoFalso;
-const switchInProvider = vi.fn<AdaptadorDeCobranca["trocarPlano"]>();
-const expireSession = vi.fn<AdaptadorDeCobranca["expirarSessao"]>();
-const startAdjustmentProportional = vi.fn<AdaptadorDeCobranca["iniciarAjusteProporcional"]>();
-const readPaymentProportional = vi.fn<AdaptadorDeCobranca["lerPagamentoProporcional"]>();
+const switchInProvider = vi.fn<BillingAdapter["trocarPlano"]>();
+const expireSession = vi.fn<BillingAdapter["expirarSessao"]>();
+const startAdjustmentProportional = vi.fn<BillingAdapter["iniciarAjusteProporcional"]>();
+const readPaymentProportional = vi.fn<BillingAdapter["lerPagamentoProporcional"]>();
 
 function reply(c: Cadeia): Resposta {
   if (c.tabela === "cobranca_planos") return { data: PLANS.find((p) => p.id === valorDoFiltro(c, "eq", "id")) ?? null };
@@ -44,8 +44,8 @@ function reply(c: Cadeia): Resposta {
 }
 
 const switchLocal = (planId: string, source?: "empresa" | "dono") =>
-  trocarPlanoDaOrg(database.cliente as never, ORG, planId, {
-    adaptador: () => ({ trocarPlano: switchInProvider, expirarSessao: expireSession, iniciarAjusteProporcional: startAdjustmentProportional, lerPagamentoProporcional: readPaymentProportional } as unknown as AdaptadorDeCobranca),
+  switchOrganizationPlan(database.cliente as never, ORG, planId, {
+    adaptador: () => ({ trocarPlano: switchInProvider, expirarSessao: expireSession, iniciarAjusteProporcional: startAdjustmentProportional, lerPagamentoProporcional: readPaymentProportional } as unknown as BillingAdapter),
     agora: () => NOW,
     origem: source,
   });
@@ -120,7 +120,7 @@ describe("Change organization plan", () => {
 
   it("Another plan whose provider refuses expiration for an issued boleto returns 409 troca_pendente and retains the charge", async () => {
     m.linha = { ...WITH_ADJUSTMENT };
-    expireSession.mockRejectedValue(new ErroDoProvedor(400, "sessao_nao_expiravel", false));
+    expireSession.mockRejectedValue(new ProviderError(400, "sessao_nao_expiravel", false));
     expect(await switchLocal("mini")).toMatchObject({ ok: false, status: 409, code: "troca_pendente" });
     expect(clearedAChange()).toBe(false);
     expect(switchInProvider).not.toHaveBeenCalled();
@@ -202,14 +202,14 @@ describe("Change organization plan", () => {
 
   it("⭐ Provider outage returns 503 provedor_indisponivel without saving", async () => {
     m.linha = { ...PAYING };
-    switchInProvider.mockRejectedValue(new ErroDoProvedor(503, "api_error", true));
+    switchInProvider.mockRejectedValue(new ProviderError(503, "api_error", true));
     expect(await switchLocal("mini")).toMatchObject({ ok: false, status: 503, code: "provedor_indisponivel" });
     expect(writes()).toEqual([]);
   });
 
   it("⭐ Asaas refusal for a pending current period returns the specified 409 code without saving", async () => {
     m.linha = { ...PAYING };
-    switchInProvider.mockRejectedValue(new ErroDoProvedor(null, "pagamento_do_periodo_pendente", false));
+    switchInProvider.mockRejectedValue(new ProviderError(null, "pagamento_do_periodo_pendente", false));
     expect(await switchLocal("mini")).toMatchObject({
       ok: false, status: 409, code: "pagamento_do_periodo_pendente", message: PHRASE_OF_PERIOD_PENDING,
     });
@@ -251,7 +251,7 @@ describe("Change organization plan", () => {
   it("Lost CAS followed by failed rollback reports the divergence", async () => {
     m.linha = { ...PAYING };
     m.casPerdido = true;
-    switchInProvider.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new ErroDoProvedor(503, "api_error", true));
+    switchInProvider.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new ProviderError(503, "api_error", true));
     const r = await switchLocal("mini");
     expect(r).toMatchObject({ ok: false, status: 409 });
     expect((r as { message: string }).message).toContain("The price at the payment provider may differ from the recorded plan; check with whoever administers the system.");
@@ -259,7 +259,7 @@ describe("Change organization plan", () => {
 
   it("A transient provider outcome does not claim nothing changed", async () => {
     m.linha = { ...PAYING };
-    switchInProvider.mockRejectedValueOnce(new ErroDoProvedor(503, "api_error", true));
+    switchInProvider.mockRejectedValueOnce(new ProviderError(503, "api_error", true));
     const r = await switchLocal("mini");
     expect(r).toMatchObject({ ok: false, status: 503 });
     expect((r as { message: string }).message).not.toContain("Nothing changed");
@@ -302,7 +302,7 @@ describe("Change organization plan", () => {
       ...IN_TEST, provedor: "stripe",
       checkout_url: "https://pagar.exemplo/s1", checkout_expira_em: "2026-10-10T13:00:00Z", checkout_sessao_id: "cs_aberta_1",
     };
-    expireSession.mockRejectedValueOnce(new ErroDoProvedor(503, "api_error", true));
+    expireSession.mockRejectedValueOnce(new ProviderError(503, "api_error", true));
     expect(await switchLocal("pro")).toMatchObject({ ok: false, status: 503, code: "provedor_indisponivel" });
     expect(writes()).toEqual([]);
   });
@@ -312,7 +312,7 @@ describe("Change organization plan", () => {
       ...IN_TEST, provedor: "stripe",
       checkout_url: "https://pagar.exemplo/s1", checkout_expira_em: "2026-10-10T13:00:00Z", checkout_sessao_id: "cs_paga_1",
     };
-    expireSession.mockRejectedValueOnce(new ErroDoProvedor(400, "invalid_request_error", false));
+    expireSession.mockRejectedValueOnce(new ProviderError(400, "invalid_request_error", false));
     expect(await switchLocal("pro")).toMatchObject({ ok: false, status: 409, code: "checkout_em_aberto" });
     expect(writes()).toEqual([]);
     expect(switchInProvider).not.toHaveBeenCalled();

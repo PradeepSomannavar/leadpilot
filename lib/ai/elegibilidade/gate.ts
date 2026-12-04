@@ -4,8 +4,8 @@ import {
   lerNumerosDeTeste,
   numeroPodeTestar,
 } from "./pre-go-live";
-import { ehContatoInterno } from "@/lib/contacts/tags-internas";
-import { ehContatoDaEquipe } from "@/lib/contacts/tags-da-equipe";
+import { isInternalContact } from "@/lib/contacts/tags-internas";
+import { isTeamContact } from "@/lib/contacts/tags-da-equipe";
 import { ehOperante } from "@/lib/organizacao/operante";
 import { tagsDaEquipeDaOrg, tagsInternasDaOrg } from "@/lib/schemas/settings";
 
@@ -199,8 +199,8 @@ export function montarEstadoDeElegibilidade(raw: {
     canalDesativado: raw.canalDesativado === true,
     modo: mode,
     forceHuman: raw.forceHuman === true,
-    contatoInterno: ehContatoInterno(raw.contactTags, tagsInternasDaOrg(raw.orgSettings)),
-    contatoDaEquipe: ehContatoDaEquipe(raw.contactTags, tagsDaEquipeDaOrg(raw.orgSettings)),
+    contatoInterno: isInternalContact(raw.contactTags, tagsInternasDaOrg(raw.orgSettings)),
+    contatoDaEquipe: isTeamContact(raw.contactTags, tagsDaEquipeDaOrg(raw.orgSettings)),
     aiOptOut: raw.aiOptOut === true,
     botSilencedUntil: normalizarInstante(raw.botSilencedUntil),
     assigneeKind: raw.assigneeKind,

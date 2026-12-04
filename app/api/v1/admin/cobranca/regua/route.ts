@@ -14,7 +14,7 @@ import {
   requirePlatformAdminWrite,
   type PlatformAdminContext,
 } from "@/lib/auth/requirePlatformAdmin";
-import { TOLERANCIA_MAXIMA_DIAS, TOLERANCIA_MINIMA_DIAS, toleranciaDias } from "@/lib/cobranca/configuracao";
+import { MAX_GRACE_PERIOD_DAYS, MIN_GRACE_PERIOD_DAYS, gracePeriodDays } from "@/lib/cobranca/configuracao";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { gravarPelaTela } from "@/lib/instalacao/config";
 import { moduloLigado } from "@/lib/instalacao/modulos";
@@ -23,7 +23,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export const dynamic = "force-dynamic";
 
 const bodySchema = z.strictObject({
-  tolerancia_dias: z.number().int().min(TOLERANCIA_MINIMA_DIAS).max(TOLERANCIA_MAXIMA_DIAS),
+  tolerancia_dias: z.number().int().min(MIN_GRACE_PERIOD_DAYS).max(MAX_GRACE_PERIOD_DAYS),
 });
 
 export async function PATCH(req: NextRequest) {
@@ -42,7 +42,7 @@ export async function PATCH(req: NextRequest) {
     return fail("validation_failed", "The grace period goes from 5 to 30 days.", 422, { requestId, details: body.error.flatten() });
   }
   const next = body.data.tolerancia_dias;
-  const de = await toleranciaDias();
+  const de = await gracePeriodDays();
   const saved = await gravarPelaTela("COBRANCA_TOLERANCIA_DIAS", String(next), { ehSegredo: false, ator: ctx.user.id });
   if (!saved.ok) return fail("internal_error", "Couldn't save the dunning schedule.", 500, { requestId });
   void audit({

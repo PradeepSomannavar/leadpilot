@@ -29,19 +29,19 @@ vi.mock("@/lib/auth/requirePlatformAdmin", async (importOriginal) => ({
   requirePlatformAdminWrite: h.escrita,
 }));
 vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: async () => h.ligada }));
-vi.mock("@/lib/cobranca/url", () => ({ urlDoWebhookDaCobranca: () => h.url }));
-vi.mock("@/lib/cobranca/provedores/base-de-teste", () => ({ baseDeTesteDaCobranca: () => null }));
+vi.mock("@/lib/cobranca/url", () => ({ billingWebhookUrl: () => h.url }));
+vi.mock("@/lib/cobranca/provedores/base-de-teste", () => ({ billingTestBase: () => null }));
 vi.mock("@/lib/cobranca/configuracao", () => ({
-  provedorDaInstalacao: async () => h.provedorAtual,
-  chaveDoProvedor: async () => h.chaveAntiga,
-  segredoDoWebhook: async () => h.segredoAntigo,
+  installationProvider: async () => h.provedorAtual,
+  providerKey: async () => h.chaveAntiga,
+  webhookSecret: async () => h.segredoAntigo,
 }));
 vi.mock("@/lib/cobranca/provedores", () => ({
-  adaptador: (_id: string, options?: { chave?: () => Promise<string | null> }) => {
+  adapter: (_id: string, options?: { chave?: () => Promise<string | null> }) => {
     h.chaveUsada ??= options?.chave;
     return h.ad;
   },
-  modoDoProvedor: async () => h.modoAnterior,
+  providerMode: async () => h.modoAnterior,
 }));
 vi.mock("@/lib/instalacao/config", () => ({
   gravarPelaTela: h.gravar,
@@ -54,8 +54,8 @@ vi.mock("@/lib/crypto/aes_gcm", () => ({
     return {};
   },
 }));
-vi.mock("@/lib/cobranca/sincronizar", () => ({ aplicarRegua: h.regua }));
-vi.mock("@/lib/cobranca/emails", () => ({ avisarTrocaDeChave: h.donos }));
+vi.mock("@/lib/cobranca/sincronizar", () => ({ applyDunning: h.regua }));
+vi.mock("@/lib/cobranca/emails", () => ({ notifyKeyChange: h.donos }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => h.banco.cliente }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
@@ -290,7 +290,7 @@ describe("billing connection", () => {
   });
 
   it("provider unavailable while registering webhook: 503 and nothing saved", async () => {
-    const { ErroDoProvedor: ProviderError } = await import("@/lib/cobranca/provedores/contrato");
+    const { ProviderError: ProviderError } = await import("@/lib/cobranca/provedores/contrato");
     h.ad.prepararWebhook.mockRejectedValue(new ProviderError(503, "api_error", true));
     const res = await connect();
     expect((await providerError(res)).code).toBe("provedor_indisponivel");

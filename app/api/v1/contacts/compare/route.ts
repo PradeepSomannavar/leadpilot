@@ -6,7 +6,7 @@ import { z } from "zod";
 import { ok, fail } from "@/lib/api/wrappers";
 import { loadAuthUser } from "@/lib/auth/server";
 import { apiActiveOrganization } from "@/lib/auth/require-role";
-import { nomeDoContatoParaComparar } from "@/lib/contacts/duplicados";
+import { comparableContactName } from "@/lib/contacts/duplicados";
 import { linksParaExibir } from "@/lib/leads/links-de-contato";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -188,7 +188,7 @@ export async function GET(req: NextRequest): Promise<Response> {
         const count = counts.get(profile.id) ?? { conversas: 0, negocios: 0 };
         return {
           id: profile.id,
-          nome: nomeDoContatoParaComparar(profile),
+          nome: comparableContactName(profile),
           name: profile.name,
           display_name: profile.display_name,
           address_book_name: profile.address_book_name,

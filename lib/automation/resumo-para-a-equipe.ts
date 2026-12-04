@@ -2,7 +2,7 @@
 import { traduzir } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { primeiroNome } from "@/lib/escalacao/texto-do-aviso";
-import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import {
   TETOS_DO_TEXTO_DO_LEAD,
   sanitizarTextoDoLead,
@@ -48,7 +48,7 @@ export function buildTeamSummary(entry: SummaryInput): string {
 
 
   const customer = sanitizarTextoDoLead(
-    primeiroNome(nomeDoContato(entry.contato ?? null)),
+    primeiroNome(contactName(entry.contato ?? null)),
     TETOS_DO_TEXTO_DO_LEAD.title,
   );
   const phone = entry.contato?.phone_number?.trim() ?? "";

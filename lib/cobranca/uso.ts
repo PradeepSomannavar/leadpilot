@@ -1,25 +1,25 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { PROVIDER_EM_QUE_O_NUMERO_E_A_CONEXAO } from "@/lib/channels/capabilities";
+import { PROVIDER_WHERE_NUMBER_IS_CONNECTION } from "@/lib/channels/capabilities";
 
-export interface UsoDaOrganizacao {
+export interface OrganizationUsage {
   assentos: number;
   canais: number;
 }
-export interface LimitesDoPlano {
+export interface PlanLimits {
   max_assentos: number | null;
   max_canais: number | null;
 }
-export type Excedente = Partial<Record<"assentos" | "canais", number>>;
+export type Overage = Partial<Record<"assentos" | "canais", number>>;
 
-export function excedenteDoPlano(usage: UsoDaOrganizacao, plan: LimitesDoPlano): Excedente {
-  const excess: Excedente = {};
+export function planOverage(usage: OrganizationUsage, plan: PlanLimits): Overage {
+  const excess: Overage = {};
   if (plan.max_assentos !== null && usage.assentos > plan.max_assentos) excess.assentos = usage.assentos - plan.max_assentos;
   if (plan.max_canais !== null && usage.canais > plan.max_canais) excess.canais = usage.canais - plan.max_canais;
   return excess;
 }
 
-export async function lerUsoDaOrganizacao(db: SupabaseClient, orgId: string): Promise<UsoDaOrganizacao | null> {
+export async function readOrganizationUsage(db: SupabaseClient, orgId: string): Promise<OrganizationUsage | null> {
   const [members, channels] = await Promise.all([
     db
       .from("user_organizations")
@@ -33,7 +33,7 @@ export async function lerUsoDaOrganizacao(db: SupabaseClient, orgId: string): Pr
       .eq("organization_id", orgId)
       .is("archived_at", null)
       .neq("provider", "wacalls")
-      .or(`provider.neq.${PROVIDER_EM_QUE_O_NUMERO_E_A_CONEXAO},phone_number.not.is.null,status.not.in.(FAILED,STOPPED)`),
+      .or(`provider.neq.${PROVIDER_WHERE_NUMBER_IS_CONNECTION},phone_number.not.is.null,status.not.in.(FAILED,STOPPED)`),
   ]);
   if (members.error || channels.error) return null;
   return { assentos: members.count ?? 0, canais: channels.count ?? 0 };

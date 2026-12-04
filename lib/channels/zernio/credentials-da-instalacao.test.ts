@@ -4,7 +4,7 @@ const h = vi.hoisted(() => ({ valor: vi.fn(), decifra: vi.fn() }));
 vi.mock("@/lib/instalacao/config", () => ({ valorDaInstalacao: h.valor }));
 vi.mock("@/lib/webhooks/secrets", () => ({ decryptWebhookSecret: h.decifra }));
 
-import { chaveDaInstalacao, zernioCredsForAccountId } from "./credentials";
+import { installationKey, zernioCredsForAccountId } from "./credentials";
 
 function db(row: Record<string, unknown> | null) {
   const q = {
@@ -26,10 +26,10 @@ beforeEach(() => {
 
 describe("Installation key", () => {
   it("Reads through the resolver and trims spaces; empty means `null`", async () => {
-    expect(await chaveDaInstalacao()).toBe("chave-da-instalacao");
+    expect(await installationKey()).toBe("chave-da-instalacao");
     expect(h.valor).toHaveBeenCalledWith("ZERNIO_PLATFORM_API_KEY");
     h.valor.mockResolvedValue({ valor: "  ", fonte: "ambiente" });
-    expect(await chaveDaInstalacao()).toBeNull();
+    expect(await installationKey()).toBeNull();
   });
 });
 

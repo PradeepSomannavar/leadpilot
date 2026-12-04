@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { useSendMessage } from "@/hooks/inbox/useSendMessage";
 import { useT } from "@/hooks/i18n/useT";
-import { estadoDaJanela } from "@/lib/channels/janela";
+import { windowState } from "@/lib/channels/janela";
 import { copyToClipboard } from "@/lib/clipboard";
 import { motivoDaJanelaFechada } from "@/lib/inbox/motivo-do-envio-bloqueado";
 import { ArrowSquareOut, VideoCamera } from "@/lib/ui/icons";
@@ -42,7 +42,7 @@ export function VideoCallButton({
   const [openLocal, setOpen] = useState(false);
   const [room, setRoom] = useState<string | null>(null);
 
-  const window = estadoDaJanela(provider, lastInboundAt, new Date());
+  const window = windowState(provider, lastInboundAt, new Date());
   const windowClosed = window.tipo === "fechada";
   const reasonWindow = motivoDaJanelaFechada(window, provider, t);
   const sendingReleased = !lock && !windowClosed && !closed;

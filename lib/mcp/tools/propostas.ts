@@ -9,7 +9,7 @@ import {
   fraseConfere,
   rotuloDaCategoria,
 } from "@/lib/propostas/briefing-universal";
-import { moedaDaOrganizacao } from "@/lib/catalogo/moeda-da-org";
+import { organizationCurrency } from "@/lib/catalogo/moeda-da-org";
 import { fusoDaOrganizacao, somarDiasNoFuso } from "@/lib/propostas/data-no-fuso";
 import { rotuloDaVariavel } from "@/lib/propostas/documento/rotulos-das-variaveis";
 import { extrairVariaveis } from "@/lib/propostas/documento/variaveis";
@@ -263,7 +263,7 @@ export const crmDraftProposal: McpToolDefinition<typeof draftProposalInputShape>
     }));
     // D11 — a proposta nasce na moeda da organização; item de catálogo em
     // moeda diferente é recusado dentro do resolvedor, nunca convertido.
-    const currency = await moedaDaOrganizacao(ctx.supabase, ctx.organizationId);
+    const currency = await organizationCurrency(ctx.supabase, ctx.organizationId);
     const resolved = await resolverItensDaProposta(ctx.supabase, ctx.organizationId, itemsNormalized, currency);
     if (!resolved.ok) return { error: resolved.motivo };
 

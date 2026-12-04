@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { moedaDaOrganizacao } from "@/lib/catalogo/moeda-da-org";
+import { organizationCurrency } from "@/lib/catalogo/moeda-da-org";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 
@@ -17,7 +17,7 @@ export default async function Page() {
   if (!org) redirect("/app");
 
   const t = (text: string) => traduzir(text, user.idioma);
-  const orgCurrency = await moedaDaOrganizacao(await createClient(), org.orgId);
+  const orgCurrency = await organizationCurrency(await createClient(), org.orgId);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">

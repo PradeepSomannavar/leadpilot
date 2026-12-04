@@ -1,16 +1,16 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { audit } from "@/lib/audit";
-import { lerGuardarHistorico } from "@/lib/channels/acervo-do-historico";
+import { readKeepHistory } from "@/lib/channels/acervo-do-historico";
 import { CHANNEL_PROVIDER_WAHA } from "@/lib/channels/capabilities";
-import { avisarResumoDaRecuperacao, type MotivoDoResumo } from "@/lib/channels/historico/avisos-da-queda";
-import { numeroObservadoDaSessao } from "@/lib/channels/numero-observado";
+import { notifyRecoverySummary, type SummaryReason } from "@/lib/channels/historico/avisos-da-queda";
+import { observedSessionNumber } from "@/lib/channels/numero-observado";
 import { canonicalPhoneBR } from "@/lib/channels/phone-variants";
 import { logger } from "@/lib/logger";
 import { STATUS_OPERANTE } from "@/lib/organizacao/operante";
 import { getWahaClient } from "@/lib/waha/client";
 
-export interface Queda {
+export interface Disconnection {
   organizationId: string;
   channelSessionId: string;
   eventoDeSaidaId: string;
@@ -18,10 +18,10 @@ export interface Queda {
   voltaEm: Date;
 }
 
-export const DURACAO_MINIMA_MS = 5 * 60_000;
-export const MARGEM_ANTES_MS = 10 * 60_000;
-export const OLHAR_PARA_TRAS_MS = 7 * 24 * 3_600_000;
-export const TETO_PARA_CONFIRMAR_NUMERO_MS = 60 * 60_000;
+export const MIN_DURATION_MS = 5 * 60_000;
+export const BEFORE_MARGIN_MS = 10 * 60_000;
+export const LOOKBACK_MS = 7 * 24 * 3_600_000;
+export const MAX_NUMBER_CONFIRMATION_MS = 60 * 60_000;
 
 const EVENT_OF_STATUS = "channel_session.status_changed";
 const WINDOW_OF_NOTICE_OF_ARCHIVE_MS = 10 * 60_000;
@@ -36,7 +36,7 @@ interface Event {
   payload: Record<string, unknown>;
 }
 
-export function quedasDosEventos(
+export function disconnectionsFromEvents(
   events: Array<{ id: string; created_at: string; payload: Record<string, unknown> }>,
 ): Array<{ eventoDeSaidaId: string; saidaEm: Date; voltaEm: Date; numeroNaSaida: string | null }> {
   const drops: Array<{ eventoDeSaidaId: string; saidaEm: Date; voltaEm: Date; numeroNaSaida: string | null }> = [];
@@ -51,7 +51,7 @@ export function quedasDosEventos(
     }
     if (ev.payload.to_status === "WORKING") {
       const returnLocal = new Date(ev.created_at);
-      if (returnLocal.getTime() - output.em.getTime() >= DURACAO_MINIMA_MS) {
+      if (returnLocal.getTime() - output.em.getTime() >= MIN_DURATION_MS) {
         drops.push({ eventoDeSaidaId: output.id, saidaEm: output.em, voltaEm: returnLocal, numeroNaSaida: output.numero });
       }
       output = null;
@@ -60,7 +60,7 @@ export function quedasDosEventos(
   return drops;
 }
 
-export async function organizacoesOperantes(admin: SupabaseClient): Promise<string[]> {
+export async function operatingOrganizations(admin: SupabaseClient): Promise<string[]> {
   const { data, error } = await admin.from("organizations").select("id").eq("status", STATUS_OPERANTE);
   if (error) throw new Error(`organizations: ${error.message}`);
   return ((data ?? []) as Array<{ id: string }>).map((o) => o.id);
@@ -92,10 +92,10 @@ function returnedHas(returnIn: Date, now: Date, windowMs: number): boolean {
   return returnIn.getTime() >= now.getTime() - windowMs;
 }
 
-export async function abrirRecuperacoesDasQuedas(admin: SupabaseClient, nowLocal: Date): Promise<{ criadas: number }> {
+export async function openDisconnectionRecoveries(admin: SupabaseClient, nowLocal: Date): Promise<{ criadas: number }> {
   let createdItems = 0;
-  const sinceLocal = new Date(nowLocal.getTime() - OLHAR_PARA_TRAS_MS - 24 * 3_600_000).toISOString();
-  for (const organizationId of await organizacoesOperantes(admin)) {
+  const sinceLocal = new Date(nowLocal.getTime() - LOOKBACK_MS - 24 * 3_600_000).toISOString();
+  for (const organizationId of await operatingOrganizations(admin)) {
     try {
       createdItems += await openOfOrganization(admin, organizationId, sinceLocal, nowLocal);
     } catch (err) {
@@ -136,13 +136,13 @@ async function openOfOrganization(admin: SupabaseClient, organizationId: string,
   for (const [connectionLocal, listLocal] of byConnection) {
     const session = byId.get(connectionLocal);
     if (!session) continue;
-    for (const drop of quedasDosEventos(listLocal.map((e) => ({ id: e.id, created_at: e.created_at, payload: e.payload })))) {
-      if (drop.voltaEm.getTime() < nowLocal2.getTime() - OLHAR_PARA_TRAS_MS) continue;
-      const open: Queda = { organizationId, channelSessionId: connectionLocal, ...drop };
+    for (const drop of disconnectionsFromEvents(listLocal.map((e) => ({ id: e.id, created_at: e.created_at, payload: e.payload })))) {
+      if (drop.voltaEm.getTime() < nowLocal2.getTime() - LOOKBACK_MS) continue;
+      const open: Disconnection = { organizationId, channelSessionId: connectionLocal, ...drop };
 
-      if (!lerGuardarHistorico(session.metadata)) {
+      if (!readKeepHistory(session.metadata)) {
         if (returnedHas(drop.voltaEm, nowLocal2, WINDOW_OF_NOTICE_OF_ARCHIVE_MS)) {
-          await avisarResumoDaRecuperacao(admin, {
+          await notifyRecoverySummary(admin, {
             organizationId,
             channelSessionId: connectionLocal,
             motivo: "acervo_desligado",
@@ -151,7 +151,7 @@ async function openOfOrganization(admin: SupabaseClient, organizationId: string,
         continue;
       }
 
-      const sinceOfWindow = new Date(open.saidaEm.getTime() - MARGEM_ANTES_MS);
+      const sinceOfWindow = new Date(open.saidaEm.getTime() - BEFORE_MARGIN_MS);
       const { data: created, error: errorOfCreation } = await admin
         .from(TABLE)
         .insert({
@@ -200,7 +200,7 @@ async function numberOnLive(nameInChannel: string | null): Promise<string | null
   if (!channel) return null;
   const sessionLocal = await channel.getVerifiedSession(nameInChannel);
   if (!sessionLocal) return null;
-  return numeroObservadoDaSessao({
+  return observedSessionNumber({
     jid: typeof sessionLocal.me?.id === "string" ? sessionLocal.me.id : null,
     statusAoVivo: sessionLocal.status,
     gravado: null,
@@ -216,13 +216,13 @@ interface RowWaiting {
   created_at: string;
 }
 
-export async function prepararRecuperacoesAguardando(
+export async function preparePendingRecoveries(
   admin: SupabaseClient,
   nowLocal3: Date,
 ): Promise<{ promovidas: number; canceladas: number }> {
   let promoted = 0;
   let canceled = 0;
-  for (const organizationId of await organizacoesOperantes(admin)) {
+  for (const organizationId of await operatingOrganizations(admin)) {
     try {
       const r = await prepareOfOrganization(admin, organizationId, nowLocal3);
       promoted += r.promovidas;
@@ -280,7 +280,7 @@ async function prepareOfOrganization(
       }
       const expected = imp.numero_esperado;
       if (onLive === null || !expected) {
-        if (nowLocal4.getTime() - new Date(imp.created_at).getTime() > TETO_PARA_CONFIRMAR_NUMERO_MS) {
+        if (nowLocal4.getTime() - new Date(imp.created_at).getTime() > MAX_NUMBER_CONFIRMATION_MS) {
           if (await cancelWaiting(admin, organizationId, imp, "number not confirmed", "numero_nao_confirmado")) {
             canceledLocal += 1;
           }
@@ -322,7 +322,7 @@ async function cancelWaiting(
   organizationId: string,
   imp: RowWaiting,
   errorLocal: string,
-  reason: MotivoDoResumo,
+  reason: SummaryReason,
 ): Promise<boolean> {
   const { data, error } = await admin
     .from(TABLE)
@@ -341,7 +341,7 @@ async function cancelWaiting(
     bypassedRls: true,
     metadata: { importacao_id: imp.id, origem: "queda", motivo: errorLocal },
   });
-  await avisarResumoDaRecuperacao(admin, {
+  await notifyRecoverySummary(admin, {
     organizationId,
     channelSessionId: imp.channel_session_id,
     motivo: reason,

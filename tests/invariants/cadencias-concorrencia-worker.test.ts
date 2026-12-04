@@ -2,10 +2,10 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { NextRequest } from "next/server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { processarCadencias } from "@/lib/cadencias/worker";
+import { processCadences } from "@/lib/cadencias/worker";
 import { POST } from "@/app/api/v1/cadencias/[id]/inscricoes/route";
 import { PATCH } from "@/app/api/v1/cadencias/[id]/route";
-import { configuracaoPadrao } from "@/lib/cadencias/exemplos";
+import { defaultConfig } from "@/lib/cadencias/exemplos";
 import { GOV_ORG, GOV_CONTACT_1, GOV_LEAD, GOV_MANAGER, seedGov, sql } from "./gov-helpers";
 import { adminEmConexao, ateCondicao, barreira, esperarBarreira, novaConexaoDeCadencias, sessaoEmConexao, sqlDestinatarioDaInscricao } from "../support/cadencias-pg";
 
@@ -32,7 +32,7 @@ const OFF_CAD = "ca173801-0000-4000-8000-000000000005";
 const a = novaConexaoDeCadencias(); const b = novaConexaoDeCadencias(); const s = novaConexaoDeCadencias();
 const subjects: string[] = [];
 const receiver = createServer(async (req, res) => { let body = ""; for await (const chunk of req) body += chunk; subjects.push((JSON.parse(body) as { assunto: string }).assunto); res.end("aceito-sintetico"); });
-const config = { ...configuracaoPadrao(), janela: { inicio: "00:00", fim: "23:59", dias: ["seg", "ter", "qua", "qui", "sex", "sab", "dom"] }, fuso: "UTC" };
+const config = { ...defaultConfig(), janela: { inicio: "00:00", fim: "23:59", dias: ["seg", "ter", "qua", "qui", "sex", "sab", "dom"] }, fuso: "UTC" };
 const steps = [1, 2].map((n) => ({ id: `email-${n}`, tipo: "email", assunto: `Assunto ${n}`, corpo: "Texto sintético", mesmaConversa: false }));
 const now = () => new Date();
 async function insert(origin = INS, cadence = CAD) { await a.query(`insert into public.email_cadence_enrollments(id,organization_id,cadence_id,lead_id,contact_id,proximo_em,inscrito_por) values($1,$2,$3,$4,$5,'2020-01-01',$6)`, [origin, GOV_ORG, cadence, GOV_LEAD, GOV_CONTACT_1, GOV_MANAGER]); }
@@ -68,8 +68,8 @@ describe("real runs: two connections, real worker/handlers and HTTP receiver", (
       depois: async (q) => { if (!used && q.startsWith("select") && q.includes('from public."email_cadence_enrollments"') && q.includes('"passo_atual_id"')) { used = true; capturou.liberar(); await release.promessa; } },
     });
     const tick = now(); let errorB: unknown;
-    const roundB = processarCadencias(adminB, tick, "b-sintetico").then(() => { if (!used) errorB = new Error("claim_nao_alcancado"); capturou.liberar(); }).catch((error) => { errorB = error; capturou.liberar(); });
-    try { await esperarBarreira(capturou); if (errorB) throw errorB; await processarCadencias(adminEmConexao(a), tick, "a-sintetico"); }
+    const roundB = processCadences(adminB, tick, "b-sintetico").then(() => { if (!used) errorB = new Error("claim_nao_alcancado"); capturou.liberar(); }).catch((error) => { errorB = error; capturou.liberar(); });
+    try { await esperarBarreira(capturou); if (errorB) throw errorB; await processCadences(adminEmConexao(a), tick, "a-sintetico"); }
     finally { release.liberar(); }
     await roundB; if (errorB) throw errorB;
     expect(subjects).toEqual(["Assunto 1", "Assunto 2"]);
@@ -85,8 +85,8 @@ describe("real runs: two connections, real worker/handlers and HTTP receiver", (
       }
     } });
     const tick = now(); let errorLocal: unknown;
-    const round = processarCadencias(adminLocal, tick, "a-expirado").then(() => { ready.liberar(); }).catch((e) => { errorLocal = e; ready.liberar(); });
-    try { await esperarBarreira(ready); expect(used).toBe(true); if (errorLocal) throw errorLocal; await processarCadencias(adminEmConexao(b), new Date(tick.getTime() + 4 * 60_000), "b-reivindicou"); }
+    const round = processCadences(adminLocal, tick, "a-expirado").then(() => { ready.liberar(); }).catch((e) => { errorLocal = e; ready.liberar(); });
+    try { await esperarBarreira(ready); expect(used).toBe(true); if (errorLocal) throw errorLocal; await processCadences(adminEmConexao(b), new Date(tick.getTime() + 4 * 60_000), "b-reivindicou"); }
     finally { release.liberar(); }
     await round; if (errorLocal) throw errorLocal;
     expect(subjects).toEqual(["Assunto 1"]);
@@ -133,7 +133,7 @@ describe("real runs: two connections, real worker/handlers and HTTP receiver", (
       select $1,$2,$3,$4,'Off sintético '||n from generate_series(1,50) n returning id)
       insert into public.email_cadence_enrollments(organization_id,cadence_id,lead_id,contact_id,proximo_em)
       select $1,$5,id,$4,'2020-01-01' from negocios`, [ORG_OFF, offPipeline, offStage, offContact, OFF_CAD]);
-    await insert(); await processarCadencias(adminEmConexao(a), now(), "ativos-sintetico");
+    await insert(); await processCadences(adminEmConexao(a), now(), "ativos-sintetico");
     expect(subjects).toEqual(["Assunto 1"]);
   });
 
@@ -142,7 +142,7 @@ describe("real runs: two connections, real worker/handlers and HTTP receiver", (
     await a.query("update public.email_cadence_enrollments set status='parada',motivo_parada='descadastro' where id=$1", [INS]);
     await insert("ca173801-0000-4000-8000-000000000021", CADB);
     await a.query("select public.fn_cadencias_provisionar()");
-    await processarCadencias(adminEmConexao(a), now(), "supressao-legada");
+    await processCadences(adminEmConexao(a), now(), "supressao-legada");
     expect(subjects).toEqual([]);
   });
 
@@ -154,9 +154,9 @@ describe("real runs: two connections, real worker/handlers and HTTP receiver", (
     const admin = adminEmConexao(a, { antes: async (q, values) => {
       if (!failed && q.startsWith('update public."email_cadence_enrollments"') && q.includes('"passo_atual_id"') && values.includes("email-1")) { failed = true; throw new Error("falha_sintetica_apos_tarefa"); }
     } });
-    const tick = now(); await processarCadencias(admin, tick, "tarefa-primeira");
+    const tick = now(); await processCadences(admin, tick, "tarefa-primeira");
     expect(failed).toBe(true);
-    await processarCadencias(admin, new Date(tick.getTime() + 10 * 60_000), "tarefa-repetida");
+    await processCadences(admin, new Date(tick.getTime() + 10 * 60_000), "tarefa-repetida");
     const totalAfter = Number((await a.query("select count(*) n from public.crm_tasks where organization_id=$1", [GOV_ORG])).rows[0]!.n);
     expect(totalAfter - totalBefore).toBe(1);
     const taskCreated = (await a.query("select metadata->>'task_id' id from public.email_cadence_events where enrollment_id=$1 and tipo='tarefa_criada'", [INS])).rows;
@@ -172,7 +172,7 @@ describe("real runs: two connections, real worker/handlers and HTTP receiver", (
     await insert();
     await a.query("update public.email_cadence_enrollments set rastreio_consentido=true,passo_atual_id='ramo-1',ultimo_email_em='2026-10-20T12:00:00Z',ultimo_email_passo_id='email-1',aberturas=1,aberturas_ultimo_email=$2 where id=$1", [INS, caseItem.contador]);
     await a.query("insert into public.email_cadence_events(organization_id,cadence_id,enrollment_id,lead_id,tipo,passo_id,created_at) values($1,$2,$3,$4,'aberto','email-1',$5)", [GOV_ORG, CAD, INS, GOV_LEAD, caseItem.sinal]);
-    await processarCadencias(adminEmConexao(a), new Date("2026-10-21T12:15:00Z"), "cron-atrasado");
+    await processCadences(adminEmConexao(a), new Date("2026-10-21T12:15:00Z"), "cron-atrasado");
     expect((await a.query("select passo_atual_id from public.email_cadence_enrollments where id=$1", [INS])).rows[0]!.passo_atual_id).toBe(caseItem.lado);
   });
 

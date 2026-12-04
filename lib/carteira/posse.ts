@@ -6,26 +6,26 @@ import { fail, type ApiError } from "@/lib/api/wrappers";
 import { roleAtLeast } from "@/lib/auth/types";
 
 
-export const MENSAGEM_FORA_DA_POSSE =
+export const OUTSIDE_OWNERSHIP_MESSAGE =
   "This customer isn't with you. Only the conversation's agent, the portfolio owner or a manager can do this; ask a manager to take over the customer.";
 
 
-export const MENSAGEM_CARTEIRA_DE_OUTRO =
+export const ANOTHER_PORTFOLIO_MESSAGE =
   "This customer is in another salesperson's portfolio. Only a manager can take a customer out of a colleague's portfolio.";
 
 
-export const MENSAGEM_POSSE_NAO_CONFERIDA =
+export const OWNERSHIP_NOT_VERIFIED_MESSAGE =
   "We couldn't check whether this customer is with you. Nothing was changed.";
 
 
-export type AcaoDaPosse = "carteira" | "follow_up";
+export type OwnershipAction = "carteira" | "follow_up";
 
 
-export type MotivoDaPosse = "papel" | "conversa" | "carteira";
+export type OwnershipReason = "papel" | "conversa" | "carteira";
 
 
-export type DecisaoDePosse =
-  | { pode: true; motivo: MotivoDaPosse }
+export type OwnershipDecision =
+  | { pode: true; motivo: OwnershipReason }
   | {
       pode: false;
       motivo:
@@ -37,16 +37,16 @@ export type DecisaoDePosse =
     };
 
 
-export function decidirPosse(p: {
+export function decideOwnership(p: {
   papel: string | null | undefined;
-  acao: AcaoDaPosse;
+  acao: OwnershipAction;
 
   donoDaConversa: boolean;
 
   contatoNaCarteira: boolean;
 
   carteiraDeOutro: boolean;
-}): DecisaoDePosse {
+}): OwnershipDecision {
   if (roleAtLeast(p.papel, "manager")) return { pode: true, motivo: "papel" };
 
 
@@ -64,15 +64,15 @@ export function decidirPosse(p: {
 }
 
 
-export async function conferirPosse(p: {
+export async function verifyOwnership(p: {
   db: SupabaseClient;
   organizationId: string;
   atorId: string;
   papel: string | null | undefined;
-  acao: AcaoDaPosse;
+  acao: OwnershipAction;
   contactId: string;
   conversaId?: string | null;
-}): Promise<DecisaoDePosse> {
+}): Promise<OwnershipDecision> {
 
 
   if (roleAtLeast(p.papel, "manager")) return { pode: true, motivo: "papel" };
@@ -109,7 +109,7 @@ export async function conferirPosse(p: {
   }
 
   const portfolio = (contact as { carteira_user_id?: string | null }).carteira_user_id ?? null;
-  return decidirPosse({
+  return decideOwnership({
     papel: p.papel,
     acao: p.acao,
     donoDaConversa: conversationsOfContact.some((c) => c.assigned_to_user_id === p.atorId),
@@ -119,8 +119,8 @@ export async function conferirPosse(p: {
 }
 
 
-export function respostaDaPosse(
-  decision: DecisaoDePosse,
+export function ownershipResponse(
+  decision: OwnershipDecision,
   p: { traduzir: (text: string) => string; requestId: string },
 ): NextResponse<ApiError> {
   if (decision.pode) throw new Error("respostaDaPosse called with recognized ownership");
@@ -139,15 +139,15 @@ export function respostaDaPosse(
       );
     case "carteira_de_outro":
 
-      return fail("carteira_permissao_negada", p.traduzir(MENSAGEM_CARTEIRA_DE_OUTRO), 403, {
+      return fail("carteira_permissao_negada", p.traduzir(ANOTHER_PORTFOLIO_MESSAGE), 403, {
         requestId: p.requestId,
       });
     case "nao_conferida":
-      return fail("posse_nao_conferida", p.traduzir(MENSAGEM_POSSE_NAO_CONFERIDA), 500, {
+      return fail("posse_nao_conferida", p.traduzir(OWNERSHIP_NOT_VERIFIED_MESSAGE), 500, {
         requestId: p.requestId,
       });
     default:
-      return fail("fora_da_posse", p.traduzir(MENSAGEM_FORA_DA_POSSE), 403, {
+      return fail("fora_da_posse", p.traduzir(OUTSIDE_OWNERSHIP_MESSAGE), 403, {
         requestId: p.requestId,
       });
   }

@@ -3,14 +3,14 @@ import { getAdapter } from "@/lib/channels";
 import {
   CHANNEL_CAPABILITIES,
   capabilitiesOf,
-  transportaMensagem,
+  carriesMessages,
   type ChannelProvider,
-  type ProviderDeMensagem,
+  type MessageProvider,
 } from "@/lib/channels/capabilities";
 
-const PROVIDERS = ["waha", "meta_cloud", "zernio", "zernio_social", "datafy", "telegram"] as const satisfies readonly ProviderDeMensagem[];
+const PROVIDERS = ["waha", "meta_cloud", "zernio", "zernio_social", "datafy", "telegram"] as const satisfies readonly MessageProvider[];
 
-type ProviderNotVarrido = Exclude<ProviderDeMensagem, (typeof PROVIDERS)[number]>;
+type ProviderNotVarrido = Exclude<MessageProvider, (typeof PROVIDERS)[number]>;
 const all_Provider_is_in_list: ProviderNotVarrido extends never ? true : never = true;
 void all_Provider_is_in_list;
 const CAPABILITIES = [
@@ -53,12 +53,12 @@ describe("capability × provider matrix is exhaustive", () => {
 
   it("voice call does not respond to message channel question", () => {
     expect(() => capabilitiesOf("wacalls" as ChannelProvider)).toThrow(/unknown_channel_provider/);
-    expect(transportaMensagem("wacalls")).toBe(false);
-    for (const p of PROVIDERS) expect(transportaMensagem(p)).toBe(true);
+    expect(carriesMessages("wacalls")).toBe(false);
+    for (const p of PROVIDERS) expect(carriesMessages(p)).toBe(true);
 
 
-    expect(transportaMensagem("desconhecido")).toBe(false);
-    expect(transportaMensagem(null)).toBe(false);
+    expect(carriesMessages("desconhecido")).toBe(false);
+    expect(carriesMessages(null)).toBe(false);
   });
 
   it("the two restriction families are mutually exclusive per provider", () => {

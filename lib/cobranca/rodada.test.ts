@@ -3,10 +3,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { bancoFalso, valorDoFiltro, type BancoFalso, type Cadeia, type Resposta } from "@/tests/helpers/banco-falso-da-cobranca";
 
 const h = vi.hoisted(() => ({ sincronizar: vi.fn(), aplicarRegua: vi.fn() }));
-vi.mock("./sincronizar", () => ({ sincronizar: h.sincronizar, aplicarRegua: h.aplicarRegua }));
+vi.mock("./sincronizar", () => ({ synchronize: h.sincronizar, applyDunning: h.aplicarRegua }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
-import { LIMITE_DA_RECONCILIACAO, rodadaDaCobranca } from "./rodada";
+import { RECONCILIATION_LIMIT, billingRound } from "./rodada";
 
 interface World {
   reconciliaveis: Array<{ organization_id: string; relida_em: string | null; precisa_reler: boolean }>;
@@ -39,7 +39,7 @@ beforeEach(() => {
   h.aplicarRegua.mockResolvedValue("nada");
 });
 
-const run = () => rodadaDaCobranca(database.cliente as never);
+const run = () => billingRound(database.cliente as never);
 const orgsSynchronized = () => h.sincronizar.mock.calls.map((c) => c[1]);
 
 describe("Billing round", () => {
@@ -50,7 +50,7 @@ describe("Billing round", () => {
       { organization_id: "fresca", relida_em: new Date().toISOString(), precisa_reler: false },
     ];
     const r = await run();
-    expect(orgsSynchronized()).toHaveLength(LIMITE_DA_RECONCILIACAO);
+    expect(orgsSynchronized()).toHaveLength(RECONCILIATION_LIMIT);
     expect(orgsSynchronized()[0]).toBe("nunca");
     expect(orgsSynchronized()[1]).toBe("lida-0");
     expect(orgsSynchronized()).not.toContain("fresca");

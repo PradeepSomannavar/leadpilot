@@ -20,10 +20,10 @@ const EMBRULHAVAM = ["lib/channels/connect-waha.ts", "lib/channels/social/store.
 
 describe("the plan number limit reaches the screen on every door", () => {
   it.each(ROUTES)("%s translates trigger refusal", (route) => {
-    expect(read(route)).toMatch(/traduzirLimiteDoPlano\(/);
+    expect(read(route)).toMatch(/translatePlanLimit\(/);
   });
 
   it.each(EMBRULHAVAM)("%s returns RAW limit refusal", (file) => {
-    expect(read(file)).toMatch(/if \(lerLimiteEstourado\(error\)\) throw error;/);
+    expect(read(file)).toMatch(/if \(readExceededLimit\(error\)\) throw error;/);
   });
 });

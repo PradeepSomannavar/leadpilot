@@ -1,6 +1,6 @@
 
 
-import { CHAVES_DE_CANAL_DA_INSTALACAO } from "@/lib/channels/chaves-da-instalacao";
+import { INSTALLATION_CHANNEL_KEYS } from "@/lib/channels/chaves-da-instalacao";
 
 export type GrupoDaInstalacao =
   | "email"
@@ -48,7 +48,7 @@ export interface ChaveDaInstalacao {
 
 
 
-const OF_CHANNEL: readonly ChaveDaInstalacao[] = CHAVES_DE_CANAL_DA_INSTALACAO.map((c) =>
+const OF_CHANNEL: readonly ChaveDaInstalacao[] = INSTALLATION_CHANNEL_KEYS.map((c) =>
   c.comoTrocar
     ? {
         chave: c.chave,

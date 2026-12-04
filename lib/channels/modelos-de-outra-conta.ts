@@ -2,10 +2,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
 
-import { registrarAviso } from "./zernio/avisos";
+import { recordNotice } from "./zernio/avisos";
 
-export const AVISO_MODELOS_SAIRAM = "The previous account's templates left this connection";
-export const AVISO_MODELOS_FICARAM = "The previous account's templates are still on this connection";
+export const TEMPLATES_REMOVED_NOTICE = "The previous account's templates left this connection";
+export const TEMPLATES_RETAINED_NOTICE = "The previous account's templates are still on this connection";
 
 const KIND = "channel_template_review" as const;
 
@@ -24,7 +24,7 @@ const BODY_OF_THAT_REMAINED =
 
 async function notify(admin: SupabaseClient, organizationId: string, title: string, body: string) {
   try {
-    await registrarAviso(admin, organizationId, { kind: KIND, severity: "warn", title, body });
+    await recordNotice(admin, organizationId, { kind: KIND, severity: "warn", title, body });
   } catch (err) {
     logger.warn("[channels.modelos] aviso na Central não foi aberto", {
       detail: err instanceof Error ? err.message : String(err),
@@ -32,7 +32,7 @@ async function notify(admin: SupabaseClient, organizationId: string, title: stri
   }
 }
 
-export async function limparModelosDeOutraConta(
+export async function clearOtherAccountTemplates(
   admin: SupabaseClient,
   target: { organizationId: string; sessionId: string; accountId: string },
 ): Promise<number> {
@@ -51,7 +51,7 @@ export async function limparModelosDeOutraConta(
       session_id: target.sessionId,
       detail: err instanceof Error ? err.message : String(err),
     });
-    await notify(admin, target.organizationId, AVISO_MODELOS_FICARAM, BODY_OF_THAT_REMAINED);
+    await notify(admin, target.organizationId, TEMPLATES_RETAINED_NOTICE, BODY_OF_THAT_REMAINED);
     return 0;
   }
 
@@ -61,7 +61,7 @@ export async function limparModelosDeOutraConta(
       .update({ status: "resolved", resolved_at: new Date().toISOString() })
       .eq("organization_id", target.organizationId)
       .eq("kind", KIND)
-      .eq("title", AVISO_MODELOS_FICARAM)
+      .eq("title", TEMPLATES_RETAINED_NOTICE)
       .eq("status", "open");
     if (error) throw new Error(error.message);
   } catch (err) {
@@ -72,7 +72,7 @@ export async function limparModelosDeOutraConta(
   }
 
   if (deletedItems > 0) {
-    await notify(admin, target.organizationId, AVISO_MODELOS_SAIRAM, bodyOfThatLeft(deletedItems));
+    await notify(admin, target.organizationId, TEMPLATES_REMOVED_NOTICE, bodyOfThatLeft(deletedItems));
   }
   return deletedItems;
 }

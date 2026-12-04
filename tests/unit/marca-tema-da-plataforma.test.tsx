@@ -18,16 +18,16 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/lib/auth/server", () => ({ loadAuthUser: mocks.loadAuthUser }));
 vi.mock("@/lib/branding/instalacao", () => ({
-  marcaDaInstalacao: mocks.marcaDaInstalacao,
-  registrarEstadoDaMarca: vi.fn(),
-  motivoDoFallback: () => [],
+  installationBranding: mocks.marcaDaInstalacao,
+  recordBrandingState: vi.fn(),
+  fallbackReason: () => [],
 }));
 vi.mock("@/lib/branding/css-personalizado", () => ({
-  cssPersonalizadoDaInstalacao: mocks.cssPersonalizadoDaInstalacao,
+  installationCustomCss: mocks.cssPersonalizadoDaInstalacao,
 
 
-  cssPersonalizadoEscuroDaInstalacao: mocks.cssPersonalizadoEscuroDaInstalacao,
-  validarCssPersonalizado: () => ({ css: null, erro: null, regras: 0, declaracoes: 0 }),
+  installationCustomDarkCss: mocks.cssPersonalizadoEscuroDaInstalacao,
+  validateCustomCss: () => ({ css: null, erro: null, regras: 0, declaracoes: 0 }),
 }));
 vi.mock("@/lib/extensions/tema-da-plataforma", () => ({
   temasInstaladosDaPlataforma: mocks.temasInstaladosDaPlataforma,

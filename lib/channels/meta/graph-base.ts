@@ -2,7 +2,7 @@ import { isIPv4, isIPv6 } from "node:net";
 
 import { graphVersion } from "@/lib/graph-version";
 
-export const HOST_PADRAO_DA_GRAPH = "https://graph.facebook.com";
+export const DEFAULT_GRAPH_HOST = "https://graph.facebook.com";
 
 const KEY = "META_GRAPH_BASE_URL";
 
@@ -12,11 +12,11 @@ export function graphBaseUrl(version?: string): string {
 
 export function graphHost(): string {
   const ofVariable = process.env[KEY]?.trim();
-  if (!ofVariable) return HOST_PADRAO_DA_GRAPH;
-  return hostAceito(ofVariable) ?? rejection(ofVariable);
+  if (!ofVariable) return DEFAULT_GRAPH_HOST;
+  return acceptedHost(ofVariable) ?? rejection(ofVariable);
 }
 
-export function hostAceito(value: string | undefined): string | null {
+export function acceptedHost(value: string | undefined): string | null {
   const trimmed = value?.trim();
   if (!trimmed) return null;
   let url: URL;
@@ -76,5 +76,5 @@ function rejection(valueLocal: string): string {
     `[canal.meta] ${KEY} recusado (${JSON.stringify(valueLocal)}): use uma base absoluta ` +
       `http:// ou https://. Falando com o host real desta vez.`,
   );
-  return HOST_PADRAO_DA_GRAPH;
+  return DEFAULT_GRAPH_HOST;
 }

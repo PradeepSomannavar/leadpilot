@@ -14,8 +14,8 @@ vi.mock("@/lib/instalacao/config", async (importOriginal) => ({
     key === "STRIPE_SECRET_KEY" ? { valor: state.chave, fonte: "banco" as const } : { valor: null, fonte: "ausente" as const },
 }));
 vi.mock("@/lib/cobranca/provedores/base-de-teste", () => ({
-  baseDeTesteDaCobranca: () => state.base,
-  resolverBaseDeTeste: () => state.base,
+  billingTestBase: () => state.base,
+  resolveTestBase: () => state.base,
 }));
 
 const received: Array<{ corpo: string; assinatura: string }> = [];
@@ -49,7 +49,7 @@ const PROFESSIONAL = { id: "44444444-4444-4444-8444-444444444444", nome: "Profes
 const RETURNS = "http://localhost:3001/app/settings/billing?voltou=1";
 
 async function stripe() {
-  const { adaptador } = await import("@/lib/cobranca/provedores");
+  const { adapter: adaptador } = await import("@/lib/cobranca/provedores");
   return adaptador("stripe");
 }
 

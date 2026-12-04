@@ -26,7 +26,7 @@ import {
 } from '@/lib/escalacao/passagem';
 import { traduzir } from '@/lib/i18n/dicionario';
 import { normalizarIdioma, type Idioma } from '@/lib/i18n/idiomas';
-import { sqlContatoInterno } from '@/lib/contacts/tags-internas';
+import { internalContactSql } from '@/lib/contacts/tags-internas';
 import { CONVERSATION_TERMINAL_STATUSES } from '@/lib/schemas';
 import { ehOptOutProvavel } from '@/lib/opt-out/deteccao';
 import { emitAgentActivityForContact } from '@/lib/leads/agent-activity';
@@ -206,7 +206,7 @@ export async function isLeadInHandoff(
        -- leitura, mesmo efeito — o turno nem começa. force_human é a trava de
        -- handoff, que a devolução limpa; esta é a que ela não alcança.
        or c.ai_opt_out
-       or ${sqlContatoInterno('c')}
+       or ${internalContactSql('c')}
        or exists (
          select 1 from conversations v
          where v.organization_id = $1 and v.contact_id = c.id

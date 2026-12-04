@@ -7,10 +7,10 @@ import { audit } from "@/lib/audit";
 import { requireAdminWriteOrReject } from "@/lib/auth/escritaDeAdminOuRecusa";
 import { loadAuthUser } from "@/lib/auth/server";
 import {
-  CHAVE_CSS_PERSONALIZADO,
-  CHAVE_CSS_PERSONALIZADO_ESCURO,
-  invalidarCssPersonalizadoDaInstalacao,
-  validarCssPersonalizado,
+  CUSTOM_CSS_KEY,
+  CUSTOM_DARK_CSS_KEY,
+  invalidateInstallationCustomCss,
+  validateCustomCss,
 } from "@/lib/branding/css-personalizado";
 import { ipDoCliente } from "@/lib/http/ip-do-cliente";
 import { gravarPelaTela } from "@/lib/instalacao/config";
@@ -50,25 +50,25 @@ export async function updateCustomBrandingCss(
   const entrada = parsed.data;
   const trimmedLight = entrada.claro.trim();
   const trimmedDark = entrada.escuro.trim();
-  const lightValidation = validarCssPersonalizado(trimmedLight, "claro");
+  const lightValidation = validateCustomCss(trimmedLight, "claro");
   if (lightValidation.erro) return { ok: false, error: lightValidation.erro };
-  const darkValidation = validarCssPersonalizado(trimmedDark, "escuro");
+  const darkValidation = validateCustomCss(trimmedDark, "escuro");
   if (darkValidation.erro) return { ok: false, error: darkValidation.erro };
 
-  const lightWrite = await gravarPelaTela(CHAVE_CSS_PERSONALIZADO, trimmedLight, {
+  const lightWrite = await gravarPelaTela(CUSTOM_CSS_KEY, trimmedLight, {
     ehSegredo: false,
     ator: user.id,
   });
   if (!lightWrite.ok) {
     return { ok: false, error: "We couldn't save the CSS to the installation database." };
   }
-  const darkWrite = await gravarPelaTela(CHAVE_CSS_PERSONALIZADO_ESCURO, trimmedDark, {
+  const darkWrite = await gravarPelaTela(CUSTOM_DARK_CSS_KEY, trimmedDark, {
     ehSegredo: false,
     ator: user.id,
   });
   // The light stylesheet has already been saved: invalidate on this exit too,
   // or the old stylesheet would stay memoized for 30 seconds while the new dark one loads.
-  invalidarCssPersonalizadoDaInstalacao();
+  invalidateInstallationCustomCss();
   if (!darkWrite.ok) {
     return { ok: false, error: "We couldn't save the CSS to the installation database." };
   }

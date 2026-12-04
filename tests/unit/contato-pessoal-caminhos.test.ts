@@ -8,7 +8,7 @@ import {
   type LiveEnrollmentRef,
   type ReactivityAdminClient,
 } from "@/lib/followup/reactivity";
-import { aplicarRespostaNaCampanha } from "@/lib/campanhas/resposta";
+import { applyReplyToCampaign } from "@/lib/campanhas/resposta";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 
 const ROOT = process.cwd();
@@ -143,7 +143,7 @@ describe("path 6 — campaign does not stamp staff response", () => {
   }
 
   it("personal returns {assigned:false, optOut:0} without touching recipients", async () => {
-    const r = await aplicarRespostaNaCampanha(database(true), {
+    const r = await applyReplyToCampaign(database(true), {
       organizationId: ORG,
       contactId: CONTACT,
       recebidoEm: new Date(),

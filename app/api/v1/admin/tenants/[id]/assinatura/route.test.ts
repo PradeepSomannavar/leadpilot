@@ -24,10 +24,10 @@ vi.mock("@/lib/instalacao/modulos", async (importOriginal) => ({
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => h.banco.cliente }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
-vi.mock("@/lib/cobranca/provedores", () => ({ adaptador: () => h.adaptador }));
+vi.mock("@/lib/cobranca/provedores", () => ({ adapter: () => h.adaptador }));
 
 import { PlatformAdminWriteDenied } from "@/lib/auth/requirePlatformAdmin";
-import { ErroDoProvedor } from "@/lib/cobranca/provedores/contrato";
+import { ProviderError } from "@/lib/cobranca/provedores/contrato";
 
 import { DELETE, PATCH, POST } from "./route";
 
@@ -203,7 +203,7 @@ describe("PATCH — change plan (§7e; PR 2 without provider)", () => {
   });
   it("provider unavailable during change: 503 without writing", async () => {
     m.assinatura = { ...m.assinatura, estado: "ativa", trial_ate: null, provedor: "stripe", provedor_assinatura_id: "sub_1" };
-    h.adaptador.trocarPlano.mockRejectedValueOnce(new ErroDoProvedor(503, "api_error", true));
+    h.adaptador.trocarPlano.mockRejectedValueOnce(new ProviderError(503, "api_error", true));
     expect((await PATCH(requestBody("PATCH", { plano_id: PRO.id }), ctx())).status).toBe(503);
     expect(writes()).toEqual([]);
   });
@@ -255,7 +255,7 @@ describe("DELETE — make exempt (PR 2: without lerSituacao)", () => {
   });
   it("failed provider read: 503 without deleting", async () => {
     m.assinatura = { ...m.assinatura, provedor: "stripe", provedor_cliente_id: "cus_1" };
-    h.adaptador.lerSituacao.mockRejectedValueOnce(new ErroDoProvedor(503, "api_error", true));
+    h.adaptador.lerSituacao.mockRejectedValueOnce(new ProviderError(503, "api_error", true));
     expect((await DELETE(requestBody("DELETE"), ctx())).status).toBe(503);
     expect(writes()).toEqual([]);
   });

@@ -23,10 +23,10 @@ vi.mock("@/lib/channels/zernio/credentials", async (orig) => ({
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import { zernioAdapter } from "@/lib/channels/adapters/zernio";
 import {
-  codigoDaPlataforma,
-  ehLimiteDeVelocidade,
-  esperaPedidaPeloCanal,
-  segundosDoRetryAfter,
+  platformCode,
+  isRateLimit,
+  channelRequestedWait,
+  retryAfterSeconds,
 } from "@/lib/channels/erro-da-plataforma";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { ApiError } from "@/lib/api/types";
@@ -89,14 +89,14 @@ describe("the adapter recognizes the request to slow down", () => {
     );
     const error = await zernioAdapter.send(ENVELOPE).catch((e: Error) => e);
     expect(String((error as Error).message)).toMatch(/^zernio_throttled: 429 rate_limited/);
-    expect(esperaPedidaPeloCanal((error as Error).message)).toBe(30_000);
+    expect(channelRequestedWait((error as Error).message)).toBe(30_000);
   });
 
   it("429 without `Retry-After`: throttle without stamped wait — whoever reschedules uses their", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => answer(429, { error: "slow down", code: "rate_limited" })));
     const error = (await zernioAdapter.send(ENVELOPE).catch((e: Error) => e)) as Error;
     expect(error.message).toMatch(/^zernio_throttled/);
-    expect(esperaPedidaPeloCanal(error.message)).toBeNull();
+    expect(channelRequestedWait(error.message)).toBeNull();
   });
 
   it("control: another platform refusal continues to fail", async () => {
@@ -110,11 +110,11 @@ describe("the adapter recognizes the request to slow down", () => {
   });
 
   it("`Retry-After` is valid in seconds and in HTTP date", () => {
-    expect(segundosDoRetryAfter("45")).toBe(45);
+    expect(retryAfterSeconds("45")).toBe(45);
     const now = Date.parse("2026-10-27T12:00:00Z");
-    expect(segundosDoRetryAfter("Tue, 27 Oct 2026 12:01:30 GMT", now)).toBe(90);
-    expect(segundosDoRetryAfter(null)).toBeNull();
-    expect(segundosDoRetryAfter("amanhã")).toBeNull();
+    expect(retryAfterSeconds("Tue, 27 Oct 2026 12:01:30 GMT", now)).toBe(90);
+    expect(retryAfterSeconds(null)).toBeNull();
+    expect(retryAfterSeconds("amanhã")).toBeNull();
   });
 });
 
@@ -188,7 +188,7 @@ describe("sending writes `queued` and ASKS for a new attempt", () => {
 
     expect((msg as { status: string }).status).toBe("failed");
     const error = String((msg as { error_message?: string }).error_message ?? "");
-    expect(ehLimiteDeVelocidade(codigoDaPlataforma(null, error), error), "a campanha precisa ler o 429").toBe(true);
+    expect(isRateLimit(platformCode(null, error), error), "a campanha precisa ler o 429").toBe(true);
     expect(capturas.rpcs.some((r) => r.args.p_event_type === EVENTO_REENVIO_DESACELERADO)).toBe(false);
     expect(reenvioDesaceleradoAtende("automation")).toBe(false);
     expect(reenvioDesaceleradoAtende("system")).toBe(false);

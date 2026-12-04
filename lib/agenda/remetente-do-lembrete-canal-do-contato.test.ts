@@ -1,23 +1,23 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  PROVIDERS_DE_MENSAGEM,
-  PROVIDERS_DE_TELEFONE,
-  transportaMensagem,
+  MESSAGE_PROVIDERS,
+  PHONE_PROVIDERS,
+  carriesMessages,
 } from "@/lib/channels/capabilities";
 
-import { canalAceitaTextoLivreAgora } from "@/lib/channels/janela";
+import { channelAcceptsFreeTextNow } from "@/lib/channels/janela";
 
 import { decideReminderSender, type ReminderChannel } from "./remetente-do-lembrete";
 
 const now = new Date("2026-10-29T12:00:00Z");
 const tenMinutesAgo = new Date("2026-10-29T11:50:00Z").toISOString();
 
-const DEVICE_ACCESS_PROVIDERS: readonly string[] = PROVIDERS_DE_TELEFONE;
+const DEVICE_ACCESS_PROVIDERS: readonly string[] = PHONE_PROVIDERS;
 
-const DEVICE_PROVIDER = PROVIDERS_DE_TELEFONE[0] as string;
+const DEVICE_PROVIDER = PHONE_PROVIDERS[0] as string;
 
-const PROVIDER_SOCIAL = PROVIDERS_DE_MENSAGEM.find(
+const PROVIDER_SOCIAL = MESSAGE_PROVIDERS.find(
   (p) => !DEVICE_ACCESS_PROVIDERS.includes(p),
 ) as string;
 
@@ -39,8 +39,8 @@ describe("the reminder chooses the contact's channel (#2594)", () => {
   it("the matrix offers an eligible phone channel and an eligible social channel (scenario guard)", () => {
     expect(DEVICE_ACCESS_PROVIDERS).toContain(fromPhone.provider);
     expect(DEVICE_ACCESS_PROVIDERS).not.toContain(social.provider);
-    expect(transportaMensagem(fromPhone.provider)).toBe(true);
-    expect(transportaMensagem(social.provider)).toBe(true);
+    expect(carriesMessages(fromPhone.provider)).toBe(true);
+    expect(carriesMessages(social.provider)).toBe(true);
   });
 
   it("with a phone, chooses the phone channel (WhatsApp) even with eligible social", () => {
@@ -66,8 +66,8 @@ describe("the reminder chooses the contact's channel (#2594)", () => {
   });
 
   it("preference only breaks ties among ELIGIBLE channels: an out-of-window phone channel does not silence eligible social", () => {
-    const restricted = (PROVIDERS_DE_TELEFONE as readonly string[]).find(
-      (p) => !canalAceitaTextoLivreAgora(p, null, now),
+    const restricted = (PHONE_PROVIDERS as readonly string[]).find(
+      (p) => !channelAcceptsFreeTextNow(p, null, now),
     ) as string;
     expect(restricted).toBeTruthy();
     const closed = { ...channel("c-telefone", restricted), lastInboundAt: null };

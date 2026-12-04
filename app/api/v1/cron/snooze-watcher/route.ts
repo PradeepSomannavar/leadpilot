@@ -7,7 +7,7 @@ import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authorizeCron } from "@/lib/auth/cron-auth";
-import { recursoOcioso } from "@/lib/cron/piso-ocioso";
+import { idleResource } from "@/lib/cron/piso-ocioso";
 
 export const dynamic = "force-dynamic";
 
@@ -44,7 +44,7 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
   // THE IDLE FLOOR (#3731): a conversation with an expired snooze is the only work of this run.
-  if (await recursoOcioso("fila_de_soneca")) return ok({ pulado: "recurso_ocioso" }, { requestId });
+  if (await idleResource("fila_de_soneca")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
   const admin = createAdminClient();
   const nowIso = new Date().toISOString();

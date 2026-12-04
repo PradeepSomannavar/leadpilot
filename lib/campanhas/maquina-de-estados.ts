@@ -1,8 +1,8 @@
 
-import { STATUS_DA_CAMPANHA, type StatusDaCampanha } from "./tipos";
+import { CAMPAIGN_STATUSES, type CampaignStatus } from "./tipos";
 
 
-const ALLOWED: Record<StatusDaCampanha, readonly StatusDaCampanha[]> = {
+const ALLOWED: Record<CampaignStatus, readonly CampaignStatus[]> = {
   draft: ["preparing", "cancelled"],
   preparing: ["ready", "failed"],
 
@@ -18,16 +18,16 @@ const ALLOWED: Record<StatusDaCampanha, readonly StatusDaCampanha[]> = {
   failed: ["draft"],
 };
 
-export type ResultadoDaTransicao =
+export type TransitionResult =
   | { pode: true }
   | { pode: false; motivo: string };
 
 
-export function ehStatusDaCampanha(value: string): value is StatusDaCampanha {
-  return (STATUS_DA_CAMPANHA as readonly string[]).includes(value);
+export function isCampaignStatus(value: string): value is CampaignStatus {
+  return (CAMPAIGN_STATUSES as readonly string[]).includes(value);
 }
 
-export function podeTransitar(from: StatusDaCampanha, to: StatusDaCampanha): ResultadoDaTransicao {
+export function canTransition(from: CampaignStatus, to: CampaignStatus): TransitionResult {
   if (from === to) {
 
 
@@ -38,16 +38,16 @@ export function podeTransitar(from: StatusDaCampanha, to: StatusDaCampanha): Res
 }
 
 
-export function ehEditavel(status: StatusDaCampanha): boolean {
+export function isEditable(status: CampaignStatus): boolean {
   return status === "draft";
 }
 
 
-export function ehTerminal(status: StatusDaCampanha): boolean {
+export function isTerminal(status: CampaignStatus): boolean {
   return ALLOWED[status].length === 0;
 }
 
 
-export function destinosDe(status: StatusDaCampanha): readonly StatusDaCampanha[] {
+export function destinationsFor(status: CampaignStatus): readonly CampaignStatus[] {
   return ALLOWED[status];
 }

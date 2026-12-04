@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { MIME_DO_AUDIO_DA_APRESENTACAO } from "@/lib/catalogo/apresentacao";
+import { PRESENTATION_AUDIO_MIME } from "@/lib/catalogo/apresentacao";
 import {
-  BUCKET_DA_MIDIA_DA_CONVERSA,
+  CONVERSATION_MEDIA_BUCKET,
   materializeCatalogPresentationSnapshotMedia,
   type CatalogPresentationStorage,
 } from "@/lib/catalogo/materializacao-de-apresentacao";
@@ -59,7 +59,7 @@ function productWithPhotos(path = PHOTO_JPG): ResolvedCatalogPresentation {
   };
 }
 
-function productWithAudio(mime = MIME_DO_AUDIO_DA_APRESENTACAO): ResolvedCatalogPresentation {
+function productWithAudio(mime = PRESENTATION_AUDIO_MIME): ResolvedCatalogPresentation {
   return {
     product_id: AUDIO_PRODUCT,
     product_code: "AUDIO",
@@ -187,7 +187,7 @@ describe("presentation snapshot media materialization", () => {
       ["catalog-photos", PHOTO_PNG],
       ["catalog-presentation-media", AUDIO],
     ]);
-    expect(f.copies.every((copy) => copy.destination_bucket === BUCKET_DA_MIDIA_DA_CONVERSA)).toBe(
+    expect(f.copies.every((copy) => copy.destination_bucket === CONVERSATION_MEDIA_BUCKET)).toBe(
       true,
     );
     expect(f.copies.every((copy) => copy.destination_path.startsWith(`${ORG}/${CONVERSATION}/`))).toBe(
@@ -281,7 +281,7 @@ describe("presentation snapshot media materialization", () => {
     expect(first.ok).toBe(true);
     expect(second.ok).toBe(true);
     expect(f.copies.slice(2).map((copy) => copy.destination_path)).toEqual(firstDestinations);
-    expect(f.downloads.filter(([bucket]) => bucket === BUCKET_DA_MIDIA_DA_CONVERSA)).toHaveLength(
+    expect(f.downloads.filter(([bucket]) => bucket === CONVERSATION_MEDIA_BUCKET)).toHaveLength(
       2,
     );
   });
@@ -292,7 +292,7 @@ describe("presentation snapshot media materialization", () => {
     const first = await materializeCatalogPresentationSnapshotMedia(snapshot, input, f.storage);
     expect(first.ok).toBe(true);
     const destination = f.copies[0]!.destination_path;
-    f.objects.set(`${BUCKET_DA_MIDIA_DA_CONVERSA}\u0000${destination}`, blob(PNG, "image/png"));
+    f.objects.set(`${CONVERSATION_MEDIA_BUCKET}\u0000${destination}`, blob(PNG, "image/png"));
 
     const retry = await materializeCatalogPresentationSnapshotMedia(snapshot, input, f.storage);
 
@@ -309,7 +309,7 @@ describe("presentation snapshot media materialization", () => {
     expect(first.ok).toBe(true);
     const destination = f.copies[0]!.destination_path;
     f.objects.set(
-      `${BUCKET_DA_MIDIA_DA_CONVERSA}\u0000${destination}`,
+      `${CONVERSATION_MEDIA_BUCKET}\u0000${destination}`,
       blob(new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 9, 8, 7]), "image/jpeg"),
     );
 
@@ -328,7 +328,7 @@ describe("presentation snapshot media materialization", () => {
     expect(first.ok).toBe(true);
     const destination = f.copies[0]!.destination_path;
     f.objects.set(
-      `${BUCKET_DA_MIDIA_DA_CONVERSA}\u0000${destination}`,
+      `${CONVERSATION_MEDIA_BUCKET}\u0000${destination}`,
       blob(JPEG, "application/octet-stream"),
     );
 
@@ -404,7 +404,7 @@ describe("presentation snapshot media materialization", () => {
       expect(first.ok).toBe(true);
       f.objects.delete(sourceKey);
       for (const key of [...f.objects.keys()]) {
-        if (key.startsWith(BUCKET_DA_MIDIA_DA_CONVERSA)) f.objects.delete(key);
+        if (key.startsWith(CONVERSATION_MEDIA_BUCKET)) f.objects.delete(key);
       }
 
       const replay = await materializeCatalogPresentationSnapshotMedia(snapshot, input, f.storage);
@@ -443,7 +443,7 @@ describe("presentation snapshot media materialization", () => {
     const destination = f.copies[0]!.destination_path;
     f.objects.delete(`catalog-photos\u0000${PHOTO_JPG}`);
     f.objects.set(
-      `${BUCKET_DA_MIDIA_DA_CONVERSA}\u0000${destination}`,
+      `${CONVERSATION_MEDIA_BUCKET}\u0000${destination}`,
       blob(new Uint8Array([1, 2, 3, 4]), "image/jpeg"),
     );
 
@@ -462,11 +462,11 @@ describe("presentation snapshot media materialization", () => {
     const first = await materializeCatalogPresentationSnapshotMedia(snapshot, input, f.storage);
     expect(first.ok).toBe(true);
     const destination = f.copies[0]!.destination_path;
-    const object = f.objects.get(`${BUCKET_DA_MIDIA_DA_CONVERSA}\u0000${destination}`)!;
+    const object = f.objects.get(`${CONVERSATION_MEDIA_BUCKET}\u0000${destination}`)!;
     f.objects.delete(`catalog-photos\u0000${PHOTO_JPG}`);
-    f.objects.delete(`${BUCKET_DA_MIDIA_DA_CONVERSA}\u0000${destination}`);
+    f.objects.delete(`${CONVERSATION_MEDIA_BUCKET}\u0000${destination}`);
     f.objects.set(
-      `${BUCKET_DA_MIDIA_DA_CONVERSA}\u0000${destination.replace(ORG, OTHER_ORG)}`,
+      `${CONVERSATION_MEDIA_BUCKET}\u0000${destination.replace(ORG, OTHER_ORG)}`,
       object,
     );
 

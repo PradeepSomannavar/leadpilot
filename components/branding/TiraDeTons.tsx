@@ -1,5 +1,5 @@
 
-import { melhorFrenteSobre } from "@/lib/branding/contraste";
+import { bestForegroundOver } from "@/lib/branding/contraste";
 
 export type ItemDaLegenda = {
   readonly rotulo: string;
@@ -48,7 +48,7 @@ export function TiraDeTons({ tons: tones, legenda: caption }: Props) {
                 className="h-14 flex-1"
                 style={{
                   backgroundColor: hex,
-                  boxShadow: markedItems.has(i) ? `inset 0 0 0 3px ${melhorFrenteSobre(hex)}` : undefined,
+                  boxShadow: markedItems.has(i) ? `inset 0 0 0 3px ${bestForegroundOver(hex)}` : undefined,
                 }}
               />
             ))}

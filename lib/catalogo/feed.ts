@@ -1,14 +1,14 @@
-import { MAXIMO_DE_FOTOS } from "@/lib/catalogo/fotos";
+import { MAX_PHOTOS } from "@/lib/catalogo/fotos";
 import { parseCsv } from "@/lib/contacts/csv";
 import { precoParaCentavos } from "@/lib/schemas/produtos";
 
 
 
-export const FORMATOS_DO_FEED = ["json", "csv"] as const;
-export type FormatoDoFeed = (typeof FORMATOS_DO_FEED)[number];
+export const FEED_FORMATS = ["json", "csv"] as const;
+export type FeedFormat = (typeof FEED_FORMATS)[number];
 
 
-export const CAMPOS_DO_FEED = [
+export const FEED_FIELDS = [
   "id_externo",
   "nome",
   "preco",
@@ -16,12 +16,12 @@ export const CAMPOS_DO_FEED = [
   "fotos",
   "quantidade",
 ] as const;
-export type CampoDoFeed = (typeof CAMPOS_DO_FEED)[number];
+export type FeedField = (typeof FEED_FIELDS)[number];
 
 
-export type MapeamentoDoFeed = Partial<Record<CampoDoFeed, string>>;
+export type FeedMapping = Partial<Record<FeedField, string>>;
 
-const ALIASES: Record<CampoDoFeed, readonly string[]> = {
+const ALIASES: Record<FeedField, readonly string[]> = {
   id_externo: [
     "id_externo",
     "id externo",
@@ -59,7 +59,7 @@ const ALIASES: Record<CampoDoFeed, readonly string[]> = {
 };
 
 
-export interface ProdutoDoCatalogo {
+export interface CatalogProduct {
   id: string;
   id_externo: string | null;
   nome: string;
@@ -70,7 +70,7 @@ export interface ProdutoDoCatalogo {
   ativo: boolean;
 }
 
-export interface ProdutoParaCriar {
+export interface ProductToCreate {
   id_externo: string;
 
   codigo: string;
@@ -82,7 +82,7 @@ export interface ProdutoParaCriar {
   quantidade: number | null;
 }
 
-export interface CamposDoProduto {
+export interface ProductFields {
   nome?: string;
   descricao?: string;
   preco_cents?: number;
@@ -91,40 +91,40 @@ export interface CamposDoProduto {
   quantidade?: number;
 }
 
-export interface ProdutoParaAtualizar {
+export interface ProductToUpdate {
   id: string;
   id_externo: string;
-  campos: CamposDoProduto;
+  campos: ProductFields;
 
   mudou: string[];
 }
 
-export interface ProdutoParaDesativar {
+export interface ProductToDeactivate {
   id: string;
   id_externo: string;
   nome: string;
 }
 
-export interface ErroDoItem {
+export interface ItemError {
 
   referencia: string;
   motivo: string;
 }
 
-export interface PlanoDaRodada {
-  criar: ProdutoParaCriar[];
-  atualizar: ProdutoParaAtualizar[];
-  desativar: ProdutoParaDesativar[];
+export interface RoundPlan {
+  criar: ProductToCreate[];
+  atualizar: ProductToUpdate[];
+  desativar: ProductToDeactivate[];
   inalterados: number;
-  errosPorItem: ErroDoItem[];
+  errosPorItem: ItemError[];
 
   recusa: string | null;
 }
 
 
-export const MINIMO_PARA_O_TETO = 10;
+export const MIN_FOR_CAP = 10;
 
-export interface ResumoDoPlano {
+export interface PlanSummary {
   criar: number;
   atualizar: number;
   desativar: number;
@@ -132,7 +132,7 @@ export interface ResumoDoPlano {
   erros: number;
 }
 
-export function resumoDoPlano(plan: PlanoDaRodada): ResumoDoPlano {
+export function planSummary(plan: RoundPlan): PlanSummary {
   return {
     criar: plan.criar.length,
     atualizar: plan.atualizar.length,
@@ -155,9 +155,9 @@ function normalizeKey(text: string): string {
     .replace(/^_+|_+$/g, "");
 }
 
-function fieldOfKey(key: string, mapping: MapeamentoDoFeed): CampoDoFeed | null {
+function fieldOfKey(key: string, mapping: FeedMapping): FeedField | null {
   const target = normalizeKey(key);
-  for (const field of CAMPOS_DO_FEED) {
+  for (const field of FEED_FIELDS) {
     const explicit = mapping[field];
     if (explicit !== undefined) {
       if (normalizeKey(explicit) === target) return field;
@@ -176,7 +176,7 @@ function textNormalized(value: unknown): string {
 }
 
 
-export function chaveDoIdExterno(id: string): string {
+export function externalIdKey(id: string): string {
   return id.trim().toLowerCase();
 }
 
@@ -192,7 +192,7 @@ function signatureOfText(text: string): string {
   return h.toString(16).padStart(8, "0");
 }
 
-export function codigoDoIdExterno(id: string): string {
+export function externalIdCode(id: string): string {
   const base = id.replace(/\s+/g, " ").trim();
   if (base.length <= CODE_LIMIT) return base;
   const cutoff = base.slice(0, CODE_LIMIT - 9).trimEnd();
@@ -213,12 +213,12 @@ function photosOfItem(
   const urls = raw.filter((u) => u !== "");
   if (urls.length === 0) return { ok: true, fotos: null };
 
-  if (urls.length > MAXIMO_DE_FOTOS) {
+  if (urls.length > MAX_PHOTOS) {
     return {
       ok: false,
       motivo: t("the item has {quantidade} photos — the product accepts up to {limite}")
         .replace("{quantidade}", String(urls.length))
-        .replaceAll("{limite}", String(MAXIMO_DE_FOTOS)),
+        .replaceAll("{limite}", String(MAX_PHOTOS)),
     };
   }
 
@@ -252,15 +252,15 @@ function quantityOfItem(value: unknown): { ok: true; quantidade: number | null }
   return { ok: true, quantidade: number };
 }
 
-export type LeituraDoFeed =
-  | { ok: true; registros: Record<string, unknown>[]; formato: FormatoDoFeed }
+export type FeedRead =
+  | { ok: true; registros: Record<string, unknown>[]; formato: FeedFormat }
   | { ok: false; motivo: string };
 
 
 const ENVELOPES = ["itens", "items", "produtos", "products", "data"];
 
 
-export function lerFeed(content: string, format: FormatoDoFeed): LeituraDoFeed {
+export function readFeed(content: string, format: FeedFormat): FeedRead {
   const text = content.replace(/^\uFEFF/, "").trim();
   if (text === "") return { ok: false, motivo: "The feed is empty." };
 
@@ -306,23 +306,23 @@ export function lerFeed(content: string, format: FormatoDoFeed): LeituraDoFeed {
 }
 
 interface PlanOptions {
-  existentes: readonly ProdutoDoCatalogo[];
-  mapeamento?: MapeamentoDoFeed;
+  existentes: readonly CatalogProduct[];
+  mapeamento?: FeedMapping;
   t?: Translator;
 }
 
 
-export function planejarRodada(records: readonly unknown[], options: PlanOptions): PlanoDaRodada {
+export function planRound(records: readonly unknown[], options: PlanOptions): RoundPlan {
   const t = options.t ?? withoutTranslation;
   const mapping = options.mapeamento ?? {};
 
-  const byKey = new Map<string, ProdutoDoCatalogo>();
+  const byKey = new Map<string, CatalogProduct>();
   for (const product of options.existentes) {
     if (product.id_externo === null) continue;
-    byKey.set(chaveDoIdExterno(product.id_externo), product);
+    byKey.set(externalIdKey(product.id_externo), product);
   }
 
-  const plan: PlanoDaRodada = { criar: [], atualizar: [], desativar: [], inalterados: 0, errosPorItem: [], recusa: null };
+  const plan: RoundPlan = { criar: [], atualizar: [], desativar: [], inalterados: 0, errosPorItem: [], recusa: null };
 
   const seenInFeed = new Set<string>();
 
@@ -333,7 +333,7 @@ export function planejarRodada(records: readonly unknown[], options: PlanOptions
       return;
     }
 
-    const fields = new Map<CampoDoFeed, unknown>();
+    const fields = new Map<FeedField, unknown>();
     for (const [key, value] of Object.entries(record as Record<string, unknown>)) {
       const field = fieldOfKey(key, mapping);
 
@@ -350,7 +350,7 @@ export function planejarRodada(records: readonly unknown[], options: PlanOptions
       return;
     }
 
-    const key = chaveDoIdExterno(externalId);
+    const key = externalIdKey(externalId);
     if (seenInFeed.has(key)) {
       plan.errosPorItem.push({
         referencia: externalId,
@@ -400,7 +400,7 @@ export function planejarRodada(records: readonly unknown[], options: PlanOptions
     if (!current) {
       plan.criar.push({
         id_externo: externalId,
-        codigo: codigoDoIdExterno(externalId),
+        codigo: externalIdCode(externalId),
         nome: name,
         descricao: description === "" ? null : description,
         preco_cents: price_cents,
@@ -412,7 +412,7 @@ export function planejarRodada(records: readonly unknown[], options: PlanOptions
 
 
 
-    const fieldsNew: CamposDoProduto = {};
+    const fieldsNew: ProductFields = {};
     const changed: string[] = [];
 
     if (current.nome !== name) {
@@ -468,10 +468,10 @@ export function planejarRodada(records: readonly unknown[], options: PlanOptions
     return plan;
   }
   for (const product of active) {
-    if (seenInFeed.has(chaveDoIdExterno(product.id_externo!))) continue;
+    if (seenInFeed.has(externalIdKey(product.id_externo!))) continue;
     plan.desativar.push({ id: product.id, id_externo: product.id_externo!, nome: product.nome });
   }
-  if (active.length >= MINIMO_PARA_O_TETO && plan.desativar.length * 2 > active.length) {
+  if (active.length >= MIN_FOR_CAP && plan.desativar.length * 2 > active.length) {
     plan.recusa = t(
       "the feed would deactivate {quantidade} of {total} active products, more than half — nothing was applied. Check the feed; to discontinue those products, deactivate them on the Products screen",
     )
@@ -483,17 +483,17 @@ export function planejarRodada(records: readonly unknown[], options: PlanOptions
   return plan;
 }
 
-export type ResultadoDoPlanejamento = { ok: true; plano: PlanoDaRodada } | { ok: false; motivo: string };
+export type PlanningResult = { ok: true; plano: RoundPlan } | { ok: false; motivo: string };
 
 
-export function planejarFeed(
-  entry: { conteudo: string; formato: FormatoDoFeed } & PlanOptions,
-): ResultadoDoPlanejamento {
-  const reading = lerFeed(entry.conteudo, entry.formato);
+export function planFeed(
+  entry: { conteudo: string; formato: FeedFormat } & PlanOptions,
+): PlanningResult {
+  const reading = readFeed(entry.conteudo, entry.formato);
   if (!reading.ok) return { ok: false, motivo: reading.motivo };
   return {
     ok: true,
-    plano: planejarRodada(reading.registros, {
+    plano: planRound(reading.registros, {
       existentes: entry.existentes,
       mapeamento: entry.mapeamento,
       t: entry.t,

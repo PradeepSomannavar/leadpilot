@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { MAXIMO_DE_FOTOS } from "@/lib/catalogo/fotos";
+import { MAX_PHOTOS } from "@/lib/catalogo/fotos";
 
 
 export const ORIGENS_DO_PRODUTO = ["manual", "planilha", "nuvemshop"] as const;
@@ -53,7 +53,7 @@ function isAddressHttp(value: string): boolean {
 
 const photos = z
   .array(urlOfPhoto)
-  .max(MAXIMO_DE_FOTOS, `the list accepts at most ${MAXIMO_DE_FOTOS} photos, in cover order`)
+  .max(MAX_PHOTOS, `the list accepts at most ${MAX_PHOTOS} photos, in cover order`)
   .superRefine((list, ctx) => {
     list.forEach((valueLocal, index) => {
       if (isAddressHttp(valueLocal)) return;

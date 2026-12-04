@@ -12,13 +12,13 @@ export type Oklch = { readonly L: number; readonly C: number; readonly h: number
 export type Oklab = { readonly L: number; readonly a: number; readonly b: number };
 
 
-export type Rampa = readonly [
+export type Ramp = readonly [
   string, string, string, string, string, string, string, string, string, string, string,
 ];
 
 
-export const GRAUS = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950] as const;
-export type Grau = (typeof GRAUS)[number];
+export const GRADES = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950] as const;
+export type Grade = (typeof GRADES)[number];
 
 
 
@@ -31,12 +31,12 @@ const linearToSrgb = (c: number): number =>
 const HEX = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i;
 
 
-export function ehHexValido(hex: string): boolean {
+export function isValidHex(hex: string): boolean {
   return HEX.test(hex.trim());
 }
 
 
-export function hexParaRgb(hex: string): Rgb {
+export function hexToRgb(hex: string): Rgb {
   const raw = hex.trim();
   if (!HEX.test(raw)) throw new TypeError(`invalid hex: ${JSON.stringify(hex)}`);
   const body = raw.replace("#", "");
@@ -59,29 +59,29 @@ const channel = (v: number): string =>
     .toString(16)
     .padStart(2, "0");
 
-export function rgbParaHex({ r, g, b }: Rgb): string {
+export function rgbToHex({ r, g, b }: Rgb): string {
   return `#${channel(r)}${channel(g)}${channel(b)}`;
 }
 
 
-export function normalizarHex(hex: string): string {
-  return rgbParaHex(hexParaRgb(hex));
+export function normalizeHex(hex: string): string {
+  return rgbToHex(hexToRgb(hex));
 }
 
 type Linear = readonly [number, number, number];
 
-export function hexParaLinear(hex: string): Linear {
-  const { r, g, b } = hexParaRgb(hex);
+export function hexToLinear(hex: string): Linear {
+  const { r, g, b } = hexToRgb(hex);
   return [srgbToLinear(r / 255), srgbToLinear(g / 255), srgbToLinear(b / 255)];
 }
 
-export function linearParaHex(lin: Linear): string {
+export function linearToHex(lin: Linear): string {
   const [r, g, b] = lin;
   const f = (v: number) => linearToSrgb(Math.max(0, Math.min(1, v))) * 255;
-  return rgbParaHex({ r: f(r), g: f(g), b: f(b) });
+  return rgbToHex({ r: f(r), g: f(g), b: f(b) });
 }
 
-export function linearParaOklab(lin: Linear): Oklab {
+export function linearToOklab(lin: Linear): Oklab {
   const [r, g, b] = lin;
   const l = 0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b;
   const m = 0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b;
@@ -96,7 +96,7 @@ export function linearParaOklab(lin: Linear): Oklab {
   };
 }
 
-export function oklabParaLinear({ L, a, b }: Oklab): Linear {
+export function oklabToLinear({ L, a, b }: Oklab): Linear {
   const lr = L + 0.3963377774 * a + 0.2158037573 * b;
   const mr = L - 0.1055613458 * a - 0.0638541728 * b;
   const sr = L - 0.0894841775 * a - 1.291485548 * b;
@@ -110,19 +110,19 @@ export function oklabParaLinear({ L, a, b }: Oklab): Linear {
   ];
 }
 
-export function hexParaOklab(hex: string): Oklab {
-  return linearParaOklab(hexParaLinear(hex));
+export function hexToOklab(hex: string): Oklab {
+  return linearToOklab(hexToLinear(hex));
 }
 
-export function hexParaOklch(hex: string): Oklch {
-  const { L, a, b } = hexParaOklab(hex);
+export function hexToOklch(hex: string): Oklch {
+  const { L, a, b } = hexToOklab(hex);
   const h = (Math.atan2(b, a) * 180) / Math.PI;
   return { L, C: Math.hypot(a, b), h: h < 0 ? h + 360 : h };
 }
 
 function oklchToLinear({ L, C, h }: Oklch): Linear {
   const rad = (h * Math.PI) / 180;
-  return oklabParaLinear({ L, a: C * Math.cos(rad), b: C * Math.sin(rad) });
+  return oklabToLinear({ L, a: C * Math.cos(rad), b: C * Math.sin(rad) });
 }
 
 
@@ -130,10 +130,10 @@ function oklchToLinear({ L, C, h }: Oklch): Linear {
 const insideOfSrgb = (lin: Linear): boolean => lin.every((v) => v >= -1e-4 && v <= 1 + 1e-4);
 
 
-export function oklchParaHex({ L, C, h }: Oklch): string {
+export function oklchToHex({ L, C, h }: Oklch): string {
   const Lc = Math.max(0, Math.min(1, L));
   const direct = oklchToLinear({ L: Lc, C, h });
-  if (insideOfSrgb(direct)) return linearParaHex(direct);
+  if (insideOfSrgb(direct)) return linearToHex(direct);
 
   let fits = 0;
   let exceeds = C;
@@ -142,22 +142,22 @@ export function oklchParaHex({ L, C, h }: Oklch): string {
     if (insideOfSrgb(oklchToLinear({ L: Lc, C: mid, h }))) fits = mid;
     else exceeds = mid;
   }
-  return linearParaHex(oklchToLinear({ L: Lc, C: fits, h }));
+  return linearToHex(oklchToLinear({ L: Lc, C: fits, h }));
 }
 
 
 export function deltaEOklab(a: string, b: string): number {
-  const x = hexParaOklab(a);
-  const y = hexParaOklab(b);
+  const x = hexToOklab(a);
+  const y = hexToOklab(b);
   return Math.hypot(x.L - y.L, x.a - y.a, x.b - y.b);
 }
 
 
-export function compor(color: string, alpha: number, about: string): string {
-  const c = hexParaRgb(color);
-  const s = hexParaRgb(about);
+export function compose(color: string, alpha: number, about: string): string {
+  const c = hexToRgb(color);
+  const s = hexToRgb(about);
   const a = Math.max(0, Math.min(1, alpha));
-  return rgbParaHex({
+  return rgbToHex({
     r: c.r * a + s.r * (1 - a),
     g: c.g * a + s.g * (1 - a),
     b: c.b * a + s.b * (1 - a),
@@ -167,48 +167,48 @@ export function compor(color: string, alpha: number, about: string): string {
 
 
 
-export const ESCADA_L = [
+export const LIGHTNESS_LADDER = [
   0.9695, 0.9317, 0.8597, 0.7634, 0.6718, 0.5899, 0.5015, 0.4303, 0.3772, 0.339, 0.2278,
 ] as const;
 
 
-export const CURVA_C = [
+export const CHROMA_CURVE = [
   0.11, 0.247, 0.486, 0.765, 1.021, 1.111, 1.0, 0.789, 0.63, 0.508, 0.334,
 ] as const;
 
 
 export const K = 6;
 
-const L0 = ESCADA_L[0];
-const L10 = ESCADA_L[10];
-const LK = ESCADA_L[K];
-const CK = CURVA_C[K];
+const L0 = LIGHTNESS_LADDER[0];
+const L10 = LIGHTNESS_LADDER[10];
+const LK = LIGHTNESS_LADDER[K];
+const CK = CHROMA_CURVE[K];
 
 
 function lightnessOfStop(index: number, Lseed: number): number {
-  const L = ESCADA_L[index] ?? LK;
+  const L = LIGHTNESS_LADDER[index] ?? LK;
   return index <= K
     ? L0 + (L - L0) * ((Lseed - L0) / (LK - L0))
     : Lseed + (L - LK) * ((L10 - Lseed) / (L10 - LK));
 }
 
 
-export function rampaDeSemente(seed: string): Rampa {
-  const { L: Ls, C: Cs, h } = hexParaOklch(seed);
+export function seedRamp(seed: string): Ramp {
+  const { L: Ls, C: Cs, h } = hexToOklch(seed);
   const C0 = Cs / CK;
-  const stops = ESCADA_L.map((_, i) =>
-    oklchParaHex({ L: lightnessOfStop(i, Ls), C: C0 * (CURVA_C[i] ?? 1), h }),
+  const stops = LIGHTNESS_LADDER.map((_, i) =>
+    oklchToHex({ L: lightnessOfStop(i, Ls), C: C0 * (CHROMA_CURVE[i] ?? 1), h }),
   );
-  stops[K] = normalizarHex(seed);
-  return stops as unknown as Rampa;
+  stops[K] = normalizeHex(seed);
+  return stops as unknown as Ramp;
 }
 
 
-export function indiceDoGrau(degree: Grau): number {
-  return GRAUS.indexOf(degree);
+export function gradeIndex(degree: Grade): number {
+  return GRADES.indexOf(degree);
 }
 
 
-export function stop(ramp: Rampa, index: number): string {
+export function stop(ramp: Ramp, index: number): string {
   return ramp[Math.max(0, Math.min(10, Math.round(index)))] ?? ramp[K];
 }

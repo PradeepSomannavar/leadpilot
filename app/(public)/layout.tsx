@@ -1,13 +1,13 @@
 import { LogotipoDoProduto } from "@/components/branding/MarcaDoProduto";
 import { marcaEhADoProduto } from "@/lib/branding";
-import { marcaDaSaida } from "@/lib/branding/saida";
+import { outputBranding } from "@/lib/branding/saida";
 import { createClient } from "@/lib/supabase/server";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 import { idiomaDoVisitante } from "@/lib/i18n/idiomaAnonimo";
 
 /** The shell for access screens — login, sign-up, recovery, MFA, and access confirmation. */
 export default async function PublicLayout({ children }: { children: React.ReactNode }) {
-  const brand = await marcaDaSaida(null);
+  const brand = await outputBranding(null);
   // Most of these screens run BEFORE login (there is no user), but
   // two — `/login/mfa` and, in part, `/login/recovery` — run with a session …
   const supabase = await createClient();

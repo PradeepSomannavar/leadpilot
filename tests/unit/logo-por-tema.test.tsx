@@ -2,8 +2,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { CampoDeLogo } from "@/components/branding/CampoDeLogo";
-import { resolverMarca } from "@/lib/branding/resolve";
-import { REGUA_DO_PRODUTO } from "@/lib/branding/regua-do-produto";
+import { resolveLayeredBranding } from "@/lib/branding/resolve";
+import { PRODUCT_SCALE } from "@/lib/branding/regua-do-produto";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 afterEach(() => {
@@ -27,31 +27,31 @@ function field(dark: string | null = null) {
 }
 describe("pair of logos and heritage", () => {
   it("inherits both logos when the organization defines neither", () => {
-    const m = resolverMarca(
+    const m = resolveLayeredBranding(
       [{ origem: "organizacao" }, { origem: "banco", logoUrl: light, logoDarkUrl: darkLocal }],
-      REGUA_DO_PRODUTO,
+      PRODUCT_SCALE,
     );
     expect(m.logoUrl).toBe(light);
     expect(m.logoDarkUrl).toBe(darkLocal);
   });
   it("The organization's own logo blocks dark art from the other brand", () => {
-    const m = resolverMarca(
+    const m = resolveLayeredBranding(
       [
         { origem: "organizacao", logoUrl: light },
         { origem: "banco", logoUrl: "/outra.png", logoDarkUrl: darkLocal },
       ],
-      REGUA_DO_PRODUTO,
+      PRODUCT_SCALE,
     );
     expect(m.logoUrl).toBe(light);
     expect(m.logoDarkUrl).toBeUndefined();
   });
   it("allows you to replace only dark art", () => {
-    const m = resolverMarca(
+    const m = resolveLayeredBranding(
       [
         { origem: "organizacao", logoDarkUrl: darkLocal },
         { origem: "banco", logoUrl: light },
       ],
-      REGUA_DO_PRODUTO,
+      PRODUCT_SCALE,
     );
     expect(m.logoUrl).toBe(light);
     expect(m.logoDarkUrl).toBe(darkLocal);

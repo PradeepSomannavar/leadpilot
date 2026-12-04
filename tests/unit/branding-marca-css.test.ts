@@ -4,17 +4,17 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
-  cssDaMarca,
-  ESCOPO_DA_INSTALACAO,
-  ESCOPO_DA_ORGANIZACAO,
+  brandingCss,
+  INSTALLATION_SCOPE,
+  ORGANIZATION_SCOPE,
 } from "@/lib/branding/css";
-import { derivarMarca } from "@/lib/branding/contraste";
-import { GRAUS } from "@/lib/branding/rampa";
-import { REGUA_DO_PRODUTO } from "@/lib/branding/regua-do-produto";
-import { camadaDoAmbiente, resolverMarca, type CorResolvida } from "@/lib/branding/resolve";
+import { deriveBranding } from "@/lib/branding/contraste";
+import { GRADES } from "@/lib/branding/rampa";
+import { PRODUCT_SCALE } from "@/lib/branding/regua-do-produto";
+import { environmentLayer, resolveLayeredBranding, type ResolvedColor } from "@/lib/branding/resolve";
 
 const ROOT = process.cwd();
-const RULE = REGUA_DO_PRODUTO;
+const RULE = PRODUCT_SCALE;
 
 
 const SEMENTES = [
@@ -23,8 +23,8 @@ const SEMENTES = [
   "#fafafa", "#506d48",
 ] as const;
 
-const colorOf = (hex: string): CorResolvida => {
-  const color = resolverMarca([camadaDoAmbiente({ APP_ACCENT_HEX: hex })], RULE).cor;
+const colorOf = (hex: string): ResolvedColor => {
+  const color = resolveLayeredBranding([environmentLayer({ APP_ACCENT_HEX: hex })], RULE).cor;
   if (!color) throw new Error(`fixture ${hex} não resolveu — o teste mediria nada`);
   return color;
 };
@@ -63,7 +63,7 @@ function filesOfSource(): string[] {
 
 describe("serialization — the two blocks", () => {
   it("emits `:root:root` and `:root:root[data-theme=\"dark\"]`, in this form", () => {
-    const { css } = cssDaMarca(colorOf("#2563eb"));
+    const { css } = brandingCss(colorOf("#2563eb"));
     expect(Object.keys(readBlocks(css ?? ""))).toEqual([
       ":root:root",
       ':root:root[data-theme="dark"]',
@@ -72,7 +72,7 @@ describe("serialization — the two blocks", () => {
 
   it("both blocks declare EXACTLY the same set of tokens", () => {
     for (const hex of SEMENTES) {
-      const blocks = readBlocks(cssDaMarca(colorOf(hex)).css ?? "");
+      const blocks = readBlocks(brandingCss(colorOf(hex)).css ?? "");
       const light = Object.keys(blocks[":root:root"] ?? {}).sort();
       const dark = Object.keys(blocks[':root:root[data-theme="dark"]'] ?? {}).sort();
       expect(light, hex).toEqual(dark);
@@ -81,12 +81,12 @@ describe("serialization — the two blocks", () => {
   });
 
   it("issues the entire ramp, accent roles and identity", () => {
-    const blocks = readBlocks(cssDaMarca(colorOf("#2563eb")).css ?? "");
+    const blocks = readBlocks(brandingCss(colorOf("#2563eb")).css ?? "");
     const light = blocks[":root:root"] ?? {};
     expect(Object.keys(light).sort()).toEqual(
       [
         "--color-brand",
-        ...GRAUS.map((g) => `--color-accent-${g}`),
+        ...GRADES.map((g) => `--color-accent-${g}`),
         "--color-accent",
         "--color-accent-fg",
         "--color-accent-hover",
@@ -99,7 +99,7 @@ describe("serialization — the two blocks", () => {
   it("the value per theme differs — otherwise the alternation would be dead", () => {
 
 
-    const blocks = readBlocks(cssDaMarca(colorOf("#2563eb")).css ?? "");
+    const blocks = readBlocks(brandingCss(colorOf("#2563eb")).css ?? "");
     expect(blocks[":root:root"]?.["--color-accent"]).not.toBe(
       blocks[':root:root[data-theme="dark"]']?.["--color-accent"],
     );
@@ -109,28 +109,28 @@ describe("serialization — the two blocks", () => {
 
 
     for (const hex of ["#808080", "#ffffff", "#000000"]) {
-      const blocks = readBlocks(cssDaMarca(colorOf(hex)).css ?? "");
+      const blocks = readBlocks(brandingCss(colorOf(hex)).css ?? "");
       expect(blocks[":root:root"]?.["--color-brand"], hex).toBe(hex);
     }
   });
 
   it("without configured color it doesn't inject anything, and this is not a failure", () => {
-    expect(cssDaMarca(null)).toEqual({ css: null, motivos: [] });
+    expect(brandingCss(null)).toEqual({ css: null, motivos: [] });
   });
 
   it("seed that does not paint only emits identity", () => {
-    const color: CorResolvida = { semente: "#2563eb", papel: "marca", derivada: null };
-    const blocks = readBlocks(cssDaMarca(color).css ?? "");
+    const color: ResolvedColor = { semente: "#2563eb", papel: "marca", derivada: null };
+    const blocks = readBlocks(brandingCss(color).css ?? "");
     expect(Object.keys(blocks[":root:root"] ?? {})).toEqual(["--color-brand"]);
   });
 });
 
 describe("the scope of the organization", () => {
-  const LIGHT = ESCOPO_DA_ORGANIZACAO[0][0];
-  const DARK = ESCOPO_DA_ORGANIZACAO[1][0];
+  const LIGHT = ORGANIZATION_SCOPE[0][0];
+  const DARK = ORGANIZATION_SCOPE[1][0];
 
   it("emits the exact two selectors, anchored to the <body>", () => {
-    const { css } = cssDaMarca(colorOf("#2563eb"), ESCOPO_DA_ORGANIZACAO);
+    const { css } = brandingCss(colorOf("#2563eb"), ORGANIZATION_SCOPE);
     expect(Object.keys(readBlocks(css ?? ""))).toEqual([
       "body:has([data-marca-org])",
       '[data-theme="dark"] body:has([data-marca-org])',
@@ -138,7 +138,7 @@ describe("the scope of the organization", () => {
   });
 
   it("no organization selector matches <html>", () => {
-    for (const [selector] of ESCOPO_DA_ORGANIZACAO) {
+    for (const [selector] of ORGANIZATION_SCOPE) {
       expect(selector, selector).not.toContain(":root");
       expect(/(^|\s)body\b/.test(selector), selector).toBe(true);
     }
@@ -150,22 +150,22 @@ describe("the scope of the organization", () => {
   });
 
   it("the default remains the scope of the installation", () => {
-    const withoutArgument = cssDaMarca(colorOf("#2563eb")).css;
-    expect(withoutArgument).toBe(cssDaMarca(colorOf("#2563eb"), ESCOPO_DA_INSTALACAO).css);
+    const withoutArgument = brandingCss(colorOf("#2563eb")).css;
+    expect(withoutArgument).toBe(brandingCss(colorOf("#2563eb"), INSTALLATION_SCOPE).css);
     expect(withoutArgument?.startsWith(":root:root {\n")).toBe(true);
   });
 
   it("only the selector changes — the declarations are identical in both scopes", () => {
     for (const hex of SEMENTES) {
-      const installation = readBlocks(cssDaMarca(colorOf(hex), ESCOPO_DA_INSTALACAO).css ?? "");
-      const organization = readBlocks(cssDaMarca(colorOf(hex), ESCOPO_DA_ORGANIZACAO).css ?? "");
+      const installation = readBlocks(brandingCss(colorOf(hex), INSTALLATION_SCOPE).css ?? "");
+      const organization = readBlocks(brandingCss(colorOf(hex), ORGANIZATION_SCOPE).css ?? "");
       expect(Object.values(organization), hex).toEqual(Object.values(installation));
     }
   });
 
   it("both blocks of the organization declare the same set of tokens", () => {
     for (const hex of SEMENTES) {
-      const blocks = readBlocks(cssDaMarca(colorOf(hex), ESCOPO_DA_ORGANIZACAO).css ?? "");
+      const blocks = readBlocks(brandingCss(colorOf(hex), ORGANIZATION_SCOPE).css ?? "");
       const light = Object.keys(blocks[LIGHT] ?? {}).sort();
       const dark = Object.keys(blocks[DARK] ?? {}).sort();
       expect(light, hex).toEqual(dark);
@@ -176,26 +176,26 @@ describe("the scope of the organization", () => {
   it("the value per theme also differs depending on the scope of the organization", () => {
 
 
-    const blocks = readBlocks(cssDaMarca(colorOf("#2563eb"), ESCOPO_DA_ORGANIZACAO).css ?? "");
+    const blocks = readBlocks(brandingCss(colorOf("#2563eb"), ORGANIZATION_SCOPE).css ?? "");
     expect(blocks[LIGHT]?.["--color-accent"]).not.toBe(blocks[DARK]?.["--color-accent"]);
   });
 
   it("the allowlist is valid in the new scope", () => {
 
 
-    const derivada = derivarMarca("#506d48", RULE);
-    const forjada: CorResolvida = {
+    const derivada = deriveBranding("#506d48", RULE);
+    const forjada: ResolvedColor = {
       semente: "#506d48",
       papel: "accent",
       derivada: { ...derivada, claro: { ...derivada.claro, accentSoft: "#fff; } body { x: 1" } },
     };
-    expect(cssDaMarca(forjada, ESCOPO_DA_ORGANIZACAO).css).toBeNull();
+    expect(brandingCss(forjada, ORGANIZATION_SCOPE).css).toBeNull();
   });
 });
 
 describe("value FORM allowlist", () => {
-  const withSoftForged = (value: string): CorResolvida => {
-    const derivada = derivarMarca("#506d48", RULE);
+  const withSoftForged = (value: string): ResolvedColor => {
+    const derivada = deriveBranding("#506d48", RULE);
     return {
       semente: "#506d48",
       papel: "accent",
@@ -212,7 +212,7 @@ describe("value FORM allowlist", () => {
     ["hex com sobra pendurada", "#ff0000 !important"],
     ["comentário que abre e não fecha", "#fff /*"],
   ])("refuses %s, returning null with reason", (label, value) => {
-    const { css, motivos: reasons } = cssDaMarca(withSoftForged(value));
+    const { css, motivos: reasons } = brandingCss(withSoftForged(value));
 
 
     expect(css).toBeNull();
@@ -224,7 +224,7 @@ describe("value FORM allowlist", () => {
 
   it("accepts the three forms that the product actually emits", () => {
     for (const good of ["#abc", "#a1b2c3", "rgb(1, 2, 3)", "rgba(130, 160, 119, 0.16)"]) {
-      expect(cssDaMarca(withSoftForged(good)).css, good).not.toBeNull();
+      expect(brandingCss(withSoftForged(good)).css, good).not.toBeNull();
     }
   });
 
@@ -232,7 +232,7 @@ describe("value FORM allowlist", () => {
 
 
     for (const hex of SEMENTES) {
-      const { css, motivos: reasons } = cssDaMarca(colorOf(hex));
+      const { css, motivos: reasons } = brandingCss(colorOf(hex));
       expect(css, hex).not.toBeNull();
       expect(reasons.map((m) => m.codigo), hex).not.toContain("valor_fora_da_allowlist");
       expect(css ?? "", hex).not.toContain("<");
@@ -248,7 +248,7 @@ describe("what the derivation moves and the CSS still doesn't emit", () => {
       (m) => m.codigo === "semantica_deslocada",
     );
     expect(movidas.length).toBeGreaterThan(0);
-    const notEmitidas = cssDaMarca(color).motivos.filter(
+    const notEmitidas = brandingCss(color).motivos.filter(
       (m) => m.codigo === "token_nao_serializado",
     );
     expect(notEmitidas).toHaveLength(movidas.length);
@@ -272,11 +272,11 @@ describe("guardas de mecanismo", () => {
     const forasteiros: string[] = [];
     for (const target of filesOfSource()) {
       const source = fs.readFileSync(path.join(ROOT, target), "utf8");
-      for (const call of source.match(/(?<!function )cssDaMarca\([^)]*\)/g) ?? []) {
+      for (const call of source.match(/(?<!function )brandingCss\([^)]*\)/g) ?? []) {
         calls.push(`${target}: ${call}`);
         const scope = call.split(",")[1]?.trim().replace(/\)$/, "");
         if (scope === undefined) continue;
-        if (scope === "ESCOPO_DA_INSTALACAO" || scope === "ESCOPO_DA_ORGANIZACAO") continue;
+        if (scope === "INSTALLATION_SCOPE" || scope === "ORGANIZATION_SCOPE") continue;
         forasteiros.push(`${target}: ${call}`);
       }
     }
@@ -313,7 +313,7 @@ describe("guardas de mecanismo", () => {
     expect(marcador).toBeGreaterThan(-1);
     expect(style).toBeGreaterThan(marcador);
     const root = fs.readFileSync(path.join(ROOT, "app/layout.tsx"), "utf8");
-    expect(root).not.toContain("ESCOPO_DA_ORGANIZACAO");
+    expect(root).not.toContain("ORGANIZATION_SCOPE");
   });
 
   it("the organization block has its own id and is not raised by React", () => {

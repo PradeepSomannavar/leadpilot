@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { HOST_PADRAO_DA_GRAPH, graphBaseUrl, hostAceito, graphHost } from "@/lib/channels/meta/graph-base";
+import { DEFAULT_GRAPH_HOST, graphBaseUrl, acceptedHost, graphHost } from "@/lib/channels/meta/graph-base";
 import {
   HOST_PADRAO_DA_GRAPH_DE_ANUNCIO,
   baseDaGraphDeAnuncio,
@@ -112,20 +112,20 @@ afterEach(() => {
 describe("the knob resolves — the base assembled from it", () => {
   it("without the variable, the installation talks to the real Meta host", () => {
     delete process.env.META_GRAPH_BASE_URL;
-    expect(graphHost()).toBe(HOST_PADRAO_DA_GRAPH);
-    expect(graphBaseUrl()).toBe(`${HOST_PADRAO_DA_GRAPH}/v19.0`);
+    expect(graphHost()).toBe(DEFAULT_GRAPH_HOST);
+    expect(graphBaseUrl()).toBe(`${DEFAULT_GRAPH_HOST}/v19.0`);
   });
 
   it("EMPTY falls on the real host — the promise written in `.env.example`", () => {
 
 
     process.env.META_GRAPH_BASE_URL = "";
-    expect(graphHost()).toBe(HOST_PADRAO_DA_GRAPH);
+    expect(graphHost()).toBe(DEFAULT_GRAPH_HOST);
   });
 
   it("only whitespace also falls on the real host", () => {
     process.env.META_GRAPH_BASE_URL = "   ";
-    expect(graphHost()).toBe(HOST_PADRAO_DA_GRAPH);
+    expect(graphHost()).toBe(DEFAULT_GRAPH_HOST);
   });
 
   it("real value wins, and the trailing bar is trimmed", () => {
@@ -159,7 +159,7 @@ describe("the override gate is closed, and the refusal is OPEN", () => {
     ["javascript", "javascript:alert(1)"],
   ])("%s drops on real host", (nameLocal, value) => {
     const { host, avisos: notices } = refusing(value);
-    expect(host).toBe(HOST_PADRAO_DA_GRAPH);
+    expect(host).toBe(DEFAULT_GRAPH_HOST);
 
 
     expect(notices.length).toBe(1);
@@ -170,13 +170,13 @@ describe("the override gate is closed, and the refusal is OPEN", () => {
   it("query and fragment pasted into the env DO NOT enter the base", () => {
 
 
-    expect(hostAceito("https://recetor.test/g?token=segredo")).toBe("https://recetor.test/g");
-    expect(hostAceito("https://recetor.test/g#topo")).toBe("https://recetor.test/g");
+    expect(acceptedHost("https://recetor.test/g?token=segredo")).toBe("https://recetor.test/g");
+    expect(acceptedHost("https://recetor.test/g#topo")).toBe("https://recetor.test/g");
   });
 
   it("loopback http is accepted — it is the local receiver that the screen test needs", () => {
-    expect(hostAceito("http://127.0.0.1:8080")).toBe("http://127.0.0.1:8080");
-    expect(hostAceito("http://localhost:8080")).toBe("http://localhost:8080");
+    expect(acceptedHost("http://127.0.0.1:8080")).toBe("http://127.0.0.1:8080");
+    expect(acceptedHost("http://localhost:8080")).toBe("http://localhost:8080");
   });
 });
 
@@ -190,7 +190,7 @@ describe("rule 4: in production the OUTSIDE http goes down, the inside goes thro
 
   it("http to EXTERNAL host falls on the real host — it's the token that doesn't come out clear", () => {
     const { host, avisos: notices } = inProduction("http://receptor.exemplo.test:8080");
-    expect(host).toBe(HOST_PADRAO_DA_GRAPH);
+    expect(host).toBe(DEFAULT_GRAPH_HOST);
 
 
     expect(notices.length).toBe(1);
@@ -212,7 +212,7 @@ describe("rule 4: in production the OUTSIDE http goes down, the inside goes thro
   });
 
   it("https for external host is still accepted — the rule is about the scheme, not the destination", () => {
-    expect(hostAceito("https://receptor.exemplo.test")).toBe("https://receptor.exemplo.test");
+    expect(acceptedHost("https://receptor.exemplo.test")).toBe("https://receptor.exemplo.test");
   });
 
   it("the ad axis has the SAME rule, and its local receiver also passes", () => {
@@ -232,7 +232,7 @@ describe("the announcement axis has YOUR knob, and it does not inherit the chann
     delete process.env.META_GRAPH_BASE_URL;
     delete process.env.META_ADS_GRAPH_BASE_URL;
     expect(hostDaGraphDeAnuncio()).toBe(HOST_PADRAO_DA_GRAPH_DE_ANUNCIO);
-    expect(graphHost()).toBe(HOST_PADRAO_DA_GRAPH);
+    expect(graphHost()).toBe(DEFAULT_GRAPH_HOST);
   });
 
   it("pointing out the channel DOES NOT take the ad with it — and vice versa", () => {
@@ -243,7 +243,7 @@ describe("the announcement axis has YOUR knob, and it does not inherit the chann
 
     delete process.env.META_GRAPH_BASE_URL;
     process.env.META_ADS_GRAPH_BASE_URL = base;
-    expect(graphBaseUrl()).toBe(`${HOST_PADRAO_DA_GRAPH}/v19.0`);
+    expect(graphBaseUrl()).toBe(`${DEFAULT_GRAPH_HOST}/v19.0`);
     expect(baseDaGraphDeAnuncio()).toBe(`${base}/v22.0`);
   });
 
@@ -267,7 +267,7 @@ describe("VACUITY CONTROL — the receiver saw the request, some", () => {
   it("the seven paths of the channel and the two of the advertisement arrive at the receiver", async () => {
 
 
-    const { registrarWebhookDoNumero: recordWebhookDoNumber, desfazerWebhookDoNumero: undoWebhookDoNumber } = await import(
+    const { registerNumberWebhook: recordWebhookDoNumber, undoNumberWebhook: undoWebhookDoNumber } = await import(
       "@/lib/channels/meta/webhook-override"
     );
     const { validateMetaCredentials: validateGoalCredentials } = await import("@/lib/channels/meta/validate-credentials");

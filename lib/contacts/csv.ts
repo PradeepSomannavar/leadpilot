@@ -1,12 +1,12 @@
 import { perfilDoPais, type DocumentoDoTitular } from "@/lib/legal/perfil-do-pais";
 import { normalizePhoneBR } from "@/lib/webhooks/inbound";
-import { normalizarTags } from "@/lib/contacts/tag-normalizada";
+import { normalizeTags } from "@/lib/contacts/tag-normalizada";
 
 const MAX_BYTES_BY_REPLACEMENT = 100;
 
-export type BytesDecodificados = { texto: string } | { binario: true };
+export type DecodedBytes = { texto: string } | { binario: true };
 
-export function decodificarBytesDeTexto(bytes: ArrayBuffer | Uint8Array): BytesDecodificados {
+export function decodeTextBytes(bytes: ArrayBuffer | Uint8Array): DecodedBytes {
   const buf = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
 
   const utf8 = new TextDecoder("utf-8").decode(buf);
@@ -22,8 +22,8 @@ export function decodificarBytesDeTexto(bytes: ArrayBuffer | Uint8Array): BytesD
   return { texto: withoutGood(latin) };
 }
 
-export function decodificarCsv(bytes: ArrayBuffer | Uint8Array): { texto: string } | { erro: string } {
-  const decoded = decodificarBytesDeTexto(bytes);
+export function decodeCsv(bytes: ArrayBuffer | Uint8Array): { texto: string } | { erro: string } {
+  const decoded = decodeTextBytes(bytes);
   if ("binario" in decoded) {
     return {
       erro:
@@ -44,10 +44,10 @@ export const CSV_MAX_DATA_ROWS = 500;
 const DELIMITERS = [",", ";", "\t"] as const;
 
 export function parseCsv(raw: string): string[][] {
-  return parseCsvComLinhas(raw).map((rowLocal) => rowLocal.cells);
+  return parseCsvWithRows(raw).map((rowLocal) => rowLocal.cells);
 }
 
-export function parseCsvComLinhas(raw: string): { cells: string[]; rowNumber: number }[] {
+export function parseCsvWithRows(raw: string): { cells: string[]; rowNumber: number }[] {
   const text = raw.replace(/^\uFEFF/, "");
   const delimiter = detectDelimiter(text);
 
@@ -182,7 +182,7 @@ export function mapHeader(
 }
 
 
-export interface LinhaNormalizada {
+export interface NormalizedRow {
   name?: string;
   display_name?: string;
   email?: string;
@@ -192,7 +192,7 @@ export interface LinhaNormalizada {
   tags?: string[];
 }
 
-export function normalizaTelefone(raw: string): string | null {
+export function normalizePhoneNumber(raw: string): string | null {
   return normalizePhoneBR(raw);
 }
 
@@ -201,7 +201,7 @@ function isDataReal(year: number, month: number, day: number): boolean {
   return d.getUTCFullYear() === year && d.getUTCMonth() === month - 1 && d.getUTCDate() === day;
 }
 
-export function normalizaData(raw: string): string | null {
+export function normalizeDate(raw: string): string | null {
   const t = raw.trim();
   if (t === "") return null;
   const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t);
@@ -213,13 +213,13 @@ export function normalizaData(raw: string): string | null {
   return null;
 }
 
-export function mapLinha(
+export function mapRow(
   cells: string[],
   indices: Record<string, number>,
   t?: (text: string) => string,
   documentLocal?: DocumentoDoTitular,
   phoneExample?: string,
-): { contato: LinhaNormalizada; motivo: string | null } {
+): { contato: NormalizedRow; motivo: string | null } {
   const _t = t || ((x) => x);
   const doc = documentLocal ?? perfilDoPais(null).documento;
   const exampleOfPhone = phoneExample ?? perfilDoPais(null).telefoneExemplo;
@@ -228,7 +228,7 @@ export function mapLinha(
     return idx === undefined ? "" : (cells[idx] ?? "").trim();
   };
 
-  const contact: LinhaNormalizada = {};
+  const contact: NormalizedRow = {};
 
   const name = get("name");
   if (name !== "") contact.name = name.slice(0, 200);
@@ -245,7 +245,7 @@ export function mapLinha(
 
   const phoneRaw = get("phone_number");
   if (phoneRaw !== "") {
-    const phone = normalizaTelefone(phoneRaw);
+    const phone = normalizePhoneNumber(phoneRaw);
     if (phone === null) {
       return {
         contato: {},
@@ -268,7 +268,7 @@ export function mapLinha(
 
   const birthdateRaw = get("birthdate");
   if (birthdateRaw !== "") {
-    const birthdate = normalizaData(birthdateRaw);
+    const birthdate = normalizeDate(birthdateRaw);
     if (birthdate === null) {
       return {
         contato: {},
@@ -280,7 +280,7 @@ export function mapLinha(
 
   const tagsRaw = get("tags");
   if (tagsRaw !== "") {
-    const tags = normalizarTags(tagsRaw.split(/[;|]/)).slice(0, 20);
+    const tags = normalizeTags(tagsRaw.split(/[;|]/)).slice(0, 20);
     if (tags.length > 0) contact.tags = tags;
   }
 

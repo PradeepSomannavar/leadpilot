@@ -1,22 +1,22 @@
 import { describe, expect, it } from "vitest";
 
-import { mapHeader, mapLinha, parseCsv } from "@/lib/contacts/csv";
+import { mapHeader, mapRow, parseCsv } from "@/lib/contacts/csv";
 import {
-  CABECALHO_DO_CSV,
-  COLUNAS_DO_CSV,
-  csvDosContatos,
-  linhaDoCsv,
-  nomeDoArquivo,
-  queryDaExportacao,
-  vcardDoContato,
-  vcardsDosContatos,
-  type ContatoParaExportar,
+  CSV_HEADER,
+  CSV_COLUMNS,
+  contactsCsv,
+  csvRow,
+  fileName,
+  exportQuery,
+  contactVcard,
+  contactsVcards,
+  type ContactForExport,
 } from "@/lib/contacts/exportar";
 import { parseVcard } from "@/lib/messaging/contact-card";
 
 const CPF_VALID = "52998224725";
 
-const BASE: ContatoParaExportar[] = [
+const BASE: ContactForExport[] = [
   {
     name: "Maria da Silva",
     display_name: "Maria",
@@ -51,7 +51,7 @@ function reimports(csv: string): {
   const mapped = mapHeader(rows[0]!);
   expect(mapped.motivo, "o cabeçalho exportado tem de ser aceito pelo import").toBeNull();
   const rowsLocal = rows.slice(1).map((cells) => {
-    const { contato: contact, motivo: reason } = mapLinha(cells, mapped.indices);
+    const { contato: contact, motivo: reason } = mapRow(cells, mapped.indices);
     expect(reason, `linha recusada pelo import: ${reason}`).toBeNull();
     return contact as Record<string, string | string[] | undefined>;
   });
@@ -60,8 +60,8 @@ function reimports(csv: string): {
 
 describe("CSV mirrors columns accepted by the importer", () => {
   it("⭐ Header mirrors all accepted import fields, including birthdate", () => {
-    expect(CABECALHO_DO_CSV).toBe("name,display_name,email,phone_number,cpf,birthdate,tags");
-    expect(COLUNAS_DO_CSV).toEqual([
+    expect(CSV_HEADER).toBe("name,display_name,email,phone_number,cpf,birthdate,tags");
+    expect(CSV_COLUMNS).toEqual([
       "name",
       "display_name",
       "email",
@@ -71,13 +71,13 @@ describe("CSV mirrors columns accepted by the importer", () => {
       "tags",
     ]);
 
-    const mappedLocal = mapHeader(CABECALHO_DO_CSV.split(","));
+    const mappedLocal = mapHeader(CSV_HEADER.split(","));
     expect(mappedLocal.motivo).toBeNull();
-    expect(Object.keys(mappedLocal.indices).sort()).toEqual([...COLUNAS_DO_CSV].sort());
+    expect(Object.keys(mappedLocal.indices).sort()).toEqual([...CSV_COLUMNS].sort());
   });
 
   it("⭐ Round-trip export/import returns the same people with the same tags", () => {
-    const { linhas: rowsLocal2 } = reimports(csvDosContatos(BASE));
+    const { linhas: rowsLocal2 } = reimports(contactsCsv(BASE));
 
     expect(rowsLocal2).toHaveLength(3);
     expect(rowsLocal2[0]).toEqual({
@@ -105,7 +105,7 @@ describe("CSV mirrors columns accepted by the importer", () => {
     (birthdate) => {
       const contactLocal = { ...BASE[0]!, birthdate };
 
-      const { linhas: rowsLocal3 } = reimports(csvDosContatos([contactLocal]));
+      const { linhas: rowsLocal3 } = reimports(contactsCsv([contactLocal]));
 
       expect(rowsLocal3[0]!.birthdate).toBe(birthdate);
     },
@@ -114,15 +114,15 @@ describe("CSV mirrors columns accepted by the importer", () => {
   it("Keeps the birthdate column empty when the record lacks a date", () => {
     const contactLocal2 = { ...BASE[0]!, birthdate: null };
 
-    const { indices, linhas: rowsLocal4 } = reimports(csvDosContatos([contactLocal2]));
+    const { indices, linhas: rowsLocal4 } = reimports(contactsCsv([contactLocal2]));
 
     expect(indices.birthdate).toBeDefined();
     expect(rowsLocal4[0]!.birthdate).toBeUndefined();
   });
 
   it("Tags use `;`, the separator split by `mapLinha`", () => {
-    const csv = csvDosContatos([{ name: "Ana", phone_number: "+5511912345678", tags: ["vip", "frio"] }]);
-    expect(linhaDoCsv({ phone_number: "+5511912345678", tags: ["vip", "frio"] })).toContain(
+    const csv = contactsCsv([{ name: "Ana", phone_number: "+5511912345678", tags: ["vip", "frio"] }]);
+    expect(csvRow({ phone_number: "+5511912345678", tags: ["vip", "frio"] })).toContain(
       "vip;frio",
     );
     const { linhas: rowsLocal5 } = reimports(csv);
@@ -130,7 +130,7 @@ describe("CSV mirrors columns accepted by the importer", () => {
   });
 
   it("Names retain commas and quotes intact using RFC 4180 audit escaping", () => {
-    const csv = csvDosContatos([
+    const csv = contactsCsv([
       { name: 'Silva, Maria "Da"', phone_number: "+5511912345678", tags: [] },
     ]);
     expect(csv).toContain('"Silva, Maria ""Da"""');
@@ -139,35 +139,35 @@ describe("CSV mirrors columns accepted by the importer", () => {
   });
 
   it("Formula-leading cells export as text, but E.164 phones do not", () => {
-    const row = linhaDoCsv({ name: "=SOMA(1;2)", display_name: "@x", phone_number: "+5511999998888" });
+    const row = csvRow({ name: "=SOMA(1;2)", display_name: "@x", phone_number: "+5511999998888" });
     expect(row.startsWith("'=SOMA(1;2),'@x,,+5511999998888,")).toBe(true);
   });
 
   it("A formula-leading segment after `;` also exports as text because pt-BR Excel splits on `;`", () => {
-    const rowLocal = linhaDoCsv({ name: "Ana;=1+1", phone_number: "+5511999998888", tags: ["vip", "=HYPERLINK(\"x\")", "+5511"] });
+    const rowLocal = csvRow({ name: "Ana;=1+1", phone_number: "+5511999998888", tags: ["vip", "=HYPERLINK(\"x\")", "+5511"] });
     expect(rowLocal).toContain("Ana;'=1+1");
     expect(rowLocal.endsWith(`"vip;'=HYPERLINK(""x"");+5511"`)).toBe(true);
     for (const excerpt of rowLocal.split(/[;,]/)) expect(excerpt.replace(/^"/, "")).not.toMatch(/^[=@]/);
   });
 
   it("A formula-leading segment after newline or comma also exports as text for quote-ignoring readers", () => {
-    const rowLocal2 = linhaDoCsv({ name: "Ana\n=1+1", display_name: "a,@x", phone_number: "+5511999998888" });
+    const rowLocal2 = csvRow({ name: "Ana\n=1+1", display_name: "a,@x", phone_number: "+5511999998888" });
     expect(rowLocal2).toContain("Ana\n'=1+1");
     expect(rowLocal2).toContain("a,'@x");
     for (const excerptLocal of rowLocal2.split(/[;,\n\r]/)) expect(excerptLocal.replace(/^"/, "")).not.toMatch(/^[=@]/);
   });
 
   it("BOM leads the output for pt-BR Excel accents and is removed on import", () => {
-    const csv = csvDosContatos(BASE);
+    const csv = contactsCsv(BASE);
     expect(csv.charCodeAt(0)).toBe(0xfeff);
     expect(parseCsv(csv)[0]![0]).toBe("name");
   });
 
   it("An empty row does not become an empty contact: import rejects missing phone and email", () => {
-    const csv = csvDosContatos([{ name: "Sem Contato", phone_number: null, email: null }]);
+    const csv = contactsCsv([{ name: "Sem Contato", phone_number: null, email: null }]);
     const rows = parseCsv(csv);
     const mappedLocal2 = mapHeader(rows[0]!);
-    const { motivo: reasonLocal } = mapLinha(rows[1]!, mappedLocal2.indices);
+    const { motivo: reasonLocal } = mapRow(rows[1]!, mappedLocal2.indices);
     expect(reasonLocal).toContain("no phone");
   });
 });
@@ -175,7 +175,7 @@ describe("CSV mirrors columns accepted by the importer", () => {
 describe("vCard is readable by the product's own reader (#2712)", () => {
   it("⭐ `parseVcard` returns each written card's name and phone", () => {
     for (const contactLocal3 of BASE) {
-      const card = vcardDoContato(contactLocal3);
+      const card = contactVcard(contactLocal3);
       expect(card).not.toBeNull();
       const read = parseVcard(card!);
 
@@ -188,7 +188,7 @@ describe("vCard is readable by the product's own reader (#2712)", () => {
   });
 
   it("⭐ One file contains N cards, one per contact, each readable independently", () => {
-    const file = vcardsDosContatos(BASE);
+    const file = contactsVcards(BASE);
     const cards = file.split("BEGIN:VCARD").filter((c) => c.trim() !== "");
 
     expect(cards).toHaveLength(3);
@@ -202,7 +202,7 @@ describe("vCard is readable by the product's own reader (#2712)", () => {
   });
 
   it("Has FN, TEL and EMAIL with TEL in Android/iOS format", () => {
-    const cardLocal2 = vcardDoContato(BASE[0]!)!;
+    const cardLocal2 = contactVcard(BASE[0]!)!;
     expect(cardLocal2).toContain("BEGIN:VCARD");
     expect(cardLocal2).toContain("VERSION:3.0");
     expect(cardLocal2).toContain("FN:Maria da Silva");
@@ -212,17 +212,17 @@ describe("vCard is readable by the product's own reader (#2712)", () => {
   });
 
   it("A contact without a phone still exports FN + EMAIL; without presentable data, it is omitted", () => {
-    const onlyEmail = vcardDoContato({ email: "sadez@exemplo.com.br" })!;
+    const onlyEmail = contactVcard({ email: "sadez@exemplo.com.br" })!;
     expect(onlyEmail).toContain("FN:sadez@exemplo.com.br");
     expect(onlyEmail).not.toContain("TEL");
     expect(parseVcard(onlyEmail)!.name).toBe("sadez@exemplo.com.br");
 
-    expect(vcardDoContato({ name: "", display_name: null, tags: ["x"] })).toBeNull();
-    expect(vcardsDosContatos([{ name: "" }, BASE[0]!]).match(/BEGIN:VCARD/g)).toHaveLength(1);
+    expect(contactVcard({ name: "", display_name: null, tags: ["x"] })).toBeNull();
+    expect(contactsVcards([{ name: "" }, BASE[0]!]).match(/BEGIN:VCARD/g)).toHaveLength(1);
   });
 
   it("A newline in the name does not split the card", () => {
-    const cardLocal3 = vcardDoContato({ name: "Maria\nSilva", phone_number: "+5511912345678" })!;
+    const cardLocal3 = contactVcard({ name: "Maria\nSilva", phone_number: "+5511912345678" })!;
     expect(cardLocal3.split("\n")).toHaveLength(6);
     expect(parseVcard(cardLocal3)!.name).toBe("Maria Silva");
   });
@@ -231,15 +231,15 @@ describe("vCard is readable by the product's own reader (#2712)", () => {
 describe("Filename", () => {
   it("contatos-YYYY-MM-DD.ext uses the audit-export format", () => {
     const today = new Date("2026-10-11T13:00:00.000Z");
-    expect(nomeDoArquivo("csv", today)).toBe("contatos-2026-10-11.csv");
-    expect(nomeDoArquivo("vcf", today)).toBe("contatos-2026-10-11.vcf");
+    expect(fileName("csv", today)).toBe("contatos-2026-10-11.csv");
+    expect(fileName("vcf", today)).toBe("contatos-2026-10-11.vcf");
   });
 });
 
 describe("Export query matches the screen query", () => {
   it("⭐ Carries active filters without cursor or limit", () => {
     const qs = new URLSearchParams(
-      queryDaExportacao("csv", {
+      exportQuery("csv", {
         search: "maria silva",
         tags: ["vip", "budget"],
         tagMode: "ou",
@@ -263,11 +263,11 @@ describe("Export query matches the screen query", () => {
   });
 
   it("Defaults do not travel: no filter means no parameter and `e` never becomes `modo=e`", () => {
-    const qs = new URLSearchParams(queryDaExportacao("vcf", {}));
+    const qs = new URLSearchParams(exportQuery("vcf", {}));
     expect([...qs.keys()].sort()).toEqual(["formato"]);
     expect(qs.get("formato")).toBe("vcf");
 
-    const withOne = new URLSearchParams(queryDaExportacao("csv", { tags: ["vip"] }));
+    const withOne = new URLSearchParams(exportQuery("csv", { tags: ["vip"] }));
     expect(withOne.getAll("tag")).toEqual(["vip"]);
     expect(withOne.has("modo")).toBe(false);
     expect(withOne.has("pessoais")).toBe(false);

@@ -4,10 +4,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
-  ESTADOS_DO_CANAL,
-  lerEstadoDoCanal,
-  nomeDoCanal,
-  rotuloDoEstadoDoCanal,
+  CHANNEL_STATES,
+  readChannelState,
+  channelName,
+  channelStateLabel,
 } from "@/lib/channels/estado";
 
 function filesOfScreen(root: string): string[] {
@@ -33,7 +33,7 @@ describe("channel state vocabulary", () => {
   it("covers exactly the five amounts that the bank accepts", () => {
 
 
-    expect([...ESTADOS_DO_CANAL].sort()).toEqual(
+    expect([...CHANNEL_STATES].sort()).toEqual(
       ["FAILED", "SCAN_QR_CODE", "STARTING", "STOPPED", "WORKING"].sort(),
     );
   });
@@ -41,23 +41,23 @@ describe("channel state vocabulary", () => {
   it("no label is the enum itself", () => {
 
 
-    for (const e of ESTADOS_DO_CANAL) {
-      expect(rotuloDoEstadoDoCanal(e), e).not.toBe(e);
-      expect(rotuloDoEstadoDoCanal(e), e).not.toMatch(/^[A-Z_]+$/);
+    for (const e of CHANNEL_STATES) {
+      expect(channelStateLabel(e), e).not.toBe(e);
+      expect(channelStateLabel(e), e).not.toMatch(/^[A-Z_]+$/);
     }
   });
 
   it("state outside the vocabulary does not leak the raw value", () => {
 
 
-    const l = lerEstadoDoCanal("SOMETHING_NEW");
+    const l = readChannelState("SOMETHING_NEW");
     expect(l.rotulo).not.toContain("SOMETHING_NEW");
     expect(l.utilizavel).toBe(false);
-    expect(lerEstadoDoCanal(null).rotulo).not.toBe("null");
+    expect(readChannelState(null).rotulo).not.toBe("null");
   });
 
   it("only WORKING is usable", () => {
-    const useful = ESTADOS_DO_CANAL.filter((e) => lerEstadoDoCanal(e).utilizavel);
+    const useful = CHANNEL_STATES.filter((e) => readChannelState(e).utilizavel);
     expect(useful).toEqual(["WORKING"]);
   });
 });
@@ -66,16 +66,16 @@ describe("the name of the channel", () => {
   it("is never the internal session identifier", () => {
 
 
-    const withoutName = nomeDoCanal({ display_name: null, phone_number: null });
+    const withoutName = channelName({ display_name: null, phone_number: null });
     expect(withoutName).toBe("Unnamed number");
     expect(withoutName).not.toMatch(/^org_/);
   });
 
   it("prefer the nickname, then the phone number", () => {
-    expect(nomeDoCanal({ display_name: "Sales", phone_number: "5511999" })).toBe("Sales");
-    expect(nomeDoCanal({ display_name: null, phone_number: "5511999" })).toBe("5511999");
+    expect(channelName({ display_name: "Sales", phone_number: "5511999" })).toBe("Sales");
+    expect(channelName({ display_name: null, phone_number: "5511999" })).toBe("5511999");
 
-    expect(nomeDoCanal({ display_name: "   ", phone_number: "5511999" })).toBe("5511999");
+    expect(channelName({ display_name: "   ", phone_number: "5511999" })).toBe("5511999");
   });
 });
 

@@ -13,8 +13,8 @@ import {
   type PlatformAdminContext,
 } from "@/lib/auth/requirePlatformAdmin";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { provedorDaInstalacao } from "@/lib/cobranca/configuracao";
-import { MOEDAS_DO_ASAAS } from "@/lib/cobranca/vocabulario";
+import { installationProvider } from "@/lib/cobranca/configuracao";
+import { ASAAS_CURRENCIES } from "@/lib/cobranca/vocabulario";
 import { moduloLigado } from "@/lib/instalacao/modulos";
 import { COLUNAS_DO_PLANO, novoPlanoSchema } from "@/lib/schemas/cobranca-plano";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
   // Migration 9332: Asaas has no currency support and would charge the amount as BRL.
   // When connected, non-BRL plans are rejected here with a clear message, not at checkout.
   const moeda = body.data.moeda ?? "BRL";
-  if (!MOEDAS_DO_ASAAS.includes(moeda) && (await provedorDaInstalacao()) === "asaas") {
+  if (!ASAAS_CURRENCIES.includes(moeda) && (await installationProvider()) === "asaas") {
     return fail("validation_failed", "Asaas only charges in reais. For dollars or euros, connect Stripe.", 422, { requestId });
   }
 

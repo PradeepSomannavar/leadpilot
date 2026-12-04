@@ -7,11 +7,11 @@ vi.mock("@/lib/logger", () => ({ logger: { warn: mocks.warn } }));
 
 function mock(light: unknown, dark: unknown = { css: null, erro: null }) {
   vi.doMock("@/lib/branding/css-personalizado", () => ({
-    validacaoDoCssDaInstalacao:
+    installationCssValidation:
       light instanceof Error
         ? mocks.validacao.mockRejectedValue(light)
         : mocks.validacao.mockResolvedValue(light),
-    validacaoDoCssEscuroDaInstalacao:
+    installationDarkCssValidation:
       dark instanceof Error
         ? mocks.validacaoEscura.mockRejectedValue(dark)
         : mocks.validacaoEscura.mockResolvedValue(dark),
@@ -27,7 +27,7 @@ beforeEach(() => {
 });
 
 async function stylesheet(disabled = false) {
-  const { folhaPersonalizadaDaInstalacao: installationCustomStylesheet } = await import("./folha-personalizada");
+  const { installationCustomStylesheet: installationCustomStylesheet } = await import("./folha-personalizada");
   return installationCustomStylesheet(disabled);
 }
 

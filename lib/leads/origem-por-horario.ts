@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { ORIGEM_DO_WHATSAPP } from "@/lib/channels/origem-do-negocio";
+import { WHATSAPP_SOURCE } from "@/lib/channels/origem-do-negocio";
 import { logger } from "@/lib/logger";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
@@ -269,7 +269,7 @@ export async function desfazerOrigemDeduzida(
     const sourcePrevious =
       typeof metadata.origem_inferida_source_anterior === "string"
         ? metadata.origem_inferida_source_anterior
-        : ORIGEM_DO_WHATSAPP.source;
+        : WHATSAPP_SOURCE.source;
 
     const { error: errorOfContact } = await admin
       .from("contacts")

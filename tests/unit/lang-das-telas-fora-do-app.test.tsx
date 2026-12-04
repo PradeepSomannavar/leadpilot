@@ -19,8 +19,8 @@ vi.mock("next/headers", () => ({
 }));
 vi.mock("@/app/actions/auth/signOut", () => ({ signOut: async () => {} }));
 vi.mock("@/lib/branding/saida", () => ({
-  emailDeSuporte: async () => "suporte@exemplo.com",
-  marcaDaSaida: async () => ({
+  supportEmail: async () => "suporte@exemplo.com",
+  outputBranding: async () => ({
     nome: "Produto",
     logoUrl: null,
     accent: "#5b5bd6",

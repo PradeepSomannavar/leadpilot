@@ -2,7 +2,7 @@ import type { Db } from "@/lib/db";
 
 import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
-import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import { truncar } from "@/lib/notifications/push_payload";
 import { enviarPushAoUsuario } from "@/lib/notifications/web_push";
 import { registraAtividadeDaTarefa } from "@/lib/tarefas/atividade";
@@ -46,10 +46,10 @@ export function interpolarTitulo(
   values: { lead?: LeadDoPedido | null; contact?: ContatoDoPedido | null },
 ): string {
   const leadTitle = values.lead?.title?.trim() ?? "";
-  const contactName = nomeDoContato(values.contact) ?? "";
+  const contactNameValue = contactName(values.contact) ?? "";
   return titleLocal
     .replaceAll("{{lead.title}}", leadTitle)
-    .replaceAll("{{contact.name}}", contactName)
+    .replaceAll("{{contact.name}}", contactNameValue)
     .trim();
 }
 

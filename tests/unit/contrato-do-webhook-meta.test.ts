@@ -43,7 +43,7 @@ vi.mock("@/lib/supabase/admin", () => {
   };
 });
 
-import { lerEnvelopeMeta } from "@/lib/channels/meta/envelope";
+import { readMetaEnvelope } from "@/lib/channels/meta/envelope";
 import { parseMetaWebhook } from "@/lib/channels/meta/webhook";
 import { POST } from "@/app/api/v1/webhooks/meta/[token]/route";
 
@@ -63,7 +63,7 @@ const ctx = { params: Promise.resolve({ token: "token-de-teste" }) } as never;
 
 describe("os payloads reais atravessam inteiros", () => {
   it.each(REAIS.map((p, i) => [i, p] as const))("real payload #%i passes and nothing disappears", (iLocal, raw) => {
-    const r = lerEnvelopeMeta(JSON.stringify(raw));
+    const r = readMetaEnvelope(JSON.stringify(raw));
     expect(r.ok).toBe(true);
     expect(r.ok && r.envelope).toEqual(raw);
   });
@@ -72,7 +72,7 @@ describe("os payloads reais atravessam inteiros", () => {
 
 
     for (const raw of REAIS) {
-      const validated = lerEnvelopeMeta(JSON.stringify(raw));
+      const validated = readMetaEnvelope(JSON.stringify(raw));
       expect(validated.ok).toBe(true);
       expect(validated.ok && parseMetaWebhook(validated.envelope)).toEqual(
         parseMetaWebhook(raw as Parameters<typeof parseMetaWebhook>[0]),
@@ -86,7 +86,7 @@ describe("os payloads reais atravessam inteiros", () => {
       campoDoFuturo: 1,
       entry: [{ id: "waba-1", time: 123, changes: [{ field: "messages", value: {}, extra: true }] }],
     };
-    const r = lerEnvelopeMeta(JSON.stringify(withNovelty));
+    const r = readMetaEnvelope(JSON.stringify(withNovelty));
     expect(r.ok).toBe(true);
     expect(r.ok && r.envelope).toEqual(withNovelty);
   });
@@ -94,7 +94,7 @@ describe("os payloads reais atravessam inteiros", () => {
   it("the core of `value` is NOT tight — whoever reads it already treats it anyway", () => {
 
 
-    const r = lerEnvelopeMeta(
+    const r = readMetaEnvelope(
       JSON.stringify({
         object: "whatsapp_business_account",
         entry: [
@@ -111,7 +111,7 @@ describe("os payloads reais atravessam inteiros", () => {
   it("envelope of another product (`object: page`) passes in the contract and the parser is the one who ignores it", () => {
 
 
-    const r = lerEnvelopeMeta(JSON.stringify({ object: "page", entry: [{ id: "x" }] }));
+    const r = readMetaEnvelope(JSON.stringify({ object: "page", entry: [{ id: "x" }] }));
     expect(r.ok).toBe(true);
     expect(r.ok && parseMetaWebhook(r.envelope)).toEqual([]);
   });
@@ -119,7 +119,7 @@ describe("os payloads reais atravessam inteiros", () => {
 
 describe("the payload outside the contract is rejected, and the field is named", () => {
   const refusal = (body: unknown): string[] => {
-    const r = lerEnvelopeMeta(JSON.stringify(body));
+    const r = readMetaEnvelope(JSON.stringify(body));
     if (r.ok) throw new Error("o schema ACEITOU um payload que devia recusar");
     expect(r.motivo).toBe("contrato_violado");
     return [...r.campos].sort();
@@ -145,7 +145,7 @@ describe("the payload outside the contract is rejected, and the field is named",
   });
 
   it("broken json is its own reason", () => {
-    expect(lerEnvelopeMeta("{nao é json")).toMatchObject({ ok: false, motivo: "json_invalido" });
+    expect(readMetaEnvelope("{nao é json")).toMatchObject({ ok: false, motivo: "json_invalido" });
   });
 });
 

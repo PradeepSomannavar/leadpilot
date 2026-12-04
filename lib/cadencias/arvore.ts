@@ -1,22 +1,22 @@
 
 import { randomId } from "@/lib/random-id";
-import { variaveisDesconhecidas } from "./variaveis";
-import type { Passo, PassoRamo, TipoDePasso } from "./tipos";
+import { unknownVariables } from "./variaveis";
+import type { Step, BranchStep, StepType } from "./tipos";
 
 
-export type IdDaLista = "raiz" | `${string}:sim` | `${string}:nao`;
+export type ListId = "raiz" | `${string}:sim` | `${string}:nao`;
 
-export interface PontoDeInsercao {
-  lista: IdDaLista;
+export interface InsertionPoint {
+  lista: ListId;
   indice: number;
 }
 
-export function novoId(): string {
+export function newId(): string {
   return randomId();
 }
 
-export function passoVazio(type: TipoDePasso): Passo {
-  const id = novoId();
+export function emptyStep(type: StepType): Step {
+  const id = newId();
   switch (type) {
     case "email":
       return { id, tipo: type, assunto: "", corpo: "", mesmaConversa: false };
@@ -31,7 +31,7 @@ export function passoVazio(type: TipoDePasso): Passo {
   }
 }
 
-function mapLists(steps: Passo[], list: IdDaLista, fn: (l: Passo[]) => Passo[]): Passo[] {
+function mapLists(steps: Step[], list: ListId, fn: (l: Step[]) => Step[]): Step[] {
   if (list === "raiz") return fn(steps);
   const [branchId, side] = list.split(":") as [string, "sim" | "nao"];
   return steps.map((p) => {
@@ -42,7 +42,7 @@ function mapLists(steps: Passo[], list: IdDaLista, fn: (l: Passo[]) => Passo[]):
 }
 
 
-export function inserirPasso(steps: Passo[], point: PontoDeInsercao, newValue: Passo): Passo[] {
+export function insertStep(steps: Step[], point: InsertionPoint, newValue: Step): Step[] {
   return mapLists(steps, point.lista, (l) => {
     const i = Math.max(0, Math.min(point.indice, l.length));
     if (newValue.tipo === "ramo") {
@@ -52,55 +52,55 @@ export function inserirPasso(steps: Passo[], point: PontoDeInsercao, newValue: P
   });
 }
 
-export function removerPasso(steps: Passo[], id: string): Passo[] {
+export function removeStep(steps: Step[], id: string): Step[] {
   return steps
     .filter((p) => p.id !== id)
     .map((p) =>
-      p.tipo === "ramo" ? { ...p, sim: removerPasso(p.sim, id), nao: removerPasso(p.nao, id) } : p,
+      p.tipo === "ramo" ? { ...p, sim: removeStep(p.sim, id), nao: removeStep(p.nao, id) } : p,
     );
 }
 
-export function atualizarPasso(steps: Passo[], id: string, newValue: Passo): Passo[] {
+export function updateStep(steps: Step[], id: string, newValue: Step): Step[] {
   return steps.map((p) => {
     if (p.id === id) return newValue;
     if (p.tipo === "ramo") {
-      return { ...p, sim: atualizarPasso(p.sim, id, newValue), nao: atualizarPasso(p.nao, id, newValue) };
+      return { ...p, sim: updateStep(p.sim, id, newValue), nao: updateStep(p.nao, id, newValue) };
     }
     return p;
   });
 }
 
 
-export function clonarComIdsNovos(step: Passo): Passo {
+export function cloneWithNewIds(step: Step): Step {
   if (step.tipo === "ramo") {
     return {
       ...step,
-      id: novoId(),
-      sim: step.sim.map(clonarComIdsNovos),
-      nao: step.nao.map(clonarComIdsNovos),
+      id: newId(),
+      sim: step.sim.map(cloneWithNewIds),
+      nao: step.nao.map(cloneWithNewIds),
     };
   }
-  return { ...step, id: novoId() };
+  return { ...step, id: newId() };
 }
 
-export function duplicarPasso(steps: Passo[], id: string): Passo[] {
-  const out: Passo[] = [];
+export function duplicateStep(steps: Step[], id: string): Step[] {
+  const out: Step[] = [];
   for (const p of steps) {
     if (p.tipo === "ramo" && p.id !== id) {
-      out.push({ ...p, sim: duplicarPasso(p.sim, id), nao: duplicarPasso(p.nao, id) });
+      out.push({ ...p, sim: duplicateStep(p.sim, id), nao: duplicateStep(p.nao, id) });
     } else {
       out.push(p);
     }
-    if (p.id === id) out.push(clonarComIdsNovos(p));
+    if (p.id === id) out.push(cloneWithNewIds(p));
   }
   return out;
 }
 
-export function encontrarPasso(steps: Passo[], id: string): Passo | null {
+export function findStep(steps: Step[], id: string): Step | null {
   for (const p of steps) {
     if (p.id === id) return p;
     if (p.tipo === "ramo") {
-      const found = encontrarPasso(p.sim, id) ?? encontrarPasso(p.nao, id);
+      const found = findStep(p.sim, id) ?? findStep(p.nao, id);
       if (found) return found;
     }
   }
@@ -108,10 +108,10 @@ export function encontrarPasso(steps: Passo[], id: string): Passo | null {
 }
 
 
-export function numerarPassos(steps: Passo[]): Map<string, number> {
+export function numberSteps(steps: Step[]): Map<string, number> {
   const map = new Map<string, number>();
   let n = 0;
-  const visit = (list: Passo[]) => {
+  const visit = (list: Step[]) => {
     for (const p of list) {
       map.set(p.id, ++n);
       if (p.tipo === "ramo") {
@@ -124,13 +124,13 @@ export function numerarPassos(steps: Passo[]): Map<string, number> {
   return map;
 }
 
-export function todosOsPassos(steps: Passo[]): Passo[] {
-  return steps.flatMap((p) => (p.tipo === "ramo" ? [p, ...todosOsPassos(p.sim), ...todosOsPassos(p.nao)] : [p]));
+export function allSteps(steps: Step[]): Step[] {
+  return steps.flatMap((p) => (p.tipo === "ramo" ? [p, ...allSteps(p.sim), ...allSteps(p.nao)] : [p]));
 }
 
 
-export function haEmailAntes(steps: Passo[], id: string): boolean {
-  const find = (list: Passo[], alreadySawEmail: boolean): boolean | null => {
+export function hasEarlierEmail(steps: Step[], id: string): boolean {
+  const find = (list: Step[], alreadySawEmail: boolean): boolean | null => {
     let saw = alreadySawEmail;
     for (const p of list) {
       if (p.id === id) return saw;
@@ -145,7 +145,7 @@ export function haEmailAntes(steps: Passo[], id: string): boolean {
   return find(steps, false) ?? false;
 }
 
-export type ProblemaDoPasso =
+export type StepIssue =
   | "Remove the unavailable variables before activating."
   | "Enter the email subject."
   | "Write the email body."
@@ -155,14 +155,14 @@ export type ProblemaDoPasso =
   | "The branch needs at least one step on one of the sides.";
 
 
-export function validarPassos(steps: Passo[]): Map<string, ProblemaDoPasso[]> {
-  const errors = new Map<string, ProblemaDoPasso[]>();
-  for (const p of todosOsPassos(steps)) {
-    const list: ProblemaDoPasso[] = [];
+export function validateSteps(steps: Step[]): Map<string, StepIssue[]> {
+  const errors = new Map<string, StepIssue[]>();
+  for (const p of allSteps(steps)) {
+    const list: StepIssue[] = [];
     if (p.tipo === "email") {
       if (!p.assunto.trim() && !p.mesmaConversa) list.push("Enter the email subject.");
       if (!p.corpo.trim()) list.push("Write the email body.");
-      if (variaveisDesconhecidas(`${p.assunto}\n${p.corpo}`).length) list.push("Remove the unavailable variables before activating.");
+      if (unknownVariables(`${p.assunto}\n${p.corpo}`).length) list.push("Remove the unavailable variables before activating.");
     }
     if (p.tipo === "espera" && !(p.diasUteis >= 1)) {
       list.push("The wait must be at least 1 business day.");
@@ -177,6 +177,6 @@ export function validarPassos(steps: Passo[]): Map<string, ProblemaDoPasso[]> {
   return errors;
 }
 
-export function eRamo(p: Passo): p is PassoRamo {
+export function isBranch(p: Step): p is BranchStep {
   return p.tipo === "ramo";
 }

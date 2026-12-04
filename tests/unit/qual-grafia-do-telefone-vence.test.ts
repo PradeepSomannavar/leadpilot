@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  escolherContatoCanonico,
-  type ContatoCandidato,
+  chooseCanonicalContact,
+  type CandidateContact,
 } from "@/lib/channels/contato-por-telefone";
 import { canonicalPhoneBR, phoneLookupVariants } from "@/lib/channels/phone-variants";
 
 const WITHOUT_NONO = "+553284793302";
 const WITH_NONO = "+5532984793302";
 
-const row = (id: string, phone: string | null): ContatoCandidato => ({
+const row = (id: string, phone: string | null): CandidateContact => ({
   id,
   phone_number: phone,
 });
@@ -33,8 +33,8 @@ describe("escolherContatoCanonico", () => {
     const a = row("aaaa-1111", WITHOUT_NONO);
     const b = row("bbbb-2222", WITH_NONO);
 
-    const inOrder = escolherContatoCanonico([a, b], WITHOUT_NONO);
-    const inOther = escolherContatoCanonico([b, a], WITHOUT_NONO);
+    const inOrder = chooseCanonicalContact([a, b], WITHOUT_NONO);
+    const inOther = chooseCanonicalContact([b, a], WITHOUT_NONO);
 
     expect(
       inOrder?.id,
@@ -48,18 +48,18 @@ describe("escolherContatoCanonico", () => {
 
 
 
-    expect(escolherContatoCanonico([withoutNono, withNono], WITHOUT_NONO)?.id).toBe("bbbb-2222");
-    expect(escolherContatoCanonico([withNono, withoutNono], WITH_NONO)?.id).toBe("bbbb-2222");
+    expect(chooseCanonicalContact([withoutNono, withNono], WITHOUT_NONO)?.id).toBe("bbbb-2222");
+    expect(chooseCanonicalContact([withNono, withoutNono], WITH_NONO)?.id).toBe("bbbb-2222");
   });
 
   it("a line is only returned as is — including the non-canonical one", () => {
 
 
-    expect(escolherContatoCanonico([row("x", WITHOUT_NONO)], WITHOUT_NONO)?.id).toBe("x");
+    expect(chooseCanonicalContact([row("x", WITHOUT_NONO)], WITHOUT_NONO)?.id).toBe("x");
   });
 
   it("no candidates, returns null", () => {
-    expect(escolherContatoCanonico([], WITHOUT_NONO)).toBeNull();
+    expect(chooseCanonicalContact([], WITHOUT_NONO)).toBeNull();
   });
 
   it("no canonical candidate: the choice is ARBITRARY but STABLE", () => {
@@ -67,17 +67,17 @@ describe("escolherContatoCanonico", () => {
 
     const p = row("zzzz-9999", null);
     const q = row("mmmm-5555", null);
-    expect(escolherContatoCanonico([p, q], WITHOUT_NONO)?.id).toBe("mmmm-5555");
-    expect(escolherContatoCanonico([q, p], WITHOUT_NONO)?.id).toBe("mmmm-5555");
+    expect(chooseCanonicalContact([p, q], WITHOUT_NONO)?.id).toBe("mmmm-5555");
+    expect(chooseCanonicalContact([q, p], WITHOUT_NONO)?.id).toBe("mmmm-5555");
   });
 
   it("fixed and foreign have no pair — and pass intact", () => {
     const fixed = "+553132345678";
     expect(phoneLookupVariants(fixed)).toHaveLength(1);
-    expect(escolherContatoCanonico([row("f1", fixed)], fixed)?.id).toBe("f1");
+    expect(chooseCanonicalContact([row("f1", fixed)], fixed)?.id).toBe("f1");
 
     const gringo = "+14155550123";
     expect(phoneLookupVariants(gringo)).toHaveLength(1);
-    expect(escolherContatoCanonico([row("g1", gringo)], gringo)?.id).toBe("g1");
+    expect(chooseCanonicalContact([row("g1", gringo)], gringo)?.id).toBe("g1");
   });
 });

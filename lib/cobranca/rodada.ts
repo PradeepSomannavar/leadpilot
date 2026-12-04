@@ -1,14 +1,14 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import type { AcaoDaRegua } from "@/lib/cobranca/regua";
+import type { DunningAction } from "@/lib/cobranca/regua";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { normalizarIdioma, type Idioma } from "@/lib/i18n/idiomas";
 import { logger } from "@/lib/logger";
 import { ehOperante } from "@/lib/organizacao/operante";
 
-import { aplicarRegua, sincronizar, type DependenciasDaCobranca } from "./sincronizar";
+import { applyDunning, synchronize, type BillingDependencies } from "./sincronizar";
 
-export interface ResumoDaRodada {
+export interface RoundSummary {
   relidas: number;
   falhas: number;
   avisos: number;
@@ -18,7 +18,7 @@ export interface ResumoDaRodada {
   avisosDeIa: number;
 }
 
-export const LIMITE_DA_RECONCILIACAO = 50;
+export const RECONCILIATION_LIMIT = 50;
 const THRESHOLD_OF_NOTICE_OF_AI = 0.8;
 const PAGE_SIZE = 1000;
 const BATCH_OF_COMPANIES = 200;
@@ -31,9 +31,9 @@ interface Reconcilable {
 
 const instant = (v: string | null) => (v === null ? Number.MIN_SAFE_INTEGER : Date.parse(v));
 
-export async function rodadaDaCobranca(admin: SupabaseClient, deps: DependenciasDaCobranca = {}): Promise<ResumoDaRodada> {
-  const summary: ResumoDaRodada = { relidas: 0, falhas: 0, avisos: 0, suspensas: 0, reativadas: 0, canceladas: 0, avisosDeIa: 0 };
-  const count = (action: AcaoDaRegua["tipo"]) => {
+export async function billingRound(admin: SupabaseClient, deps: BillingDependencies = {}): Promise<RoundSummary> {
+  const summary: RoundSummary = { relidas: 0, falhas: 0, avisos: 0, suspensas: 0, reativadas: 0, canceladas: 0, avisosDeIa: 0 };
+  const count = (action: DunningAction["tipo"]) => {
     if (action === "avisar") summary.avisos += 1;
     else if (action === "suspender") summary.suspensas += 1;
     else if (action === "reativar") summary.reativadas += 1;
@@ -48,18 +48,18 @@ export async function rodadaDaCobranca(admin: SupabaseClient, deps: Dependencias
     .rpc("fn_cobranca_reconciliaveis")
     .eq("precisa_reler", true)
     .order("relida_em", { ascending: true, nullsFirst: true })
-    .limit(LIMITE_DA_RECONCILIACAO);
+    .limit(RECONCILIATION_LIMIT);
   if (error) throw new Error(`cobranca: unreadable reconcilable items (${error.code ?? "sem_codigo"})`);
   const queue = ((set ?? []) as Reconcilable[])
     .filter((l) => l.precisa_reler)
     .sort((a, b) => instant(a.relida_em) - instant(b.relida_em))
-    .slice(0, LIMITE_DA_RECONCILIACAO);
+    .slice(0, RECONCILIATION_LIMIT);
 
   const alreadySeenItems = new Set<string>();
   for (const { organization_id: org } of queue) {
     alreadySeenItems.add(org);
     try {
-      const r = await sincronizar(admin, org, deps);
+      const r = await synchronize(admin, org, deps);
       if (r.tipo === "falhou") summary.falhas += 1;
       if (r.tipo === "sem_provedor") count(r.acao);
       if (r.tipo === "aplicada") {
@@ -90,7 +90,7 @@ export async function rodadaDaCobranca(admin: SupabaseClient, deps: Dependencias
   for (const { organization_id: org } of all) {
     if (alreadySeenItems.has(org)) continue;
     try {
-      count(await aplicarRegua(admin, org, deps));
+      count(await applyDunning(admin, org, deps));
     } catch (e) {
       failed(org, e);
     }

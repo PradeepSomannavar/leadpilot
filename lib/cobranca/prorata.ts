@@ -1,11 +1,11 @@
-export const SEM_TROCA = {
+export const NO_PLAN_SWITCH = {
   troca_id: null, plano_troca_pendente_id: null, troca_valor_cents: null, troca_status: null,
   troca_pagamento_ref: null, troca_pagamento_url: null, troca_reserva_ate: null,
 } as const;
 
-export const AJUSTE_MINIMO_CENTS = 500;
+export const MIN_PRORATION_CENTS = 500;
 
-export function calcularAjusteProporcional(input: {
+export function calculateProration(input: {
   precoAtualCents: number;
   precoNovoCents: number;
   periodoPagoDesde: Date | null;
@@ -21,5 +21,5 @@ export function calcularAjusteProporcional(input: {
   if (![start, end, nowMs].every(Number.isFinite) || end <= start || end <= nowMs) return 0;
   const remaining = Math.min(1, Math.max(0, (end - nowMs) / (end - start)));
   const value = Math.round((priceNewCents - priceCurrentCents) * remaining);
-  return value < AJUSTE_MINIMO_CENTS ? 0 : value;
+  return value < MIN_PRORATION_CENTS ? 0 : value;
 }

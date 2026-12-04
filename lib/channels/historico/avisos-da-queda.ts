@@ -11,7 +11,7 @@ import { tagDeIdioma } from "@/lib/i18n/datas";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { FUSO_PADRAO } from "@/lib/tempo/fusos";
 
-export type MotivoDoResumo = MotivoDoResumoDaRecuperacao;
+export type SummaryReason = MotivoDoResumoDaRecuperacao;
 
 const KIND_SUMMARY = "recuperacao_da_queda" as const;
 const KIND_CUSTOMER = "cliente_sem_resposta_na_queda" as const;
@@ -29,7 +29,7 @@ function formatMoment(iso: string): string {
   }).format(new Date(iso));
 }
 
-export async function avisarResumoDaRecuperacao(
+export async function notifyRecoverySummary(
   admin: SupabaseClient,
   args: {
     organizationId: string;
@@ -94,7 +94,7 @@ export async function avisarResumoDaRecuperacao(
   }
 }
 
-export async function fecharResumoDaRecuperacao(
+export async function closeRecoverySummary(
   admin: SupabaseClient,
   args: { organizationId: string; channelSessionId: string },
 ): Promise<void> {
@@ -120,7 +120,7 @@ export async function fecharResumoDaRecuperacao(
   }
 }
 
-export async function avisarClienteSemResposta(
+export async function notifyUnansweredCustomer(
   admin: SupabaseClient,
   args: { organizationId: string; conversationId: string; contactId: string },
 ): Promise<void> {
@@ -150,7 +150,7 @@ export async function avisarClienteSemResposta(
   }
 }
 
-export async function fecharAvisosDeClienteRespondido(
+export async function closeAnsweredCustomerNotices(
   admin: SupabaseClient,
   organizationId: string,
 ): Promise<number> {

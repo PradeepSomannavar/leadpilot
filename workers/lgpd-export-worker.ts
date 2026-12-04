@@ -19,7 +19,7 @@ import {
   sendExportEmail,
 } from "@/lib/lgpd/email-delivery";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { marcaDaSaida } from "@/lib/branding/saida";
+import { outputBranding } from "@/lib/branding/saida";
 import { perfilDaOrganizacao } from "@/lib/legal/perfil-do-pais";
 import { partesDoArquivoDoTitular } from "@/lib/lgpd/copia-do-titular";
 
@@ -304,7 +304,7 @@ export async function processLgpdExport(event: EventRow): Promise<HandlerResult>
     try {
 
 
-      const brand = await marcaDaSaida(orgId, { semMemo: true });
+      const brand = await outputBranding(orgId, { semMemo: true });
       const sent = await sendExportEmail({
         to: deliveryEmail,
         requestId,

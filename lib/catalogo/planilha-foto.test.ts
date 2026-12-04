@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { lerPlanilha } from "./planilha";
+import { readSpreadsheet } from "./planilha";
 
 const URL_A = "https://cdn.revenda.com.br/carro-1/frente.jpg";
 const URL_B = "https://cdn.revenda.com.br/carro-1/painel.jpg";
 const URL_C = "https://cdn.revenda.com.br/carro-1/interior.jpg";
 
 function read(csv: string) {
-  const result = lerPlanilha(csv);
+  const result = readSpreadsheet(csv);
   if ("erro" in result) throw new Error(`não deveria ser erro de planilha: ${result.erro}`);
   return result;
 }

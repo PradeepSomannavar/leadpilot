@@ -1,11 +1,11 @@
 import type pg from "pg";
 import { senderRoutesSchema, telefoneDoRemetente } from "@/lib/ai/agents/sender-routes";
-import { telefoneDoChatDaMensagem } from "@/lib/channels/telefone-da-mensagem";
+import { messageChatPhone } from "@/lib/channels/telefone-da-mensagem";
 import type { LoadedRouter } from "./router-config";
 
 
 export function telefoneDoCanal(externalId: string | null | undefined): string | null {
-  return telefoneDoRemetente(telefoneDoChatDaMensagem(externalId));
+  return telefoneDoRemetente(messageChatPhone(externalId));
 }
 
 

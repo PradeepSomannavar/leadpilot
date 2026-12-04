@@ -11,7 +11,7 @@ import { audit } from "@/lib/audit";
 import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
 import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { eventoDaEtapa, VALORES_DE_CATEGORIA } from "@/lib/conversoes/regras-google";
+import { stageEvent, CATEGORY_VALUES } from "@/lib/conversoes/regras-google";
 
 export type SalvarRegrasResult =
   | { ok: true }
@@ -34,7 +34,7 @@ const ruleSchema = z
     enabled: z.boolean(),
     label: z.string().trim().max(100),
     google_action_id: z.string().trim().max(32).regex(/^\d*$/, "digits only"),
-    category: z.enum(VALORES_DE_CATEGORIA),
+    category: z.enum(CATEGORY_VALUES),
     included_in_conversions: z.boolean(),
     channel: z.enum(["todos", "whatsapp", "outros"]),
   })
@@ -114,7 +114,7 @@ export async function salvarRegrasDeConversaoGoogle(
       return {
         organization_id: orgId,
         stage_id: r.stage_id,
-        event_name: before?.event_name ?? eventoDaEtapa(r.stage_id),
+        event_name: before?.event_name ?? stageEvent(r.stage_id),
         label: r.label || before?.label || "Pipeline stage",
         google_action_id: r.google_action_id || before?.google_action_id || "0",
         category: r.category,

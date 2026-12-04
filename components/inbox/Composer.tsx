@@ -48,7 +48,7 @@ import {
 } from "@/lib/inbox/rascunho-sugerido";
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
-import { avisoDaContinua } from "@/lib/channels/numero-do-atendente";
+import { continuationNotice } from "@/lib/channels/numero-do-atendente";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { mimeDaMidia, type MidiaDeTemplate } from "@/lib/templates/midias";
 import {
@@ -307,7 +307,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
         },
         onError: (errorLocal) => {
           restoreOnError();
-          const notice = errorLocal instanceof ApiError ? avisoDaContinua(errorLocal.code, errorLocal.details) : null;
+          const notice = errorLocal instanceof ApiError ? continuationNotice(errorLocal.code, errorLocal.details) : null;
           if (notice) setContinues({ conversationId, ...notice });
         },
       },

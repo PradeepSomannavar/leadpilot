@@ -38,13 +38,13 @@ vi.mock("@/lib/followup/aplicar-inbound", () => ({
   textoDoPayloadInbound: (p: Record<string, unknown> | null | undefined) =>
     typeof p?.body_preview === "string" ? p.body_preview : "",
 }));
-vi.mock("@/lib/campanhas/resposta", () => ({ aplicarRespostaNaCampanha: sp.respostaCampanha }));
-vi.mock("@/lib/channels/marcar-conversa", () => ({ marcarConversaComMensagem: sp.marcarConversa }));
-vi.mock("@/lib/channels/desativado", () => ({ idsDosCanaisDesativados: sp.desativados }));
-vi.mock("@/lib/contacts/contato-pessoal", () => ({ lerPessoalDoContato: sp.pessoal }));
+vi.mock("@/lib/campanhas/resposta", () => ({ applyReplyToCampaign: sp.respostaCampanha }));
+vi.mock("@/lib/channels/marcar-conversa", () => ({ markConversationWithMessage: sp.marcarConversa }));
+vi.mock("@/lib/channels/desativado", () => ({ disabledChannelIds: sp.desativados }));
+vi.mock("@/lib/contacts/contato-pessoal", () => ({ readContactPersonalStatus: sp.pessoal }));
 vi.mock("@/lib/escalacao/numero-interno-de-aviso", () => ({ ehContatoDoNumeroInterno: sp.numeroInterno }));
 
-import { aplicarEfeitosDaRecuperacao, type EntradaDaRecuperacao } from "@/lib/channels/pos-entrada";
+import { applyRecoveryEffects, type RecoveryInbound } from "@/lib/channels/pos-entrada";
 
 const ORG = "org-1";
 const SESSION = "sess-1";
@@ -76,7 +76,7 @@ const admin = {
   },
 };
 
-function entry(extra: Partial<EntradaDaRecuperacao> = {}): EntradaDaRecuperacao {
+function entry(extra: Partial<RecoveryInbound> = {}): RecoveryInbound {
   return {
     organizationId: ORG,
     contactId: "ct-1",
@@ -105,7 +105,7 @@ beforeEach(() => {
 
 describe("aplicarEfeitosDaRecuperacao (Spec 32 §3)", () => {
   it("normal case: reactivity wheel, follow-up text, campaign response and conversation stamp, with the REAL time", async () => {
-    await aplicarEfeitosDaRecuperacao(admin as never, entry());
+    await applyRecoveryEffects(admin as never, entry());
 
     expect(sp.reatividade).toHaveBeenCalledTimes(1);
     expect(sp.reatividade).toHaveBeenCalledWith(
@@ -134,7 +134,7 @@ describe("aplicarEfeitosDaRecuperacao (Spec 32 §3)", () => {
 
   it("conversation that already has a NEWER message (it arrived live after the return): the stamp does not go back in time", async () => {
     sp.ultimaDaConversa = "2026-10-26T09:00:00.000Z";
-    await aplicarEfeitosDaRecuperacao(admin as never, entry());
+    await applyRecoveryEffects(admin as never, entry());
 
     expect(sp.marcarConversa).not.toHaveBeenCalled();
 
@@ -142,13 +142,13 @@ describe("aplicarEfeitosDaRecuperacao (Spec 32 §3)", () => {
 
   it("conversation whose last message is OLDER than the one retrieved: the stamp moves forward", async () => {
     sp.ultimaDaConversa = "2026-10-24T09:00:00.000Z";
-    await aplicarEfeitosDaRecuperacao(admin as never, entry());
+    await applyRecoveryEffects(admin as never, entry());
 
     expect(sp.marcarConversa).toHaveBeenCalledTimes(1);
   });
 
   it("never dispatches the agent, never opens a demand, never writes to the event_log", async () => {
-    await aplicarEfeitosDaRecuperacao(admin as never, entry());
+    await applyRecoveryEffects(admin as never, entry());
 
     expect(sp.rpcs).not.toContain("emit_event");
     expect(sp.rpcs.some((f) => f.includes("dispatch"))).toBe(false);
@@ -160,7 +160,7 @@ describe("aplicarEfeitosDaRecuperacao (Spec 32 §3)", () => {
 
   it("channel paused: no effect", async () => {
     sp.desativados.mockResolvedValue([SESSION]);
-    await aplicarEfeitosDaRecuperacao(admin as never, entry({ texto: "PARE" }));
+    await applyRecoveryEffects(admin as never, entry({ texto: "PARE" }));
 
     expect(sp.reatividade).not.toHaveBeenCalled();
     expect(sp.textoNosFollowups).not.toHaveBeenCalled();
@@ -172,7 +172,7 @@ describe("aplicarEfeitosDaRecuperacao (Spec 32 §3)", () => {
 
   it("personal contact: no effect of follow-up, campaign or conversation", async () => {
     sp.pessoal.mockResolvedValue({ pessoal: true, erro: null } as never);
-    await aplicarEfeitosDaRecuperacao(admin as never, entry());
+    await applyRecoveryEffects(admin as never, entry());
 
     expect(sp.reatividade).not.toHaveBeenCalled();
     expect(sp.textoNosFollowups).not.toHaveBeenCalled();
@@ -183,7 +183,7 @@ describe("aplicarEfeitosDaRecuperacao (Spec 32 §3)", () => {
 
   it("a failed effect does not prevent subsequent ones, and does not cast", async () => {
     sp.reatividade.mockRejectedValueOnce(new Error("reatividade caiu") as never);
-    await expect(aplicarEfeitosDaRecuperacao(admin as never, entry())).resolves.toBeUndefined();
+    await expect(applyRecoveryEffects(admin as never, entry())).resolves.toBeUndefined();
 
 
     expect(sp.respostaCampanha).toHaveBeenCalledTimes(1);
@@ -194,7 +194,7 @@ describe("aplicarEfeitosDaRecuperacao (Spec 32 §3)", () => {
 
   it("internal number of warnings: nothing happens", async () => {
     sp.numeroInterno.mockResolvedValue(true);
-    await aplicarEfeitosDaRecuperacao(admin as never, entry());
+    await applyRecoveryEffects(admin as never, entry());
     expect(sp.reatividade).not.toHaveBeenCalled();
     expect(sp.marcarConversa).not.toHaveBeenCalled();
   });

@@ -1,6 +1,6 @@
 import { graphPartnerRootUrl } from "./credentials";
 
-export type ValidacaoGraphPartner =
+export type GraphPartnerValidation =
   | {
       ok: true;
       phoneNumberId: string;
@@ -17,7 +17,7 @@ function text(v: unknown): string | null {
 export async function validateGraphPartnerCredentials(input: {
   token: string;
   rootUrl?: string;
-}): Promise<ValidacaoGraphPartner> {
+}): Promise<GraphPartnerValidation> {
   const token = input.token.trim();
   if (!token) return { ok: false, motivo: "Enter the Datafy token." };
 

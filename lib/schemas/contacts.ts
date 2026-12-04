@@ -1,7 +1,7 @@
 /** Zod schemas for `/api/v1/contacts/*` endpoints (EPIC-05 waves 1, 2, 8). */
 import { z } from "zod";
 
-import { normalizarTag, normalizarTags } from "@/lib/contacts/tag-normalizada";
+import { normalizeTag, normalizeTags } from "@/lib/contacts/tag-normalizada";
 import { traduzir } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import {
@@ -47,7 +47,7 @@ export const contactCreateSchema = z.object({
   city: z.string().max(120).optional().nullable(),
   state: z.string().max(2, "State with 2 letters (e.g.: SP)").optional().nullable(),
   contact_type: contactTypeSchema.optional(),
-  tags: z.array(z.string()).transform(normalizarTags).optional(),
+  tags: z.array(z.string()).transform(normalizeTags).optional(),
   source: z.string().min(1).default("manual"),
   source_metadata: z.record(z.string(), z.unknown()).optional(),
   consent: z.record(z.string(), z.unknown()).optional(),
@@ -164,8 +164,8 @@ export const contactListQuerySchema = z.object({
   search: z.string().optional(),
   tag: z
     .union([
-      z.string().transform(normalizarTag),
-      z.array(z.string().transform(normalizarTag)).max(MAXIMO_DE_ETIQUETAS_NO_FILTRO),
+      z.string().transform(normalizeTag),
+      z.array(z.string().transform(normalizeTag)).max(MAXIMO_DE_ETIQUETAS_NO_FILTRO),
     ])
     .optional()
     .transform((v) => {

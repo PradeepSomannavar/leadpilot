@@ -5,10 +5,10 @@ import { describe, expect, it } from "vitest";
 
 import { renderTemplate } from "@/lib/automation/template";
 import {
-  RAIZES_DE_CAMPO as RAIZES_DA_CAMPANHA,
-  renderizar,
+  FIELD_ROOTS as RAIZES_DA_CAMPANHA,
+  render,
 } from "@/lib/campanhas/renderizador";
-import { valorDaFonte, type FonteDeVariavel } from "@/lib/channels/meta/variaveis-do-fluxo";
+import { sourceValue, type VariableSource } from "@/lib/channels/meta/variaveis-do-fluxo";
 import { interpolateTemplate } from "@/lib/inbox/template-vars";
 import { substituirVariaveis } from "@/lib/propostas/documento/variaveis";
 import {
@@ -114,7 +114,7 @@ describe("the catalog describes what Inbox and the campaign do, variable by vari
   for (const caseValue of cases) {
     it(`${caseValue.token}: Inbox returns "${caseValue.inbox}", campaign returns "${caseValue.campanha}"`, () => {
       const inbox = interpolateTemplate(caseValue.token, CONTACT, NOW_INBOX);
-      const campaign = renderizar(caseValue.token, VALUES, WHEN);
+      const campaign = render(caseValue.token, VALUES, WHEN);
 
       expect(inbox).toBe(caseValue.inbox);
       expect(campaign.texto).toBe(caseValue.campanha);
@@ -187,7 +187,7 @@ describe("every variable that a source knows is in the catalog", () => {
     }
     for (const name of variaveisDe("campanha")) {
       const token = TOKEN_OF_EXEMPLO[name]!;
-      const r = renderizar(token, VALUES, WHEN);
+      const r = render(token, VALUES, WHEN);
       expect(r.desconhecidas, `${name} está catalogada na campanha e saiu desconhecida`).toEqual([]);
       expect(r.texto, `${name} está catalogada na campanha (${CAMPAIGN}) e não resolve`).not.toBe(
         token,
@@ -198,7 +198,7 @@ describe("every variable that a source knows is in the catalog", () => {
       expect(catalog.has(v.nome), `${v.nome} sai da campanha e o catálogo diz que sim`).toBe(
         false,
       );
-      expect(renderizar(TOKEN_OF_EXEMPLO[v.nome]!, VALUES, WHEN).desconhecidas.length).toBe(1);
+      expect(render(TOKEN_OF_EXEMPLO[v.nome]!, VALUES, WHEN).desconhecidas.length).toBe(1);
     }
   });
 
@@ -267,7 +267,7 @@ describe("every variable that a source knows is in the catalog", () => {
 
   it(`flow (${FLOW}): each source resolves the value that the catalog promises`, () => {
     const data = { nomeDoContato: "Ana Souza", camposDoNegocio: { gancho: "do bolo" } };
-    const expected: { fonte: FonteDeVariavel; valor: string | null }[] = [
+    const expected: { fonte: VariableSource; valor: string | null }[] = [
       { fonte: { kind: "contact_name" }, valor: "Ana Souza" },
       { fonte: { kind: "contact_first_name" }, valor: "Ana" },
       { fonte: { kind: "lead_custom", key: "gancho" }, valor: "do bolo" },
@@ -280,7 +280,7 @@ describe("every variable that a source knows is in the catalog", () => {
 
       { fonte: { kind: "variavel", chave: "saudacao" }, valor: null },
     ];
-    for (const caseValue of expected) expect(valorDaFonte(caseValue.fonte, data)).toBe(caseValue.valor);
+    for (const caseValue of expected) expect(sourceValue(caseValue.fonte, data)).toBe(caseValue.valor);
   });
 
   it("the screens use the SAME selector, with the right font — and no list of their own", () => {
@@ -309,7 +309,7 @@ describe("every variable that a source knows is in the catalog", () => {
         const token = TOKEN_OF_EXEMPLO[name]!;
         const resolvido =
           screen.fonte === "campanha"
-            ? renderizar(token, VALUES, WHEN).texto
+            ? render(token, VALUES, WHEN).texto
             : screen.fonte === "inbox"
               ? interpolateTemplate(token, CONTACT, NOW_INBOX)
               : renderTemplate(token, CONTEXT, undefined, NOW_INBOX);
@@ -372,7 +372,7 @@ describe("the divergence between sources is not hidden", () => {
   });
 
   it("in the campaign, unknown token becomes literal AND enters `desconhecidas`", () => {
-    const r = renderizar("{{telefone}}", VALUES, WHEN);
+    const r = render("{{telefone}}", VALUES, WHEN);
     expect(r.texto).toBe("{{telefone}}");
     expect(r.desconhecidas).toEqual(["telefone"]);
     expect(r.faltando).toEqual([]);
@@ -391,8 +391,8 @@ describe("the divergence between sources is not hidden", () => {
     expect(Object.keys(declarada!.sentidoPorFonte).sort()).toEqual(["automacao", "campanha", "fluxo"]);
 
     expect(renderTemplate("{{lead.title}}", CONTEXT)).toBe("Negocio X");
-    expect(renderizar("{{lead.title}}", VALUES, WHEN).texto).toBe("Maria");
-    expect(renderizar("{{lead.title}}", { nome: "Ana" }, WHEN).faltando).toEqual(["lead.title"]);
+    expect(render("{{lead.title}}", VALUES, WHEN).texto).toBe("Maria");
+    expect(render("{{lead.title}}", { nome: "Ana" }, WHEN).faltando).toEqual(["lead.title"]);
   });
 });
 
@@ -446,7 +446,7 @@ describe("the field roots", () => {
       expect(entry!.nome).toBe(`${root}${SUFIXO_DE_CURINGA}`);
     }
 
-    expect(renderizar("{{lead}}", VALUES, WHEN).desconhecidas).toEqual(["lead"]);
+    expect(render("{{lead}}", VALUES, WHEN).desconhecidas).toEqual(["lead"]);
     expect(variavelDoCatalogo("{{lead}}")).toBeNull();
   });
 

@@ -11,7 +11,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { avisoVisivelPara, PAPEL_MINIMO_DA_CENTRAL, resolverDestinosDosAvisos } from "@/lib/ai/inbox-destino";
-import { anexarLinkDePagamento } from "@/lib/cobranca/central";
+import { attachPaymentLink } from "@/lib/cobranca/central";
 import { traduzir } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
@@ -75,6 +75,6 @@ export async function GET(req: NextRequest): Promise<Response> {
     .eq("status", "open");
 
   const withRecipients = await resolverDestinosDosAvisos(await createClient(), org.orgId, org.role, data);
-  const items = await anexarLinkDePagamento(admin, org.orgId, org.role, withRecipients);
+  const items = await attachPaymentLink(admin, org.orgId, org.role, withRecipients);
   return ok({ items, open_count: openCount ?? 0 }, { requestId });
 }

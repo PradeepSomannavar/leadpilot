@@ -29,7 +29,7 @@ import {
 import { useTelefoneExemplo } from "@/hooks/contacts/useTelefoneExemplo";
 import { useT } from "@/hooks/i18n/useT";
 import { useCallsQuery, useDialCall, type CallRow } from "@/hooks/calls/useCallsQuery";
-import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
 
 function fmtDate(iso: string | null, language: string): string {
   if (!iso) return "—";
@@ -64,7 +64,7 @@ function counterpartNumber(call: CallRow): string {
 
 /** Call label: contact name with a fallback to the number, using the rule in rotuloDoContato. */
 function counterpartLabel(call: CallRow): string {
-  return rotuloDoContato({
+  return contactLabel({
     display_name: call.contact?.display_name,
     name: call.contact?.name,
     phone_number: counterpartNumber(call),

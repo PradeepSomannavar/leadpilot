@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { sendOutcome } from "@/lib/automation/desfecho-do-envio";
-import { fraseDaFalhaDeCanal } from "@/lib/channels/frases-de-falha";
+import { channelFailurePhrase } from "@/lib/channels/frases-de-falha";
 
 describe("sendoutcome — the run tells what happened to the message", () => {
   it("message sent becomes successful", () => {
@@ -88,9 +88,9 @@ describe("sendoutcome — the run tells what happened to the message", () => {
   it("translation returns null for unknown code — caller decides the fallback text", () => {
 
 
-    expect(fraseDaFalhaDeCanal("nao_existe")).toBeNull();
-    expect(fraseDaFalhaDeCanal(null)).toBeNull();
-    expect(fraseDaFalhaDeCanal("channel_archived")).toContain("This number was removed from the Connections Center.");
+    expect(channelFailurePhrase("nao_existe")).toBeNull();
+    expect(channelFailurePhrase(null)).toBeNull();
+    expect(channelFailurePhrase("channel_archived")).toContain("This number was removed from the Connections Center.");
   });
 });
 

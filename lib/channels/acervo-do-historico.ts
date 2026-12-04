@@ -4,12 +4,12 @@ import { getWahaClient } from "@/lib/waha/client";
 
 export const GUARDAR_HISTORICO = "guardar_historico";
 
-export function lerGuardarHistorico(metadata: unknown): boolean {
+export function readKeepHistory(metadata: unknown): boolean {
   if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return false;
   return (metadata as Record<string, unknown>)[GUARDAR_HISTORICO] === true;
 }
 
-export async function lerAcervoDoCanal(
+export async function readChannelArchive(
   db: SupabaseClient,
   organizationId: string,
   channelId: string,
@@ -22,10 +22,10 @@ export async function lerAcervoDoCanal(
     .is("archived_at", null)
     .maybeSingle();
   if (error || !data) return null;
-  return lerGuardarHistorico(data.metadata);
+  return readKeepHistory(data.metadata);
 }
 
-export async function salvarAcervoDoCanal(
+export async function saveChannelArchive(
   db: SupabaseClient,
   organizationId: string,
   channelIdLocal: string,

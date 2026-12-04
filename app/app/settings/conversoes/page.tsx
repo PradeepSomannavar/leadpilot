@@ -11,10 +11,10 @@ import { redirect } from "next/navigation";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import {
-  contaEnviadas,
-  lerEstadoDaConexao,
-  lerPendencias,
-  MOTIVO_LEGIVEL,
+  countSent,
+  readConnectionState,
+  readPendingSends,
+  READABLE_REASON,
 } from "@/lib/conversoes/estado-da-conexao";
 import { listSelectableChannels } from "@/lib/channels/selectable";
 import { traduzir } from "@/lib/i18n/dicionario";
@@ -36,13 +36,13 @@ import { ReprocessarConversao } from "./_reprocessar";
 import { LinkDoNegocio } from "./_linkDoNegocio";
 import { HistoricoDeEnvios } from "./_historico";
 import { HistoricoDeCliques } from "./_historicoCliques";
-import { lerHistoricoDeCliques } from "@/lib/conversoes/historico-de-cliques";
+import { readClickHistory } from "@/lib/conversoes/historico-de-cliques";
 import { DiagnosticoGoogle } from "./_diagnostico";
 import {
-  lerDiagnosticoGoogle,
-  lerFiltros,
-  lerHistorico,
-  rotuloDoEvento,
+  readGoogleDiagnostics,
+  readFilters,
+  readHistory,
+  eventLabel,
 } from "@/lib/conversoes/historico";
 import { FormularioDeCapturaDeUtm } from "./_formCapturaDeUtm";
 import { FormularioDeConversoes } from "./_form";
@@ -51,14 +51,14 @@ import { IdentidadeDaConversao } from "./_identidadeDaMeta";
 import { VendaPeloCanal } from "./_vendaPeloCanal";
 import { OrigemPorHorario } from "./_origemPorHorario";
 import { LeadSubmittedCausal } from "./_leadSubmittedCausal";
-import { ativacaoLeadMeta } from "@/lib/conversoes/ativacao-lead-meta";
-import { vendaPeloCanalLigada } from "@/lib/conversoes/venda-pelo-canal";
+import { metaLeadActivation } from "@/lib/conversoes/ativacao-lead-meta";
+import { channelSalesEnabled } from "@/lib/conversoes/venda-pelo-canal";
 import { origemPorHorarioLigada } from "@/lib/leads/origem-por-horario";
 import { identidadeDaMeta } from "@/lib/plataformas-de-anuncio/meta/identidade";
 import { RegrasDeConversaoGoogle, type EtapaAberta } from "./_regrasGoogle";
-import { listarRegrasGoogle } from "@/lib/conversoes/regras-google";
+import { listGoogleRules } from "@/lib/conversoes/regras-google";
 import { RegrasDeConversaoMeta } from "./_regrasMeta";
-import { listarRegrasMeta } from "@/lib/conversoes/regras-meta";
+import { listMetaRules } from "@/lib/conversoes/regras-meta";
 
 export const metadata = { title: "Conversions" };
 export const dynamic = "force-dynamic";
@@ -111,9 +111,9 @@ export default async function ConversoesPage({
     regrasGoogle,
     regrasMeta,
   ] = await Promise.all([
-    lerEstadoDaConexao(admin, activeOrg.orgId),
-    lerPendencias(admin, activeOrg.orgId),
-    contaEnviadas(admin, activeOrg.orgId),
+    readConnectionState(admin, activeOrg.orgId),
+    readPendingSends(admin, activeOrg.orgId),
+    countSent(admin, activeOrg.orgId),
     lerEstadoDaConexaoGoogle(admin, activeOrg.orgId),
     lerEstadoDaCaptura(admin, "meta_ads_landing_pages", activeOrg.orgId),
     // Os números conectados viram SUGESTÃO no formulário de captura. Falhar
@@ -134,8 +134,8 @@ export default async function ConversoesPage({
       .eq("is_lost", false)
       .order("position"),
     // Falha na leitura das regras não derruba a tela: o editor some e o resto fica.
-    listarRegrasGoogle(admin, activeOrg.orgId).catch(() => null),
-    listarRegrasMeta(admin, activeOrg.orgId).catch(() => null),
+    listGoogleRules(admin, activeOrg.orgId).catch(() => null),
+    listMetaRules(admin, activeOrg.orgId).catch(() => null),
   ]);
   // O nome que a pessoa reconhece para cada evento de etapa, das duas
   // plataformas — o Histórico e as pendências leem daqui.
@@ -158,7 +158,7 @@ export default async function ConversoesPage({
   const identidadeMeta = identidadeDaMeta(linhaDaOrganizacao?.settings);
   // As regras de etapa da Meta têm dois destinos: a conexão direta OU a ponte
   // do canal da conversa (a mesma chave da venda).
-  const vendaPeloCanal = vendaPeloCanalLigada(linhaDaOrganizacao?.settings);
+  const vendaPeloCanal = channelSalesEnabled(linhaDaOrganizacao?.settings);
   // Etapas abertas agrupadas por funil, na ordem do funil; a primeira de cada
   // funil é onde o lead nasce (a sugestão "Novo lead" do recomendado).
   const vistosOsFunis = new Set<string>();
@@ -185,18 +185,18 @@ export default async function ConversoesPage({
     });
   // As abas de leitura só consultam o que mostram: a de configuração não paga
   // o histórico, e o histórico não paga o diagnóstico.
-  const filtrosDoHistorico = lerFiltros(parametros);
+  const filtrosDoHistorico = readFilters(parametros);
   const historico =
     aba === "historico"
-      ? await lerHistorico(admin, activeOrg.orgId, filtrosDoHistorico).catch(() => null)
+      ? await readHistory(admin, activeOrg.orgId, filtrosDoHistorico).catch(() => null)
       : null;
   const historicoCliques =
     aba === "historico"
-      ? await lerHistoricoDeCliques(admin, activeOrg.orgId).catch(() => null)
+      ? await readClickHistory(admin, activeOrg.orgId).catch(() => null)
       : null;
   const diagnostico =
     aba === "diagnostico"
-      ? await lerDiagnosticoGoogle(admin, activeOrg.orgId, {
+      ? await readGoogleDiagnostics(admin, activeOrg.orgId, {
           instalacaoConfigurada: googleAdsEstaConfigurado(estadoGoogle.api),
           habilitada: estadoGoogle.habilitada,
           temRefreshToken: estadoGoogle.temRefreshToken,
@@ -351,8 +351,8 @@ export default async function ConversoesPage({
             </p>
           ) : (
             <LeadSubmittedCausal
-              key={`${activeOrg.orgId}:${ativacaoLeadMeta(linhaDaOrganizacao.meta_lead_birth_enabled_at) !== null}`}
-              ligado={ativacaoLeadMeta(linhaDaOrganizacao.meta_lead_birth_enabled_at) !== null}
+              key={`${activeOrg.orgId}:${metaLeadActivation(linhaDaOrganizacao.meta_lead_birth_enabled_at) !== null}`}
+              ligado={metaLeadActivation(linhaDaOrganizacao.meta_lead_birth_enabled_at) !== null}
               idioma={idioma}
             />
           )}
@@ -462,7 +462,7 @@ export default async function ConversoesPage({
                               ]
                                 .filter(Boolean)
                                 .join(" ")
-                            : t(rotuloDoEvento(p.evento, rotulosDeEtapa))}
+                            : t(eventLabel(p.evento, rotulosDeEtapa))}
                         </td>
                         <td className="p-3">
                           {p.plataforma === "meta_ads"
@@ -475,7 +475,7 @@ export default async function ConversoesPage({
                           {p.valorCentavos === null ? "—" : formatCentsBRL(p.valorCentavos)}
                         </td>
                         <td className="p-3">
-                          <span>{t(MOTIVO_LEGIVEL[p.motivo ?? ""] ?? p.motivo ?? "—")}</span>
+                          <span>{t(READABLE_REASON[p.motivo ?? ""] ?? p.motivo ?? "—")}</span>
                           {p.detalhe && (
                             <span className="mt-1 block text-xs text-muted-foreground">
                               {p.detalhe}

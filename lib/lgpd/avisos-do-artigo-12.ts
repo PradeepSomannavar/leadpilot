@@ -1,5 +1,5 @@
 
-import { NEUTROS_DE_SAIDA, type MarcaDeSaida } from "@/lib/branding/saida";
+import { OUTPUT_NEUTRALS, type OutputBranding } from "@/lib/branding/saida";
 import { sendEmail } from "@/lib/email/roteador";
 import { citacaoDaLei, type PerfilDoPais } from "@/lib/legal/perfil-do-pais";
 import { EmailNotConfigured, EmailSendFailed } from "@/lib/lgpd/email-delivery";
@@ -19,7 +19,7 @@ export interface AvisoArt12 {
 
   requestId: string;
 
-  marca: MarcaDeSaida;
+  marca: OutputBranding;
 
   perfil: PerfilDoPais;
 
@@ -150,17 +150,17 @@ function message(
 
   const chosen = rows[notice.desfecho];
   const extras: string[] = [];
-  if (base) extras.push(`  <p style="font-size:12px;color:${NEUTROS_DE_SAIDA.suave};">${escapeHtml(base)}</p>`);
+  if (base) extras.push(`  <p style="font-size:12px;color:${OUTPUT_NEUTRALS.suave};">${escapeHtml(base)}</p>`);
   const body = `${chosen.bloco.join("\n")}
 ${extras.join("\n")}
-  <p style="font-size:12px;color:${NEUTROS_DE_SAIDA.suave};">If you didn't make this request, ignore this email — no action is needed.</p>
-  <p style="font-size:12px;color:${NEUTROS_DE_SAIDA.suave};">PEDIDO:${shortId}</p>`;
+  <p style="font-size:12px;color:${OUTPUT_NEUTRALS.suave};">If you didn't make this request, ignore this email — no action is needed.</p>
+  <p style="font-size:12px;color:${OUTPUT_NEUTRALS.suave};">PEDIDO:${shortId}</p>`;
 
   return {
     subject: chosen.subject,
     html: `<!doctype html>
 <html lang="en">
-<body style="font-family:-apple-system,Helvetica,Arial,sans-serif;color:${NEUTROS_DE_SAIDA.texto};line-height:1.5;max-width:560px;margin:0 auto;padding:24px;">
+<body style="font-family:-apple-system,Helvetica,Arial,sans-serif;color:${OUTPUT_NEUTRALS.texto};line-height:1.5;max-width:560px;margin:0 auto;padding:24px;">
   <p>Hello,</p>
 ${body}
 </body>

@@ -12,7 +12,7 @@ vi.mock("@/lib/channels/meta/session", () => ({
 }));
 
 vi.mock("@/lib/channels/meta/app", () => ({
-  appDaMeta: async () => ({ appSecret: APP_SECRET, verifyToken: VERIFY_TOKEN }),
+  metaApp: async () => ({ appSecret: APP_SECRET, verifyToken: VERIFY_TOKEN }),
 }));
 
 vi.mock("@/lib/channels/meta/ingest", () => ({

@@ -6,9 +6,9 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import {
-  acharSessaoDoRobo,
-  conectarRobo,
-  ROTULO_DO_CANAL,
+  findBotSession,
+  connectBot,
+  CHANNEL_LABEL,
 } from "@/lib/channels/bot/connect";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { moduloLigado } from "@/lib/instalacao/modulos";
@@ -31,12 +31,12 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
 
   const admin = createAdminClient();
   if (!(await moduloLigado(admin, "canal_bot"))) return fail("not_found", "Not found", 404, { requestId });
-  const session = await acharSessaoDoRobo(admin, authz.org.orgId);
+  const session = await findBotSession(admin, authz.org.orgId);
   const active = session && !session.archivedAt ? session : null;
 
   return ok(
     {
-      label: ROTULO_DO_CANAL,
+      label: CHANNEL_LABEL,
       connected: Boolean(active),
       channel_session_id: active?.id ?? null,
       bot_id: active?.botId ?? null,
@@ -71,12 +71,12 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const orgId = authz.org.orgId;
   let existing;
   try {
-    existing = await acharSessaoDoRobo(admin, orgId);
+    existing = await findBotSession(admin, orgId);
   } catch (err) {
     return fail("internal_error", err instanceof Error ? err.message : "lookup_failed", 500, { requestId });
   }
 
-  const result = await conectarRobo(admin, {
+  const result = await connectBot(admin, {
     organizationId: orgId,
     token: parsed.data.token,
     existente: existing,

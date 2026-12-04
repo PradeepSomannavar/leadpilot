@@ -10,7 +10,7 @@ import { audit } from "@/lib/audit";
 import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
 import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { MODOS_DE_VALOR_DA_VENDA, VALORES_DE_CATEGORIA } from "@/lib/conversoes/regras-google";
+import { SALE_VALUE_MODES, CATEGORY_VALUES } from "@/lib/conversoes/regras-google";
 
 /** Saves WHERE Google Ads reports — the account and conversion action. */
 export type UpdateGoogleAdsConnectionResult =
@@ -48,8 +48,8 @@ const entradaSchema = z.object({
     .regex(/^\d*$/, "digits only")
     .transform((v) => v || null),
   enabled: z.boolean(),
-  purchase_value_mode: z.enum(MODOS_DE_VALOR_DA_VENDA).optional(),
-  purchase_category: z.enum(VALORES_DE_CATEGORIA).optional(),
+  purchase_value_mode: z.enum(SALE_VALUE_MODES).optional(),
+  purchase_category: z.enum(CATEGORY_VALUES).optional(),
   send_hashed_phone: z.boolean().optional(),
 });
 

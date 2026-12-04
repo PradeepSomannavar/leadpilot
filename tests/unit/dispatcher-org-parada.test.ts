@@ -9,16 +9,16 @@ import {
 } from "@/lib/event-log/dispatcher";
 import { drainEventLog } from "@/lib/event-log/drain";
 import { ensureHandlersRegistered } from "@/lib/event-log/register-handlers";
-import { pinoReintentoHandler } from "@/lib/channels/zernio/pino-reintento.handler";
+import { pinRetryHandler } from "@/lib/channels/zernio/pino-reintento.handler";
 import { reenvioDesaceleradoHandler } from "@/lib/messaging/reenvio-desacelerado.handler";
 import { automationRulesHandler } from "@/lib/automation/engine.handler";
-import { campanhaRespostaHandler } from "@/lib/campanhas/resposta.handler";
-import { cobrancaSinalHandler } from "@/lib/cobranca/sinal.handler";
-import { conversaoDeVendaHandler } from "@/lib/conversoes/envio.handler";
-import { conversaoDeQualificacaoHandler } from "@/lib/conversoes/qualificacao.handler";
-import { conversaoDeEtapaMetaHandler } from "@/lib/conversoes/etapa-meta.handler";
-import { conversaoDeNascimentoMetaHandler } from "@/lib/conversoes/nascimento-meta.handler";
-import { conversaoDeCliqueMetaHandler } from "@/lib/conversoes/clique-meta.handler";
+import { campaignReplyHandler } from "@/lib/campanhas/resposta.handler";
+import { billingSignalHandler } from "@/lib/cobranca/sinal.handler";
+import { saleConversionHandler } from "@/lib/conversoes/envio.handler";
+import { qualificationConversionHandler } from "@/lib/conversoes/qualificacao.handler";
+import { metaStageConversionHandler } from "@/lib/conversoes/etapa-meta.handler";
+import { metaLeadCreationConversionHandler } from "@/lib/conversoes/nascimento-meta.handler";
+import { metaClickConversionHandler } from "@/lib/conversoes/clique-meta.handler";
 import { appointmentNoticeOnWhatsAppHandler } from "@/lib/agenda/aviso-de-agendamento.handler";
 import { avisoDeCasoAoSuporteHandler } from "@/lib/escalacao/aviso-ao-suporte.handler";
 import { avisoDeHandoffHandler } from "@/lib/escalacao/aviso-de-handoff.handler";
@@ -31,7 +31,7 @@ import { followupGatilhoRetornoHandler } from "@/lib/followup/gatilho-retorno.ha
 import { followupReactivityHandler } from "@/lib/followup/reactivity.handler";
 import { followupSaidaDaEtapaHandler } from "@/lib/followup/saida-da-etapa.handler";
 import { avisoDeEtapaHandler } from "@/lib/leads/aviso-de-etapa.handler";
-import { avisoAoDonoDaCarteira } from "@/lib/carteira/aviso-ao-dono";
+import { notifyPortfolioOwner } from "@/lib/carteira/aviso-ao-dono";
 import { comandaDoGanhoHandler } from "@/lib/financeiro/comanda-do-ganho.handler";
 import { webPushInboundHandler } from "@/lib/notifications/push.handler";
 import { avisoDePropostaNoWhatsAppHandler } from "@/lib/propostas/aviso-no-whatsapp.handler";
@@ -46,17 +46,17 @@ import { ragIndexerHandler } from "@/workers/rag-indexer.handler";
 
 const WHEEL: EventHandler[] = [
   followupReactivityHandler,
-  campanhaRespostaHandler,
+  campaignReplyHandler,
   avisoDeEtapaHandler,
   casoNaCentralHandler,
   comandaDoGanhoHandler,
   mediaPersistHandler,
   lgpdExportHandler,
   lgpdRedactHandler,
-  cobrancaSinalHandler,
+  billingSignalHandler,
 
 
-  avisoAoDonoDaCarteira,
+  notifyPortfolioOwner,
   followupSaidaDaEtapaHandler,
 ];
 
@@ -77,12 +77,12 @@ const JUMP: EventHandler[] = [
   avisoDeHandoffHandler,
   avisoDePropostaNoWhatsAppHandler,
   appointmentNoticeOnWhatsAppHandler,
-  conversaoDeVendaHandler,
-  conversaoDeQualificacaoHandler,
-  conversaoDeEtapaMetaHandler,
-  conversaoDeNascimentoMetaHandler,
-  conversaoDeCliqueMetaHandler,
-  pinoReintentoHandler,
+  saleConversionHandler,
+  qualificationConversionHandler,
+  metaStageConversionHandler,
+  metaLeadCreationConversionHandler,
+  metaClickConversionHandler,
+  pinRetryHandler,
 
   reenvioDesaceleradoHandler,
 ];

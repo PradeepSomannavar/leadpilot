@@ -1,14 +1,14 @@
 import type { ChannelAdapter, ChannelProvider, OutboundEnvelope, RecipientInput } from "../types";
-import { redeSocial, type PortaSocialId } from "./catalog";
+import { socialNetwork, type SocialPortId } from "./catalog";
 import {
-  exigenciasEmFalta,
-  portaDaRede,
-  type CredencialDaPorta,
-  type ExigenciaDaPorta,
-  type PortaSocial,
+  missingRequirements,
+  networkPort,
+  type PortCredential,
+  type PortRequirement,
+  type SocialPort,
 } from "./porta";
 
-const PHRASES_OF_REQUIREMENT: Record<ExigenciaDaPorta, string> = {
+const PHRASES_OF_REQUIREMENT: Record<PortRequirement, string> = {
   conta_autorizada: "the account authorized on the platform",
   credencial_da_conta: "the account's credential (access token)",
 };
@@ -19,17 +19,17 @@ function inList(items: readonly string[]): string {
 }
 
 function labelOfNetwork(platform: string): string {
-  return redeSocial(platform)?.label ?? platform;
+  return socialNetwork(platform)?.label ?? platform;
 }
 
-export class PortaSemTransporteError extends Error {
+export class PortWithoutTransportError extends Error {
   readonly plataforma: string;
-  readonly porta: PortaSocialId;
+  readonly porta: SocialPortId;
   readonly motivo: "sem_provider_no_banco" | "sem_transporte_ligado";
 
   constructor(
     platformLocal: string,
-    entry: PortaSocial,
+    entry: SocialPort,
     reason: "sem_provider_no_banco" | "sem_transporte_ligado",
   ) {
     super(
@@ -44,12 +44,12 @@ export class PortaSemTransporteError extends Error {
   }
 }
 
-export class PortaSemCredencialError extends Error {
+export class PortWithoutCredentialError extends Error {
   readonly plataforma: string;
-  readonly porta: PortaSocialId;
-  readonly falta: readonly ExigenciaDaPorta[];
+  readonly porta: SocialPortId;
+  readonly falta: readonly PortRequirement[];
 
-  constructor(platformLocal2: string, entryLocal: PortaSocial, missing: readonly ExigenciaDaPorta[]) {
+  constructor(platformLocal2: string, entryLocal: SocialPort, missing: readonly PortRequirement[]) {
     const missingRequirement = inList(missing.map((requirement) => PHRASES_OF_REQUIREMENT[requirement]));
     super(
       `${labelOfNetwork(platformLocal2)}: ${missingRequirement} is missing to send through ${entryLocal.rotulo}. Reconnect the account in Social networks.`,
@@ -61,23 +61,23 @@ export class PortaSemCredencialError extends Error {
   }
 }
 
-export interface OpcoesDoAdaptadorDaPorta {
+export interface PortAdapterOptions {
   plataforma: string;
-  porta?: PortaSocialId;
-  credencial: CredencialDaPorta | null;
+  porta?: SocialPortId;
+  credencial: PortCredential | null;
   transporte?: ChannelAdapter | null;
 }
 
-export function adaptadorDaPorta({
+export function portAdapter({
   plataforma: platformLocal3,
   porta: entryLocal2,
   credencial: credential,
   transporte: transport = null,
-}: OpcoesDoAdaptadorDaPorta): ChannelAdapter {
-  const chosen = portaDaRede(platformLocal3, entryLocal2);
+}: PortAdapterOptions): ChannelAdapter {
+  const chosen = networkPort(platformLocal3, entryLocal2);
   const provider: ChannelProvider | null = chosen.providerNoBanco;
   if (!provider) {
-    throw new PortaSemTransporteError(platformLocal3, chosen, "sem_provider_no_banco");
+    throw new PortWithoutTransportError(platformLocal3, chosen, "sem_provider_no_banco");
   }
 
   return {
@@ -99,10 +99,10 @@ export function adaptadorDaPorta({
     },
 
     async send(envelope: OutboundEnvelope): Promise<{ externalId: string | null }> {
-      const missingLocal = exigenciasEmFalta(chosen, credential);
-      if (missingLocal.length > 0) throw new PortaSemCredencialError(platformLocal3, chosen, missingLocal);
+      const missingLocal = missingRequirements(chosen, credential);
+      if (missingLocal.length > 0) throw new PortWithoutCredentialError(platformLocal3, chosen, missingLocal);
       if (!transport) {
-        throw new PortaSemTransporteError(platformLocal3, chosen, "sem_transporte_ligado");
+        throw new PortWithoutTransportError(platformLocal3, chosen, "sem_transporte_ligado");
       }
       return transport.send(envelope);
     },

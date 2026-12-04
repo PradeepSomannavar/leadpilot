@@ -8,7 +8,7 @@ import {
   resolveSessionRef,
   type ChannelSessionRef,
 } from "@/lib/channels";
-import { enderecoDaUltimaRecebida } from "@/lib/channels/endereco-da-ultima-recebida";
+import { lastReceivedAddress } from "@/lib/channels/endereco-da-ultima-recebida";
 
 /** Único estado em que o canal pode falar agora — mesmo critério do handler de envio. */
 const SESSION_HEALTHY = "WORKING";
@@ -63,7 +63,7 @@ export async function sinalizarDigitando(
 
   // Ficha com telefone extra: o "digitando…" sai pelo número que a pessoa escreveu,
   // o mesmo endereço da resposta. A porta de canal decide quem tem isso.
-  const lastReceivedChatId = await enderecoDaUltimaRecebida(supabase, {
+  const lastReceivedChatId = await lastReceivedAddress(supabase, {
     provider: session.provider,
     isGroup: conversation.is_group,
     organizationId: input.organizationId,

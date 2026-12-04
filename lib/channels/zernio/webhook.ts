@@ -77,13 +77,13 @@ const EVENTS_OF_STATUS: Record<string, "delivered" | "read" | "failed"> = {
   "message.failed": "failed",
 };
 
-export interface ZernioEdicao {
+export interface ZernioEdit {
   externalId: string;
   tipo: "edited" | "deleted";
   body: string | null;
 }
 
-export function parseZernioEdicao(payload: unknown): ZernioEdicao | null {
+export function parseZernioEdit(payload: unknown): ZernioEdit | null {
   const p = obj(payload);
   if (!p) return null;
 

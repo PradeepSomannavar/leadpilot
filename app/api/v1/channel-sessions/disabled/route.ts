@@ -7,8 +7,8 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { canalDesativado } from "@/lib/channels/desativado";
-import { sincronizarAvisoDePausa } from "@/lib/channels/central-de-pausa";
+import { channelDisabled } from "@/lib/channels/desativado";
+import { synchronizePauseNotice } from "@/lib/channels/central-de-pausa";
 
 export const dynamic = "force-dynamic";
 
@@ -96,7 +96,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
       archived += 1;
       continue;
     }
-    if (canalDesativado(row.metadata) === disabled) {
+    if (channelDisabled(row.metadata) === disabled) {
       // Already in the target state: declared idempotency, not repeated.
       alreadyInTarget.push(id);
       continue;
@@ -133,7 +133,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   const actor = (auth.user.full_name ?? "").trim() || auth.user.email || auth.user.id;
   await Promise.all(
     changed.map((channel) =>
-      sincronizarAvisoDePausa(
+      synchronizePauseNotice(
         admin,
         { id: channel, organization_id: auth.org.orgId },
         { autor: actor, idioma: auth.user.idioma },

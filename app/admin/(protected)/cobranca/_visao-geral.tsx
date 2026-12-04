@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { leituraAtrasada, type DadosDaVisaoGeral, type PassoDoChecklist } from "@/lib/cobranca/visao-geral";
+import { delayedReading, type OverviewData, type ChecklistStep } from "@/lib/cobranca/visao-geral";
 import { traduzir } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
@@ -29,15 +29,15 @@ export function VisaoGeral({
   idioma,
   agora: now,
 }: {
-  dados: DadosDaVisaoGeral;
-  checklist: readonly PassoDoChecklist[];
+  dados: OverviewData;
+  checklist: readonly ChecklistStep[];
   idioma: Idioma;
   agora: Date;
 }) {
   const t = (text: string) => traduzir(text, idioma);
   const dateFormatter = new Intl.DateTimeFormat(idioma, { dateStyle: "short", timeStyle: "short" });
   const nextStep = checklist.find((p) => !p.feito);
-  const isStale = leituraAtrasada(data.ultimaLeituraEm, now, 7);
+  const isStale = delayedReading(data.ultimaLeituraEm, now, 7);
   const asaas = data.provedor === "asaas";
   const problems = [
     [data.problemas.credencialInvalida, (data.problemas.credencialInvalida === 1 ? t("{n} customer with failing reads: the key no longer works. Connect again on the Connection tab.") : t("{n} customers with failing reads: the key no longer works. Connect again on the Connection tab."))],

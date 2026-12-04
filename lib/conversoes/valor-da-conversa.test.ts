@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { lerValorDaConversa, trechoSustentaOValor } from "./valor-da-conversa";
+import { readConversationValue, excerptSupportsValue } from "./valor-da-conversa";
 
 const ORG = "11111111-1111-1111-1111-111111111111";
 const CONTACT = "33333333-3333-3333-3333-333333333333";
@@ -33,16 +33,16 @@ describe("trechoSustentaOValor — guard against invented amounts", () => {
   const transcription = "Cliente: quanto custa?\nAtendente: A Mentoria sai por R$ 1.497,00 à vista";
 
   it("Accepts an existing conversation excerpt carrying the amount", () => {
-    expect(trechoSustentaOValor("A Mentoria sai por R$ 1.497,00", transcription, 1497)).toBe(true);
+    expect(excerptSupportsValue("A Mentoria sai por R$ 1.497,00", transcription, 1497)).toBe(true);
   });
 
   it("Rejects nonexistent conversation excerpts as hallucinations", () => {
-    expect(trechoSustentaOValor("ficou R$ 1.497,00 no total", transcription, 1497)).toBe(false);
+    expect(excerptSupportsValue("ficou R$ 1.497,00 no total", transcription, 1497)).toBe(false);
   });
 
   it("Rejects tenfold amounts even when all digits occur: 1.497,00 is never 14970", () => {
-    expect(trechoSustentaOValor("A Mentoria sai por R$ 1.497,00", transcription, 14970)).toBe(false);
-    expect(trechoSustentaOValor("A Mentoria sai por R$ 1.497,00", transcription, 149.7)).toBe(false);
+    expect(excerptSupportsValue("A Mentoria sai por R$ 1.497,00", transcription, 14970)).toBe(false);
+    expect(excerptSupportsValue("A Mentoria sai por R$ 1.497,00", transcription, 149.7)).toBe(false);
   });
 
   it.each([
@@ -52,7 +52,7 @@ describe("trechoSustentaOValor — guard against invented amounts", () => {
     ["deu 1.497 certinho", 1497],
     ["R$2.350,5 no cartão", 2350.5],
   ])("Reads amount %j as %d", (excerpt, valueLocal) => {
-    expect(trechoSustentaOValor(excerpt, `Cliente: ${excerpt}`, valueLocal)).toBe(true);
+    expect(excerptSupportsValue(excerpt, `Cliente: ${excerpt}`, valueLocal)).toBe(true);
   });
 });
 
@@ -67,7 +67,7 @@ describe("Read conversation value", () => {
       trecho: "fechado, 497 no pix",
     });
 
-    const r = await lerValorDaConversa(admin, ORG, CONTACT, "BRL", { chamarModelo: callTemplate });
+    const r = await readConversationValue(admin, ORG, CONTACT, "BRL", { chamarModelo: callTemplate });
 
     expect(r).toEqual({
       ok: true,
@@ -92,7 +92,7 @@ describe("Read conversation value", () => {
       trecho: "fechado, 4970 no pix",
     });
 
-    const r = await lerValorDaConversa(admin, ORG, CONTACT, "BRL", { chamarModelo: callTemplateLocal });
+    const r = await readConversationValue(admin, ORG, CONTACT, "BRL", { chamarModelo: callTemplateLocal });
 
     expect(r.ok).toBe(false);
   });
@@ -107,7 +107,7 @@ describe("Read conversation value", () => {
       trecho: null,
     });
 
-    const r = await lerValorDaConversa(admin, ORG, CONTACT, "BRL", { chamarModelo: callTemplateLocal2 });
+    const r = await readConversationValue(admin, ORG, CONTACT, "BRL", { chamarModelo: callTemplateLocal2 });
 
     expect(r).toEqual({ ok: false, motivo: "The AI didn't find the sale amount stated in the conversation." });
   });
@@ -116,7 +116,7 @@ describe("Read conversation value", () => {
     const { admin } = adminWith(CONVERSATION);
     const callTemplateLocal3 = vi.fn().mockRejectedValue(new Error("orçamento mensal de IA atingido"));
 
-    const r = await lerValorDaConversa(admin, ORG, CONTACT, "BRL", { chamarModelo: callTemplateLocal3 });
+    const r = await readConversationValue(admin, ORG, CONTACT, "BRL", { chamarModelo: callTemplateLocal3 });
 
     expect(r.ok).toBe(false);
     expect(r.ok === false && r.motivo).toContain("orçamento mensal de IA atingido");
@@ -132,7 +132,7 @@ describe("Read conversation value", () => {
       trecho: "fechado, 497 no pix",
     });
 
-    const r = await lerValorDaConversa(admin, ORG, CONTACT, "BRL", { chamarModelo: callTemplateLocal4 });
+    const r = await readConversationValue(admin, ORG, CONTACT, "BRL", { chamarModelo: callTemplateLocal4 });
 
     expect(r.ok && r.moeda).toBe("BRL");
   });
@@ -147,15 +147,15 @@ describe("Read conversation value", () => {
       trecho: "pode fechar os 300",
     });
 
-    const r = await lerValorDaConversa(admin, ORG, CONTACT, "BRL", { chamarModelo: callTemplateLocal5 });
+    const r = await readConversationValue(admin, ORG, CONTACT, "BRL", { chamarModelo: callTemplateLocal5 });
 
     expect(r.ok && r.valorCentavos).toBe(300_00);
   });
 
   it("Without contact or text, does not call the model", async () => {
     const callTemplateLocal6 = vi.fn();
-    expect((await lerValorDaConversa(adminWith([]).admin, ORG, null, "BRL", { chamarModelo: callTemplateLocal6 })).ok).toBe(false);
-    expect((await lerValorDaConversa(adminWith([]).admin, ORG, CONTACT, "BRL", { chamarModelo: callTemplateLocal6 })).ok).toBe(false);
+    expect((await readConversationValue(adminWith([]).admin, ORG, null, "BRL", { chamarModelo: callTemplateLocal6 })).ok).toBe(false);
+    expect((await readConversationValue(adminWith([]).admin, ORG, CONTACT, "BRL", { chamarModelo: callTemplateLocal6 })).ok).toBe(false);
     expect(callTemplateLocal6).not.toHaveBeenCalled();
   });
 });

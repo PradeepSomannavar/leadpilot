@@ -11,7 +11,7 @@ import { sendOutcome, type SentMessage } from "@/lib/automation/desfecho-do-envi
 import { checkContactGuards } from "@/lib/automation/guarda-do-contato";
 import { deferUntilWindowOpens } from "@/lib/automation/janela-do-canal";
 import { spaceOutSend } from "@/lib/automation/throttle";
-import { ehContatoPessoal } from "@/lib/contacts/contato-pessoal";
+import { isPersonalContact } from "@/lib/contacts/contato-pessoal";
 import { moduloLigado, moduloLigadoComMemo } from "@/lib/instalacao/modulos";
 import { logger } from "@/lib/logger";
 import { ehOperante } from "@/lib/organizacao/operante";
@@ -105,7 +105,7 @@ async function noticeChannel(admin: SB, organizationId: string, contactIdLocal: 
     .maybeSingle();
   if (error) throw new Error(error.message);
   const row = contact as ({ is_anonymized?: boolean; is_personal?: boolean } & Record<string, unknown>) | null;
-  if (!row || row.is_anonymized || ehContatoPessoal(row)) return null;
+  if (!row || row.is_anonymized || isPersonalContact(row)) return null;
   if (!checkContactGuards({ context: { contact: row } }).ok) return null;
 
   const { data: conversations, error: conversationError } = await admin

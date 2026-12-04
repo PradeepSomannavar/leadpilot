@@ -7,7 +7,7 @@ import { z } from "zod";
 
 import { audit } from "@/lib/audit";
 import { recordTokenFailure, tokenFailureLimited } from "@/lib/auth/rate-limit";
-import { verifyCadenciaLink } from "@/lib/cadencias/token";
+import { verifyCadenceLink } from "@/lib/cadencias/token";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -45,7 +45,7 @@ export async function GET(
 ): Promise<Response> {
   const { token } = await ctx.params;
   if (await tokenFailureLimited(token)) return page(`<p>${TRY_AGAIN_LATER}</p>`);
-  if (!verifyCadenciaLink(token, "descadastro")) {
+  if (!verifyCadenceLink(token, "descadastro")) {
     await recordTokenFailure(token);
     return page("<p>Invalid or expired link.</p>");
   }
@@ -64,7 +64,7 @@ export async function POST(
 ): Promise<Response> {
   const { token } = await ctx.params;
   if (await tokenFailureLimited(token)) return page(`<p>${TRY_AGAIN_LATER}</p>`, 503);
-  const payload = verifyCadenciaLink(token, "descadastro");
+  const payload = verifyCadenceLink(token, "descadastro");
   if (!payload) {
     await recordTokenFailure(token);
     return page("<p>Invalid or expired link.</p>", 400);

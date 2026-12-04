@@ -36,7 +36,7 @@ vi.mock("@/lib/audit", () => ({
 vi.mock("@/lib/email/roteador", () => ({ sendEmail: vi.fn() }));
 vi.mock("@/lib/branding/saida", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  marcaDaSaida: vi.fn(async () => ({
+  outputBranding: vi.fn(async () => ({
     nome: "Marca X",
     logoUrl: null,
     accent: "#123456",

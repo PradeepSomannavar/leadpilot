@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { idsDoContatoEGemeos } from "@/lib/channels/contato-por-telefone";
+import { contactAndTwinIds } from "@/lib/channels/contato-por-telefone";
 import { ehOperante } from "@/lib/organizacao/operante";
 
 import { enviarTextoFixoPendente } from "./enviar-texto-fixo";
@@ -103,7 +103,7 @@ export async function avancarFollowupsAtivosDoContato(
   organizationId: string,
   contactId: string,
 ): Promise<void> {
-  const contactIds = await idsDoContatoEGemeos(admin, organizationId, contactId);
+  const contactIds = await contactAndTwinIds(admin, organizationId, contactId);
   const deps = tickDepsOf(admin);
   for (let i = 0; i < 6; i++) {
     const now = new Date().toISOString();
@@ -148,7 +148,7 @@ export async function aplicarTextoNosFollowups(
   if (contactErr) throw new Error(contactErr.message);
   if ((contact as { is_personal?: boolean } | null)?.is_personal === true) return;
 
-  const contactIds = await idsDoContatoEGemeos(admin, signal.organizationId, signal.contactId);
+  const contactIds = await contactAndTwinIds(admin, signal.organizationId, signal.contactId);
   const last = await lastInboundOfContact(admin, signal.organizationId, contactIds);
   const textLocal2 = (signal.texto?.trim() || last.texto).trim();
   if (!textLocal2) return;

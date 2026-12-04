@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { desfechoParaARajada, rodarEmRajada, type DesfechoDeUm } from "./rajada";
+import { outcomeForBurst, runInBurst, type SingleOutcome } from "./rajada";
 
 const CONFIG = { concorrencia: 4, intervaloEntreIniciosMs: 167, tamanhoDoLote: 24, prazoMs: 38_000 };
 
 function scenario(opts: {
   pendentes: number;
-  desfecho?: (id: number) => DesfechoDeUm;
+  desfecho?: (id: number) => SingleOutcome;
   emAndamentoAte?: number;
   duracaoDoEnvioMs?: number;
 }) {
@@ -46,7 +46,7 @@ function scenario(opts: {
 describe("rodarEmRajada", () => {
   it("sends the entire list in one round when within the deadline, then completes", async () => {
     const c = scenario({ pendentes: 60 });
-    const r = await rodarEmRajada(c.dep, CONFIG);
+    const r = await runInBurst(c.dep, CONFIG);
     expect(r.enviadas).toBe(60);
     expect(r.concluidas).toBe(1);
     expect(c.concluiu).toBe(1);
@@ -55,7 +55,7 @@ describe("rodarEmRajada", () => {
 
   it("never starts more than 6 sends per second", async () => {
     const c = scenario({ pendentes: 100, duracaoDoEnvioMs: 0 });
-    await rodarEmRajada(c.dep, CONFIG);
+    await runInBurst(c.dep, CONFIG);
     for (let i = 1; i < c.inicios.length; i++) {
       expect(c.inicios[i]! - c.inicios[i - 1]!).toBeGreaterThanOrEqual(167);
     }
@@ -65,7 +65,7 @@ describe("rodarEmRajada", () => {
 
 
     const c = scenario({ pendentes: 1000, duracaoDoEnvioMs: 0 });
-    const r = await rodarEmRajada(c.dep, CONFIG);
+    const r = await runInBurst(c.dep, CONFIG);
 
     expect(r.enviadas).toBeGreaterThanOrEqual(220);
     expect(r.enviadas).toBeLessThanOrEqual(228);
@@ -81,7 +81,7 @@ describe("rodarEmRajada", () => {
           ? { enviadas: 0, pulados: 0, concluidas: 0, detalhe: "pausada:132015" }
           : { enviadas: 1, pulados: 0, concluidas: 0, detalhe: "enviado:sent:principal" },
     });
-    const r = await rodarEmRajada(c.dep, CONFIG);
+    const r = await runInBurst(c.dep, CONFIG);
 
     expect(c.enviados.length).toBeLessThanOrEqual(9);
     expect(r.detalhe).toMatch(/pausada:132015$/);
@@ -95,14 +95,14 @@ describe("rodarEmRajada", () => {
           ? { enviadas: 0, pulados: 0, concluidas: 0, detalhe: "limite:429" }
           : { enviadas: 1, pulados: 0, concluidas: 0, detalhe: "enviado:sent:principal" },
     });
-    const r = await rodarEmRajada(c.dep, CONFIG);
+    const r = await runInBurst(c.dep, CONFIG);
     expect(c.enviados.length).toBeLessThan(15);
     expect(r.detalhe).toMatch(/limite:429$/);
   });
 
   it("pausing through the screen between batches stops the burst", async () => {
     const c = scenario({ pendentes: 100, emAndamentoAte: 1 });
-    const r = await rodarEmRajada(c.dep, CONFIG);
+    const r = await runInBurst(c.dep, CONFIG);
     expect(r.enviadas).toBe(24);
     expect(r.detalhe).toMatch(/fora_de_andamento$/);
   });
@@ -118,7 +118,7 @@ describe("rodarEmRajada", () => {
         numero: id % 3 === 0 ? "vinculado" : "principal",
       }),
     });
-    const r = await rodarEmRajada(c.dep, CONFIG);
+    const r = await runInBurst(c.dep, CONFIG);
     expect(r.enviadas).toBe(9);
     expect([...r.numeros].sort()).toEqual(["principal", "vinculado"]);
   });
@@ -131,7 +131,7 @@ describe("rodarEmRajada", () => {
           ? { enviadas: 0, pulados: 1, concluidas: 0, detalhe: "pulado:opt_out" }
           : { enviadas: 1, pulados: 0, concluidas: 0, detalhe: "enviado:sent:principal" },
     });
-    const r = await rodarEmRajada(c.dep, CONFIG);
+    const r = await runInBurst(c.dep, CONFIG);
     expect(r.enviadas + r.pulados).toBe(30);
     expect(r.pulados).toBe(10);
   });
@@ -140,10 +140,10 @@ describe("rodarEmRajada", () => {
 describe("desfechoParaARajada", () => {
   it("only outcomes affecting subsequent sends stop the burst", () => {
     for (const d of ["pausada:131048", "ritmo:fora_da_janela", "canal:sem_numero_livre", "limite:130429", "erro_na_reserva:x", "org_nao_operante"]) {
-      expect(desfechoParaARajada(d)).toBe(true);
+      expect(outcomeForBurst(d)).toBe(true);
     }
     for (const d of ["enviado:sent:principal", "pulado:opt_out", "pulado:suprimido", "falhou", "ja_reservado", "falha:modelo_sem_valores"]) {
-      expect(desfechoParaARajada(d)).toBe(false);
+      expect(outcomeForBurst(d)).toBe(false);
     }
   });
 });

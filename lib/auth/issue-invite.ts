@@ -11,7 +11,7 @@ import { signInviteToken, INVITE_TTL_SECONDS } from "@/lib/auth/invite-token";
 import { buildInviteEmail } from "@/lib/email/templates/invite";
 import { idiomaDoEmailDaOrganizacao } from "@/lib/email/idioma-da-organizacao";
 import { sendEmail, type EmailDeliveryError, type TransporteDeEmail } from "@/lib/email/roteador";
-import { marcaDaSaida } from "@/lib/branding/saida";
+import { outputBranding } from "@/lib/branding/saida";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 
@@ -57,7 +57,7 @@ export async function issueInvite(input: {
 
   if (input.dispatch !== false) {
     try {
-      const brand = await marcaDaSaida(input.organizationId, { semMemo: true });
+      const brand = await outputBranding(input.organizationId, { semMemo: true });
 
 
       const language = input.idioma ?? (await idiomaDoEmailDaOrganizacao(input.organizationId));

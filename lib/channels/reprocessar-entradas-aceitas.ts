@@ -9,17 +9,17 @@ import { logger } from "@/lib/logger";
 import { ehPedidoDeOptOut } from "@/lib/opt-out/deteccao";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
-import { fecharArquivoDoWebhook, marcarArquivoDoWebhookComoMorto } from "./arquivo-de-webhook";
-import { processarEntradaAceita, registrarFalhaDaEntrada } from "./entrada-aceita";
-import { CANAIS_QUE_RESPONDEM_ANTES, mensagemDaEntradaAceita, type InboundWebhookInput } from "./inbound";
-import { aplicarEfeitosDaRecuperacao, aplicarOptOutPendente, type EntradaDaRecuperacao } from "./pos-entrada";
-import { MAX_TENTATIVAS, type ResultadoDoReplay } from "./reprocessar-arquivo-de-webhook";
-import { contatoConhecidoDaEntrada, despachoJaPedido } from "./zernio/ingest";
+import { closeWebhookArchive, markWebhookArchiveDead } from "./arquivo-de-webhook";
+import { processAcceptedInbound, recordInboundFailure } from "./entrada-aceita";
+import { REPLY_FIRST_CHANNELS, acceptedInboundMessage, type InboundWebhookInput } from "./inbound";
+import { applyRecoveryEffects, applyPendingOptOut, type RecoveryInbound } from "./pos-entrada";
+import { MAX_ATTEMPTS, type ReplayResult } from "./reprocessar-arquivo-de-webhook";
+import { knownInboundContact, dispatchAlreadyRequested } from "./zernio/ingest";
 import type { ZernioInboundMessage } from "./zernio/webhook";
 
-export const ESPERA_DA_ENTRADA_MS = 5 * 60 * 1000;
-export const JANELA_DA_ENTRADA_MS = 6 * 60 * 60 * 1000;
-export const PRAZO_DA_RODADA_MS = 20_000;
+export const INBOUND_WAIT_MS = 5 * 60 * 1000;
+export const INBOUND_WINDOW_MS = 6 * 60 * 60 * 1000;
+export const ROUND_DEADLINE_MS = 20_000;
 const BATCH = 10;
 const FAILURES_CONSECUTIVE_TO_STOP = 3;
 const COLUMNS_OF_ROW = "id, organization_id, channel_session_id, raw_body, payload_parsed, attempts, error_message";
@@ -44,11 +44,11 @@ function eventOf(row: RowAccepts): string {
 }
 
 async function respectRequestOfExit(admin: Admin, rowLocal: RowAccepts): Promise<void> {
-  const msg = rowLocal.raw_body ? mensagemDaEntradaAceita(rowLocal.raw_body) : null;
+  const msg = rowLocal.raw_body ? acceptedInboundMessage(rowLocal.raw_body) : null;
   if (msg?.direction !== "inbound" || !ehPedidoDeOptOut(msg.text)) return;
-  const contact = await contatoConhecidoDaEntrada(admin, rowLocal.organization_id, rowLocal.channel_session_id, msg);
+  const contact = await knownInboundContact(admin, rowLocal.organization_id, rowLocal.channel_session_id, msg);
   if (!contact) return;
-  await aplicarOptOutPendente(admin, {
+  await applyPendingOptOut(admin, {
     organizationId: rowLocal.organization_id,
     contactId: contact.contactId,
     conversationId: contact.conversationId,
@@ -61,7 +61,7 @@ async function respectRequestOfExit(admin: Admin, rowLocal: RowAccepts): Promise
 async function giveUp(
   admin: Admin,
   rowLocal2: RowAccepts,
-  r: ResultadoDoReplay,
+  r: ReplayResult,
   outcome: { motivo: string; tentativas: number; aviso?: string },
 ): Promise<void> {
   try {
@@ -74,7 +74,7 @@ async function giveUp(
     r.ainda_falhando += 1;
     return;
   }
-  const result = await marcarArquivoDoWebhookComoMorto(
+  const result = await markWebhookArchiveDead(
     admin,
     rowLocal2,
     { status: "received", attempts: outcome.tentativas },
@@ -175,9 +175,9 @@ async function runEffectsWithoutAi(
   stored: MessageStored,
 ): Promise<boolean> {
   if (stored.direction !== "inbound") return false;
-  if (await despachoJaPedido(admin, rowLocal6.organization_id, stored.id)) return false;
+  if (await dispatchAlreadyRequested(admin, rowLocal6.organization_id, stored.id)) return false;
 
-  const entry: EntradaDaRecuperacao = {
+  const entry: RecoveryInbound = {
     organizationId: rowLocal6.organization_id,
     contactId: stored.contact_id,
     conversationId: stored.conversation_id,
@@ -190,8 +190,8 @@ async function runEffectsWithoutAi(
     enviadaEm: stored.sent_at,
     previa: (msg.text ?? "").slice(0, 200),
   };
-  await aplicarOptOutPendente(admin, entry);
-  await aplicarEfeitosDaRecuperacao(admin, { ...entry, optOutJaTratado: true });
+  await applyPendingOptOut(admin, entry);
+  await applyRecoveryEffects(admin, { ...entry, optOutJaTratado: true });
   await notifyMessageLost(
     admin,
     rowLocal6,
@@ -202,11 +202,11 @@ async function runEffectsWithoutAi(
   return true;
 }
 
-async function closeExpiredItems(admin: Admin, since: string, r: ResultadoDoReplay): Promise<void> {
+async function closeExpiredItems(admin: Admin, since: string, r: ReplayResult): Promise<void> {
   const { data, error } = await admin
     .from("webhook_events_log")
     .select(COLUMNS_OF_ROW)
-    .in("provider", [...CANAIS_QUE_RESPONDEM_ANTES])
+    .in("provider", [...REPLY_FIRST_CHANNELS])
     .eq("status", "received")
     .eq("valid_signature", true)
     .lt("received_at", since)
@@ -219,7 +219,7 @@ async function closeExpiredItems(admin: Admin, since: string, r: ResultadoDoRepl
 
   for (const rowLocal7 of (data ?? []) as RowAccepts[]) {
     r.lidas += 1;
-    const msg = rowLocal7.raw_body ? mensagemDaEntradaAceita(rowLocal7.raw_body) : null;
+    const msg = rowLocal7.raw_body ? acceptedInboundMessage(rowLocal7.raw_body) : null;
     let storedLocal: MessageStored | null;
     let ranWithoutAi: boolean;
     try {
@@ -233,7 +233,7 @@ async function closeExpiredItems(admin: Admin, since: string, r: ResultadoDoRepl
       continue;
     }
     if (storedLocal) {
-      await fecharArquivoDoWebhook(admin, rowLocal7.id, {
+      await closeWebhookArchive(admin, rowLocal7.id, {
         status: "processed",
         validSignature: true,
         erro: ranWithoutAi ? "vencida_efeitos_sem_ia" : "vencida_com_a_mensagem_no_crm",
@@ -250,20 +250,20 @@ async function closeExpiredItems(admin: Admin, since: string, r: ResultadoDoRepl
   }
 }
 
-export async function reprocessarEntradasAceitas(
+export async function replayAcceptedInbounds(
   admin: Admin,
   now: Date,
   options: { relogio?: () => number } = {},
-): Promise<ResultadoDoReplay> {
+): Promise<ReplayResult> {
   const clock = options.relogio ?? Date.now;
   const start = clock();
-  const until = new Date(now.getTime() - ESPERA_DA_ENTRADA_MS).toISOString();
-  const sinceLocal = new Date(now.getTime() - JANELA_DA_ENTRADA_MS).toISOString();
+  const until = new Date(now.getTime() - INBOUND_WAIT_MS).toISOString();
+  const sinceLocal = new Date(now.getTime() - INBOUND_WINDOW_MS).toISOString();
 
   const { data, error } = await admin
     .from("webhook_events_log")
     .select(COLUMNS_OF_ROW)
-    .in("provider", [...CANAIS_QUE_RESPONDEM_ANTES])
+    .in("provider", [...REPLY_FIRST_CHANNELS])
     .eq("status", "received")
     .eq("valid_signature", true)
     .gte("received_at", sinceLocal)
@@ -273,12 +273,12 @@ export async function reprocessarEntradasAceitas(
   if (error) throw new Error(`query_failed: ${error.message}`);
 
   const rows = (data ?? []) as RowAccepts[];
-  const r: ResultadoDoReplay = { lidas: rows.length, processadas: 0, ainda_falhando: 0, desistidas: 0 };
+  const r: ReplayResult = { lidas: rows.length, processadas: 0, ainda_falhando: 0, desistidas: 0 };
   let failuresConsecutive = 0;
 
   for (const rowLocal8 of rows) {
     if (failuresConsecutive >= FAILURES_CONSECUTIVE_TO_STOP) break;
-    if (clock() - start >= PRAZO_DA_RODADA_MS) break;
+    if (clock() - start >= ROUND_DEADLINE_MS) break;
 
     const attemptsLocal2 = rowLocal8.attempts + 1;
     const { data: taken, error: errorOnTake } = await admin
@@ -297,10 +297,10 @@ export async function reprocessarEntradasAceitas(
 
     const failed = async (detailLocal: string) => {
       failuresConsecutive += 1;
-      if (attemptsLocal2 >= MAX_TENTATIVAS) {
+      if (attemptsLocal2 >= MAX_ATTEMPTS) {
         await giveUp(admin, rowLocal8, r, { motivo: detailLocal, tentativas: attemptsLocal2, aviso: detailLocal });
       } else {
-        await registrarFalhaDaEntrada(admin, rowLocal8.id, attemptsLocal2, detailLocal);
+        await recordInboundFailure(admin, rowLocal8.id, attemptsLocal2, detailLocal);
         r.ainda_falhando += 1;
       }
     };
@@ -326,7 +326,7 @@ export async function reprocessarEntradasAceitas(
       continue;
     }
 
-    const outcomeLocal = await processarEntradaAceita(
+    const outcomeLocal = await processAcceptedInbound(
       admin,
       { sessao: session, rawBody: rowLocal8.raw_body, arquivoId: rowLocal8.id },
       { retomada: true },

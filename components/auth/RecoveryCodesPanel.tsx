@@ -5,7 +5,7 @@ import { toast } from "sonner";
 
 import { useT } from "@/hooks/i18n/useT";
 import { Button } from "@/components/ui/button";
-import { useMarcaDaInstalacao } from "@/lib/branding/contexto";
+import { useInstallationBranding } from "@/lib/branding/contexto";
 import { copyToClipboard } from "@/lib/clipboard";
 import { cn } from "@/lib/utils";
 
@@ -31,7 +31,7 @@ export function prefixoDoArquivo(nameLocal: string): string {
 export function RecoveryCodesPanel({ codes, onAcknowledge }: RecoveryCodesPanelProps) {
   const t = useT();
   const [acked, setAcked] = useState(false);
-  const brand = useMarcaDaInstalacao();
+  const brand = useInstallationBranding();
 
   const handleCopy = async () => {
     const ok = await copyToClipboard(codes.join("\n"));

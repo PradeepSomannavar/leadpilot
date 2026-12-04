@@ -32,11 +32,11 @@ import { audit } from "@/lib/audit";
 import { IDIOMA_PADRAO, type Idioma } from "@/lib/i18n/idiomas";
 
 import {
-  LIMITE_DE_MENSAGENS,
-  linhasDoHistorico,
-  montarPdfDaConversa,
-  type ConversaParaPdf,
-  type MensagemParaPdf,
+  MESSAGE_LIMIT,
+  historyRows,
+  buildConversationPdf,
+  type ConversationForPdf,
+  type MessageForPdf,
 } from "./exporta-pdf";
 
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
@@ -46,7 +46,7 @@ const ATTENDANT_ID = "11111111-1111-4111-8111-111111111111";
 
 const t = (textLocal: string) => textLocal;
 
-const conversation: ConversaParaPdf = {
+const conversation: ConversationForPdf = {
   id: CONV_ID,
   channel: "whatsapp",
   status: "open",
@@ -54,7 +54,7 @@ const conversation: ConversaParaPdf = {
   contato: { name: "José da Silva", display_name: null, phone_number: "+5511999990000" },
 };
 
-function threeMessages(): MensagemParaPdf[] {
+function threeMessages(): MessageForPdf[] {
   const base = { type: "text", media_derived_text: null, edited_at: null, revoked_at: null, metadata: {} };
   return [
     {
@@ -268,7 +268,7 @@ beforeEach(() => {
 
 describe("conversas/exporta-pdf", () => {
   it("Orders all 3 fake-conversation messages chronologically with author and time", async () => {
-    const pdf = await montarPdfDaConversa(customerFake(), ORG_ID, conversation, threeMessages(), {
+    const pdf = await buildConversationPdf(customerFake(), ORG_ID, conversation, threeMessages(), {
       t,
       exportadoPor: "Carlos Supervisor",
       nomesDosUsuarios: namesOfUsers,
@@ -300,7 +300,7 @@ describe("conversas/exporta-pdf", () => {
   });
 
   it("linhasDoHistorico orders by time with author, time and direction in every row", () => {
-    const rows = linhasDoHistorico(conversation, threeMessages(), { t, nomesDosUsuarios: namesOfUsers });
+    const rows = historyRows(conversation, threeMessages(), { t, nomesDosUsuarios: namesOfUsers });
 
     expect(rows.map((l) => l.id)).toEqual(["m1", "m2", "m3"]);
     expect(rows.map((l) => l.horario)).toEqual([
@@ -319,8 +319,8 @@ describe("conversas/exporta-pdf", () => {
 
 
   it("A sender-deleted message remains as a row without removed text", () => {
-    const deleted = threeMessages()[0] as MensagemParaPdf;
-    const rowsLocal = linhasDoHistorico(conversation, [
+    const deleted = threeMessages()[0] as MessageForPdf;
+    const rowsLocal = historyRows(conversation, [
       { ...deleted, body: "o texto que a pessoa apagou", revoked_at: "2026-09-01T12:10:00.000Z" },
     ], { t });
 
@@ -418,7 +418,7 @@ describe("conversas/exporta-pdf", () => {
       "página {atual} de {total}": "page {atual} of {total}",
       "{quem} em {quando}": "{quem} on {quando}",
     };
-    const pdf = await montarPdfDaConversa(customerFake(), ORG_ID, conversation, threeMessages(), {
+    const pdf = await buildConversationPdf(customerFake(), ORG_ID, conversation, threeMessages(), {
       t: (textLocal5: string) => inEnglish[textLocal5] ?? textLocal5,
       exportadoPor: "Carlos Supervisor",
       geradoEm: "2026-10-03T15:30:00.000Z",
@@ -493,19 +493,19 @@ describe("conversas/exporta-pdf", () => {
     const { GET } = await route();
     allow();
 
-    vi.mocked(createClient).mockResolvedValue(conversationWith(LIMITE_DE_MENSAGENS) as never);
+    vi.mocked(createClient).mockResolvedValue(conversationWith(MESSAGE_LIMIT) as never);
     const full = await GET(request(), ctx());
     expect(full.status).toBe(200);
     expect(await extractPdfText(Buffer.from(await full.arrayBuffer()))).not.toContain(NOTICE);
 
     vi.mocked(audit).mockClear();
-    vi.mocked(createClient).mockResolvedValue(conversationWith(LIMITE_DE_MENSAGENS + 1) as never);
+    vi.mocked(createClient).mockResolvedValue(conversationWith(MESSAGE_LIMIT + 1) as never);
     const truncated = await GET(request(), ctx());
     const textLocal7 = await extractPdfText(Buffer.from(await truncated.arrayBuffer()));
     expect(textLocal7).toContain(NOTICE);
-    expect(textLocal7).toContain(`mensagem numero ${LIMITE_DE_MENSAGENS}`);
+    expect(textLocal7).toContain(`mensagem numero ${MESSAGE_LIMIT}`);
     expect(textLocal7).not.toContain("mensagem numero 0");
-    expect(vi.mocked(audit).mock.calls[0]?.[0]).toMatchObject({ metadata: { mensagens: LIMITE_DE_MENSAGENS } });
+    expect(vi.mocked(audit).mock.calls[0]?.[0]).toMatchObject({ metadata: { mensagens: MESSAGE_LIMIT } });
   }, 60_000);
 
   it("Late import preserves recent service and messages without send timestamps", async () => {
@@ -523,7 +523,7 @@ describe("conversas/exporta-pdf", () => {
         revoked_at: null,
       };
       tablesLocal4.messages = [
-        ...Array.from({ length: LIMITE_DE_MENSAGENS }, (_, i) => ({
+        ...Array.from({ length: MESSAGE_LIMIT }, (_, i) => ({
           ...common,
           id: `importada-${i}`,
           body: `Mensagem antiga importada ${i}`,
@@ -560,7 +560,7 @@ describe("conversas/exporta-pdf", () => {
     expect(textLocal8).not.toContain("Mensagem antiga importada 0");
     expect(textLocal8).toContain("this conversation exceeds the message limit per file — only the most recent ones are included in this history.");
     expect(vi.mocked(audit).mock.calls.at(-1)?.[0]).toMatchObject({
-      metadata: { mensagens: LIMITE_DE_MENSAGENS },
+      metadata: { mensagens: MESSAGE_LIMIT },
     });
   }, 60_000);
 

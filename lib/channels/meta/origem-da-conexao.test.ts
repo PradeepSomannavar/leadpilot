@@ -3,12 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
-  ORIGEM_DO_EMBEDDED_SIGNUP,
-  ORIGEM_DO_TOKEN_MANUAL,
-  lerOrigemDaConexao,
-  origemGravada,
-  patchDaOrigem,
-  registrarOrigemDaConexao,
+  EMBEDDED_SIGNUP_SOURCE,
+  MANUAL_TOKEN_SOURCE,
+  readConnectionSource,
+  recordedOrigin,
+  sourcePatch,
+  recordConnectionSource,
 } from "@/lib/channels/meta/origem-da-conexao";
 
 vi.mock("@/lib/logger", () => ({
@@ -75,7 +75,7 @@ beforeEach(() => vi.clearAllMocks());
 
 describe("origemGravada — closed vocabulary", () => {
   it("Recognizes an Embedded Signup connection", () => {
-    expect(origemGravada(ORIGEM_DO_EMBEDDED_SIGNUP)).toEqual({
+    expect(recordedOrigin(EMBEDDED_SIGNUP_SOURCE)).toEqual({
       ok: true,
       origem: "embedded_signup",
       rotulo: "Meta Embedded Signup",
@@ -84,7 +84,7 @@ describe("origemGravada — closed vocabulary", () => {
   });
 
   it("Recognizes a connection created with a manually pasted token", () => {
-    expect(origemGravada("token_manual")).toEqual({
+    expect(recordedOrigin("token_manual")).toEqual({
       ok: true,
       origem: "token_manual",
       rotulo: "token pasted by hand",
@@ -94,7 +94,7 @@ describe("origemGravada — closed vocabulary", () => {
 
   it("Rejects unknown vocabulary instead of labeling it manual", () => {
     for (const invalid of ["", "EMBEDDED_SIGNUP", "embedded", "manual", 42, {}, []]) {
-      expect(origemGravada(invalid), String(invalid)).toEqual({
+      expect(recordedOrigin(invalid), String(invalid)).toEqual({
         ok: false,
         motivo: "origem_desconhecida",
       });
@@ -103,7 +103,7 @@ describe("origemGravada — closed vocabulary", () => {
 
   it("A row predating the column is inferred manual and STATES the inference", () => {
     for (const missing of [null, undefined]) {
-      expect(origemGravada(missing)).toEqual({
+      expect(recordedOrigin(missing)).toEqual({
         ok: true,
         origem: "token_manual",
         rotulo: "token pasted by hand",
@@ -114,7 +114,7 @@ describe("origemGravada — closed vocabulary", () => {
 
   it("Does not echo rejected values — a token pasted as source never enters logs", () => {
     const secret = "EAAG-token-de-usuario-de-sistema";
-    const read = origemGravada(secret);
+    const read = recordedOrigin(secret);
     expect(read.ok).toBe(false);
     expect(JSON.stringify(read)).not.toContain(secret);
   });
@@ -122,7 +122,7 @@ describe("origemGravada — closed vocabulary", () => {
 
 describe("patchDaOrigem — what the next entry point may save", () => {
   it("Saves exactly the source column", () => {
-    expect(patchDaOrigem(ORIGEM_DO_EMBEDDED_SIGNUP)).toEqual({
+    expect(sourcePatch(EMBEDDED_SIGNUP_SOURCE)).toEqual({
       ok: true,
       patch: { meta_connection_origin: "embedded_signup" },
     });
@@ -130,7 +130,7 @@ describe("patchDaOrigem — what the next entry point may save", () => {
 
   it("Rejects an invented source without repeating the input", () => {
     const secretLocal = "codigo-do-embedded-signup-AQ123";
-    const patch = patchDaOrigem(secretLocal);
+    const patch = sourcePatch(secretLocal);
     expect(patch).toEqual({ ok: false, motivo: "origem_invalida" });
     expect(JSON.stringify(patch)).not.toContain(secretLocal);
   });
@@ -139,10 +139,10 @@ describe("patchDaOrigem — what the next entry point may save", () => {
 describe("registrarOrigemDaConexao — tolerant writes", () => {
   it("Writes with organization_id and id filters because service role bypasses RLS", async () => {
     const { client, chamadas: callsLocal } = adminFake();
-    const outcome = await registrarOrigemDaConexao(client, {
+    const outcome = await recordConnectionSource(client, {
       organizationId: ORG,
       channelSessionId: SESSION,
-      origem: ORIGEM_DO_TOKEN_MANUAL,
+      origem: MANUAL_TOKEN_SOURCE,
     });
 
     expect(outcome).toEqual({ gravada: true });
@@ -159,10 +159,10 @@ describe("registrarOrigemDaConexao — tolerant writes", () => {
   it("A missing column (42703) does not break the saved connection", async () => {
     const { client } = adminFake({ erro: { code: "42703", message: "column does not exist" } });
     await expect(
-      registrarOrigemDaConexao(client, {
+      recordConnectionSource(client, {
         organizationId: ORG,
         channelSessionId: SESSION,
-        origem: ORIGEM_DO_TOKEN_MANUAL,
+        origem: MANUAL_TOKEN_SOURCE,
       }),
     ).resolves.toEqual({ gravada: false, motivo: "coluna_ausente" });
   });
@@ -170,10 +170,10 @@ describe("registrarOrigemDaConexao — tolerant writes", () => {
   it("Schema-cache rejection of a missing column (PGRST204) also preserves the saved connection", async () => {
     const { client } = adminFake({ erro: { code: "PGRST204", message: "Could not find the 'meta_connection_origin' column of 'channel_sessions' in the schema cache" } });
     await expect(
-      registrarOrigemDaConexao(client, {
+      recordConnectionSource(client, {
         organizationId: ORG,
         channelSessionId: SESSION,
-        origem: ORIGEM_DO_TOKEN_MANUAL,
+        origem: MANUAL_TOKEN_SOURCE,
       }),
     ).resolves.toEqual({ gravada: false, motivo: "coluna_ausente" });
   });
@@ -181,17 +181,17 @@ describe("registrarOrigemDaConexao — tolerant writes", () => {
   it("Another database failure becomes a reason, not an exception", async () => {
     const { client } = adminFake({ erro: { code: "42501", message: "permission denied" } });
     await expect(
-      registrarOrigemDaConexao(client, {
+      recordConnectionSource(client, {
         organizationId: ORG,
         channelSessionId: SESSION,
-        origem: ORIGEM_DO_TOKEN_MANUAL,
+        origem: MANUAL_TOKEN_SOURCE,
       }),
     ).resolves.toEqual({ gravada: false, motivo: "falha" });
   });
 
   it("An invalid source never reaches the database", async () => {
     const { client, chamadas: callsLocal2 } = adminFake();
-    const outcomeLocal = await registrarOrigemDaConexao(client, {
+    const outcomeLocal = await recordConnectionSource(client, {
       organizationId: ORG,
       channelSessionId: SESSION,
       origem: "EAAG-token",
@@ -206,7 +206,7 @@ describe("lerOrigemDaConexao — reading without leaking the row", () => {
     const { client, chamadas: callsLocal3 } = adminFake({
       linha: { meta_connection_origin: "embedded_signup", meta_token_encrypted: TOKEN_ENCRYPTED },
     });
-    const readLocal = await lerOrigemDaConexao(client, { organizationId: ORG, channelSessionId: SESSION });
+    const readLocal = await readConnectionSource(client, { organizationId: ORG, channelSessionId: SESSION });
 
     expect(readLocal).toEqual({
       ok: true,
@@ -226,7 +226,7 @@ describe("lerOrigemDaConexao — reading without leaking the row", () => {
   it("A pre-9328 session returns inferred manual", async () => {
     const { client } = adminFake({ linha: { meta_connection_origin: null } });
     await expect(
-      lerOrigemDaConexao(client, { organizationId: ORG, channelSessionId: SESSION }),
+      readConnectionSource(client, { organizationId: ORG, channelSessionId: SESSION }),
     ).resolves.toEqual({
       ok: true,
       origem: "token_manual",
@@ -238,14 +238,14 @@ describe("lerOrigemDaConexao — reading without leaking the row", () => {
   it("A corrupted column value fails closed", async () => {
     const { client } = adminFake({ linha: { meta_connection_origin: "colado-no-sql" } });
     await expect(
-      lerOrigemDaConexao(client, { organizationId: ORG, channelSessionId: SESSION }),
+      readConnectionSource(client, { organizationId: ORG, channelSessionId: SESSION }),
     ).resolves.toEqual({ ok: false, motivo: "origem_desconhecida" });
   });
 
   it("A missing column does not crash the channel screen", async () => {
     const { client } = adminFake({ erro: { code: "42703", message: "column does not exist" } });
     await expect(
-      lerOrigemDaConexao(client, { organizationId: ORG, channelSessionId: SESSION }),
+      readConnectionSource(client, { organizationId: ORG, channelSessionId: SESSION }),
     ).resolves.toEqual({ ok: false, motivo: "coluna_ausente" });
   });
 });

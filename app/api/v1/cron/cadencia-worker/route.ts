@@ -8,7 +8,7 @@ import type { NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { authorizeCron } from "@/lib/auth/cron-auth";
-import { processarCadencias } from "@/lib/cadencias/worker";
+import { processCadences } from "@/lib/cadencias/worker";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -23,7 +23,7 @@ async function handle(req: NextRequest): Promise<Response> {
 
   let outcome;
   try {
-    outcome = await processarCadencias(createAdminClient(), new Date(), requestId);
+    outcome = await processCadences(createAdminClient(), new Date(), requestId);
   } catch {
     logger.error("[cadencia-worker] rodada falhou", { codigo: "cadencia_tick_failed", requestId });
     return fail("internal_error", "Failed to process cadencia enrollments.", 500, { requestId });

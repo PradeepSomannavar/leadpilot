@@ -7,7 +7,7 @@ import type { NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
 import {
   resumoDoNo,
   rotuloDaAresta,
@@ -186,7 +186,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     steps_taken: row.steps_taken,
     contact: {
       id: row.contact_id,
-      name: contact ? rotuloDoContato(contact) : "Contato removido",
+      name: contact ? contactLabel(contact) : "Contato removido",
     },
     flow: {
       pointer_id: row.pointer_id,

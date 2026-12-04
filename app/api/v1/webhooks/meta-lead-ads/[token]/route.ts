@@ -10,7 +10,7 @@ import { ApiError } from "@/lib/api/types";
 import { fail, ok, withRequestId } from "@/lib/api/wrappers";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { audit } from "@/lib/audit";
-import { appDaMeta } from "@/lib/channels/meta/app";
+import { metaApp } from "@/lib/channels/meta/app";
 import { verificationChallenge } from "@/lib/channels/meta/webhook";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -133,7 +133,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<NextResponse
   // `ctx.params` is read even unused: in App Router the path parameter composes the
   // route, and ignoring it would leave an implicit `await` for whoever reads later.
   await ctx.params;
-  const { verifyToken } = await appDaMeta();
+  const { verifyToken } = await metaApp();
   const challenge = verificationChallenge(req.nextUrl.searchParams, verifyToken ?? "");
   // The refusal goes out through `fail()` (X-Request-Id in the log, #3971): the platform only
   // checks the body of the 200 response, so the JSON envelope changes nothing for it.
@@ -189,7 +189,7 @@ export async function POST(req: NextRequest, { params }: RouteCtx) {
 
   // The signature comes FIRST and over the RAW body — before any parse,
   // because parsing an untrusted body only to refuse it later is work for free. …
-  const { appSecret } = await appDaMeta();
+  const { appSecret } = await metaApp();
   const signatureRefusal = assinaturaDaMetaConfere(
     body,
     req.headers.get(CABECALHO_DA_ASSINATURA_DA_META),

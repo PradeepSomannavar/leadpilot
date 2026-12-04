@@ -21,7 +21,7 @@ import { fetchOrganizationDestination } from "@/lib/automation/destinos-internos
 import { decidirElegibilidadeDaConversaViaSupabase } from "@/lib/ai/elegibilidade/consulta-supabase";
 import { ttlDaAutorizacaoMs } from "@/lib/ai/elegibilidade/gate";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { enderecoDaUltimaRecebida } from "@/lib/channels/endereco-da-ultima-recebida";
+import { lastReceivedAddress } from "@/lib/channels/endereco-da-ultima-recebida";
 import { audit } from "@/lib/audit";
 import type { McpAuthResult } from "@/lib/mcp/auth";
 import type { McpContext } from "@/lib/mcp/types";
@@ -402,7 +402,7 @@ export async function runAgent(input: RunAgentInput): Promise<RunAgentResult> {
         waSessionName = conv.channel_sessions ? resolveSessionRef(conv.channel_sessions) : null;
 
 
-        const lastReceivedChatId = await enderecoDaUltimaRecebida(admin, {
+        const lastReceivedChatId = await lastReceivedAddress(admin, {
           provider: conv.channel_sessions?.provider,
           isGroup: conv.is_group,
           organizationId: run.organization_id,

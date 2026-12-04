@@ -7,7 +7,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { invalidateUser } from "@/lib/auth/cache-curto";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzirLimiteDoPlano } from "@/lib/cobranca/limites";
+import { translatePlanLimit } from "@/lib/cobranca/limites";
 import { createClient } from "@/lib/supabase/server";
 import { traduzir } from "@/lib/i18n/dicionario";
 
@@ -57,7 +57,7 @@ export async function POST(
   if (updErr) {
     // The plan's seat trigger (billing spec §5) refuses with PT402 when giving
     // this person back would go over the ceiling — it is guidance for whoever clicked.
-    const planLimit = traduzirLimiteDoPlano(updErr, authz.user.idioma);
+    const planLimit = translatePlanLimit(updErr, authz.user.idioma);
     if (planLimit) return fail(planLimit.code, planLimit.message, 409, { requestId, details: planLimit.details });
     return fail("internal_error", updErr.message, 500, { requestId });
   }

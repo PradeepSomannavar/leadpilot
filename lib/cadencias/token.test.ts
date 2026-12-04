@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { signCadenciaLink, verifyCadenciaLink } from "./token";
+import { signCadenceLink, verifyCadenceLink } from "./token";
 
 const payload = {
   enrollment_id: "00000000-0000-4000-8000-000000000001",
@@ -15,21 +15,21 @@ afterEach(() => vi.unstubAllEnvs());
 describe("cadence links are purpose-separated", () => {
   it("pixels cannot authorize unsubscribe and unsubscribe cannot authorize pixels", () => {
     vi.stubEnv("INTERNAL_SECRET", "segredo-sintetico-da-prova-cadencias");
-    const opening = signCadenciaLink(payload, "abertura");
-    const unsubscribe = signCadenciaLink(recipient, "descadastro");
-    expect(verifyCadenciaLink(opening, "abertura")).toEqual(payload);
-    expect(verifyCadenciaLink(unsubscribe, "descadastro")).toEqual(recipient);
-    expect(verifyCadenciaLink(opening, "descadastro")).toBeNull();
-    expect(verifyCadenciaLink(unsubscribe, "abertura")).toBeNull();
+    const opening = signCadenceLink(payload, "abertura");
+    const unsubscribe = signCadenceLink(recipient, "descadastro");
+    expect(verifyCadenceLink(opening, "abertura")).toEqual(payload);
+    expect(verifyCadenceLink(unsubscribe, "descadastro")).toEqual(recipient);
+    expect(verifyCadenceLink(opening, "descadastro")).toBeNull();
+    expect(verifyCadenceLink(unsubscribe, "abertura")).toBeNull();
   });
   it("unsubscribe carries only the opaque recipient ID, never enrollment, organization or email", () => {
     vi.stubEnv("INTERNAL_SECRET", "segredo-sintetico-da-prova-cadencias");
-    const body = JSON.parse(Buffer.from(signCadenciaLink(recipient, "descadastro").split(".")[0]!, "base64url").toString("utf8"));
+    const body = JSON.parse(Buffer.from(signCadenceLink(recipient, "descadastro").split(".")[0]!, "base64url").toString("utf8"));
     expect(body).toEqual({ ...recipient, finalidade: "descadastro" });
   });
   it("missing secret neither signs nor accepts a known fallback", () => {
     vi.stubEnv("INTERNAL_SECRET", "");
-    expect(() => signCadenciaLink(recipient, "descadastro")).toThrow("cadencia_link_secret_missing");
-    expect(verifyCadenciaLink("qualquer.assinatura", "descadastro")).toBeNull();
+    expect(() => signCadenceLink(recipient, "descadastro")).toThrow("cadencia_link_secret_missing");
+    expect(verifyCadenceLink("qualquer.assinatura", "descadastro")).toBeNull();
   });
 });

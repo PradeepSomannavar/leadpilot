@@ -3,20 +3,20 @@ import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
 
-export interface AppDaMetaEmVigor {
+export interface ActiveMetaApp {
   readonly appSecret: string | null;
   readonly verifyToken: string | null;
 }
 
-export const VARIAVEIS_DO_APP_DA_META = ["META_APP_SECRET", "META_WEBHOOK_VERIFY_TOKEN"] as const;
+export const META_APP_VARIABLES = ["META_APP_SECRET", "META_WEBHOOK_VERIFY_TOKEN"] as const;
 
 function text(v: unknown): string {
   return typeof v === "string" ? v.trim() : "";
 }
 
-export function appDaMetaDoAmbiente(
+export function environmentMetaApp(
   source: Record<string, string | undefined> = process.env,
-): AppDaMetaEmVigor {
+): ActiveMetaApp {
   const appSecret = text(source.META_APP_SECRET);
   const verifyToken = text(source.META_WEBHOOK_VERIFY_TOKEN);
   return { appSecret: appSecret || null, verifyToken: verifyToken || null };
@@ -26,12 +26,12 @@ const TTL_MS = 30_000;
 
 declare global {
   // eslint-disable-next-line no-var
-  var __memoOfAppOfMeta: { readonly valor: AppDaMetaEmVigor; readonly expiraEm: number } | null | undefined;
+  var __memoOfAppOfMeta: { readonly valor: ActiveMetaApp; readonly expiraEm: number } | null | undefined;
   // eslint-disable-next-line no-var
   var __generationOfAppOfMeta: number | undefined;
 }
 
-export function invalidarAppDaMeta(): void {
+export function invalidateMetaApp(): void {
   globalThis.__generationOfAppOfMeta = (globalThis.__generationOfAppOfMeta ?? 0) + 1;
   globalThis.__memoOfAppOfMeta = null;
 }
@@ -62,7 +62,7 @@ async function rowOfDatabase(): Promise<RowOfApp | null> {
   }
 }
 
-async function pairOfDatabase(row: RowOfApp | null): Promise<AppDaMetaEmVigor | null> {
+async function pairOfDatabase(row: RowOfApp | null): Promise<ActiveMetaApp | null> {
   const secretEncrypted = text(row?.app_secret_encrypted);
   const tokenEncrypted = text(row?.verify_token_encrypted);
   if (!secretEncrypted || !tokenEncrypted) return null;
@@ -77,20 +77,20 @@ async function pairOfDatabase(row: RowOfApp | null): Promise<AppDaMetaEmVigor | 
   return { appSecret, verifyToken };
 }
 
-export async function appDaMeta(): Promise<AppDaMetaEmVigor> {
+export async function metaApp(): Promise<ActiveMetaApp> {
   const memo = globalThis.__memoOfAppOfMeta;
   if (memo && memo.expiraEm > Date.now()) return memo.valor;
 
   const generation = globalThis.__generationOfAppOfMeta ?? 0;
-  const value = (await pairOfDatabase(await rowOfDatabase())) ?? appDaMetaDoAmbiente();
+  const value = (await pairOfDatabase(await rowOfDatabase())) ?? environmentMetaApp();
   if ((globalThis.__generationOfAppOfMeta ?? 0) === generation) {
     globalThis.__memoOfAppOfMeta = { valor: value, expiraEm: Date.now() + TTL_MS };
   }
   return value;
 }
 
-export async function fontesDoAppDaMeta(): Promise<Record<string, string | undefined>> {
-  const { appSecret, verifyToken } = await appDaMeta();
+export async function metaAppSources(): Promise<Record<string, string | undefined>> {
+  const { appSecret, verifyToken } = await metaApp();
   return {
     META_APP_SECRET: appSecret ?? undefined,
     META_WEBHOOK_VERIFY_TOKEN: verifyToken ?? undefined,

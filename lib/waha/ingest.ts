@@ -4,12 +4,12 @@ import { lancarFalhaDeIngestao } from "@/lib/waha/falha-transitoria";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { audit } from "@/lib/audit";
-import { descartarSessaoQueNuncaPareou } from "@/lib/channels/descartar-sem-parear";
-import { sincronizarSaudeDaConexao } from "@/lib/channels/health";
-import { marcarConversaComMensagem } from "@/lib/channels/marcar-conversa";
-import { gravarReacaoDeMensagem } from "@/lib/channels/reacao";
-import { aplicarEfeitosPosEntrada } from "@/lib/channels/pos-entrada";
-import { ORIGEM_DO_WHATSAPP_OPERADOR } from "@/lib/channels/origem-do-negocio";
+import { discardNeverPairedSession } from "@/lib/channels/descartar-sem-parear";
+import { synchronizeConnectionHealth } from "@/lib/channels/health";
+import { markConversationWithMessage } from "@/lib/channels/marcar-conversa";
+import { saveMessageReaction } from "@/lib/channels/reacao";
+import { applyPostInboundEffects } from "@/lib/channels/pos-entrada";
+import { OPERATOR_WHATSAPP_SOURCE } from "@/lib/channels/origem-do-negocio";
 import { garantirLeadDaConversa } from "@/lib/leads/nascimento-do-lead";
 import {
   MOTIVO_COMANDO_OFF,
@@ -33,7 +33,7 @@ import { corpoDaLocalizacao, lerLocalizacao, type Localizacao } from "@/lib/mess
 import { semAssinatura } from "@/lib/messaging/assinatura";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { ackToStatus } from "@/lib/types/messaging";
-import { fraseDaFalhaDeCanal } from "@/lib/channels/frases-de-falha";
+import { channelFailurePhrase } from "@/lib/channels/frases-de-falha";
 import { emitirFalhaDeEntrega, telefoneDoEmbed, type EmbedDoContato } from "@/lib/messaging/falha-de-entrega";
 import type { WahaEnvelope, WahaPayload } from "@/lib/waha/envelope";
 import { bareWaMessageId, chatIdFromWaMessageId, wahaEchoExternalIds } from "@/lib/waha/message-id";
@@ -492,7 +492,7 @@ async function markConversation(
   preview: string,
   at: string,
 ): Promise<void> {
-  await marcarConversaComMensagem(admin as unknown as SupabaseClient, {
+  await markConversationWithMessage(admin as unknown as SupabaseClient, {
     organizationId,
     conversationId: convId,
     direction,
@@ -731,7 +731,7 @@ async function handleInbound(
     metadata: { conversation_id: conversationId, type: p.type, external_id: p.id },
   });
 
-  await aplicarEfeitosPosEntrada(admin, {
+  await applyPostInboundEffects(admin, {
     organizationId: session.organization_id,
     contactId,
     conversationId,
@@ -813,7 +813,7 @@ async function createLeadOfConversationByMobile(
       contactId,
       conversationId,
       nomeDoContato: null,
-      origem: ORIGEM_DO_WHATSAPP_OPERADOR,
+      origem: OPERATOR_WHATSAPP_SOURCE,
     });
     logger.info(
       leadBirth.criado
@@ -1108,7 +1108,7 @@ async function markAckOfError(
   candidates: string[],
   now: string,
 ): Promise<void> {
-  const phrase = fraseDaFalhaDeCanal("ack_error");
+  const phrase = channelFailurePhrase("ack_error");
   const { data, error } = await admin
     .from("messages")
     .update({
@@ -1197,7 +1197,7 @@ async function handleSessionStatus(
     "no name";
 
   if (number === null && status === "FAILED") {
-    const outcome = await descartarSessaoQueNuncaPareou(admin, {
+    const outcome = await discardNeverPairedSession(admin, {
       id: session.id,
       organization_id: session.organization_id,
       status,
@@ -1230,7 +1230,7 @@ async function handleSessionStatus(
     await updateLocal;
   }
 
-  await sincronizarSaudeDaConexao(
+  await synchronizeConnectionHealth(
     admin,
     { id: session.id, organization_id: session.organization_id, status, phone_number: number },
     { reachable: true, status, detail: null },
@@ -1356,7 +1356,7 @@ async function handleReaction(admin: Admin, session: Session, p: WahaPayload): P
 
   const chat = p.to ?? chatIdFromWaMessageId(externalId) ?? p.from ?? "";
   const tail = bareWaMessageId(targetId);
-  const outcomeLocal = await gravarReacaoDeMensagem(admin as unknown as SupabaseClient, {
+  const outcomeLocal = await saveMessageReaction(admin as unknown as SupabaseClient, {
     organizationId: session.organization_id,
     channelSessionId: session.id,
     externalId,

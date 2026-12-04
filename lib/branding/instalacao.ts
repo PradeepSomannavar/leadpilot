@@ -4,11 +4,11 @@ import { env } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
 
-import { ehHexValido, normalizarHex } from "./rampa";
-import type { LinhaDaInstalacao } from "./resolve";
+import { isValidHex, normalizeHex } from "./rampa";
+import type { InstallationRow } from "./resolve";
 
 
-export type LinhaDaMarca = LinhaDaInstalacao & {
+export type BrandingRow = InstallationRow & {
   readonly show_powered_by: boolean;
   readonly seeded_from_env: boolean;
   readonly fallback_at: string | null;
@@ -16,7 +16,7 @@ export type LinhaDaMarca = LinhaDaInstalacao & {
 };
 
 
-export type SementeDoAmbiente = {
+export type EnvironmentSeed = {
   readonly app_name: string | null;
   readonly logo_url: string | null;
   readonly accent_hex: string | null;
@@ -41,33 +41,33 @@ const CODES_OF_REFUSAL: ReadonlySet<string> = new Set([
 ]);
 
 
-export function sementeDoAmbiente(source: {
+export function environmentSeed(source: {
   APP_NAME?: string;
   APP_LOGO_URL?: string;
   APP_ACCENT_HEX?: string;
-}): SementeDoAmbiente | null {
+}): EnvironmentSeed | null {
   const text = (v: string | undefined) => {
     const t = (v ?? "").trim();
     return t.length > 0 ? t : null;
   };
   const hexRaw = (source.APP_ACCENT_HEX ?? "").trim();
-  const seed: SementeDoAmbiente = {
+  const seed: EnvironmentSeed = {
     app_name: text(source.APP_NAME),
     logo_url: text(source.APP_LOGO_URL),
-    accent_hex: ehHexValido(hexRaw) ? normalizarHex(hexRaw) : null,
+    accent_hex: isValidHex(hexRaw) ? normalizeHex(hexRaw) : null,
   };
   const hasAnything =
     seed.app_name !== null || seed.logo_url !== null || seed.accent_hex !== null;
   return hasAnything ? seed : null;
 }
 
-export type Semeadura = "inserir" | "completar" | "nao";
+export type Seeding = "inserir" | "completar" | "nao";
 
 
-export function precisaSemear(
-  row: LinhaDaMarca | null,
-  seed: SementeDoAmbiente | null,
-): Semeadura {
+export function needsSeeding(
+  row: BrandingRow | null,
+  seed: EnvironmentSeed | null,
+): Seeding {
   if (!seed) return "nao";
   if (!row) return "inserir";
   if (!row.seeded_from_env) return "nao";
@@ -79,7 +79,7 @@ export function precisaSemear(
 }
 
 
-export function motivoDoFallback(
+export function fallbackReason(
   reasons: readonly { readonly codigo: string; readonly alvo?: string | null }[],
 ): string | null {
   const refusals = reasons.filter((m) => CODES_OF_REFUSAL.has(m.codigo));
@@ -98,7 +98,7 @@ export function motivoDoFallback(
 
 const TTL_MS = 30_000;
 
-type Memory = { readonly linha: LinhaDaMarca | null; readonly expiraEm: number };
+type Memory = { readonly linha: BrandingRow | null; readonly expiraEm: number };
 
 
 declare global {
@@ -116,7 +116,7 @@ function storeMemo(value: Memory | null): void {
 }
 
 
-export function invalidarMarcaDaInstalacao(): void {
+export function invalidateInstallationBranding(): void {
 
 
   globalThis.__geracaoDaMarcaDaInstalacao = (globalThis.__geracaoDaMarcaDaInstalacao ?? 0) + 1;
@@ -133,9 +133,9 @@ function notifyOnce(key: string, message: string, context: Record<string, unknow
 }
 
 
-export async function marcaDaInstalacao(
+export async function installationBranding(
   options: { semMemo?: boolean } = {},
-): Promise<LinhaDaMarca | null> {
+): Promise<BrandingRow | null> {
 
 
   if (options.semMemo) {
@@ -156,14 +156,14 @@ export async function marcaDaInstalacao(
   return read === "erro" ? null : read;
 }
 
-async function readOrSeed(): Promise<LinhaDaMarca | null | "erro"> {
+async function readOrSeed(): Promise<BrandingRow | null | "erro"> {
   const current = await readRow();
   if (current === "erro") return "erro";
 
 
 
-  const seed = sementeDoAmbiente(env);
-  const action = precisaSemear(current, seed);
+  const seed = environmentSeed(env);
+  const action = needsSeeding(current, seed);
   if (action === "nao" || !seed) return current;
 
   const seeded = await seedLocal(action, seed);
@@ -174,7 +174,7 @@ async function readOrSeed(): Promise<LinhaDaMarca | null | "erro"> {
   return reread === "erro" ? null : reread;
 }
 
-async function readRow(): Promise<LinhaDaMarca | null | "erro"> {
+async function readRow(): Promise<BrandingRow | null | "erro"> {
   try {
     const { data, error } = await createAdminClient()
       .from("platform_branding")
@@ -199,7 +199,7 @@ async function readRow(): Promise<LinhaDaMarca | null | "erro"> {
       );
       return "erro";
     }
-    return (data as LinhaDaMarca | null) ?? null;
+    return (data as BrandingRow | null) ?? null;
   } catch (errorLocal) {
     notifyOnce("leitura|excecao", "installation branding: read failed; the .env applies", {
       detalhe: errorLocal instanceof Error ? errorLocal.message : String(errorLocal),
@@ -209,9 +209,9 @@ async function readRow(): Promise<LinhaDaMarca | null | "erro"> {
 }
 
 async function seedLocal(
-  action: Exclude<Semeadura, "nao">,
-  seed: SementeDoAmbiente,
-): Promise<LinhaDaMarca | null> {
+  action: Exclude<Seeding, "nao">,
+  seed: EnvironmentSeed,
+): Promise<BrandingRow | null> {
   const values = { ...seed, seeded_from_env: true };
   try {
     const customer = createAdminClient();
@@ -242,7 +242,7 @@ async function seedLocal(
       }
       return null;
     }
-    return (data as LinhaDaMarca | null) ?? null;
+    return (data as BrandingRow | null) ?? null;
   } catch (errorLocal) {
     notifyOnce("semeadura|excecao", "installation branding: seeding failed", {
       acao: action,
@@ -256,8 +256,8 @@ async function seedLocal(
 let lastStoredState: string | null | undefined = undefined;
 
 
-export async function registrarEstadoDaMarca(
-  row: LinhaDaMarca | null,
+export async function recordBrandingState(
+  row: BrandingRow | null,
   reason: string | null,
 ): Promise<void> {
 
@@ -289,7 +289,7 @@ export async function registrarEstadoDaMarca(
     lastStoredState = reason;
 
 
-    invalidarMarcaDaInstalacao();
+    invalidateInstallationBranding();
   } catch (errorLocal) {
     notifyOnce("estado|excecao", "installation branding: state not saved", {
       detalhe: errorLocal instanceof Error ? errorLocal.message : String(errorLocal),

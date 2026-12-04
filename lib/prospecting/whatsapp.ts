@@ -3,7 +3,7 @@ import type pg from "pg";
 import { audit } from "@/lib/audit";
 import {
   getAdapter,
-  provedoresQueConferemNumero,
+  providersThatVerifyNumber,
   resolveSessionRef,
   type ChannelSessionRef,
 } from "@/lib/channels";
@@ -29,7 +29,7 @@ export async function consultaPelaConexao(
   org: string,
   channelPreferred: string | null,
 ): Promise<ConsultaWhatsapp | null> {
-  const providers = provedoresQueConferemNumero();
+  const providers = providersThatVerifyNumber();
   if (providers.length === 0) return null;
   const capable = (
     await db.query<ChannelSessionRef & { id: string }>(

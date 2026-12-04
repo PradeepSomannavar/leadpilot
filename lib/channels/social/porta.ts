@@ -1,17 +1,17 @@
-import type { ProviderDeMensagem } from "../types";
-import { redeSocial, SOCIAL_PROVIDER, type PortaSocialId } from "./catalog";
+import type { MessageProvider } from "../types";
+import { socialNetwork, SOCIAL_PROVIDER, type SocialPortId } from "./catalog";
 
-export type ExigenciaDaPorta = "conta_autorizada" | "credencial_da_conta";
+export type PortRequirement = "conta_autorizada" | "credencial_da_conta";
 
-export interface PortaSocial {
-  id: PortaSocialId;
+export interface SocialPort {
+  id: SocialPortId;
   rotulo: string;
-  providerNoBanco: ProviderDeMensagem | null;
-  exige: readonly ExigenciaDaPorta[];
+  providerNoBanco: MessageProvider | null;
+  exige: readonly PortRequirement[];
   implementada: boolean;
 }
 
-export const PORTAS_SOCIAIS: Record<PortaSocialId, PortaSocial> = {
+export const SOCIAL_PORTS: Record<SocialPortId, SocialPort> = {
   direta: {
     id: "direta",
     rotulo: "direct connection",
@@ -28,35 +28,35 @@ export const PORTAS_SOCIAIS: Record<PortaSocialId, PortaSocial> = {
   },
 };
 
-export interface CredencialDaPorta {
+export interface PortCredential {
   conta: string | null;
   token: string | null;
 }
 
-export function portasDaRede(platform: string): readonly PortaSocial[] {
-  const network = redeSocial(platform);
+export function networkPorts(platform: string): readonly SocialPort[] {
+  const network = socialNetwork(platform);
   if (!network) throw new Error(`rede_social_desconhecida: ${platform}`);
-  const ids: readonly PortaSocialId[] = network.portas;
-  return ids.map((id) => PORTAS_SOCIAIS[id]);
+  const ids: readonly SocialPortId[] = network.portas;
+  return ids.map((id) => SOCIAL_PORTS[id]);
 }
 
-export function portaDaRede(platformLocal: string, entry?: PortaSocialId): PortaSocial {
-  const entryPoints = portasDaRede(platformLocal);
+export function networkPort(platformLocal: string, entry?: SocialPortId): SocialPort {
+  const entryPoints = networkPorts(platformLocal);
   if (!entry) return entryPoints[0]!;
   const found = entryPoints.find((p) => p.id === entry);
   if (!found) throw new Error(`porta_nao_declarada: ${platformLocal}/${entry}`);
   return found;
 }
 
-export function portaDisponivel(platformLocal2: string): PortaSocial | null {
-  return portasDaRede(platformLocal2).find((p) => p.implementada) ?? null;
+export function portAvailable(platformLocal2: string): SocialPort | null {
+  return networkPorts(platformLocal2).find((p) => p.implementada) ?? null;
 }
 
-export function exigenciasEmFalta(
-  entryLocal: PortaSocial,
-  credential: CredencialDaPorta | null,
-): readonly ExigenciaDaPorta[] {
-  const has: Record<ExigenciaDaPorta, boolean> = {
+export function missingRequirements(
+  entryLocal: SocialPort,
+  credential: PortCredential | null,
+): readonly PortRequirement[] {
+  const has: Record<PortRequirement, boolean> = {
     conta_autorizada: Boolean(credential?.conta?.trim()),
     credencial_da_conta: Boolean(credential?.token?.trim()),
   };

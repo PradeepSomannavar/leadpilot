@@ -14,7 +14,7 @@ import { TemplatesClient } from "./TemplatesClient";
 import { TemplatesParceiroClient } from "./TemplatesParceiroClient";
 import { TelefoniaClient } from "./TelefoniaClient";
 import { useT } from "@/hooks/i18n/useT";
-import { rotaDeTemplates } from "@/lib/channels/templates-fonte";
+import { templateRoute } from "@/lib/channels/templates-fonte";
 
 export function ConexoesShell({
   wahaConfigured,
@@ -100,7 +100,7 @@ export function ConexoesShell({
               <CanalGraphParceiroClient />
             </TabsContent>
             <TabsContent value="templates" className="mt-0">
-              <TemplatesParceiroClient rota={rotaDeTemplates("graph")} />
+              <TemplatesParceiroClient rota={templateRoute("graph")} />
             </TabsContent>
           </Tabs>
         </TabsContent>

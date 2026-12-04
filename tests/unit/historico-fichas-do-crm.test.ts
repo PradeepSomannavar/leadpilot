@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
-import { fichaDoCrmParaOChat, telefonesDoChatParaFicha } from "@/lib/channels/historico/fichas-do-crm";
+import { crmRecordForChat, chatPhonesForRecord } from "@/lib/channels/historico/fichas-do-crm";
 
 type Record = {
   id: string;
@@ -57,7 +57,7 @@ function databaseOfRecords(rows: Record[], error: string | null = null) {
 describe("chipDoCrmParaOChat (Spec 32 §1, scope only CRM)", () => {
   it("find the file using the exact phone number", async () => {
     const { admin } = databaseOfRecords([live({ id: "ct-1", phone_number: "+5511987654321" })]);
-    const found = await fichaDoCrmParaOChat(admin as never, {
+    const found = await crmRecordForChat(admin as never, {
       organizationId: ORG,
       telefones: ["+5511987654321"],
       lid: null,
@@ -71,7 +71,7 @@ describe("chipDoCrmParaOChat (Spec 32 §1, scope only CRM)", () => {
       live({ id: "ct-por-telefone", phone_number: "+5511987654321" }),
       live({ id: "ct-por-lid", wa_lid: "111111111111111" }),
     ]);
-    const found = await fichaDoCrmParaOChat(admin as never, {
+    const found = await crmRecordForChat(admin as never, {
       organizationId: ORG,
       telefones: ["+5511987654321"],
       lid: "111111111111111",
@@ -86,8 +86,8 @@ describe("chipDoCrmParaOChat (Spec 32 §1, scope only CRM)", () => {
     const { admin: a } = databaseOfRecords([withoutNono, withNono]);
     const { admin: b } = databaseOfRecords([withNono, withoutNono]);
     const args = { organizationId: ORG, telefones: ["+5511987654321"], lid: null };
-    expect(await fichaDoCrmParaOChat(a as never, args)).toEqual({ contactId: "ct-com-nono" });
-    expect(await fichaDoCrmParaOChat(b as never, args)).toEqual({ contactId: "ct-com-nono" });
+    expect(await crmRecordForChat(a as never, args)).toEqual({ contactId: "ct-com-nono" });
+    expect(await crmRecordForChat(b as never, args)).toEqual({ contactId: "ct-com-nono" });
 
   });
 
@@ -97,7 +97,7 @@ describe("chipDoCrmParaOChat (Spec 32 §1, scope only CRM)", () => {
       live({ id: "anon", phone_number: "+5511987654321", is_anonymized: true }),
       live({ id: "outra-org", phone_number: "+5511987654321", organization_id: "org-2" }),
     ]);
-    const found = await fichaDoCrmParaOChat(admin as never, {
+    const found = await crmRecordForChat(admin as never, {
       organizationId: ORG,
       telefones: ["+5511987654321"],
       lid: null,
@@ -108,22 +108,22 @@ describe("chipDoCrmParaOChat (Spec 32 §1, scope only CRM)", () => {
 
   it("no phone or lid, or nothing ringing: null, without consulting", async () => {
     const { admin, consultas: queries } = databaseOfRecords([live({ id: "x", phone_number: "+5511987654321" })]);
-    expect(await fichaDoCrmParaOChat(admin as never, { organizationId: ORG, telefones: [], lid: null })).toBeNull();
+    expect(await crmRecordForChat(admin as never, { organizationId: ORG, telefones: [], lid: null })).toBeNull();
     expect(queries).toHaveLength(0);
-    expect(await fichaDoCrmParaOChat(admin as never, { organizationId: ORG, telefones: ["+5521999990000"], lid: null })).toBeNull();
+    expect(await crmRecordForChat(admin as never, { organizationId: ORG, telefones: ["+5521999990000"], lid: null })).toBeNull();
   });
 
   it("error in a query that THROWS (closed failure, C16): never becomes 'no record'", async () => {
     const { admin } = databaseOfRecords([live({ id: "x", phone_number: "+5511987654321" })], "conexao caiu");
     await expect(
-      fichaDoCrmParaOChat(admin as never, { organizationId: ORG, telefones: ["+5511987654321"], lid: null }),
+      crmRecordForChat(admin as never, { organizationId: ORG, telefones: ["+5511987654321"], lid: null }),
     ).rejects.toThrow("fichas_do_crm: conexao caiu");
 
   });
 
   it("the organization enters into every consultation (lid and telephone)", async () => {
     const { admin, consultas: queries } = databaseOfRecords([]);
-    await fichaDoCrmParaOChat(admin as never, { organizationId: ORG, telefones: ["+5511987654321"], lid: "111" });
+    await crmRecordForChat(admin as never, { organizationId: ORG, telefones: ["+5511987654321"], lid: "111" });
 
     expect(queries).toHaveLength(2);
     expect(queries.every((c) => c.filtros >= 3)).toBe(true);
@@ -132,7 +132,7 @@ describe("chipDoCrmParaOChat (Spec 32 §1, scope only CRM)", () => {
 
 describe("telefonesDoChatParaFicha", () => {
   it("add the chat phone number, what the channel resolved for the lid and the remoteJidAlt of the messages, without repeating", () => {
-    const phones = telefonesDoChatParaFicha(
+    const phones = chatPhonesForRecord(
       "111111111111111@lid",
       "5511987654321",
       [{ id: "false_111111111111111@lid_X", from: "111111111111111@lid", fromMe: false, _data: { key: { remoteJidAlt: "5511987654321@s.whatsapp.net" } } } as never],
@@ -142,7 +142,7 @@ describe("telefonesDoChatParaFicha", () => {
   });
 
   it("phone chat uses own number", () => {
-    expect(telefonesDoChatParaFicha("5511900000001@s.whatsapp.net", null, [])).toEqual(["5511900000001"]);
+    expect(chatPhonesForRecord("5511900000001@s.whatsapp.net", null, [])).toEqual(["5511900000001"]);
   });
 });
 

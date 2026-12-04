@@ -11,7 +11,7 @@ const LIMIT_OF_MESSAGES = 80;
 
 const VALUE_MAXIMUM = 10_000_000;
 
-export type LeituraDoValor =
+export type ValueRead =
   | {
       ok: true;
       valorCentavos: number;
@@ -60,13 +60,13 @@ function valuesOfExcerpt(excerpt: string): number[] {
   return values.filter(Number.isFinite);
 }
 
-export function trechoSustentaOValor(excerptLocal: string, transcription: string, value: number): boolean {
+export function excerptSupportsValue(excerptLocal: string, transcription: string, value: number): boolean {
   const t = normalize(excerptLocal);
   if (t.length < 3 || !normalize(transcription).includes(t)) return false;
   return valuesOfExcerpt(excerptLocal).some((v) => Math.abs(v - value) < 0.005);
 }
 
-export interface DependenciasDaLeitura {
+export interface ReadDependencies {
   chamarModelo?: (transcriptionLocal: string, organizationId: string) => Promise<unknown>;
 }
 
@@ -89,13 +89,13 @@ ${transcriptionLocal2}` }];
  * ⚠️ `organization_id` no filtro mesmo com o id do contato: o client é
  * service-role e bypassa RLS — a mesma regra de `leitura-da-atribuicao.ts`.
  */
-export async function lerValorDaConversa(
+export async function readConversationValue(
   admin: SupabaseClient,
   organizationId: string,
   contactId: string | null,
   currencyDefault: string,
-  deps: DependenciasDaLeitura = {},
-): Promise<LeituraDoValor> {
+  deps: ReadDependencies = {},
+): Promise<ValueRead> {
   if (!contactId) return { ok: false, motivo: "Lead without a contact: there's no conversation to read the amount from." };
 
   try {
@@ -130,7 +130,7 @@ export async function lerValorDaConversa(
     if (valueLocal === null || !Number.isFinite(valueLocal) || valueLocal <= 0 || valueLocal > VALUE_MAXIMUM) {
       return { ok: false, motivo: "The AI didn't find a valid sale amount in the conversation." };
     }
-    if (!excerptLocal2 || !trechoSustentaOValor(excerptLocal2, transcriptionLocal3, valueLocal)) {
+    if (!excerptLocal2 || !excerptSupportsValue(excerptLocal2, transcriptionLocal3, valueLocal)) {
       return {
         ok: false,
         motivo: "The amount the AI read doesn't appear written in the conversation; nothing was sent so as not to risk a wrong amount.",

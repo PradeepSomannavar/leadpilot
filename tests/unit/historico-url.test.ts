@@ -25,8 +25,8 @@ vi.mock("@/lib/waha/client", () => ({
   }),
 }));
 
-import { candidatosDeExternalId } from "@/lib/channels/historico/mapear";
-import { rodarUmaRodada } from "@/lib/channels/historico/rodada";
+import { externalIdCandidates } from "@/lib/channels/historico/mapear";
+import { runRound } from "@/lib/channels/historico/rodada";
 import type { WahaPayload } from "@/lib/waha/ingest";
 
 
@@ -84,7 +84,7 @@ describe("round: deduplication fits gateway URL", () => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
-    const r = await rodarUmaRodada(admin, "imp-1", { conversas: 10, mensagens: 1000, chamadas: 100 });
+    const r = await runRound(admin, "imp-1", { conversas: 10, mensagens: 1000, chamadas: 100 });
     expect(r.status).toBe("concluida");
 
     const queries = urls.filter((u) => new URL(u).pathname.endsWith("/messages") && u.includes("external_id=in."));
@@ -99,7 +99,7 @@ describe("round: deduplication fits gateway URL", () => {
       const value = new URL(u).searchParams.get("external_id") ?? "";
       for (const c of value.replace(/^in\.\(/, "").replace(/\)$/, "").split(",")) consulted.add(c.replace(/^"|"$/g, ""));
     }
-    const expected = channel.mensagens.flatMap((p) => candidatosDeExternalId(p as WahaPayload));
+    const expected = channel.mensagens.flatMap((p) => externalIdCandidates(p as WahaPayload));
     expect(expected.length).toBe(300);
     for (const c of expected) expect(consulted.has(c)).toBe(true);
   });

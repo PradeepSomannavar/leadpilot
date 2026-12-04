@@ -1,10 +1,10 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { MarcaDeSaida } from "@/lib/branding/saida";
+import type { OutputBranding } from "@/lib/branding/saida";
 
 const brandOfOutput = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/branding/saida", () => ({ marcaDaSaida: brandOfOutput }));
+vi.mock("@/lib/branding/saida", () => ({ outputBranding: brandOfOutput }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn(async () => ({
@@ -12,7 +12,7 @@ vi.mock("@/lib/supabase/server", () => ({
   })),
 }));
 
-const BRAND: MarcaDeSaida = {
+const BRAND: OutputBranding = {
   nome: "Vendas Turbo",
   logoUrl: null,
   accent: "#2f6f4e",
@@ -20,7 +20,7 @@ const BRAND: MarcaDeSaida = {
   origens: { nome: "banco", cor: "banco" },
 };
 
-async function fachada(brand: MarcaDeSaida): Promise<string> {
+async function fachada(brand: OutputBranding): Promise<string> {
   brandOfOutput.mockResolvedValue(brand);
   const { default: PublicLayout } = await import("@/app/(public)/layout");
   return renderToStaticMarkup(await PublicLayout({ children: <p>formulário</p> }));

@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "../archived";
 
-export function canalGraphParceiroLigado(
+export function graphPartnerChannelEnabled(
   value: string | undefined = process.env.DATAFY_ENABLED,
 ): boolean {
   return (value ?? "").trim().toLowerCase() === "true";

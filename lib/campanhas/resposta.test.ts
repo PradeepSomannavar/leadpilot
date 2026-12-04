@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  destinatarioQueEssaRespostaFecha,
-  JANELA_DE_ATRIBUICAO_MS,
-  type DestinatarioCandidato,
+  recipientMatchedByReply,
+  ATTRIBUTION_WINDOW_MS,
+  type CandidateRecipient,
 } from "./resposta";
 
 const NOW = new Date("2026-09-18T12:00:00.000Z");
 
-function sent(over: Partial<DestinatarioCandidato> & { hAtras: number }): DestinatarioCandidato {
+function sent(over: Partial<CandidateRecipient> & { hAtras: number }): CandidateRecipient {
   return {
     id: over.id ?? "r1",
     status: over.status ?? "sent",
@@ -19,7 +19,7 @@ function sent(over: Partial<DestinatarioCandidato> & { hAtras: number }): Destin
 
 describe("which send this response answers", () => {
   it("closes the most recent send within the window", () => {
-    const chosen = destinatarioQueEssaRespostaFecha(
+    const chosen = recipientMatchedByReply(
       [sent({ id: "velho", hAtras: 40 }), sent({ id: "novo", hAtras: 2 })],
       NOW,
     );
@@ -27,26 +27,26 @@ describe("which send this response answers", () => {
   });
 
   it("72-hour boundary: inside counts, outside does not", () => {
-    const inside = destinatarioQueEssaRespostaFecha([sent({ hAtras: 71 })], NOW);
+    const inside = recipientMatchedByReply([sent({ hAtras: 71 })], NOW);
     expect(inside).not.toBeNull();
-    const outside = destinatarioQueEssaRespostaFecha([sent({ hAtras: 73 })], NOW);
+    const outside = recipientMatchedByReply([sent({ hAtras: 73 })], NOW);
 
 
     expect(outside).toBeNull();
-    expect(JANELA_DE_ATRIBUICAO_MS).toBe(72 * 3_600_000);
+    expect(ATTRIBUTION_WINDOW_MS).toBe(72 * 3_600_000);
   });
 
   it("already-replied recipients do not reply again: repeated events do not duplicate metrics", () => {
     const rows = [sent({ hAtras: 2, replied_at: "2026-09-18T10:00:00.000Z" })];
-    expect(destinatarioQueEssaRespostaFecha(rows, NOW)).toBeNull();
+    expect(recipientMatchedByReply(rows, NOW)).toBeNull();
   });
 
   it("promotes only SENT recipients: pending, failed, skipped and cancelled never become replies", () => {
     for (const status of ["pending", "queued", "sending", "failed", "skipped", "cancelled"]) {
-      expect(destinatarioQueEssaRespostaFecha([sent({ hAtras: 1, status })], NOW), status).toBeNull();
+      expect(recipientMatchedByReply([sent({ hAtras: 1, status })], NOW), status).toBeNull();
     }
     for (const status of ["sent", "delivered", "read"]) {
-      expect(destinatarioQueEssaRespostaFecha([sent({ hAtras: 1, status })], NOW), status).not.toBeNull();
+      expect(recipientMatchedByReply([sent({ hAtras: 1, status })], NOW), status).not.toBeNull();
     }
   });
 
@@ -54,16 +54,16 @@ describe("which send this response answers", () => {
 
 
     const rows = [sent({ id: "depois", hAtras: -1 }), sent({ id: "antes", hAtras: 3 })];
-    expect(destinatarioQueEssaRespostaFecha(rows, NOW)?.id).toBe("antes");
+    expect(recipientMatchedByReply(rows, NOW)?.id).toBe("antes");
   });
 
   it("missing send timestamps or corrupt dates are ignored without crashing", () => {
-    const withoutDate: DestinatarioCandidato = { id: "x", status: "sent", sent_at: null, replied_at: null };
-    const garbage: DestinatarioCandidato = { id: "y", status: "sent", sent_at: "ontem", replied_at: null };
-    expect(destinatarioQueEssaRespostaFecha([withoutDate, garbage], NOW)).toBeNull();
+    const withoutDate: CandidateRecipient = { id: "x", status: "sent", sent_at: null, replied_at: null };
+    const garbage: CandidateRecipient = { id: "y", status: "sent", sent_at: "ontem", replied_at: null };
+    expect(recipientMatchedByReply([withoutDate, garbage], NOW)).toBeNull();
   });
 
   it("empty lists select nobody", () => {
-    expect(destinatarioQueEssaRespostaFecha([], NOW)).toBeNull();
+    expect(recipientMatchedByReply([], NOW)).toBeNull();
   });
 });

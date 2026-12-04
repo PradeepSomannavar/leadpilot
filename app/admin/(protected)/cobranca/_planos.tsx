@@ -10,8 +10,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
-import { cadastroExigeEscolhaDePlano } from "@/lib/cobranca/cadastro";
-import { MOEDAS, type Intervalo, type Moeda } from "@/lib/cobranca/vocabulario";
+import { signupRequiresPlanSelection } from "@/lib/cobranca/cadastro";
+import { CURRENCIES, type Interval, type Currency } from "@/lib/cobranca/vocabulario";
 import { useIdioma } from "@/lib/i18n/IdiomaProvider";
 import { formatCents } from "@/lib/money";
 import { novoPlanoSchema } from "@/lib/schemas/cobranca-plano";
@@ -22,8 +22,8 @@ export interface PlanoDaTela {
   nome: string;
   preco_cents: number;
   /** Plan currency (migration 9332). Selected only on creation. */
-  moeda: Moeda;
-  intervalo: Intervalo;
+  moeda: Currency;
+  intervalo: Interval;
   trial_dias: number;
   max_assentos: number | null;
   max_canais: number | null;
@@ -37,8 +37,8 @@ export interface PlanoDaTela {
 interface PlanFields {
   nome: string;
   preco: string;
-  moeda: Moeda;
-  intervalo: Intervalo;
+  moeda: Currency;
+  intervalo: Interval;
   trial_dias: string;
   max_assentos: string;
   max_canais: string;
@@ -145,9 +145,9 @@ export function PlanosDaInstalacao({ planos: plans }: { planos: readonly PlanoDa
               className="h-9 w-full rounded-md border bg-background px-2 text-sm disabled:opacity-60"
               value={fields.moeda}
               disabled={editingId !== null}
-              onChange={(e) => setFields({ ...fields, moeda: e.target.value as Moeda })}
+              onChange={(e) => setFields({ ...fields, moeda: e.target.value as Currency })}
             >
-              {MOEDAS.map((m) => (
+              {CURRENCIES.map((m) => (
                 <option key={m} value={m}>{m}</option>
               ))}
             </select>
@@ -164,7 +164,7 @@ export function PlanosDaInstalacao({ planos: plans }: { planos: readonly PlanoDa
               id="plano-intervalo"
               className="h-9 w-full rounded-md border bg-background px-2 text-sm"
               value={fields.intervalo}
-              onChange={(e) => setFields({ ...fields, intervalo: e.target.value as Intervalo })}
+              onChange={(e) => setFields({ ...fields, intervalo: e.target.value as Interval })}
             >
               <option value="mes">{t("Monthly")}</option>
               <option value="ano">{t("Annual")}</option>
@@ -207,7 +207,7 @@ export function PlanosDaInstalacao({ planos: plans }: { planos: readonly PlanoDa
 
       <div className="space-y-2">
         {/* The trigger criterion from 0679 (doc 146): with an offered plan and no default, anyone signing up must choose. */}
-        {cadastroExigeEscolhaDePlano({
+        {signupRequiresPlanSelection({
           padraoId: plans.find((p) => p.padrao_no_cadastro && !p.arquivado_em)?.id ?? null,
           oferecidos: plans.filter((p) => p.oferecido_ao_cliente && !p.arquivado_em),
         }) && (

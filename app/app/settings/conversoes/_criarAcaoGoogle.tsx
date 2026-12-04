@@ -9,7 +9,7 @@ import { toast } from "sonner";
 
 import { criarAcaoDeConversaoGoogle } from "@/app/actions/settings/acoesDeConversaoGoogle";
 import { Button } from "@/components/ui/button";
-import type { CategoriaDeConversao } from "@/lib/conversoes/regras-google";
+import type { ConversionCategory } from "@/lib/conversoes/regras-google";
 import { traduzir } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
@@ -24,7 +24,7 @@ export function CriarAcaoNoGoogle({
   idioma: Idioma;
   habilitado: boolean;
   nome: string;
-  categoria: CategoriaDeConversao;
+  categoria: ConversionCategory;
   incluirEmConversoes: boolean;
   onCriada: (id: string, nomeFinal: string) => void;
 }) {

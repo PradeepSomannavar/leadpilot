@@ -5,7 +5,7 @@ import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
-import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
 import { normalizarLink, TIPOS_DE_LINK } from "@/lib/leads/links-de-contato";
 import { ORIGEM_AGENDA_DO_CELULAR } from "@/lib/leads/origem-do-contato";
 import { useCompararFichas, type FichaParaComparar } from "@/hooks/contacts/useCompararFichas";
@@ -127,8 +127,8 @@ function rowsOfComparison(
 
   const rows: Row[] = [];
   for (const d of definitions) {
-    const cellA = d.chave === "nome" ? [{ texto: rotuloDoContato(a, t) }] : of[d.chave]!;
-    const cellB = d.chave === "nome" ? [{ texto: rotuloDoContato(b, t) }] : db[d.chave]!;
+    const cellA = d.chave === "nome" ? [{ texto: contactLabel(a, t) }] : of[d.chave]!;
+    const cellB = d.chave === "nome" ? [{ texto: contactLabel(b, t) }] : db[d.chave]!;
     if (!d.sempreMostra && cellA.length === 0 && cellB.length === 0) continue;
     rows.push({ rotulo: d.rotulo, celulas: [cellA, cellB] });
   }
@@ -194,7 +194,7 @@ export function ComparacaoDeFichas({ ids, principalId: primaryId, onEscolherPrin
   const records = q.data.data.contatos;
   if (records.length !== 2) return null;
   const [fa, fb] = records as [FichaParaComparar, FichaParaComparar];
-  const names: [string, string] = [rotuloDoContato(fa, t), rotuloDoContato(fb, t)];
+  const names: [string, string] = [contactLabel(fa, t), contactLabel(fb, t)];
   const rowsLocal = rowsOfComparison([fa, fb], t, localeOfDataLocal);
   const selectable = Boolean(onChoosePrimary);
   const groupOfRadio = `principal-comparacao-${fa.id}-${fb.id}`;

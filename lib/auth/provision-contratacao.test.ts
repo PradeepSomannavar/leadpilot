@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { argumentos, bancoFalso, operacao, valorDoFiltro, type BancoFalso } from "@/tests/helpers/banco-falso-da-cobranca";
-import { criarIntencaoDeContratacao } from "@/lib/cobranca/intencao-assinada";
+import { createSubscriptionSignupIntent } from "@/lib/cobranca/intencao-assinada";
 
 const h = vi.hoisted(() => ({ banco: undefined as unknown as BancoFalso, audit: vi.fn(), warn: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => h.banco.cliente }));
@@ -10,7 +10,7 @@ import { ensureTenantForUser } from "./provision";
 
 const U = "11111111-1111-4111-8111-111111111111", P = "22222222-2222-4222-8222-222222222222";
 const NATIVE = "33333333-3333-4333-8333-333333333333";
-let receipt: ReturnType<typeof criarIntencaoDeContratacao>;
+let receipt: ReturnType<typeof createSubscriptionSignupIntent>;
 let membership: string | null;
 let collision: boolean;
 
@@ -25,7 +25,7 @@ const insertions = () => h.banco.cadeias.filter(c => c.tabela === "organizations
 
 beforeEach(() => {
   vi.clearAllMocks(); vi.stubEnv("INTERNAL_SECRET", "segredo-controlado-so-para-qa");
-  receipt = criarIntencaoDeContratacao(U, P); membership = null; collision = false;
+  receipt = createSubscriptionSignupIntent(U, P); membership = null; collision = false;
   reserved = null; reservedMemberships = []; collisions = Infinity; auditFailure = false;
   h.banco = bancoFalso(c => {
     if (c.tabela === "api_audit_log") {

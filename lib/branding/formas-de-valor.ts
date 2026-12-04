@@ -13,10 +13,10 @@ const SHAPES_OF_VALUE: readonly RegExp[] = [
   /^var\(--[a-z][a-z0-9-]*\)$/,
 ];
 
-export function ehNomeDeToken(value: string): boolean {
+export function isTokenName(value: string): boolean {
   return TOKEN_NAME.test(value);
 }
 
-export function ehFormaDeValorPermitida(value: string): boolean {
+export function isAllowedValueForm(value: string): boolean {
   return SHAPES_OF_VALUE.some((shape) => shape.test(value));
 }

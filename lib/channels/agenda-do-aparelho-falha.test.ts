@@ -2,13 +2,13 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  classificarFalhaDaAgenda,
-  FalhaDaAgendaDoAparelho,
-  type MotivoDaFalhaDaAgenda,
+  classifyScheduleFailure,
+  DeviceScheduleFailure,
+  type ScheduleFailureReason,
 } from "./agenda-do-aparelho-falha";
 
-function reason(cause: string): MotivoDaFalhaDaAgenda {
-  return classificarFalhaDaAgenda(new Error(cause)).motivo;
+function reason(cause: string): ScheduleFailureReason {
+  return classifyScheduleFailure(new Error(cause)).motivo;
 }
 
 describe("Classify address-book failure", () => {
@@ -40,9 +40,9 @@ describe("Classify address-book failure", () => {
   });
 
   it("Preserves the technical cause without classifying twice", () => {
-    const failure = classificarFalhaDaAgenda(new Error("waha_contacts_all_400"));
-    expect(failure).toBeInstanceOf(FalhaDaAgendaDoAparelho);
+    const failure = classifyScheduleFailure(new Error("waha_contacts_all_400"));
+    expect(failure).toBeInstanceOf(DeviceScheduleFailure);
     expect(failure.causa).toBe("waha_contacts_all_400");
-    expect(classificarFalhaDaAgenda(failure)).toBe(failure);
+    expect(classifyScheduleFailure(failure)).toBe(failure);
   });
 });

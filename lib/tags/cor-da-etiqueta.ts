@@ -1,5 +1,5 @@
-import { escolheAFrente } from "@/lib/branding/contraste";
-import { ehHexValido, normalizarHex } from "@/lib/branding/rampa";
+import { chooseForeground } from "@/lib/branding/contraste";
+import { isValidHex, normalizeHex } from "@/lib/branding/rampa";
 
 export const PALETA_DE_ETIQUETAS: readonly string[] = [
   "#ffe629",
@@ -37,9 +37,9 @@ export function chaveDaEtiqueta(tag: string): string {
 export function normalizarCorDeEtiqueta(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const raw = value.trim();
-  if (raw === "" || !ehHexValido(raw)) return null;
+  if (raw === "" || !isValidHex(raw)) return null;
   try {
-    const hex = normalizarHex(raw);
+    const hex = normalizeHex(raw);
     return TONES_REPLACED_ITEMS[hex] ?? hex;
   } catch {
     return null;
@@ -81,6 +81,6 @@ export function estiloDoChip(color: string | null | undefined): React.CSSPropert
   return {
     backgroundColor: normalized,
     borderColor: normalized,
-    color: escolheAFrente(normalized),
+    color: chooseForeground(normalized),
   };
 }

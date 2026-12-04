@@ -12,7 +12,7 @@ const h = vi.hoisted(() => ({
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: h.guard }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: h.apoio }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
-vi.mock("@/lib/branding/saida", () => ({ marcaDaSaida: h.marca }));
+vi.mock("@/lib/branding/saida", () => ({ outputBranding: h.marca }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ from: h.from }) }));
 
 import { POST } from "@/app/api/v1/pipelines/importar/route";

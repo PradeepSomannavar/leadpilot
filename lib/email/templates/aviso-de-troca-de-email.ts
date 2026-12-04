@@ -1,9 +1,9 @@
-import { NEUTROS_DE_SAIDA, type MarcaDeSaida } from "@/lib/branding/saida";
+import { OUTPUT_NEUTRALS, type OutputBranding } from "@/lib/branding/saida";
 import { traduzir } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 export interface AvisoDeTrocaDeEmailOpcoes {
-  marca: MarcaDeSaida;
+  marca: OutputBranding;
   data: string;
   idioma: Idioma;
 }
@@ -28,15 +28,15 @@ export function buildAvisoDeTrocaDeEmail(opts: AvisoDeTrocaDeEmailOpcoes): {
 
   const html = `<!doctype html>
 <html lang="${opts.idioma}">
-<body style="margin:0;padding:0;background:${NEUTROS_DE_SAIDA.fundo};font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:${NEUTROS_DE_SAIDA.texto}">
+<body style="margin:0;padding:0;background:${OUTPUT_NEUTRALS.fundo};font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:${OUTPUT_NEUTRALS.texto}">
   <div style="max-width:560px;margin:0 auto;padding:32px 24px">
     ${logo}
-    <h1 style="font-size:20px;line-height:1.3;margin:0 0 16px;color:${NEUTROS_DE_SAIDA.texto}">
+    <h1 style="font-size:20px;line-height:1.3;margin:0 0 16px;color:${OUTPUT_NEUTRALS.texto}">
       ${escapeHtml(subject)}
     </h1>
     <p style="margin:0 0 16px;font-size:15px;line-height:1.5">${escapeHtml(when)}</p>
     <p style="margin:0 0 16px;font-size:15px;line-height:1.5"><strong>${escapeHtml(unrecognizedChangeAdvice)}</strong></p>
-    <p style="margin:24px 0 0;font-size:13px;color:${NEUTROS_DE_SAIDA.suave}">${escapeHtml(futureAccessNotice)}</p>
+    <p style="margin:24px 0 0;font-size:13px;color:${OUTPUT_NEUTRALS.suave}">${escapeHtml(futureAccessNotice)}</p>
   </div>
 </body>
 </html>`;

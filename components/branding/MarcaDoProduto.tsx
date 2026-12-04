@@ -1,4 +1,4 @@
-import { LOGOTIPO, SIMBOLO } from "@/lib/branding/desenho";
+import { LOGOTYPE, SYMBOL } from "@/lib/branding/desenho";
 import { cn } from "@/lib/utils";
 
 
@@ -27,13 +27,13 @@ function accessibility(name: string, decorative: boolean) {
 export function SimboloDoProduto({ nome: nameLocal, className, decorativo: decorativeLocal = false }: Props) {
   return (
     <svg
-      viewBox={SIMBOLO.viewBox}
+      viewBox={SYMBOL.viewBox}
       className={cn("shrink-0", className)}
       {...accessibility(nameLocal, decorativeLocal)}
     >
-      <g className={SYMBOL_LIGHT_DARK} transform={SIMBOLO.transform}>
-        <path d={SIMBOLO.d} />
-        <rect {...SIMBOLO.modulo} />
+      <g className={SYMBOL_LIGHT_DARK} transform={SYMBOL.transform}>
+        <path d={SYMBOL.d} />
+        <rect {...SYMBOL.modulo} />
       </g>
     </svg>
   );
@@ -42,21 +42,21 @@ export function SimboloDoProduto({ nome: nameLocal, className, decorativo: decor
 export function LogotipoDoProduto({ nome: nameLocal2, className, decorativo: decorativeLocal2 = false }: Props) {
   return (
     <svg
-      viewBox={LOGOTIPO.viewBox}
+      viewBox={LOGOTYPE.viewBox}
       className={cn("shrink-0", className)}
       {...accessibility(nameLocal2, decorativeLocal2)}
     >
-      <g className={SYMBOL_LIGHT_DARK} transform={LOGOTIPO.simbolo.transform}>
-        <path d={LOGOTIPO.simbolo.d} />
-        <rect {...LOGOTIPO.simbolo.modulo} />
+      <g className={SYMBOL_LIGHT_DARK} transform={LOGOTYPE.simbolo.transform}>
+        <path d={LOGOTYPE.simbolo.d} />
+        <rect {...LOGOTYPE.simbolo.modulo} />
       </g>
       <g className={NAME_LIGHT_DARK}>
-        {LOGOTIPO.nome.map((g) => (
+        {LOGOTYPE.nome.map((g) => (
           <path key={g.transform} transform={g.transform} d={g.d} />
         ))}
       </g>
       <g className={SUFFIX_LIGHT_DARK}>
-        {LOGOTIPO.sufixo.map((g) => (
+        {LOGOTYPE.sufixo.map((g) => (
           <path key={g.transform} transform={g.transform} d={g.d} />
         ))}
       </g>

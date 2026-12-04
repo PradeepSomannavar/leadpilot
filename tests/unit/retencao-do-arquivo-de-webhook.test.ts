@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { podarArquivoDeWebhooks } from "@/lib/channels/retencao-do-arquivo";
+import { pruneWebhookArchive } from "@/lib/channels/retencao-do-arquivo";
 
 interface Call {
   tabela: string;
@@ -66,7 +66,7 @@ const TWO = [row("a", "2026-01-01T10:00:00.000Z"), row("b", "2026-01-02T10:00:00
 describe("pruning empties, but does not erase what is still useful", () => {
   it("discard the THREE heavy columns and nothing else", async () => {
     const { admin, chamadas: calls } = fakeAdmin({ alvos: TWO });
-    await podarArquivoDeWebhooks(admin, { diasComCorpo: 7, diasParaApagar: 90 });
+    await pruneWebhookArchive(admin, { diasComCorpo: 7, diasParaApagar: 90 });
 
     const update = calls.find((c) => c.op === "update");
     expect(update?.valores).toMatchObject({ raw_body: null, payload_parsed: null, headers: null });
@@ -79,7 +79,7 @@ describe("pruning empties, but does not erase what is still useful", () => {
 
 
     const { admin, chamadas: calls } = fakeAdmin({ alvos: [row("a", "2026-01-01T10:00:00.000Z")] });
-    await podarArquivoDeWebhooks(admin, { diasComCorpo: 7, diasParaApagar: 90 });
+    await pruneWebhookArchive(admin, { diasComCorpo: 7, diasParaApagar: 90 });
     expect(calls.find((c) => c.op === "update")?.valores?.archived_at).toBeTypeOf("string");
   });
 
@@ -87,7 +87,7 @@ describe("pruning empties, but does not erase what is still useful", () => {
 
 
     const { admin, chamadas: calls } = fakeAdmin({ alvos: [] });
-    const r = await podarArquivoDeWebhooks(admin, { diasComCorpo: 7, diasParaApagar: 90 });
+    const r = await pruneWebhookArchive(admin, { diasComCorpo: 7, diasParaApagar: 90 });
     expect(r.esvaziadas).toBe(0);
     expect(calls.some((c) => c.op === "update")).toBe(false);
   });
@@ -96,7 +96,7 @@ describe("pruning empties, but does not erase what is still useful", () => {
 describe("the update filter cannot travel in the URL", () => {
   it("NEVER send a list of ids — this is what returned 414 and stopped pruning", async () => {
     const { admin, chamadas: calls } = fakeAdmin({ alvos: TWO });
-    await podarArquivoDeWebhooks(admin, { diasComCorpo: 7, diasParaApagar: 90 });
+    await pruneWebhookArchive(admin, { diasComCorpo: 7, diasParaApagar: 90 });
     const update = calls.find((c) => c.op === "update");
 
 
@@ -111,19 +111,19 @@ describe("the update filter cannot travel in the URL", () => {
         row("b", "2026-01-02T10:00:00.654321+00:00"),
       ],
     });
-    await podarArquivoDeWebhooks(admin, { diasComCorpo: 7, diasParaApagar: 90 });
+    await pruneWebhookArchive(admin, { diasComCorpo: 7, diasParaApagar: 90 });
     expect(calls.find((c) => c.op === "update")?.ate).toBe("2026-01-02T10:00:00.654321+00:00");
   });
 
   it("repeats the choice predicate — line already emptied is not written again", async () => {
     const { admin, chamadas: calls } = fakeAdmin({ alvos: TWO });
-    await podarArquivoDeWebhooks(admin, { diasComCorpo: 7, diasParaApagar: 90 });
+    await pruneWebhookArchive(admin, { diasComCorpo: 7, diasParaApagar: 90 });
     expect(calls.find((c) => c.op === "update")?.ehNulo).toEqual(["archived_at"]);
   });
 
   it("the choice is ordered by received_at CRESCENT — this is what makes the update ceiling the lot", async () => {
     const { admin, chamadas: calls } = fakeAdmin({ alvos: TWO });
-    await podarArquivoDeWebhooks(admin, { diasComCorpo: 7, diasParaApagar: 90 });
+    await pruneWebhookArchive(admin, { diasComCorpo: 7, diasParaApagar: 90 });
     expect(calls.find((c) => c.op === "select")?.ordem).toEqual({
       coluna: "received_at",
       ascending: true,
@@ -137,7 +137,7 @@ describe("the update filter cannot travel in the URL", () => {
       alvos: TWO,
       esvaziadas: [{ id: "a" }, { id: "b" }, { id: "c" }],
     });
-    const r = await podarArquivoDeWebhooks(admin, { diasComCorpo: 7, diasParaApagar: 90 });
+    const r = await pruneWebhookArchive(admin, { diasComCorpo: 7, diasParaApagar: 90 });
     expect(r.esvaziadas).toBe(3);
   });
 });
@@ -147,7 +147,7 @@ describe("the lot is what prevents pruning from knocking down the entrance", () 
     const { admin } = fakeAdmin({
       alvos: Array.from({ length: 3 }, (_, i) => row(`x${i}`, `2026-01-0${i + 1}T10:00:00.000Z`)),
     });
-    const r = await podarArquivoDeWebhooks(admin, { diasComCorpo: 7, diasParaApagar: 90, lote: 3 });
+    const r = await pruneWebhookArchive(admin, { diasComCorpo: 7, diasParaApagar: 90, lote: 3 });
 
 
     expect(r.temMais).toBe(true);
@@ -155,7 +155,7 @@ describe("the lot is what prevents pruning from knocking down the entrance", () 
 
   it("slack batch means empty queue", async () => {
     const { admin } = fakeAdmin({ alvos: [row("x", "2026-01-01T10:00:00.000Z")] });
-    const r = await podarArquivoDeWebhooks(admin, { diasComCorpo: 7, diasParaApagar: 90, lote: 500 });
+    const r = await pruneWebhookArchive(admin, { diasComCorpo: 7, diasParaApagar: 90, lote: 500 });
     expect(r.temMais).toBe(false);
   });
 });
@@ -170,7 +170,7 @@ describe("bank failure in SEARCH does not knock down the round", () => {
       }),
     } as never;
     const notice = vi.spyOn(console, "warn").mockImplementation(() => {});
-    await expect(podarArquivoDeWebhooks(admin, { diasComCorpo: 7, diasParaApagar: 90 }))
+    await expect(pruneWebhookArchive(admin, { diasComCorpo: 7, diasParaApagar: 90 }))
       .resolves.toMatchObject({ esvaziadas: 0, apagadas: 0 });
     notice.mockRestore();
   });

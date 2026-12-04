@@ -1,5 +1,5 @@
 // lib/propostas/documento/montar-dados.ts
-import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import { formatCents } from "@/lib/money";
 
 export interface DadosDaPropostaParaDocumento {
@@ -44,7 +44,7 @@ export function montarDadosDoDocumento(
       : {}
   ) as Record<string, unknown>;
 
-  const nameDisplayable = nomeDoContato(contact);
+  const nameDisplayable = contactName(contact);
   const company = (briefingClient.company as string | undefined) ?? null;
   const nameOfBriefing = (briefingClient.name as string | undefined) ?? null;
 

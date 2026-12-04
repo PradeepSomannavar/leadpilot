@@ -1,6 +1,6 @@
 /** The tenant CSV file — columns, escaping, and redaction (issue #2777). */
 import type { AdminTenantRow } from "@/hooks/useAdminTenants";
-import { neutralizarFormula } from "@/lib/csv/neutralizar-formula";
+import { neutralizeFormula } from "@/lib/csv/neutralizar-formula";
 import { NOTA_REDIGIDA, jaRedigida } from "@/lib/lgpd/cascata";
 
 /**
@@ -24,7 +24,7 @@ export const COLUNAS_DO_CSV = [
 /** RFC 4180, plus neutralization of cells beginning with a formula character. */
 function csvEscape(value: unknown): string {
   if (value === null || value === undefined) return "";
-  const text = typeof value === "string" ? neutralizarFormula(value) : String(value);
+  const text = typeof value === "string" ? neutralizeFormula(value) : String(value);
   if (/[",\n\r]/.test(text)) return `"${text.replace(/"/g, '""')}"`;
   return text;
 }

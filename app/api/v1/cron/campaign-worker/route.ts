@@ -6,8 +6,8 @@ import type { NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { authorizeCron } from "@/lib/auth/cron-auth";
-import { rodarUmaRodadaDeCampanha } from "@/lib/campanhas/rodada";
-import { recursoOcioso } from "@/lib/cron/piso-ocioso";
+import { runCampaignRound } from "@/lib/campanhas/rodada";
+import { idleResource } from "@/lib/cron/piso-ocioso";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -29,9 +29,9 @@ async function handle(req: NextRequest): Promise<Response> {
 
   // THE IDLE FLOOR (#3731): an installation with no campaign in `running`/`scheduled` has
   // nothing for this run to do.
-  if (await recursoOcioso("campanhas")) return ok({ pulado: "recurso_ocioso" }, { requestId });
+  if (await idleResource("campanhas")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
-  const r = await rodarUmaRodadaDeCampanha(createAdminClient());
+  const r = await runCampaignRound(createAdminClient());
 
   if (r.enviadas > 0 || r.pulados > 0 || r.concluidas > 0 || r.promovidas > 0) {
     void audit({

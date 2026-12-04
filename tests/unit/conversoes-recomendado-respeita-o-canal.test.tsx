@@ -14,8 +14,8 @@ vi.mock("@/app/actions/settings/salvarRegrasDeConversaoMeta", () => ({
 import { RegrasDeConversaoMeta } from "@/app/app/settings/conversoes/_regrasMeta";
 import type { EtapaAberta } from "@/app/app/settings/conversoes/_regrasGoogle";
 import {
-  EVENTOS_DE_ETAPA_NO_CANAL,
-  eventoRecomendadoParaMeta,
+  CHANNEL_STAGE_EVENTS,
+  recommendedMetaEvent,
 } from "@/lib/conversoes/regras-meta";
 
 const QUALIFICATION: EtapaAberta = {
@@ -60,7 +60,7 @@ describe("suggestion does not recommend dead end event (#2890)", () => {
   ])(
     "⭐ no direct connection, stage name %s suggests QualifiedLead — the channel passes it on",
     (name, expected) => {
-      expect(eventoRecomendadoParaMeta(name, false)).toBe(expected);
+      expect(recommendedMetaEvent(name, false)).toBe(expected);
     },
   );
 
@@ -71,7 +71,7 @@ describe("suggestion does not recommend dead end event (#2890)", () => {
   ])(
     "without direct connection, step name %s continues to suggest the channel event",
     (name, expected) => {
-      expect(eventoRecomendadoParaMeta(name, false)).toBe(expected);
+      expect(recommendedMetaEvent(name, false)).toBe(expected);
     },
   );
 
@@ -82,18 +82,18 @@ describe("suggestion does not recommend dead end event (#2890)", () => {
   ])(
     "with direct connection, the behavior is as usual: %s → %s",
     (name, expected) => {
-      expect(eventoRecomendadoParaMeta(name, true)).toBe(expected);
+      expect(recommendedMetaEvent(name, true)).toBe(expected);
     },
   );
 
   it("stage without recognizable name is left without suggestion", () => {
-    expect(eventoRecomendadoParaMeta("New", false)).toBeNull();
+    expect(recommendedMetaEvent("New", false)).toBeNull();
   });
 
   it("no direct connection, no suggestion is outside the channel list", () => {
 
 
-    expect(eventoRecomendadoParaMeta("Qualificação", false)).toBe("QualifiedLead");
+    expect(recommendedMetaEvent("Qualificação", false)).toBe("QualifiedLead");
     for (const name of [
       "Qualificação",
       "Qualified lead",
@@ -103,10 +103,10 @@ describe("suggestion does not recommend dead end event (#2890)", () => {
       "Proposal",
       "Visita agendada",
     ]) {
-      const suggestion = eventoRecomendadoParaMeta(name, false);
+      const suggestion = recommendedMetaEvent(name, false);
       if (suggestion === null) continue;
       expect(
-        (EVENTOS_DE_ETAPA_NO_CANAL as readonly string[]).includes(suggestion),
+        (CHANNEL_STAGE_EVENTS as readonly string[]).includes(suggestion),
         `sem conexão direta, ${name} sugeriria ${suggestion}, que o canal não repassa`,
       ).toBe(true);
     }

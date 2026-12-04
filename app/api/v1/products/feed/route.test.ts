@@ -2,8 +2,8 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { requireRole } from "@/lib/auth/require-role";
-import { moedaDaOrganizacao } from "@/lib/catalogo/moeda-da-org";
-import { buscarFeedDaUrl } from "@/lib/catalogo/feed-remoto";
+import { organizationCurrency } from "@/lib/catalogo/moeda-da-org";
+import { fetchFeedFromUrl } from "@/lib/catalogo/feed-remoto";
 import { createClient } from "@/lib/supabase/server";
 
 const USER_ID = "11111111-1111-4111-8111-111111111111";
@@ -52,15 +52,15 @@ vi.mock("@/lib/instalacao/modulos", () => ({
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
-vi.mock("@/lib/catalogo/feed-remoto", () => ({ buscarFeedDaUrl: vi.fn() }));
-vi.mock("@/lib/catalogo/moeda-da-org", () => ({ moedaDaOrganizacao: vi.fn(async () => "BRL") }));
+vi.mock("@/lib/catalogo/feed-remoto", () => ({ fetchFeedFromUrl: vi.fn() }));
+vi.mock("@/lib/catalogo/moeda-da-org", () => ({ organizationCurrency: vi.fn(async () => "BRL") }));
 vi.mock("@/lib/catalogo/fotos-por-url", () => ({
-  guardarFotosPorUrl: vi.fn(async ({ produtoId: productId, urls }: { produtoId: string; urls: string[] }) => ({
+  storePhotosByUrl: vi.fn(async ({ produtoId: productId, urls }: { produtoId: string; urls: string[] }) => ({
     ok: true,
     caminhos: urls.map((url: string, i: number) => `${ORG_ID}/${productId}/${i}-${url.split("/").pop()}`),
   })),
 }));
-vi.mock("@/lib/catalogo/fotos-no-bucket", () => ({ apagarDoBucket: vi.fn(async () => undefined) }));
+vi.mock("@/lib/catalogo/fotos-no-bucket", () => ({ deleteFromBucket: vi.fn(async () => undefined) }));
 
 function request(body: unknown): NextRequest {
   return new NextRequest("http://localhost/api/v1/products/feed", {
@@ -108,7 +108,7 @@ beforeEach(() => {
     user: { id: USER_ID, idioma: "pt" },
     org: { orgId: ORG_ID },
   } as never);
-  vi.mocked(moedaDaOrganizacao).mockResolvedValue("BRL");
+  vi.mocked(organizationCurrency).mockResolvedValue("BRL");
 });
 
 describe("POST /api/v1/products/feed — dry_run", () => {
@@ -126,7 +126,7 @@ describe("POST /api/v1/products/feed — dry_run", () => {
   });
 
   it("a URL dry_run does not save the source either", async () => {
-    vi.mocked(buscarFeedDaUrl).mockResolvedValue({ ok: true, texto: JSON.stringify(ITEMS) });
+    vi.mocked(fetchFeedFromUrl).mockResolvedValue({ ok: true, texto: JSON.stringify(ITEMS) });
     const { POST } = await import("./route");
 
     const res = await POST(request({ url: "https://revenda.example/feed.json" }));
@@ -162,7 +162,7 @@ describe("POST /api/v1/products/feed — apply", () => {
   });
 
   it("saves the source when supplied by URL", async () => {
-    vi.mocked(buscarFeedDaUrl).mockResolvedValue({ ok: true, texto: JSON.stringify(ITEMS) });
+    vi.mocked(fetchFeedFromUrl).mockResolvedValue({ ok: true, texto: JSON.stringify(ITEMS) });
     const { POST } = await import("./route");
 
     const res = await POST(request({ url: "https://revenda.example/feed.json", dry_run: false }));
@@ -229,20 +229,20 @@ describe("POST /api/v1/products/feed — authorization and scope", () => {
 describe("POST /api/v1/products/feed — `catalogo_por_feed` module disabled (doc 322, A)", () => {
   it("returns 404 without fetching the URL, reading the catalog, or writing", async () => {
     state.moduloLigado = false;
-    vi.mocked(buscarFeedDaUrl).mockResolvedValue({ ok: true, texto: JSON.stringify(ITEMS) });
+    vi.mocked(fetchFeedFromUrl).mockResolvedValue({ ok: true, texto: JSON.stringify(ITEMS) });
     const { POST } = await import("./route");
 
     const res = await POST(request({ url: "https://revenda.example/feed.json", dry_run: false }));
 
     expect(res.status).toBe(404);
-    expect(vi.mocked(buscarFeedDaUrl)).not.toHaveBeenCalled();
+    expect(vi.mocked(fetchFeedFromUrl)).not.toHaveBeenCalled();
     expect(vi.mocked(requireRole)).not.toHaveBeenCalled();
     expect(state.equais).toEqual([]);
     expect(state.escritas).toEqual([]);
   });
 
   it("applying by URL resets the source failure count and resolves the Central notice", async () => {
-    vi.mocked(buscarFeedDaUrl).mockResolvedValue({ ok: true, texto: JSON.stringify(ITEMS) });
+    vi.mocked(fetchFeedFromUrl).mockResolvedValue({ ok: true, texto: JSON.stringify(ITEMS) });
     const { POST } = await import("./route");
 
     await POST(request({ url: "https://revenda.example/feed.json", dry_run: false }));

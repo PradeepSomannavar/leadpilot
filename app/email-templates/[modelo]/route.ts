@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { marcaDaSaida } from "@/lib/branding/saida";
+import { outputBranding } from "@/lib/branding/saida";
 import { idiomaDaInstalacao } from "@/lib/email/idioma-do-email";
 import {
   MODELOS_DE_ACESSO,
@@ -24,7 +24,7 @@ export async function GET(
 
   // `null` = camada da INSTALAÇÃO. Confirmar conta e redefinir senha acontecem
   // quando ainda não há organização a que atribuir a pessoa — e mesmo quando há …
-  const marca = await marcaDaSaida(null);
+  const marca = await outputBranding(null);
 
   // O idioma do molde é o da INSTALAÇÃO (`APP_LOCALE`): o GoTrue busca este
   // endereço sozinho, sem sessão e sem saber de qual organização é a pessoa …

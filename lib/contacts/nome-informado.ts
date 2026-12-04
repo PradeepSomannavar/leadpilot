@@ -7,7 +7,7 @@ function normalizeLocal(text: string): string {
   return text.normalize('NFC').trim().replace(/\s+/gu, ' ');
 }
 
-export function nomeCorrespondeAMensagem(value: string, textOriginal: string): string | null {
+export function nameMatchesMessage(value: string, textOriginal: string): string | null {
   if (value.length > 100 || textOriginal.length > 160 ||
       /[\r\n\p{Cc}\p{Cf}]/u.test(value + textOriginal)) return null;
   const nameLocal = normalizeLocal(value);
@@ -20,7 +20,7 @@ export function nomeCorrespondeAMensagem(value: string, textOriginal: string): s
   return provided.toLocaleLowerCase('pt-BR') === nameLocal.toLocaleLowerCase('pt-BR') ? nameLocal : null;
 }
 
-export interface NomeDoTurnoIds {
+export interface TurnNameIds {
   organizationId: string;
   contactId: string;
   conversationId: string;
@@ -28,12 +28,12 @@ export interface NomeDoTurnoIds {
   serviceRevision: number;
 }
 
-export function origemConfiavelDoNome(
+export function trustedNameSource(
   ctx: Pick<McpContext, 'organizationId' | 'contatoDoTurno' | 'sourceJobId'>,
   contactIdOfTool: string,
   job: JobRow | null,
   boundary: ServiceBoundary | null,
-): NomeDoTurnoIds | null {
+): TurnNameIds | null {
   if (!job || job.kind !== 'inbound_turn' || job.id !== ctx.sourceJobId || !boundary ||
       !ctx.contatoDoTurno || contactIdOfTool !== ctx.contatoDoTurno ||
       job.organization_id !== ctx.organizationId || job.contact_id !== ctx.contatoDoTurno ||
@@ -54,7 +54,7 @@ export function origemConfiavelDoNome(
     serviceRevision: boundary.service_revision };
 }
 
-export type ResultadoNomeInformado =
+export type StatedNameResult =
   | { aplicado: true; nome: string }
   | { aplicado: false; textoOriginal?: string };
 
@@ -93,18 +93,18 @@ const SAVE = `with aplicado as (
  from aplicado returning id
 ) select id, name from aplicado`;
 
-export async function registrarNomeInformado(
+export async function recordStatedName(
   db: Queryable,
-  ids: NomeDoTurnoIds,
+  ids: TurnNameIds,
   valueSelectedByTool: string,
   beforeOfSave: () => Promise<void>,
-): Promise<ResultadoNomeInformado> {
+): Promise<StatedNameResult> {
   const parameters = [ids.organizationId, ids.contactId, ids.conversationId, ids.messageId, ids.serviceRevision];
   const { rows } = await db.query<{ body: string; name: string | null }>(READ, parameters);
   const source = rows[0];
   if (!source || typeof source.body !== 'string') return { aplicado: false };
   const proposal = { aplicado: false as const, textoOriginal: source.body };
-  const nameLocal2 = nomeCorrespondeAMensagem(valueSelectedByTool, source.body);
+  const nameLocal2 = nameMatchesMessage(valueSelectedByTool, source.body);
   if (!nameLocal2 || source.name?.trim()) return proposal;
   await beforeOfSave();
   const stored = await db.query<{ id: string; name: string }>(SAVE, [...parameters, nameLocal2, source.body]);

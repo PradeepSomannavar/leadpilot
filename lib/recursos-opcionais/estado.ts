@@ -1,8 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { isGoogleConfigured } from "@/lib/agenda/google/config";
-import { canalGraphParceiroLigado } from "@/lib/channels/graph-parceiro/credentials";
-import { appDaMeta } from "@/lib/channels/meta/app";
+import { graphPartnerChannelEnabled } from "@/lib/channels/graph-parceiro/credentials";
+import { metaApp } from "@/lib/channels/meta/app";
 import { emailConfigurado } from "@/lib/email/roteador";
 import { env } from "@/lib/env";
 import { modulosLigados } from "@/lib/instalacao/modulos";
@@ -33,10 +33,10 @@ export async function detectarServidor(): Promise<Record<string, boolean | null>
     detect("email", emailConfigurado),
     detect("google_agenda", isGoogleConfigured),
     detect("meta", async () => {
-      const app = await appDaMeta();
+      const app = await metaApp();
       return Boolean(app.appSecret && app.verifyToken);
     }),
-    detect("graph_parceiro", () => canalGraphParceiroLigado()),
+    detect("graph_parceiro", () => graphPartnerChannelEnabled()),
     detect("voz_whatsapp", () => getWacallsClient() !== null),
     detect("videochamada_jitsi", () => resolveServidorDeVideo(env.JITSI_SERVER_URL) !== null),
     detect("nuvemshop", nuvemshopConfigurada),

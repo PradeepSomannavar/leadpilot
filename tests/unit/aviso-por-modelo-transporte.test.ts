@@ -11,7 +11,7 @@ vi.mock("@/lib/channels", () => ({
   CHANNEL_SESSION_REF_COLUMNS: "provider",
 }));
 const sendTemplateDirect = vi.hoisted(() => vi.fn(async () => ({ externalId: "modelo-1" })));
-vi.mock("@/lib/channels/modelo-direto", () => ({ enviarModeloDireto: sendTemplateDirect }));
+vi.mock("@/lib/channels/modelo-direto", () => ({ sendTemplateDirectly: sendTemplateDirect }));
 
 import { criarTransporteDoAviso } from "@/lib/escalacao/aviso-ao-suporte.handler";
 import type { CanalDoAviso } from "@/lib/escalacao/aviso-ao-suporte";

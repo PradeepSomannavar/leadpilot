@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { derivarMarca } from "@/lib/branding/contraste";
+import { deriveBranding } from "@/lib/branding/contraste";
 import {
-  marcaDaOrganizacaoDeSettings,
-  resolverMarcaDaOrganizacao,
+  organizationBrandingFromSettings,
+  resolveOrganizationBranding,
 } from "@/lib/branding/organizacao";
-import { REGUA_DO_PRODUTO } from "@/lib/branding/regua-do-produto";
-import { camadaDaOrganizacao, resolverMarca } from "@/lib/branding/resolve";
+import { PRODUCT_SCALE } from "@/lib/branding/regua-do-produto";
+import { organizationLayer, resolveLayeredBranding } from "@/lib/branding/resolve";
 
 
 const INSTALLATION = {
@@ -19,26 +19,26 @@ const ENVIRONMENT = { APP_NAME: "Do env", APP_ACCENT_HEX: "#123456" };
 
 describe("layerOfOrganization — what the factory declares and what it remains silent", () => {
   it("without any marks, the layer says nothing", () => {
-    expect(camadaDaOrganizacao(null)).toEqual({ origem: "organizacao" });
-    expect("cor" in camadaDaOrganizacao(null)).toBe(false);
+    expect(organizationLayer(null)).toEqual({ origem: "organizacao" });
+    expect("cor" in organizationLayer(null)).toBe(false);
   });
 
   it("empty hex returns layer WITHOUT the key `cor`", () => {
     for (const empty of ["", "   ", null, undefined]) {
-      const layer = camadaDaOrganizacao({ app_name: "Loja da Ana", accent_hex: empty });
+      const layer = organizationLayer({ app_name: "Loja da Ana", accent_hex: empty });
       expect("cor" in layer, `hex ${JSON.stringify(empty)} declarou cor`).toBe(false);
       expect(layer.nome).toBe("Loja da Ana");
     }
   });
 
   it("declares logo, and `null` continues to be NEUTRAL (does not erase the bottom layer)", () => {
-    expect("logoUrl" in camadaDaOrganizacao({ app_name: "Loja da Ana" })).toBe(true);
-    expect(camadaDaOrganizacao({ app_name: "Loja da Ana" }).logoUrl).toBeNull();
-    expect(camadaDaOrganizacao({ accent_hex: "#b3261e" }).logoUrl).toBeNull();
+    expect("logoUrl" in organizationLayer({ app_name: "Loja da Ana" })).toBe(true);
+    expect(organizationLayer({ app_name: "Loja da Ana" }).logoUrl).toBeNull();
+    expect(organizationLayer({ accent_hex: "#b3261e" }).logoUrl).toBeNull();
 
 
 
-    const brand = resolverMarcaDaOrganizacao(
+    const brand = resolveOrganizationBranding(
       { branding: { app_name: "Loja da Ana" } },
       INSTALLATION,
       ENVIRONMENT,
@@ -49,14 +49,14 @@ describe("layerOfOrganization — what the factory declares and what it remains 
   it("a hex becomes an envelope in today's version, not the derived ramp", () => {
 
 
-    const layer = camadaDaOrganizacao({ accent_hex: "#B3261E" });
+    const layer = organizationLayer({ accent_hex: "#B3261E" });
     expect(layer.cor).toMatchObject({ semente_hex: "#b3261e", papel_da_semente: "accent" });
   });
 });
 
 describe("precedence between the three floors", () => {
   it("the color of the ORGANIZATION wins over that of the installation", () => {
-    const brand = resolverMarcaDaOrganizacao(
+    const brand = resolveOrganizationBranding(
       { branding: { accent_hex: "#b3261e" } },
       INSTALLATION,
       ENVIRONMENT,
@@ -70,7 +70,7 @@ describe("precedence between the three floors", () => {
   });
 
   it("the name of the ORGANIZATION wins without dragging the color along", () => {
-    const brand = resolverMarcaDaOrganizacao(
+    const brand = resolveOrganizationBranding(
       { branding: { app_name: "Loja da Ana" } },
       INSTALLATION,
       ENVIRONMENT,
@@ -89,7 +89,7 @@ describe("precedence between the three floors", () => {
       { branding: { app_name: "Loja da Ana", accent_hex: null } },
       { branding: { app_name: "Loja da Ana", accent_hex: "  " } },
     ]) {
-      const brand = resolverMarcaDaOrganizacao(settings, INSTALLATION, ENVIRONMENT);
+      const brand = resolveOrganizationBranding(settings, INSTALLATION, ENVIRONMENT);
       expect(brand.origens.cor, JSON.stringify(settings)).toBe("banco");
       expect(
         brand.motivos.filter((m) => m.origem === "organizacao"),
@@ -99,7 +99,7 @@ describe("precedence between the three floors", () => {
   });
 
   it("organization with INVALID hex crashes on installation and ISSUES reason", () => {
-    const brand = resolverMarcaDaOrganizacao(
+    const brand = resolveOrganizationBranding(
       { branding: { accent_hex: "vermelho" } },
       INSTALLATION,
       ENVIRONMENT,
@@ -113,13 +113,13 @@ describe("precedence between the three floors", () => {
   });
 
   it("without organization and without installation, you are left with `.env` — the entire stack goes down", () => {
-    const brand = resolverMarcaDaOrganizacao(null, null, ENVIRONMENT);
+    const brand = resolveOrganizationBranding(null, null, ENVIRONMENT);
     expect(brand.origens).toEqual({ nome: "env", logoUrl: "padrao", cor: "env" });
     expect(brand.cor?.semente).toBe("#123456");
   });
 
   it("with the THREE floors speaking at the same time, the order is org > installation > env", () => {
-    const everything = resolverMarcaDaOrganizacao(
+    const everything = resolveOrganizationBranding(
       { branding: { app_name: "Loja da Ana", accent_hex: "#b3261e" } },
       INSTALLATION,
       ENVIRONMENT,
@@ -129,7 +129,7 @@ describe("precedence between the three floors", () => {
     expect(everything.cor?.semente).toBe("#b3261e");
 
 
-    const withoutOrg = resolverMarcaDaOrganizacao(null, INSTALLATION, ENVIRONMENT);
+    const withoutOrg = resolveOrganizationBranding(null, INSTALLATION, ENVIRONMENT);
     expect(withoutOrg.origens).toEqual({ nome: "banco", logoUrl: "banco", cor: "banco" });
     expect(withoutOrg.cor?.semente).toBe("#2563eb");
   });
@@ -138,8 +138,8 @@ describe("precedence between the three floors", () => {
 describe("read `settings.branding` without trusting anything", () => {
   it("jsonb that is not an object becomes `null`, without launching", () => {
     for (const lixo of [null, undefined, 42, "texto", [1, 2], { branding: 42 }, { branding: "azul" }, { branding: [1] }]) {
-      expect(() => marcaDaOrganizacaoDeSettings(lixo)).not.toThrow();
-      expect(marcaDaOrganizacaoDeSettings(lixo), JSON.stringify(lixo) ?? "undefined").toBeNull();
+      expect(() => organizationBrandingFromSettings(lixo)).not.toThrow();
+      expect(organizationBrandingFromSettings(lixo), JSON.stringify(lixo) ?? "undefined").toBeNull();
     }
   });
 
@@ -147,7 +147,7 @@ describe("read `settings.branding` without trusting anything", () => {
 
 
     expect(
-      marcaDaOrganizacaoDeSettings({
+      organizationBrandingFromSettings({
         branding: { app_name: 7, accent_hex: { a: 1 }, logo_path: ["x"] },
       }),
     ).toEqual({ app_name: null, accent_hex: null, logo_path: null });
@@ -157,7 +157,7 @@ describe("read `settings.branding` without trusting anything", () => {
 
 
     expect(
-      marcaDaOrganizacaoDeSettings({
+      organizationBrandingFromSettings({
         visibility_mode: "own",
         branding: {
           app_name: "Loja da Ana",
@@ -177,12 +177,12 @@ describe("read `settings.branding` without trusting anything", () => {
 
 describe("the bypass cache ceiling", () => {
 
-  const ruleIsolated = () => ({ ...REGUA_DO_PRODUTO });
+  const ruleIsolated = () => ({ ...PRODUCT_SCALE });
 
   const hexOf = (i: number) => `#${(0x110000 + i * 7).toString(16).padStart(6, "0").slice(-6)}`;
 
-  const derivadaOf = (hex: string, rule: typeof REGUA_DO_PRODUTO) =>
-    resolverMarca([camadaDaOrganizacao({ accent_hex: hex })], rule).cor?.derivada;
+  const derivadaOf = (hex: string, rule: typeof PRODUCT_SCALE) =>
+    resolveLayeredBranding([organizationLayer({ accent_hex: hex })], rule).cor?.derivada;
 
   it("the same seed reuses the derived object — ceiling void guard", () => {
 
@@ -210,7 +210,7 @@ describe("the bypass cache ceiling", () => {
     expect(after, "a primeira semente sobreviveu ao teto — o `Map` não poda").not.toBe(first);
 
 
-    expect(after).toEqual(derivarMarca("#010101", rule));
+    expect(after).toEqual(deriveBranding("#010101", rule));
   });
 
   it("the most RECENT seed remains in the cache after eviction", () => {

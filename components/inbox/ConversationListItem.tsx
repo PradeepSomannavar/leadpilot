@@ -20,9 +20,9 @@ import {
 } from "@/lib/inbox/comando-da-conversa";
 import { cn } from "@/lib/utils";
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
-import { rotuloParaAEquipe } from "@/lib/contacts/rotulo-do-contato";
+import { labelForTeam } from "@/lib/contacts/rotulo-do-contato";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
-import { rotuloDoCanalDaConversa } from "@/lib/channels/estado";
+import { conversationChannelLabel } from "@/lib/channels/estado";
 import { horaCurta as relativeTime } from "@/lib/i18n/hora-curta";
 
 interface Props {
@@ -84,7 +84,7 @@ export function ConversationListItem({
   const localeOfData = useLocaleDeData();
   const t = useT();
   const c = conversation.contacts ?? null;
-  const displayName = rotuloParaAEquipe(c, t);
+  const displayName = labelForTeam(c, t);
   const phoneFallback = c?.phone_number ? phoneForDisplay(c.phone_number) : "??";
   const tags = c?.tags ?? [];
   const visibleTags = tags.slice(0, 2);
@@ -122,7 +122,7 @@ export function ConversationListItem({
   );
 
   const channelLocal = conversation.channel_sessions ?? null;
-  const labelChannel = rotuloDoCanalDaConversa(channelLocal, t);
+  const labelChannel = conversationChannelLabel(channelLocal, t);
 
   const exampleMarked = Boolean(conversation.usable_for_rag);
   const labelExample = exampleMarked

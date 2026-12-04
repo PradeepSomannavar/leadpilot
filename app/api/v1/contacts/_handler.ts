@@ -13,21 +13,21 @@ import type { Idioma } from "@/lib/i18n/idiomas";
 import { roleAtLeast } from "@/lib/auth/types";
 import { ehRecusaSemInteresse } from "@/lib/lgpd/sem-interesse";
 import { canonicalPhoneBR, phoneLookupVariants } from "@/lib/channels/phone-variants";
-import { encontrarContatoPorTelefone } from "@/lib/channels/contato-por-telefone";
+import { findContactByPhone } from "@/lib/channels/contato-por-telefone";
 import {
-  INDICE_CPF,
-  INDICE_EMAIL,
-  encontrarContatoPorCpfHash,
-  encontrarContatoPorEmail,
-  nomeDoIndiceUnico,
+  CPF_INDEX,
+  EMAIL_INDEX,
+  findContactByCpfHash,
+  findContactByEmail,
+  uniqueIndexName,
 } from "@/lib/contacts/conflito-unico";
-import { camposCpfParaGravar, hashCpf } from "@/lib/contacts/cpf";
+import { cpfFieldsToWrite, hashCpf } from "@/lib/contacts/cpf";
 import type { Contact } from "@/lib/types/contacts";
-import { abrirConversaDoContatoNovo, type PortaDaCriacao } from "@/lib/contacts/conversa-ao-criar";
+import { openNewContactConversation, type ContactCreationPort } from "@/lib/contacts/conversa-ao-criar";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
 import { listaLegivel } from "@/lib/leads/activity-vocabulary";
 import { registraFalhaDeAtividade } from "@/lib/leads/activity-write-failure";
-import { atribuirConversaDoCadastroAoCriador } from "@/lib/contacts/conversa-do-criador";
+import { assignSignupConversationToCreator } from "@/lib/contacts/conversa-do-criador";
 import type {
   ContactCreate,
   ContactPatch,
@@ -472,11 +472,11 @@ async function uniqueConflictError(
 
   // 1) CPF and email, only when the error NAMES the index (#3084). This comes
   // BEFORE phone:
-  const index = nomeDoIndiceUnico(error);
-  if (index === INDICE_CPF) {
+  const index = uniqueIndexName(error);
+  if (index === CPF_INDEX) {
     const hash = typeof fields.cpf_hash === "string" ? fields.cpf_hash : null;
     if (hash) {
-      const existingContact = await encontrarContatoPorCpfHash(createAdminClient(), ctx.organization_id, hash);
+      const existingContact = await findContactByCpfHash(createAdminClient(), ctx.organization_id, hash);
       if (existingContact) {
         return new ApiError(
           409,
@@ -488,10 +488,10 @@ async function uniqueConflictError(
       }
     }
   }
-  if (index === INDICE_EMAIL) {
+  if (index === EMAIL_INDEX) {
     const email = typeof fields.email === "string" ? fields.email : null;
     if (email) {
-      const existingContact = await encontrarContatoPorEmail(supabase, ctx.organization_id, email);
+      const existingContact = await findContactByEmail(supabase, ctx.organization_id, email);
       if (existingContact) {
         return new ApiError(
           409,
@@ -506,10 +506,10 @@ async function uniqueConflictError(
 
   // 2) Phone — as before (slice S1 of #852), the second lookup decides unless
   // the error already identified CPF or email.
-  if (index === INDICE_CPF || index === INDICE_EMAIL) return null;
+  if (index === CPF_INDEX || index === EMAIL_INDEX) return null;
   const phone = typeof fields.phone_number === "string" ? fields.phone_number : null;
   if (phone) {
-    const existingContact = await encontrarContatoPorTelefone(supabase, ctx.organization_id, phone);
+    const existingContact = await findContactByPhone(supabase, ctx.organization_id, phone);
     if (existingContact && existingContact.id !== excludeId) {
       return new ApiError(
         409,
@@ -536,7 +536,7 @@ export interface CreateContactOptions {
    * Who is creating the contact, for the rule that creation opens a conversation
    * (`lib/contacts/conversa-ao-criar.ts`). Defaults to `manual`:
    */
-  porta?: Extract<PortaDaCriacao, "manual" | "prospeccao">;
+  porta?: Extract<ContactCreationPort, "manual" | "prospeccao">;
 }
 
 export async function createContactHandler(
@@ -584,7 +584,7 @@ export async function createContactHandler(
   if (input.cpf) {
     // #2522: BOTH fields or NEITHER. The `contacts_cpf_consistency` CHECK
     // rejects the whole row if only the hash is written.
-    Object.assign(insertRow, await camposCpfParaGravar(supabase, input.cpf));
+    Object.assign(insertRow, await cpfFieldsToWrite(supabase, input.cpf));
   }
 
   const { data: created, error: insErr } = linkedLeadId
@@ -616,7 +616,7 @@ export async function createContactHandler(
   const contact = linkedLeadId ? (created as Contact) : mapContactResponse(created as ContactRow);
   // One source of truth for the rule that this entry point opens a conversation but CSV import does not:
   // `lib/contacts/conversa-ao-criar.ts`.
-  const conversation = await abrirConversaDoContatoNovo(createAdminClient(), {
+  const conversation = await openNewContactConversation(createAdminClient(), {
     porta: options.porta ?? "manual",
     organizationId: ctx.organization_id,
     contactId: contact.id,
@@ -627,7 +627,7 @@ export async function createContactHandler(
   // In "Only yours" mode, agents can't see unassigned conversations (0035),
   // and the conversation opened by contact creation used to start unassigned.
   if (conversation.aberta) {
-    await atribuirConversaDoCadastroAoCriador(supabase, {
+    await assignSignupConversationToCreator(supabase, {
       organizationId: ctx.organization_id,
       conversationId: conversation.conversationId,
       actor: ctx.actor,
@@ -821,7 +821,7 @@ export async function patchContactHandler(
   if (input.cpf !== undefined) {
     // Same rule as create (#2522): BOTH fields or NEITHER. If encryption fails
     // here, the OLD pair stays intact (hash and ciphertext are still from the …
-    Object.assign(patch, await camposCpfParaGravar(supabase, input.cpf));
+    Object.assign(patch, await cpfFieldsToWrite(supabase, input.cpf));
   }
 
   if (Object.keys(patch).length === 0) {

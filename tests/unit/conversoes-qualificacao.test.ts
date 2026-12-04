@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { conversaoDeQualificacaoHandler } from "@/lib/conversoes/qualificacao.handler";
-import { conversaoDeVendaHandler } from "@/lib/conversoes/envio.handler";
+import { qualificationConversionHandler } from "@/lib/conversoes/qualificacao.handler";
+import { saleConversionHandler } from "@/lib/conversoes/envio.handler";
 
 const mocks = vi.hoisted(() => ({
   enviar: vi.fn(),
@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   atribuicao: vi.fn(),
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.admin }));
-vi.mock("@/lib/conversoes/leitura-da-atribuicao", () => ({ lerAtribuicao: mocks.atribuicao }));
+vi.mock("@/lib/conversoes/leitura-da-atribuicao", () => ({ readAttribution: mocks.atribuicao }));
 vi.mock("@/lib/plataformas-de-anuncio/credenciais", () => ({
   lerCredencial: async () => ({
     ok: true,
@@ -123,7 +123,7 @@ beforeEach(() => {
 
 describe("qualification by stage", () => {
   it("sends no value in the action itself and preserves date, type of click and organization", async () => {
-    expect(await conversaoDeQualificacaoHandler.handle(row)).toMatchObject({
+    expect(await qualificationConversionHandler.handle(row)).toMatchObject({
       consumer_key: "conversoes.qualificacao",
       status: "ok",
     });
@@ -151,38 +151,38 @@ describe("qualification by stage", () => {
     ).toBe(true);
   });
   it("the same qualification is not resubmitted when leaving and returning to the stage", async () => {
-    await conversaoDeQualificacaoHandler.handle(row);
-    expect(await conversaoDeQualificacaoHandler.handle(row)).toMatchObject({
+    await qualificationConversionHandler.handle(row);
+    expect(await qualificationConversionHandler.handle(row)).toMatchObject({
       detail: "ja_enviada",
     });
     expect(mocks.enviar).toHaveBeenCalledOnce();
   });
   it("stage not chosen does not qualify", async () => {
-    await conversaoDeQualificacaoHandler.handle({ ...row, payload: { to_stage_id: OTHER } });
+    await qualificationConversionHandler.handle({ ...row, payload: { to_stage_id: OTHER } });
     expect(mocks.enviar).not.toHaveBeenCalled();
   });
   it("step from another organization is not accepted", async () => {
     stageThere = false;
-    expect(await conversaoDeQualificacaoHandler.handle(row)).toMatchObject({
+    expect(await qualificationConversionHandler.handle(row)).toMatchObject({
       detail: "etapa_invalida",
     });
     expect(mocks.enviar).not.toHaveBeenCalled();
   });
   it("does not send movement prior to activation or invent absent time", async () => {
     expect(
-      await conversaoDeQualificacaoHandler.handle({ ...row, created_at: "2026-09-23T00:00:00Z" }),
+      await qualificationConversionHandler.handle({ ...row, created_at: "2026-09-23T00:00:00Z" }),
     ).toMatchObject({ detail: "anterior_a_configuracao" });
     expect(
-      await conversaoDeQualificacaoHandler.handle({ ...row, created_at: undefined }),
+      await qualificationConversionHandler.handle({ ...row, created_at: undefined }),
     ).toMatchObject({ detail: "sem_etapa_ou_data" });
     expect(mocks.enviar).not.toHaveBeenCalled();
   });
   it("query protocol in the original action even after changing the rule", async () => {
     mocks.enviar.mockResolvedValue({ tipo: "processando", protocolo: "p", detalhe: "aguardando" });
-    expect(await conversaoDeQualificacaoHandler.handle(row)).toMatchObject({ status: "retry" });
+    expect(await qualificationConversionHandler.handle(row)).toMatchObject({ status: "retry" });
     config = null;
     expect(
-      await conversaoDeQualificacaoHandler.handle({
+      await qualificationConversionHandler.handle({
         ...row,
         event_type: "ad_conversion.retry_requested",
         payload: { event_name: "QualifiedLead" },
@@ -196,14 +196,14 @@ describe("qualification by stage", () => {
   });
   it("a qualification does not trigger the consumer to purchase and vice versa", async () => {
     expect(
-      await conversaoDeVendaHandler.handle({
+      await saleConversionHandler.handle({
         ...row,
         event_type: "ad_conversion.retry_requested",
         payload: { event_name: "QualifiedLead" },
       }),
     ).toMatchObject({ detail: "outro_evento" });
     expect(
-      await conversaoDeQualificacaoHandler.handle({
+      await qualificationConversionHandler.handle({
         ...row,
         event_type: "ad_conversion.retry_requested",
         payload: {},
@@ -216,18 +216,18 @@ describe("qualification by stage", () => {
       temAtribuicao: true,
       atribuicao: { plataforma: "meta_ads", cliqueDeOrigem: "ctwa", telefone: null },
     });
-    await conversaoDeQualificacaoHandler.handle(row);
+    await qualificationConversionHandler.handle(row);
     expect(mocks.enviar).not.toHaveBeenCalled();
   });
   it("reading error schedules retry instead of authorizing sending", async () => {
     errorReading = true;
-    expect(await conversaoDeQualificacaoHandler.handle(row)).toMatchObject({ status: "retry" });
+    expect(await qualificationConversionHandler.handle(row)).toMatchObject({ status: "retry" });
     expect(mocks.enviar).not.toHaveBeenCalled();
   });
 
   it("new step rule uses the event name itself and the action itself", async () => {
     config = { ...config!, event_name: `Etapa:${STAGE}`, google_action_id: "77" };
-    expect(await conversaoDeQualificacaoHandler.handle(row)).toMatchObject({ status: "ok" });
+    expect(await qualificationConversionHandler.handle(row)).toMatchObject({ status: "ok" });
     expect(mocks.enviar).toHaveBeenCalledWith(
       expect.objectContaining({ google: expect.objectContaining({ conversionActionId: "77" }) }),
       expect.objectContaining({ evento: `Etapa:${STAGE}`, eventoId: `lead:Etapa:${STAGE}` }),
@@ -236,23 +236,23 @@ describe("qualification by stage", () => {
   });
   it("rule off does not send", async () => {
     config = { ...config!, enabled: false };
-    expect(await conversaoDeQualificacaoHandler.handle(row)).toMatchObject({
+    expect(await qualificationConversionHandler.handle(row)).toMatchObject({
       detail: "etapa_sem_qualificacao",
     });
     expect(mocks.enviar).not.toHaveBeenCalled();
   });
   it("channel filter: only WhatsApp does not send business without a linked conversation", async () => {
     config = { ...config!, channel: "whatsapp" };
-    expect(await conversaoDeQualificacaoHandler.handle(row)).toMatchObject({
+    expect(await qualificationConversionHandler.handle(row)).toMatchObject({
       detail: "canal_fora_da_regra",
     });
     links = [{ id: "vinculo" }];
-    expect(await conversaoDeQualificacaoHandler.handle(row)).toMatchObject({ status: "ok" });
+    expect(await qualificationConversionHandler.handle(row)).toMatchObject({ status: "ok" });
     expect(mocks.enviar).toHaveBeenCalledOnce();
   });
   it("resending a new stage does not trigger the purchase consumer", async () => {
     expect(
-      await conversaoDeVendaHandler.handle({
+      await saleConversionHandler.handle({
         ...row,
         event_type: "ad_conversion.retry_requested",
         payload: { event_name: `Etapa:${STAGE}` },

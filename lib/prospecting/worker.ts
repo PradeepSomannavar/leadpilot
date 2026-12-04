@@ -40,7 +40,7 @@ import { previaDoAgente } from "./previa";
 import { blocoVozVendedor, personalizacaoDaOrganizacao } from "./personalizar";
 import { campaignConfigSchema, type OfertaDaCampanha } from "./schema";
 import { prepararCandidatos } from "./preparo";
-import { provedoresQueConferemNumero } from "@/lib/channels";
+import { providersThatVerifyNumber } from "@/lib/channels";
 import { moduloLigado } from "@/lib/instalacao/modulos";
 import { CanalReconectandoError, ProspectingError } from "./provider";
 import { mensagemDaRecusaDoCanal } from "./motivo-da-pausa";
@@ -533,7 +533,7 @@ export async function tickProspecting(pool: pg.Pool, admin: SupabaseClient, requ
     const check = await moduloLigado(admin, "conferir_whatsapp");
     onlyPreparation = (
       await pool.query<{ organization_id: string }>(ORGS_WITH_PREPARATION_PENDING, [
-        check ? provedoresQueConferemNumero() : [],
+        check ? providersThatVerifyNumber() : [],
       ])
     ).rows.map((r) => r.organization_id);
   } catch (error) {

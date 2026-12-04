@@ -22,7 +22,7 @@ import { signUp } from "@/app/actions/auth/signUp";
 import { Eye, EyeSlash } from "@/lib/ui/icons";
 import { PasswordStrength } from "@/components/auth/PasswordStrength";
 import { AvisoSemResposta, useEnvioComTeto } from "@/components/auth/teto-da-espera";
-import type { PlanoDoCadastro } from "@/lib/cobranca/cadastro";
+import type { SignupPlan } from "@/lib/cobranca/cadastro";
 import { formatCents } from "@/lib/money";
 
 export interface ConviteDoSignup {
@@ -36,7 +36,7 @@ export function SignupForm({
   planoInicial: planInitial,
 }: {
   convite?: ConviteDoSignup;
-  planos?: readonly PlanoDoCadastro[];
+  planos?: readonly SignupPlan[];
   planoInicial?: string;
 }) {
   const t = useT();

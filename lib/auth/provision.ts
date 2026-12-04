@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { audit } from "@/lib/audit";
-import { lerIntencaoDoCadastro } from "@/lib/cobranca/contratacao";
+import { readSignupIntent } from "@/lib/cobranca/contratacao";
 import { invalidateUser } from "@/lib/auth/cache-curto";
 import { logger } from "@/lib/logger";
 import {
@@ -79,7 +79,7 @@ export async function ensureTenantForUser(
 
 
   const intent = typeof signupPlan === "string"
-    ? await lerIntencaoDoCadastro(admin, user.id, signupPlan).catch((e: unknown) => {
+    ? await readSignupIntent(admin, user.id, signupPlan).catch((e: unknown) => {
       logger.warn("signup_provisioning.intencao_indisponivel", { userId: user.id, erro: e instanceof Error ? e.message : "desconhecido" });
       return null;
     })

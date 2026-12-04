@@ -9,7 +9,7 @@ import type { ContatoDoAparelho } from "@/lib/channels";
 import { ingestMetaAppContactSync } from "@/lib/channels/meta/ingest";
 import type { AppContactSyncEvent } from "@/lib/channels/meta/webhook";
 import { canonicalPhoneBR, phoneLookupVariants } from "@/lib/channels/phone-variants";
-import { criarDepsDeAgenda, sincronizarAgendaDoCelular } from "@/lib/contacts/agenda-do-celular";
+import { createAddressBookDependencies, synchronizePhoneAddressBook } from "@/lib/contacts/agenda-do-celular";
 import { meetPgSupabase } from "../support/meet-pg-supabase";
 
 const pool = new pg.Pool({
@@ -137,9 +137,9 @@ describe("the number erased upon request does not return through either door", (
       isWAContact: true,
       isMe: false,
     };
-    const deps = criarDepsDeAgenda(client, async () => [contactOfDevice]);
+    const deps = createAddressBookDependencies(client, async () => [contactOfDevice]);
 
-    const summary = await sincronizarAgendaDoCelular(
+    const summary = await synchronizePhoneAddressBook(
       {
         ...deps,
 

@@ -2,7 +2,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type pg from "pg";
 
-import { ehContatoInterno, sqlContatoInterno } from "@/lib/contacts/tags-internas";
+import { isInternalContact, internalContactSql } from "@/lib/contacts/tags-internas";
 import { tagsInternasDaOrg } from "@/lib/schemas/settings";
 import { instanteDoBanco } from "@/lib/tempo/agora";
 
@@ -52,7 +52,7 @@ export async function lerEstadoDoComando(
     outro_silenciado: boolean;
   }>(
     `select
-       (c.force_human or c.ai_opt_out or c.is_blocked or ${sqlContatoInterno("c")}) as contato_vetado,
+       (c.force_human or c.ai_opt_out or c.is_blocked or ${internalContactSql("c")}) as contato_vetado,
        exists (
          select 1 from conversations v
           where v.organization_id = c.organization_id and v.contact_id = c.id
@@ -171,7 +171,7 @@ export async function lerEstadoDoComandoViaSupabase(
       rowLocal.force_human === true ||
       rowLocal.ai_opt_out === true ||
       rowLocal.is_blocked === true ||
-      ehContatoInterno(rowLocal.tags, tagsInternasDaOrg(rowLocal.organizations?.settings)),
+      isInternalContact(rowLocal.tags, tagsInternasDaOrg(rowLocal.organizations?.settings)),
     conversaComDono: conversationWithOwner,
     conversaSilenciadaSemDono: conversationMutedWithoutOwner,
   };

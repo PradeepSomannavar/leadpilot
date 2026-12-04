@@ -7,7 +7,7 @@ import { logger } from "@/lib/logger";
 import { telefoneDeFichaVaziaLigado } from "@/lib/schemas/settings";
 
 
-export async function lerTelefoneDeFichaVazia(
+export async function readPhoneFromEmptyRecord(
   db: SupabaseClient,
   organizationId: string,
 ): Promise<boolean> {
@@ -30,7 +30,7 @@ export async function lerTelefoneDeFichaVazia(
 
 const MODULE = "crm.contatos";
 
-export async function registrarTelefoneAplicadoNaTimeline(
+export async function recordAppliedPhoneOnTimeline(
   db: SupabaseClient,
   p: {
     organizationId: string;
@@ -49,7 +49,7 @@ export async function registrarTelefoneAplicadoNaTimeline(
   });
 }
 
-export async function registrarNomeAplicadoNaTimeline(
+export async function recordAppliedNameOnTimeline(
   db: SupabaseClient,
   p: { organizationId: string; contactId: string; nome: string; agentId?: string | null },
 ): Promise<boolean> {

@@ -2,7 +2,7 @@
 import { z } from "zod";
 
 import type { McpToolDefinition } from "../types";
-import { buscarComRelaxamento } from "@/lib/catalogo/busca";
+import { searchWithRelaxation } from "@/lib/catalogo/busca";
 import { capacidadesDaOrganizacao } from "@/lib/organizacao/capacidades";
 import { formatCents } from "@/lib/money";
 
@@ -182,7 +182,7 @@ export const crmSearchProducts: McpToolDefinition<typeof productsInputShape> = {
       ? (data as Row[])
       : (data as Row[]).map((row) => ({ ...row, capacidade: null }));
 
-    const { achados: found, ignorados: ignored } = buscarComRelaxamento(products, input.termo);
+    const { achados: found, ignorados: ignored } = searchWithRelaxation(products, input.termo);
 
 
 

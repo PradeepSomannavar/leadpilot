@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
-import { idsDosCanaisDesativados } from "@/lib/channels/desativado";
+import { disabledChannelIds } from "@/lib/channels/desativado";
 import { loadAuthUser } from "@/lib/auth/server";
 import { apiActiveOrganization } from "@/lib/auth/require-role";
 import { traduzir } from "@/lib/i18n/dicionario";
@@ -85,7 +85,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const personalIds = await idsDeContatosPessoais(supabase, org);
   // A disabled channel never enters the inbox: the same cut as the list, so badge
   // and tab never diverge.
-  const disabledIds = await idsDosCanaisDesativados(supabase, org);
+  const disabledIds = await disabledChannelIds(supabase, org);
   const countExact = (tabFilters: readonly FiltroDeContagem[] = auxiliares) => {
     let q = supabase
       .from("conversations")

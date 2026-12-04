@@ -2,13 +2,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { enrichCompanyFromBrasilApi } from "@/lib/crm-b2b/enrich";
 import {
-  MENSAGEM_DE_CNPJ_INVALIDO,
+  INVALID_CNPJ_MESSAGE,
   normalizeCnpj,
   normalizePersonName,
 } from "@/lib/crm-b2b/normalize";
 import { applyMapping, type MappingField, type SheetMatrix } from "@/lib/crm-b2b/spreadsheet";
 import { normalizePhoneBR } from "@/lib/webhooks/inbound";
-import { contatosDonosDosExtras } from "@/lib/channels/contato-por-telefone";
+import { contactsOwningExtras } from "@/lib/channels/contato-por-telefone";
 import { canonicalPhoneBR, phoneLookupVariants } from "@/lib/channels/phone-variants";
 import { logger } from "@/lib/logger";
 
@@ -185,7 +185,7 @@ async function processOneRow(
   const phoneE164 = mapped.phone ? normalizePhoneBR(mapped.phone) : null;
   const normalizedCnpj = mapped.cnpj ? normalizeCnpj(mapped.cnpj) : null;
   if (mapped.cnpj.trim() && !normalizedCnpj) {
-    return { status: "failed", error: MENSAGEM_DE_CNPJ_INVALIDO, normalizedCnpj: null };
+    return { status: "failed", error: INVALID_CNPJ_MESSAGE, normalizedCnpj: null };
   }
   const personName = mapped.person_name.trim();
   const trade =
@@ -347,7 +347,7 @@ async function processOneRow(
     }
 
     if (!existing) {
-      const ownerId = (await contatosDonosDosExtras(supabase, organizationId, [phoneE164])).get(
+      const ownerId = (await contactsOwningExtras(supabase, organizationId, [phoneE164])).get(
         canonicalPhoneBR(phoneE164),
       );
       if (ownerId) {

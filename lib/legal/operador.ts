@@ -1,7 +1,7 @@
 
 import { env } from "@/lib/env";
 import { valorDaInstalacao } from "@/lib/instalacao/config";
-import { marcaDaSaida } from "@/lib/branding/saida";
+import { outputBranding } from "@/lib/branding/saida";
 import { loadAuthUser, activeOrganizationWithoutGate } from "@/lib/auth/server";
 import { createClient } from "@/lib/supabase/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -50,7 +50,7 @@ export function urlDePoliticaSegura(value: unknown): string | null {
 }
 
 
-const systemOfInstallation = async (): Promise<string> => (await marcaDaSaida(null)).nome;
+const systemOfInstallation = async (): Promise<string> => (await outputBranding(null)).nome;
 
 
 const WITHOUT_SESSION = async (): Promise<Operador> => ({

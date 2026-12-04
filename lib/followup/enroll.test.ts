@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 
-import { esquecerRetrato, recursoTemTrabalho } from "@/lib/cron/piso-ocioso";
+import { forgetSnapshot, resourceHasWork } from "@/lib/cron/piso-ocioso";
 
 import { enrollFollowupFlow } from "./enroll";
 import { flowGraphSchema } from "./graph-schema";
@@ -108,7 +108,7 @@ describe("enrollFollowupFlow", () => {
   });
 
   it("enrollment invalidates idle-floor snapshot so flow starts immediately (#3694)", async () => {
-    esquecerRetrato();
+    forgetSnapshot();
     let reads = 0;
     const db = {
       query: () => {
@@ -118,7 +118,7 @@ describe("enrollFollowupFlow", () => {
     } as never;
 
 
-    expect(await recursoTemTrabalho("followup", 0, db)).toBe(false);
+    expect(await resourceHasWork("followup", 0, db)).toBe(false);
     expect(reads).toBe(1);
 
     const supabase = fakeDb({
@@ -138,9 +138,9 @@ describe("enrollFollowupFlow", () => {
 
 
 
-    await recursoTemTrabalho("followup", 1, db);
+    await resourceHasWork("followup", 1, db);
     expect(reads).toBe(2);
-    esquecerRetrato();
+    forgetSnapshot();
   });
 
   it("rejects service scripts, which start in conversation rather than enrollment", async () => {

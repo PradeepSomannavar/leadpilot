@@ -1,8 +1,8 @@
 import { valueWithLabel } from "@/lib/automation/campos-do-render";
 import { CONTACT_CPF_COLUMNS, resolveField } from "@/lib/automation/conditions";
 import { renderOptions } from "@/lib/automation/opcoes-do-render";
-import { horaNoFuso } from "@/lib/campanhas/relogio";
-import { nomeDoContato, type ContatoNomeavel } from "@/lib/contacts/rotulo-do-contato";
+import { hourInTimeZone } from "@/lib/campanhas/relogio";
+import { contactName, type NameableContact } from "@/lib/contacts/rotulo-do-contato";
 import { formatarValorComModificadorDeData } from "@/lib/i18n/data-na-mensagem";
 import { MODIFICADOR_DA_VARIAVEL } from "@/lib/texto/modificador-da-variavel";
 import { RESERVA_DA_VARIAVEL } from "@/lib/texto/reserva-da-variavel";
@@ -53,7 +53,7 @@ export interface ContextoDeVariaveis extends Record<string, unknown> {
   telefone?: string | null;
   email?: string | null;
   saudacao?: string | null;
-  contact?: ContatoNomeavel | null;
+  contact?: NameableContact | null;
   lead?: Record<string, unknown> | null;
   camposDoNegocio?: Record<string, unknown> | null;
   camposDoContato?: Record<string, unknown> | null;
@@ -80,7 +80,7 @@ export const ABERTURA_DE_BLOCO = /\{\{#\s*([\w.]+)\s*\}\}/;
 const BLOCK_REMOVED = "\u0000";
 
 export function saudacaoDaHora(now: Date, timezone: string): string {
-  const time = horaNoFuso(now, timezone);
+  const time = hourInTimeZone(now, timezone);
   if (time < 12) return "Good morning";
   if (time < 18) return "Good afternoon";
   return "Good evening";
@@ -335,7 +335,7 @@ function textOfValue(valueLocal6: unknown): string | null {
 }
 
 function nameComplete(contextLocal6: ContextoDeVariaveis): string | null {
-  return nomeDoContato(contextLocal6.contact) ?? textNotEmpty(contextLocal6.nome);
+  return contactName(contextLocal6.contact) ?? textNotEmpty(contextLocal6.nome);
 }
 
 function firstName(nameLocal4: string | null): string | null {

@@ -1,4 +1,4 @@
-import type { VariaveisDoModelo } from "@/lib/channels/meta/variaveis-do-fluxo";
+import type { TemplateVariables } from "@/lib/channels/meta/variaveis-do-fluxo";
 import type { JobClaim } from "@/lib/agent-engine/queue/claim";
 import { assertCalendarEffectSupabase } from "@/lib/agenda/efeito";
 import { CalendarSkipError } from "@/lib/agenda/escolha-no-envio";
@@ -13,7 +13,7 @@ import { assertServiceBoundarySupabase } from "@/lib/atendimento/origem";
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { idsDoContatoEGemeos } from "@/lib/channels/contato-por-telefone";
+import { contactAndTwinIds } from "@/lib/channels/contato-por-telefone";
 import { portaDaAplicacao } from "@/lib/db";
 import { logger } from "@/lib/logger";
 
@@ -113,7 +113,7 @@ export interface FollowupJobRequest {
      */
     template_id?: string;
 
-    template_values?: VariaveisDoModelo;
+    template_values?: TemplateVariables;
     volta_index?: number;
     volta_total?: number;
 
@@ -1222,7 +1222,7 @@ export function createSupabaseAdminClient(admin: SupabaseClient): AdminClient {
       return contextLocal5;
     },
     async loadLastInboundBody(orgId, contactId, conversationId, notBeforeOfLocal) {
-      const ids = await idsDoContatoEGemeos(admin, orgId, contactId);
+      const ids = await contactAndTwinIds(admin, orgId, contactId);
       let q = admin
         .from("messages")
         .select("body")

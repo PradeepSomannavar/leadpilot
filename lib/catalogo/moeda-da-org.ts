@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { MOEDA_PADRAO } from "@/lib/money";
 
 
-export async function moedaDaOrganizacao(
+export async function organizationCurrency(
   supabase: SupabaseClient,
   orgId: string,
 ): Promise<string> {

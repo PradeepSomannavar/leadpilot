@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { PROVEDORES_DE_COBRANCA } from "@/lib/cobranca/vocabulario";
+import { BILLING_PROVIDERS } from "@/lib/cobranca/vocabulario";
 
 import { countAs, sql } from "./gov-helpers";
 import { criarOrg, criarUsuarios, erroDe, numero, uuid, valor, vincular } from "./cobranca-helpers";
@@ -24,8 +24,8 @@ beforeAll(() => {
 
 describe("webhook_events_log supports billing providers", () => {
   it("⭐ every charging vocabulary provider is included in the file", () => {
-    expect(PROVEDORES_DE_COBRANCA.length).toBeGreaterThan(0);
-    for (const providerLocal of PROVEDORES_DE_COBRANCA) {
+    expect(BILLING_PROVIDERS.length).toBeGreaterThan(0);
+    for (const providerLocal of BILLING_PROVIDERS) {
       expect(erroDe(`${event(providerLocal, `evt_aceito_${providerLocal}`)};`), providerLocal).toBe("");
     }
   });

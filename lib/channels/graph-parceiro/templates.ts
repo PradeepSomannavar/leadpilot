@@ -1,12 +1,12 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { operacoesDeModelos, type CredencialDosModelos } from "../templates-graph";
+import { templateOperations, type TemplateCredential } from "../templates-graph";
 import type { ChannelTemplate, ChannelTemplateDraft, ChannelTenantScope } from "../types";
 import { graphPartnerGraphBase, resolveGraphPartnerCreds } from "./credentials";
 
 type Scope = ChannelTenantScope & { sessionRef: string };
 
-async function credential(scope: Scope): Promise<CredencialDosModelos> {
+async function credential(scope: Scope): Promise<TemplateCredential> {
   const c = await resolveGraphPartnerCreds(createAdminClient(), {
     organizationId: scope.organizationId,
     phoneNumberId: scope.sessionRef,
@@ -16,7 +16,7 @@ async function credential(scope: Scope): Promise<CredencialDosModelos> {
   return { wabaId: c.wabaId, token: c.token };
 }
 
-export const graphPartnerTemplateOps = operacoesDeModelos({
+export const graphPartnerTemplateOps = templateOperations({
   base: graphPartnerGraphBase,
   credencial: credential,
   rotulo: "graph_partner_template",

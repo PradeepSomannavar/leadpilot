@@ -2,11 +2,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { chatIdDaUltimaRecebida } from "@/lib/waha/ultima-recebida";
 
-export function respondePelaUltimaRecebida(provider: string | null | undefined): boolean {
+export function replyViaLastReceived(provider: string | null | undefined): boolean {
   return provider === "waha";
 }
 
-export async function enderecoDaUltimaRecebida(
+export async function lastReceivedAddress(
   client: SupabaseClient,
   args: {
     provider: string | null | undefined;

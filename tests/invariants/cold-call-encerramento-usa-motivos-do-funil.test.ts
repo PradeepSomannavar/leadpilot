@@ -23,7 +23,7 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: async () => customerOfSg
 
 import { POST as criarFunil } from "@/app/api/v1/cold-call/route";
 import { POST as registrarResultado } from "@/app/api/v1/cold-call/resultado/route";
-import { ETAPAS_DO_COLD_CALL, MOTIVOS_DE_PERDA_DO_COLD_CALL, RESULTADOS } from "@/lib/cold-call/regras";
+import { COLD_CALL_STAGES, COLD_CALL_LOSS_REASONS, OUTCOMES } from "@/lib/cold-call/regras";
 
 const pool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT ?? 54329}/postgres`,
@@ -176,7 +176,7 @@ async function pipelineOld(org: string): Promise<string> {
     [org, `cold-call-${org.slice(0, 8)}`, { cold_call: { ativo: true, roteiro: "" } }],
   );
   const pipeline = rows[0]!.id;
-  for (const [i, e] of ETAPAS_DO_COLD_CALL.entries()) {
+  for (const [i, e] of COLD_CALL_STAGES.entries()) {
     await pool.query(
       `insert into crm_stages (organization_id, pipeline_id, name, slug, position, is_won, is_lost)
        values ($1, $2, $3, $4, $5, $6, $7)`,
@@ -223,14 +223,14 @@ async function reasonsOfPipeline(pipeline: string): Promise<unknown[]> {
   return rows[0]!.lista ?? [];
 }
 
-const THAT_ENCERRAM = (Object.keys(RESULTADOS) as (keyof typeof RESULTADOS)[]).filter(
-  (r) => "perde" in RESULTADOS[r],
+const THAT_ENCERRAM = (Object.keys(OUTCOMES) as (keyof typeof OUTCOMES)[]).filter(
+  (r) => "perde" in OUTCOMES[r],
 );
 
 describe("Cold Call results that close the lead", () => {
   it("the list comes from the rules: three results end", () => {
     expect(THAT_ENCERRAM).toEqual(["sem_interesse", "numero_errado", "removido"]);
-    expect(MOTIVOS_DE_PERDA_DO_COLD_CALL).toEqual(THAT_ENCERRAM.map((r) => RESULTADOS[r].rotulo));
+    expect(COLD_CALL_LOSS_REASONS).toEqual(THAT_ENCERRAM.map((r) => OUTCOMES[r].rotulo));
   });
 
   it("the funnel is born with the reasons", async () => {
@@ -238,7 +238,7 @@ describe("Cold Call results that close the lead", () => {
     const created = await criarFunil();
     expect(created.status).toBe(201);
     const { data: date } = (await created.json()) as { data: { id: string } };
-    expect(await reasonsOfPipeline(date.id)).toEqual(expect.arrayContaining([...MOTIVOS_DE_PERDA_DO_COLD_CALL]));
+    expect(await reasonsOfPipeline(date.id)).toEqual(expect.arrayContaining([...COLD_CALL_LOSS_REASONS]));
   });
 
   for (const result of THAT_ENCERRAM) {
@@ -251,7 +251,7 @@ describe("Cold Call results that close the lead", () => {
       const r = await record(lead, result);
       expect(r.corpo.error?.code).toBeUndefined();
       expect(r.status).toBe(200);
-      expect(await stateOfLead(lead)).toEqual({ status: "lost", lost_reason: RESULTADOS[result].rotulo, slug: "perdido" });
+      expect(await stateOfLead(lead)).toEqual({ status: "lost", lost_reason: OUTCOMES[result].rotulo, slug: "perdido" });
     });
 
     it(`old funnel without the reasons: ${result} responds 200 and the lead leaves the queue`, async () => {
@@ -262,7 +262,7 @@ describe("Cold Call results that close the lead", () => {
       const r = await record(lead, result);
       expect(r.corpo.error?.code).toBeUndefined();
       expect(r.status).toBe(200);
-      expect(await stateOfLead(lead)).toEqual({ status: "lost", lost_reason: RESULTADOS[result].rotulo, slug: "perdido" });
+      expect(await stateOfLead(lead)).toEqual({ status: "lost", lost_reason: OUTCOMES[result].rotulo, slug: "perdido" });
     });
   }
 
@@ -278,7 +278,7 @@ describe("Cold Call results that close the lead", () => {
     }
     expect(await reasonsOfPipeline(pipeline)).toEqual([
       { label: "No budget", categoria: "Client" },
-      ...MOTIVOS_DE_PERDA_DO_COLD_CALL,
+      ...COLD_CALL_LOSS_REASONS,
     ]);
   });
 

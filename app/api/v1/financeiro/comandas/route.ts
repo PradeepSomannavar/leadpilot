@@ -6,7 +6,7 @@ import type { NextRequest } from "next/server";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { moedaDaOrganizacao } from "@/lib/catalogo/moeda-da-org";
+import { organizationCurrency } from "@/lib/catalogo/moeda-da-org";
 import { abrirComandaSchema } from "@/lib/financeiro/comanda";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { moduloLigado } from "@/lib/instalacao/modulos";
@@ -105,7 +105,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (numberError) return fail("internal_error", numberError.message, 500, { requestId });
 
   // THE CURRENCY COMES FROM THE ORGANIZATION, never from the body and never from the column default.
-  const currency = await moedaDaOrganizacao(supabase, org);
+  const currency = await organizationCurrency(supabase, org);
 
   const { data, error } = await supabase
     .from("sales")

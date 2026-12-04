@@ -4,9 +4,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getAdapter } from "@/lib/channels";
 import { requireRole } from "@/lib/auth/require-role";
-import { criarDepsDeAgenda, sincronizarAgendaDoCelular } from "@/lib/contacts/agenda-do-celular";
+import { createAddressBookDependencies, synchronizePhoneAddressBook } from "@/lib/contacts/agenda-do-celular";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { FalhaDaAgendaDoAparelho } from "@/lib/channels/agenda-do-aparelho-falha";
+import { DeviceScheduleFailure } from "@/lib/channels/agenda-do-aparelho-falha";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { POST } from "./route";
@@ -29,8 +29,8 @@ vi.mock("@/lib/channels", async (importOriginal) => ({
 // (transport and database).
 vi.mock("@/lib/contacts/agenda-do-celular", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/contacts/agenda-do-celular")>()),
-  criarDepsDeAgenda: vi.fn(() => ({ deps: "fabricados" })),
-  sincronizarAgendaDoCelular: vi.fn(),
+  createAddressBookDependencies: vi.fn(() => ({ deps: "fabricados" })),
+  synchronizePhoneAddressBook: vi.fn(),
 }));
 
 const ORG = "22222222-2222-4222-8222-222222222222";
@@ -86,7 +86,7 @@ beforeEach(() => {
     user: { id: USER, idioma: "pt-BR" },
     org: { orgId: ORG },
   } as never);
-  vi.mocked(sincronizarAgendaDoCelular).mockResolvedValue(SUMMARY as never);
+  vi.mocked(synchronizePhoneAddressBook).mockResolvedValue(SUMMARY as never);
   vi.mocked(getAdapter).mockReturnValue(adapterWithPhonebook());
   mockChannelRow({ provider: "canal-teste", status: "WORKING" });
 });
@@ -98,7 +98,7 @@ describe("POST /api/v1/contacts/import/agenda", () => {
     );
     const r = await POST(request({ channel_session_id: CHANNEL }));
     expect(r.status).toBe(403);
-    expect(sincronizarAgendaDoCelular).not.toHaveBeenCalled();
+    expect(synchronizePhoneAddressBook).not.toHaveBeenCalled();
   });
 
   it("requires agent+ to sync, as with spreadsheet import", async () => {
@@ -108,7 +108,7 @@ describe("POST /api/v1/contacts/import/agenda", () => {
     } as never);
     const r = await POST(request({ channel_session_id: CHANNEL }));
     expect(r.status).toBe(403);
-    expect(sincronizarAgendaDoCelular).not.toHaveBeenCalled();
+    expect(synchronizePhoneAddressBook).not.toHaveBeenCalled();
   });
 
   it("returns 422 with a pt-BR message for a missing body or invalid UUID", async () => {
@@ -123,14 +123,14 @@ describe("POST /api/v1/contacts/import/agenda", () => {
       const body = (await r.json()) as { error: { code: string; message: string } };
       expect(body.error.code).toBe("validation_failed");
     }
-    expect(sincronizarAgendaDoCelular).not.toHaveBeenCalled();
+    expect(synchronizePhoneAddressBook).not.toHaveBeenCalled();
   });
 
   it("returns 404 for a missing channel without exposing another tenant's channel", async () => {
     mockChannelRow(null);
     const r = await POST(request({ channel_session_id: CHANNEL }));
     expect(r.status).toBe(404);
-    expect(sincronizarAgendaDoCelular).not.toHaveBeenCalled();
+    expect(synchronizePhoneAddressBook).not.toHaveBeenCalled();
   });
 
   it("wraps database session lookup errors in a 500 response envelope", async () => {
@@ -147,7 +147,7 @@ describe("POST /api/v1/contacts/import/agenda", () => {
     expect(r.status).toBe(409);
     const body = (await r.json()) as { error: { code: string; message: string } };
     expect(body.error.code).toBe("channel_without_phonebook");
-    expect(sincronizarAgendaDoCelular).not.toHaveBeenCalled();
+    expect(synchronizePhoneAddressBook).not.toHaveBeenCalled();
   });
 
   it("fails closed with the SAME 409 for a provider unknown to the image", async () => {
@@ -158,7 +158,7 @@ describe("POST /api/v1/contacts/import/agenda", () => {
     expect(r.status).toBe(409);
     const body = (await r.json()) as { error: { code: string } };
     expect(body.error.code).toBe("channel_without_phonebook");
-    expect(sincronizarAgendaDoCelular).not.toHaveBeenCalled();
+    expect(synchronizePhoneAddressBook).not.toHaveBeenCalled();
   });
 
   it("returns 409 for a disconnected number without calling the device", async () => {
@@ -167,18 +167,18 @@ describe("POST /api/v1/contacts/import/agenda", () => {
     expect(r.status).toBe(409);
     const body = (await r.json()) as { error: { code: string } };
     expect(body.error.code).toBe("channel_not_working");
-    expect(sincronizarAgendaDoCelular).not.toHaveBeenCalled();
+    expect(synchronizePhoneAddressBook).not.toHaveBeenCalled();
   });
 
   it("resolves the session ref through the seam, builds dependencies, and returns the summary", async () => {
     const r = await POST(request({ channel_session_id: CHANNEL }));
     expect(r.status).toBe(200);
-    expect(sincronizarAgendaDoCelular).toHaveBeenCalledTimes(1);
-    const [deps, input] = vi.mocked(sincronizarAgendaDoCelular).mock.calls[0]!;
-    expect(deps).toBe(vi.mocked(criarDepsDeAgenda).mock.results[0]!.value);
+    expect(synchronizePhoneAddressBook).toHaveBeenCalledTimes(1);
+    const [deps, input] = vi.mocked(synchronizePhoneAddressBook).mock.calls[0]!;
+    expect(deps).toBe(vi.mocked(createAddressBookDependencies).mock.results[0]!.value);
     // The route builds the phonebook reader from the adapter.
     // The service does not access transport directly.
-    const [, listPage] = vi.mocked(criarDepsDeAgenda).mock.calls[0]!;
+    const [, listPage] = vi.mocked(createAddressBookDependencies).mock.calls[0]!;
     expect(typeof listPage).toBe("function");
     // The session comes from the seam's resolveSessionRef, not a column
     // specified by this route.
@@ -193,11 +193,11 @@ describe("POST /api/v1/contacts/import/agenda", () => {
 
   it("passes the previous click's offset to the service and starts at zero without one", async () => {
     await POST(request({ channel_session_id: CHANNEL, offset: 500 }));
-    expect(vi.mocked(sincronizarAgendaDoCelular).mock.calls[0]![1]).toMatchObject({ offset: 500 });
+    expect(vi.mocked(synchronizePhoneAddressBook).mock.calls[0]![1]).toMatchObject({ offset: 500 });
 
-    vi.mocked(sincronizarAgendaDoCelular).mockClear();
+    vi.mocked(synchronizePhoneAddressBook).mockClear();
     await POST(request({ channel_session_id: CHANNEL }));
-    expect(vi.mocked(sincronizarAgendaDoCelular).mock.calls[0]![1]).toMatchObject({ offset: 0 });
+    expect(vi.mocked(synchronizePhoneAddressBook).mock.calls[0]![1]).toMatchObject({ offset: 0 });
   });
 
   it("returns 422 for negative or fractional offsets so an external cursor cannot cause a loop", async () => {
@@ -207,11 +207,11 @@ describe("POST /api/v1/contacts/import/agenda", () => {
       const body = (await r.json()) as { error: { code: string } };
       expect(body.error.code).toBe("validation_failed");
     }
-    expect(sincronizarAgendaDoCelular).not.toHaveBeenCalled();
+    expect(synchronizePhoneAddressBook).not.toHaveBeenCalled();
   });
 
   it("returns the complete summary with the cursor the UI sends back on the next click", async () => {
-    vi.mocked(sincronizarAgendaDoCelular).mockResolvedValue({
+    vi.mocked(synchronizePhoneAddressBook).mockResolvedValue({
       ...SUMMARY,
       truncado: true,
       proximo_offset: 1000,
@@ -222,7 +222,7 @@ describe("POST /api/v1/contacts/import/agenda", () => {
   });
 
   it("returns 502 with the connection message but no provider status on transport failure", async () => {
-    vi.mocked(sincronizarAgendaDoCelular).mockRejectedValue(
+    vi.mocked(synchronizePhoneAddressBook).mockRejectedValue(
       new Error("falha_do_transporte_503: corpo do provedor"),
     );
     const r = await POST(request({ channel_session_id: CHANNEL }));
@@ -233,8 +233,8 @@ describe("POST /api/v1/contacts/import/agenda", () => {
   });
 
   it("reports that 'Keep history' is off and explains where to enable it", async () => {
-    vi.mocked(sincronizarAgendaDoCelular).mockRejectedValue(
-      new FalhaDaAgendaDoAparelho("acervo_desligado", "transporte_recusou_a_agenda"),
+    vi.mocked(synchronizePhoneAddressBook).mockRejectedValue(
+      new DeviceScheduleFailure("acervo_desligado", "transporte_recusou_a_agenda"),
     );
     const r = await POST(request({ channel_session_id: CHANNEL }));
     const body = (await r.json()) as { error: { code: string; message: string } };
@@ -250,8 +250,8 @@ describe("POST /api/v1/contacts/import/agenda", () => {
   });
 
   it("keeps the technical transport cause in the logs while showing a friendly message", async () => {
-    vi.mocked(sincronizarAgendaDoCelular).mockRejectedValue(
-      new FalhaDaAgendaDoAparelho("acervo_desligado", "transporte_recusou_a_agenda"),
+    vi.mocked(synchronizePhoneAddressBook).mockRejectedValue(
+      new DeviceScheduleFailure("acervo_desligado", "transporte_recusou_a_agenda"),
     );
     await POST(request({ channel_session_id: CHANNEL }));
     const logEntry = vi
@@ -264,8 +264,8 @@ describe("POST /api/v1/contacts/import/agenda", () => {
   });
 
   it("reports an actual timeout as no WhatsApp response rather than disabled history", async () => {
-    vi.mocked(sincronizarAgendaDoCelular).mockRejectedValue(
-      new FalhaDaAgendaDoAparelho("sem_resposta", "transporte_estourou_o_teto"),
+    vi.mocked(synchronizePhoneAddressBook).mockRejectedValue(
+      new DeviceScheduleFailure("sem_resposta", "transporte_estourou_o_teto"),
     );
     const r = await POST(request({ channel_session_id: CHANNEL }));
     const body = (await r.json()) as { error: { code: string; message: string } };
@@ -277,8 +277,8 @@ describe("POST /api/v1/contacts/import/agenda", () => {
   });
 
   it("distinguishes a rejected session from disabled history", async () => {
-    vi.mocked(sincronizarAgendaDoCelular).mockRejectedValue(
-      new FalhaDaAgendaDoAparelho("sessao_recusada", "transporte_recusou_a_sessao"),
+    vi.mocked(synchronizePhoneAddressBook).mockRejectedValue(
+      new DeviceScheduleFailure("sessao_recusada", "transporte_recusou_a_sessao"),
     );
     const r = await POST(request({ channel_session_id: CHANNEL }));
     const body = (await r.json()) as { error: { code: string; message: string } };
@@ -289,8 +289,8 @@ describe("POST /api/v1/contacts/import/agenda", () => {
   });
 
   it("reports 5xx as a channel server error, not a problem with the number", async () => {
-    vi.mocked(sincronizarAgendaDoCelular).mockRejectedValue(
-      new FalhaDaAgendaDoAparelho("servidor", "transporte_falhou_no_servidor"),
+    vi.mocked(synchronizePhoneAddressBook).mockRejectedValue(
+      new DeviceScheduleFailure("servidor", "transporte_falhou_no_servidor"),
     );
     const r = await POST(request({ channel_session_id: CHANNEL }));
     const body = (await r.json()) as { error: { code: string; message: string } };

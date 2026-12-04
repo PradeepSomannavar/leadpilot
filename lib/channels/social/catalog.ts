@@ -1,5 +1,5 @@
 
-export type PortaSocialId = "direta" | "intermediada";
+export type SocialPortId = "direta" | "intermediada";
 
 export const SOCIAL_NETWORKS = [
   { id: "instagram", label: "Instagram", inbox: true, portas: ["direta", "intermediada"] },
@@ -21,13 +21,13 @@ export const SOCIAL_NETWORKS = [
   id: string;
   label: string;
   inbox: boolean;
-  portas: readonly PortaSocialId[];
+  portas: readonly SocialPortId[];
 }[];
 
 export type SocialPlatform = (typeof SOCIAL_NETWORKS)[number]["id"];
 export type SocialNetwork = (typeof SOCIAL_NETWORKS)[number];
 
-export function redeSocial(platformLocal: string): SocialNetwork | undefined {
+export function socialNetwork(platformLocal: string): SocialNetwork | undefined {
   return SOCIAL_NETWORKS.find((networkLocal) => networkLocal.id === platformLocal) as SocialNetwork | undefined;
 }
 

@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { readFileSync } from "node:fs";
 
 import { ConversationHeader } from "@/components/inbox/ConversationHeader";
-import { rotuloDoCanalDaConversa } from "@/lib/channels/estado";
+import { conversationChannelLabel } from "@/lib/channels/estado";
 import { channelLabel } from "@/hooks/channels/useChannelSessions";
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
 
@@ -88,8 +88,8 @@ describe("in the HEADER of the open conversation", () => {
       "components/inbox/ConversationHeader.tsx",
     ]) {
       const source = readFileSync(file, "utf8");
-      expect(source, `${file} não chama rotuloDoCanalDaConversa`).toMatch(
-        /rotuloDoCanalDaConversa\(/,
+      expect(source, `${file} não chama conversationChannelLabel`).toMatch(
+        /conversationChannelLabel\(/,
       );
     }
   });
@@ -101,7 +101,7 @@ describe("the label is that of the /channels page", () => {
     ["só o nome", { display_name: "Centro Automotivo", phone_number: null, waha_session_name: null }],
     ["só o número", { display_name: null, phone_number: "+19392301037", waha_session_name: null }],
   ])("%s → same as the channel card", (caseValue, channel) => {
-    expect(rotuloDoCanalDaConversa(channel)).toBe(channelLabel(channel));
+    expect(conversationChannelLabel(channel)).toBe(channelLabel(channel));
   });
 
   it("two numbers from the SAME provider are still distinguishable by name/number", () => {
@@ -109,22 +109,22 @@ describe("the label is that of the /channels page", () => {
     const sales = { display_name: "Sales", phone_number: "+55179992222" };
     const withoutApelido = { display_name: null, phone_number: "+55179993333" };
 
-    expect(rotuloDoCanalDaConversa(pieces)).toBe("Peças");
-    expect(rotuloDoCanalDaConversa(pieces)).not.toBe(rotuloDoCanalDaConversa(sales));
-    expect(rotuloDoCanalDaConversa(withoutApelido)).toBe("+55179993333");
-    expect(rotuloDoCanalDaConversa(withoutApelido)).not.toBe(
-      rotuloDoCanalDaConversa({ display_name: null, phone_number: "+55179992222" }),
+    expect(conversationChannelLabel(pieces)).toBe("Peças");
+    expect(conversationChannelLabel(pieces)).not.toBe(conversationChannelLabel(sales));
+    expect(conversationChannelLabel(withoutApelido)).toBe("+55179993333");
+    expect(conversationChannelLabel(withoutApelido)).not.toBe(
+      conversationChannelLabel({ display_name: null, phone_number: "+55179992222" }),
     );
   });
 
   it("channel without a name And without a number it doesn't become a badge — nor does the phrase repeated throughout the line", () => {
-    expect(rotuloDoCanalDaConversa({ display_name: null, phone_number: null })).toBeNull();
-    expect(rotuloDoCanalDaConversa(null)).toBeNull();
+    expect(conversationChannelLabel({ display_name: null, phone_number: null })).toBeNull();
+    expect(conversationChannelLabel(null)).toBeNull();
   });
 
   it("NEVER delivers the transport id (org_…) which /channels only shows on the last step", () => {
     const channel = { display_name: null, phone_number: null, waha_session_name: "org_2dd5e6ea" };
     expect(channelLabel(channel)).toBe("org_2dd5e6ea");
-    expect(rotuloDoCanalDaConversa(channel)).toBeNull();
+    expect(conversationChannelLabel(channel)).toBeNull();
   });
 });

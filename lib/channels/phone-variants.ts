@@ -42,7 +42,7 @@ export function samePhone(a: string, b: string): boolean {
   return phoneLookupVariants(b).some((v) => va.has(v));
 }
 
-export function mesmoTelefoneNaLista(
+export function samePhoneInList(
   numbers: ReadonlyArray<string | null | undefined>,
   number: string,
 ): string | undefined {

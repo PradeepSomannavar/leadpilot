@@ -4,7 +4,7 @@ const MASK = /[.\-/\s]/g;
 const POSITIONS = 14;
 const SHAPE_NORMALIZED = /^[0-9A-Z]{14}$/;
 
-export const MENSAGEM_DE_CNPJ_INVALIDO =
+export const INVALID_CNPJ_MESSAGE =
   "Invalid CNPJ: check the 12 positions (digits or letters) and the 2 check digits.";
 
 export function normalizeCnpj(raw: unknown): string | null {

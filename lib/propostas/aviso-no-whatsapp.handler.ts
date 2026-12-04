@@ -3,7 +3,7 @@
 import type { EventHandler, HandlerResult } from "@/lib/event-log/dispatcher";
 import { audit } from "@/lib/audit";
 import { criarPacingDoCanal } from "@/lib/agent-engine/pacing/ledger-supabase";
-import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import { env } from "@/lib/env";
 import { createSupabaseAvisoDb } from "@/lib/escalacao/aviso-ao-suporte";
 import { criarTransporteDoAviso } from "@/lib/escalacao/aviso-ao-suporte.handler";
@@ -67,7 +67,7 @@ export const avisoDePropostaNoWhatsAppHandler: EventHandler = {
                 .eq("organization_id", orgId)
                 .eq("id", contactId)
                 .maybeSingle();
-              return nomeDoContato(data as { name: string | null; display_name: string | null } | null);
+              return contactName(data as { name: string | null; display_name: string | null } | null);
             },
             carregaCanal: (orgId, channelId) => ofCase.carregaCanal(orgId, channelId),
             destinoEhDaPropriaOrganizacao: (orgId, phone) => ofCase.destinoEhDaPropriaOrganizacao(orgId, phone),

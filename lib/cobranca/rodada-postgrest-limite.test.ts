@@ -3,10 +3,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { bancoFalso, type Cadeia, type Resposta } from "@/tests/helpers/banco-falso-da-cobranca";
 
 const h = vi.hoisted(() => ({ sincronizar: vi.fn(), aplicarRegua: vi.fn() }));
-vi.mock("./sincronizar", () => ({ sincronizar: h.sincronizar, aplicarRegua: h.aplicarRegua }));
+vi.mock("./sincronizar", () => ({ synchronize: h.sincronizar, applyDunning: h.aplicarRegua }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
-import { rodadaDaCobranca } from "./rodada";
+import { billingRound } from "./rodada";
 
 async function run(total: number) {
   const orgs = Array.from({ length: total }, (_, i) => `org-${String(i).padStart(5, "0")}`);
@@ -23,7 +23,7 @@ async function run(total: number) {
     return { data: sliceLocal.map((organization_id) => ({ organization_id })) };
   };
   const rpc = (name: string): Resposta => (name === "fn_cobranca_reconciliaveis" ? { data: [] } : { data: true });
-  await rodadaDaCobranca(bancoFalso(reply, rpc).cliente as never);
+  await billingRound(bancoFalso(reply, rpc).cliente as never);
   return { chamadas: h.aplicarRegua.mock.calls.map((c) => c[1] as string), leituras: readings, orgs };
 }
 
@@ -62,7 +62,7 @@ describe("Round: dunning reaches every subscription even beyond 1,000", () => {
       return { data: true };
     };
     const database = bancoFalso(replyLocal, rpc);
-    const summary = await rodadaDaCobranca(database.cliente as never);
+    const summary = await billingRound(database.cliente as never);
     expect(summary.avisosDeIa).toBe(1001);
     expect([...notified].sort()).toEqual(orgs);
     for (const c of database.cadeias.filter((x) => x.tabela === "organizations")) {

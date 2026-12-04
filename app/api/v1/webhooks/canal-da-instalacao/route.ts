@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
-import { resolverEntradaDaInstalacao } from "@/lib/channels/entrada-da-instalacao";
+import { resolveInstallationInbound } from "@/lib/channels/entrada-da-instalacao";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -20,9 +20,9 @@ export async function POST(req: NextRequest): Promise<Response> {
   const rawBody = await req.text();
   const admin = createAdminClient();
 
-  let entrada: Awaited<ReturnType<typeof resolverEntradaDaInstalacao>>;
+  let entrada: Awaited<ReturnType<typeof resolveInstallationInbound>>;
   try {
-    entrada = await resolverEntradaDaInstalacao(admin, rawBody, req.headers);
+    entrada = await resolveInstallationInbound(admin, rawBody, req.headers);
   } catch (err) {
     // The route is public (the signature is what authenticates): the error detail stays
     // in the log, and the caller only receives that it failed.

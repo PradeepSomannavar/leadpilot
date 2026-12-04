@@ -38,7 +38,7 @@ import { useContactTagVocabulary } from "@/hooks/contacts/useContactTagVocabular
 import { useDeleteContact, mensagemDeBloqueioPorVinculo } from "@/hooks/contacts/useDeleteContact";
 import type { ContactOrderBy } from "@/lib/schemas/contacts";
 import type { Contact } from "@/lib/types/contacts";
-import { rotuloParaAEquipe } from "@/lib/contacts/rotulo-do-contato";
+import { labelForTeam } from "@/lib/contacts/rotulo-do-contato";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
 import { useConversaNovaComEscolhaDeCanal } from "@/components/channels/SeletorDeCanalParaConversa";
 import { EditContactDialog } from "@/components/contacts/EditContactDialog";
@@ -54,7 +54,7 @@ interface Props {
 }
 
 function displayName(c: Contact, t: (text: string) => string = (textLocal) => textLocal): string {
-  return rotuloParaAEquipe(c, t);
+  return labelForTeam(c, t);
 }
 
 function formatLastActivity(iso: string, locale: Locale, now = new Date()): string {

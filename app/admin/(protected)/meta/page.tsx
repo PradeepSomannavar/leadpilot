@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 
 import { loadAuthUser } from "@/lib/auth/server";
-import { appDaMetaDoAmbiente } from "@/lib/channels/meta/app";
+import { environmentMetaApp } from "@/lib/channels/meta/app";
 import { tagDeIdioma } from "@/lib/i18n/datas";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -38,7 +38,7 @@ export default async function Page() {
 
   // `.env` is the rollback baseline (`lib/channels/meta/app.ts`). Reporting
   // whether it exists makes precedence visible:
-  const fromEnv = appDaMetaDoAmbiente();
+  const fromEnv = environmentMetaApp();
 
   return (
     <FormularioDaMeta

@@ -4,9 +4,9 @@ import {
   CSV_MAX_DATA_ROWS,
   CSV_MAX_BYTES,
   mapHeader,
-  mapLinha,
-  normalizaData,
-  normalizaTelefone,
+  mapRow,
+  normalizeDate,
+  normalizePhoneNumber,
   parseCsv,
 } from "./csv";
 
@@ -164,7 +164,7 @@ describe("End-to-end Spanish CSV: parseCsv → mapHeader → mapLinha", () => {
     const [header, row] = parseCsv(csv);
     const { indices, motivo: reasonHeader } = mapHeader(header!);
     expect(reasonHeader).toBeNull();
-    return mapLinha(row!, indices);
+    return mapRow(row!, indices);
   }
 
   it("Semicolon-delimited with quoted tags containing ';'", () => {
@@ -210,33 +210,33 @@ describe("Normalize phone", () => {
     ["3284793302", "+5532984793302"],
     ["+553284793302", "+5532984793302"],
   ])("%s → %s", (raw, expected) => {
-    expect(normalizaTelefone(raw)).toBe(expected);
+    expect(normalizePhoneNumber(raw)).toBe(expected);
   });
 
   it.each(["123", "abc", "+5511", "999998888"])("Rejects %s", (raw) => {
-    expect(normalizaTelefone(raw)).toBeNull();
+    expect(normalizePhoneNumber(raw)).toBeNull();
   });
 
   it("Empty → null for an optional field", () => {
-    expect(normalizaTelefone("")).toBeNull();
+    expect(normalizePhoneNumber("")).toBeNull();
   });
 });
 
 describe("Normalize date", () => {
   it("Accepts ISO and BR", () => {
-    expect(normalizaData("1990-05-12")).toBe("1990-05-12");
-    expect(normalizaData("12/05/1990")).toBe("1990-05-12");
+    expect(normalizeDate("1990-05-12")).toBe("1990-05-12");
+    expect(normalizeDate("12/05/1990")).toBe("1990-05-12");
   });
 
   it("Rejects loose formatting", () => {
-    expect(normalizaData("12-05-90")).toBeNull();
+    expect(normalizeDate("12-05-90")).toBeNull();
   });
 });
 
 describe("The error phone example uses the organization country", () => {
   it("Another country calling code does not receive the Brazilian example", () => {
     const { indices } = mapHeader(["Nome", "Telefone", "Email", "Tags"]);
-    const { motivo: reasonLocal8 } = mapLinha(["Ana", "912", "", ""], indices, undefined, undefined, "+351912345678");
+    const { motivo: reasonLocal8 } = mapRow(["Ana", "912", "", ""], indices, undefined, undefined, "+351912345678");
     expect(reasonLocal8).toContain("+351912345678");
     expect(reasonLocal8).not.toContain("+5511999998888");
   });
@@ -246,7 +246,7 @@ describe("Map row", () => {
   const indices = mapHeader(["Nome", "Telefone", "Email", "Tags"]).indices;
 
   it("Maps a complete row", () => {
-    const { contato: contactLocal2, motivo: reasonLocal9 } = mapLinha(
+    const { contato: contactLocal2, motivo: reasonLocal9 } = mapRow(
       ["Ana Silva", "+55 11 99999-8888", "ana@exemplo.com", "vip; newsletter"],
       indices,
     );
@@ -258,22 +258,22 @@ describe("Map row", () => {
   });
 
   it("A row without phone or email is skipped with a reason", () => {
-    const { motivo: reasonLocal10 } = mapLinha(["Só Nome", "", "", ""], indices);
+    const { motivo: reasonLocal10 } = mapRow(["Só Nome", "", "", ""], indices);
     expect(reasonLocal10).toMatch(/no phone or email/);
   });
 
   it("Malformed phone produces a named row error", () => {
-    const { motivo: reasonLocal11 } = mapLinha(["Ana", "123", "", ""], indices);
+    const { motivo: reasonLocal11 } = mapRow(["Ana", "123", "", ""], indices);
     expect(reasonLocal11).toMatch(/invalid phone number/);
   });
 
   it("Malformed email produces a named row error", () => {
-    const { motivo: reasonLocal12 } = mapLinha(["Ana", "", "nao-e-email", ""], indices);
+    const { motivo: reasonLocal12 } = mapRow(["Ana", "", "nao-e-email", ""], indices);
     expect(reasonLocal12).toMatch(/invalid email/);
   });
 
   it("Missing trailing cells do not crash mapping", () => {
-    const { contato: contactLocal3, motivo: reasonLocal13 } = mapLinha(["Ana", "+5511999998888"], indices);
+    const { contato: contactLocal3, motivo: reasonLocal13 } = mapRow(["Ana", "+5511999998888"], indices);
     expect(reasonLocal13).toBeNull();
     expect(contactLocal3.email).toBeUndefined();
   });
@@ -302,24 +302,24 @@ describe("mapHeader / mapLinha — error messages pass through t()", () => {
   });
 
   it("mapLinha without phone/email translates fully", () => {
-    const { motivo: reasonLocal16 } = mapLinha(["Só Nome", "", "", ""], indices, shout);
+    const { motivo: reasonLocal16 } = mapRow(["Só Nome", "", "", ""], indices, shout);
     expect(reasonLocal16).toBe("LÍNEA SIN TELÉFONO NI E-MAIL");
   });
 
   it("mapLinha with an invalid phone translates fully, including text after the raw value", () => {
-    const { motivo: reasonLocal17 } = mapLinha(["Ana", "123", "", ""], indices, shout);
+    const { motivo: reasonLocal17 } = mapRow(["Ana", "123", "", ""], indices, shout);
     expect(reasonLocal17).toBe(
       'TELÉFONO INVÁLIDO: "123" (USA EL NÚMERO CON EL CÓDIGO DEL PAÍS, POR EJEMPLO +5511999998888)',
     );
   });
 
   it("mapLinha with an invalid email translates fully", () => {
-    const { motivo: reasonLocal18 } = mapLinha(["Ana", "", "nao-e-email", ""], indices, shout);
+    const { motivo: reasonLocal18 } = mapRow(["Ana", "", "nao-e-email", ""], indices, shout);
     expect(reasonLocal18).toBe('E-MAIL INVÁLIDO: "nao-e-email"');
   });
 
   it("mapLinha without t behaves as before, degrading to original wording", () => {
-    const { motivo: reasonLocal19 } = mapLinha(["Ana", "123", "", ""], indices);
+    const { motivo: reasonLocal19 } = mapRow(["Ana", "123", "", ""], indices);
     expect(reasonLocal19).toBe(
       'invalid phone number: "123" (use the number with the country code, for example +5511999998888)',
     );
@@ -337,12 +337,12 @@ describe("normalizaData rejects correctly shaped but nonexistent dates", () => {
   it.each(["31/02/1990", "30/02/2020", "31/04/2021", "1990-02-31", "2021-13-01"])(
     "Rejects %s",
     (raw) => {
-      expect(normalizaData(raw)).toBeNull();
+      expect(normalizeDate(raw)).toBeNull();
     },
   );
 
   it("29/02 in a LEAP year remains valid — the guard must not be too broad", () => {
-    expect(normalizaData("29/02/2024")).toBe("2024-02-29");
-    expect(normalizaData("29/02/2023")).toBeNull();
+    expect(normalizeDate("29/02/2024")).toBe("2024-02-29");
+    expect(normalizeDate("29/02/2023")).toBeNull();
   });
 });

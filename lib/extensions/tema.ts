@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 
-import { ehFormaDeValorPermitida, ehNomeDeToken } from "@/lib/branding/formas-de-valor";
+import { isAllowedValueForm, isTokenName } from "@/lib/branding/formas-de-valor";
 
 /**
  * As paletas que uma extensão pode oferecer como tema. São as MESMAS cinco do
@@ -57,7 +57,7 @@ const mapOfTokens = () =>
           z
             .string()
             .min(1)
-            .refine(ehFormaDeValorPermitida, {
+            .refine(isAllowedValueForm, {
               message: "token value outside the allowed forms (#rrggbb, rgb(), rgba(), var(--…))",
             })
             .optional(),
@@ -208,7 +208,7 @@ export function cssDaExtensaoDeTema(
       return { css: null, motivos: reasons };
     }
     for (const [nome, valor] of decls) {
-      if (!ehNomeDeToken(nome)) {
+      if (!isTokenName(nome)) {
         reasons.push({
           codigo: "chave_fora_da_allowlist",
           alvo: forDiagnostics(nome),
@@ -224,7 +224,7 @@ export function cssDaExtensaoDeTema(
         });
         return { css: null, motivos: reasons };
       }
-      if (!ehFormaDeValorPermitida(valor)) {
+      if (!isAllowedValueForm(valor)) {
         reasons.push({
           codigo: "valor_fora_da_régua",
           alvo: nome,

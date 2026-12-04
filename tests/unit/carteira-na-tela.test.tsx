@@ -17,7 +17,7 @@ vi.mock("@/hooks/inbox/useAssignableMembers", () => ({ useAssignableMembers: dep
 
 import { CartaoDaCarteira } from "@/components/contacts/CartaoDaCarteira";
 import { FaixaDaCarteira } from "@/components/inbox/FaixaDaCarteira";
-import { estadoDaCarteira, faixaDaCarteiraAparece } from "@/lib/carteira/tela";
+import { portfolioState, isPortfolioBannerVisible } from "@/lib/carteira/tela";
 
 const ANA = { user_id: "u-a", role: "agent", full_name: "Ana Vendas" };
 const BRUNO = { user_id: "u-b", role: "agent", full_name: "Bruno Vendas" };
@@ -167,19 +167,19 @@ describe("(c) contact without owner does not break the screen", () => {
 
 describe("the states ruler (pure function) is not rewritten on the screen", () => {
   it("classifies the four states", () => {
-    expect(estadoDaCarteira({ dono_user_id: null, qualificado: false }, "u-b")).toBe("sem_carteira");
-    expect(estadoDaCarteira({ dono_user_id: "u-a", qualificado: false }, "u-b")).toBe("dono_inativo");
-    expect(estadoDaCarteira({ dono_user_id: "u-a", qualificado: true }, "u-a")).toBe("mesmo_dono");
-    expect(estadoDaCarteira({ dono_user_id: "u-a", qualificado: true }, "u-b")).toBe("outro_dono");
+    expect(portfolioState({ dono_user_id: null, qualificado: false }, "u-b")).toBe("sem_carteira");
+    expect(portfolioState({ dono_user_id: "u-a", qualificado: false }, "u-b")).toBe("dono_inativo");
+    expect(portfolioState({ dono_user_id: "u-a", qualificado: true }, "u-a")).toBe("mesmo_dono");
+    expect(portfolioState({ dono_user_id: "u-a", qualificado: true }, "u-b")).toBe("outro_dono");
 
 
-    expect(estadoDaCarteira({ dono_user_id: "u-a", qualificado: true }, null)).toBe("outro_dono");
+    expect(portfolioState({ dono_user_id: "u-a", qualificado: true }, null)).toBe("outro_dono");
   });
 
   it("only 'other_owner' becomes a banner above the chat", () => {
-    expect(faixaDaCarteiraAparece("outro_dono")).toBe(true);
-    expect(faixaDaCarteiraAparece("mesmo_dono")).toBe(false);
-    expect(faixaDaCarteiraAparece("sem_carteira")).toBe(false);
-    expect(faixaDaCarteiraAparece("dono_inativo")).toBe(false);
+    expect(isPortfolioBannerVisible("outro_dono")).toBe(true);
+    expect(isPortfolioBannerVisible("mesmo_dono")).toBe(false);
+    expect(isPortfolioBannerVisible("sem_carteira")).toBe(false);
+    expect(isPortfolioBannerVisible("dono_inativo")).toBe(false);
   });
 });

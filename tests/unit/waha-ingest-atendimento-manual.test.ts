@@ -20,7 +20,7 @@ vi.mock("@/lib/env", () => ({
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => {}), isServiceRoleConfigured: () => false }));
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
-vi.mock("@/lib/channels/health", () => ({ sincronizarSaudeDaConexao: vi.fn(async () => {}) }));
+vi.mock("@/lib/channels/health", () => ({ synchronizeConnectionHealth: vi.fn(async () => {}) }));
 
 import { dispatchWahaEvent } from "@/lib/waha/ingest";
 import { PRAZO_DO_SILENCIO_MS } from "@/lib/escalacao/atendimento-manual";

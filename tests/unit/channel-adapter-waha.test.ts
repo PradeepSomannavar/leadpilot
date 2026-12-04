@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getAdapter } from '@/lib/channels';
-import { DETALHE_CREDENCIAL_RECUSADA } from '@/lib/channels/health';
-import { statusHttpDoErroWaha } from '@/lib/channels/adapters/waha';
+import { REJECTED_CREDENTIAL_DETAIL } from '@/lib/channels/health';
+import { wahaErrorHttpStatus } from '@/lib/channels/adapters/waha';
 import {
   limparMemoCheckExists,
   TTL_DO_MEMO_CHECK_EXISTS_MS,
@@ -286,7 +286,7 @@ describe('adapter WAHA', () => {
     it('401 is credential refused, not "couldn\'t ask"', async () => {
       stubWahaHttp(401, '{"message":"Unauthorized","statusCode":401}');
       const h = await getAdapter('waha').checkHealth!({ organizationId: ORG, sessionRef: 'org_x' });
-      expect(h.detail).toBe(DETALHE_CREDENCIAL_RECUSADA);
+      expect(h.detail).toBe(REJECTED_CREDENTIAL_DETAIL);
 
 
       expect(h.status).toBeNull();
@@ -295,7 +295,7 @@ describe('adapter WAHA', () => {
     it('403 ditto — key exists and is not valid', async () => {
       stubWahaHttp(403);
       const h = await getAdapter('waha').checkHealth!({ organizationId: ORG, sessionRef: 'org_x' });
-      expect(h.detail).toBe(DETALHE_CREDENCIAL_RECUSADA);
+      expect(h.detail).toBe(REJECTED_CREDENTIAL_DETAIL);
     });
 
     it('404 is session stopped — the only state that can be confirmed by error', async () => {
@@ -309,20 +309,20 @@ describe('adapter WAHA', () => {
       const h = await getAdapter('waha').checkHealth!({ organizationId: ORG, sessionRef: 'org_x' });
       expect(h.reachable).toBe(false);
       expect(h.status).toBeNull();
-      expect(h.detail).not.toBe(DETALHE_CREDENCIAL_RECUSADA);
+      expect(h.detail).not.toBe(REJECTED_CREDENTIAL_DETAIL);
     });
 
     it('reads the status of the PREFIX, in the two ways that the client launches', () => {
-      expect(statusHttpDoErroWaha('waha_401')).toBe(401);
-      expect(statusHttpDoErroWaha('waha_create_401: {"message":"Unauthorized"}')).toBe(401);
-      expect(statusHttpDoErroWaha('waha_404')).toBe(404);
+      expect(wahaErrorHttpStatus('waha_401')).toBe(401);
+      expect(wahaErrorHttpStatus('waha_create_401: {"message":"Unauthorized"}')).toBe(401);
+      expect(wahaErrorHttpStatus('waha_404')).toBe(404);
 
-      expect(statusHttpDoErroWaha('waha_stop_500: {"detail":"upstream 404 not found"}')).toBe(500);
+      expect(wahaErrorHttpStatus('waha_stop_500: {"detail":"upstream 404 not found"}')).toBe(500);
 
 
 
-      expect(statusHttpDoErroWaha('fetch failed 401')).toBeNull();
-      expect(statusHttpDoErroWaha('erro_desconhecido')).toBeNull();
+      expect(wahaErrorHttpStatus('fetch failed 401')).toBeNull();
+      expect(wahaErrorHttpStatus('erro_desconhecido')).toBeNull();
     });
   });
 });

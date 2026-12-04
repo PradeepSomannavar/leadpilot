@@ -1,6 +1,6 @@
 
 
-import { decodificarBytesDeTexto } from "@/lib/contacts/csv";
+import { decodeTextBytes } from "@/lib/contacts/csv";
 
 
 export class ArquivoBinarioError extends Error {
@@ -12,7 +12,7 @@ export class ArquivoBinarioError extends Error {
 
 
 export function extractMarkdownText(buffer: Buffer): string {
-  const decoded = decodificarBytesDeTexto(buffer);
+  const decoded = decodeTextBytes(buffer);
   if ("binario" in decoded) {
     throw new ArquivoBinarioError("the bytes don't form Markdown or plain text");
   }

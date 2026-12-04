@@ -21,6 +21,6 @@ export const metaWebhookEnvelopeSchema = z.looseObject({
 
 export type MetaWebhookEnvelope = z.infer<typeof metaWebhookEnvelopeSchema>;
 
-export function lerEnvelopeMeta(rawBody: string): LeituraDeEnvelope<MetaWebhookEnvelope> {
+export function readMetaEnvelope(rawBody: string): LeituraDeEnvelope<MetaWebhookEnvelope> {
   return lerEnvelope(rawBody, metaWebhookEnvelopeSchema);
 }

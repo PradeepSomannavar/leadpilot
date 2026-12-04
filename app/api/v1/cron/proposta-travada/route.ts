@@ -7,7 +7,7 @@ import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authorizeCron } from "@/lib/auth/cron-auth";
-import { recursoOcioso } from "@/lib/cron/piso-ocioso";
+import { idleResource } from "@/lib/cron/piso-ocioso";
 
 export const dynamic = "force-dynamic";
 
@@ -113,7 +113,7 @@ async function handle(req: NextRequest): Promise<Response> {
 
   // #3694 (credit: @webtecnica): an installation with NO proposal in `enviando`
   // came out empty 117 times out of 117.
-  if (await recursoOcioso("propostas")) return ok({ pulado: "recurso_ocioso" }, { requestId });
+  if (await idleResource("propostas")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
   let result: RecuperarResult;
   try {

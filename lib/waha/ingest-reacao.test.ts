@@ -11,13 +11,13 @@ const timestamps = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/channels/marcar-conversa", () => ({
-  marcarConversaComMensagem: async (_admin: unknown, args: unknown) => {
+  markConversationWithMessage: async (_admin: unknown, args: unknown) => {
     timestamps.marcadas.push(args);
   },
 }));
 
 vi.mock("@/lib/channels/pos-entrada", () => ({
-  aplicarEfeitosPosEntrada: async (_admin: unknown, args: unknown) => {
+  applyPostInboundEffects: async (_admin: unknown, args: unknown) => {
     timestamps.efeitos.push(args);
   },
 }));

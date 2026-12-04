@@ -1,12 +1,12 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { nomeDoCanal } from "@/lib/channels/estado";
+import { channelName } from "@/lib/channels/estado";
 import { lerModoDeAcessoDaIa, lerNumerosDeTeste } from "@/lib/ai/elegibilidade/pre-go-live";
 import type { AcessoDaAiDoCanal } from "@/lib/ai/elegibilidade/aviso-do-modo-de-teste";
 
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "./archived";
-import { PROVIDERS_DE_MENSAGEM, capabilitiesOf, transportaMensagem } from "./capabilities";
-import type { ProviderDeMensagem } from "./types";
+import { MESSAGE_PROVIDERS, capabilitiesOf, carriesMessages } from "./capabilities";
+import type { MessageProvider } from "./types";
 
 export interface SelectableChannel {
   id: string;
@@ -32,27 +32,27 @@ interface RowChannel {
 }
 
 function acceptsMessageFree(provider: string | null): boolean {
-  if (!transportaMensagem(provider)) return false;
+  if (!carriesMessages(provider)) return false;
   try {
-    return capabilitiesOf(provider as ProviderDeMensagem).freeformOutsideWindow;
+    return capabilitiesOf(provider as MessageProvider).freeformOutsideWindow;
   } catch {
     return false;
   }
 }
 
 function reportsConversion(provider: string | null): boolean {
-  if (!transportaMensagem(provider)) return false;
+  if (!carriesMessages(provider)) return false;
   try {
-    return capabilitiesOf(provider as ProviderDeMensagem).reportaConversao;
+    return capabilitiesOf(provider as MessageProvider).reportaConversao;
   } catch {
     return false;
   }
 }
 
 function sendsNoteOfVoice(provider: string | null): boolean {
-  if (!transportaMensagem(provider)) return false;
+  if (!carriesMessages(provider)) return false;
   try {
-    return capabilitiesOf(provider as ProviderDeMensagem).voiceNote !== "none";
+    return capabilitiesOf(provider as MessageProvider).voiceNote !== "none";
   } catch {
     return false;
   }
@@ -67,7 +67,7 @@ export async function listSelectableChannels(
       .from("channel_sessions")
       .select(COLUMNS)
       .eq("organization_id", organizationId)
-      .in("provider", [...PROVIDERS_DE_MENSAGEM]);
+      .in("provider", [...MESSAGE_PROVIDERS]);
 
   const { data, error } = await queryTolerantToMissingArchived(
     () => base().is(ARCHIVED_AT, null).order("created_at", { ascending: true }),
@@ -77,7 +77,7 @@ export async function listSelectableChannels(
 
   return ((data ?? []) as RowChannel[]).map((c) => ({
     id: c.id,
-    display_name: nomeDoCanal(c),
+    display_name: channelName(c),
     status: c.status,
     phone_number: c.phone_number ?? null,
     aceitaMensagemLivre: acceptsMessageFree(c.provider),

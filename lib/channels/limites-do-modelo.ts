@@ -1,5 +1,5 @@
 
-export const LIMITES_DO_MODELO = {
+export const TEMPLATE_LIMITS = {
   corpo: 1024,
   cabecalhoTexto: 60,
   rodape: 60,
@@ -9,10 +9,10 @@ export const LIMITES_DO_MODELO = {
   imagemDoCabecalho: 5 * 1024 * 1024,
 } as const;
 
-export type CampoDoModelo = keyof typeof LIMITES_DO_MODELO | "exemploDaVariavel";
+export type TemplateField = keyof typeof TEMPLATE_LIMITS | "exemploDaVariavel";
 
-export interface ProblemaDoModelo {
-  campo: CampoDoModelo;
+export interface TemplateIssue {
+  campo: TemplateField;
   atual: number;
   limite: number;
   excesso: number;
@@ -20,7 +20,7 @@ export interface ProblemaDoModelo {
   variavel?: number;
 }
 
-export interface ModeloParaMedir {
+export interface TemplateToMeasure {
   corpo?: string | null;
   cabecalhoTexto?: string | null;
   cabecalhoImagemBytes?: number | null;
@@ -31,16 +31,16 @@ export interface ModeloParaMedir {
 
 const size = (text: string | null | undefined): number => (text ?? "").length;
 
-export function numerosDoCorpo(textLocal: string | null | undefined): number[] {
+export function bodyNumbers(textLocal: string | null | undefined): number[] {
   const matches = [...(textLocal ?? "").matchAll(/\{\{\s*(\d+)\s*\}\}/g)].map((m) => Number(m[1]));
   return [...new Set(matches)].sort((a, b) => a - b);
 }
 
-export function variaveisSemExemplo(
+export function variablesWithoutExample(
   body: string | null | undefined,
   examples: ReadonlyArray<string | null | undefined> | null | undefined,
 ): number[] {
-  const numbers = numerosDoCorpo(body);
+  const numbers = bodyNumbers(body);
   if (numbers.length === 0) return [];
   const largest = numbers[numbers.length - 1]!;
   const missing: number[] = [];
@@ -51,11 +51,11 @@ export function variaveisSemExemplo(
   return missing;
 }
 
-export function problemasDoModelo(template: ModeloParaMedir): ProblemaDoModelo[] {
-  const problems: ProblemaDoModelo[] = [];
+export function templateIssues(template: TemplateToMeasure): TemplateIssue[] {
+  const problems: TemplateIssue[] = [];
 
-  const measure = (field: keyof typeof LIMITES_DO_MODELO, current: number) => {
-    const limit = LIMITES_DO_MODELO[field];
+  const measure = (field: keyof typeof TEMPLATE_LIMITS, current: number) => {
+    const limit = TEMPLATE_LIMITS[field];
     if (current > limit) problems.push({ campo: field, atual: current, limite: limit, excesso: current - limit });
   };
 
@@ -69,7 +69,7 @@ export function problemasDoModelo(template: ModeloParaMedir): ProblemaDoModelo[]
   const buttons = template.botoes ?? [];
   buttons.forEach((button, i) => {
     const index = i + 1;
-    const limitOfText = LIMITES_DO_MODELO.textoDoBotao;
+    const limitOfText = TEMPLATE_LIMITS.textoDoBotao;
     const textLocal2 = size(button.texto);
     if (textLocal2 > limitOfText) {
       problems.push({
@@ -82,7 +82,7 @@ export function problemasDoModelo(template: ModeloParaMedir): ProblemaDoModelo[]
     }
     const url = button.url;
     if (typeof url === "string") {
-      const limitOfUrl = LIMITES_DO_MODELO.urlDoBotao;
+      const limitOfUrl = TEMPLATE_LIMITS.urlDoBotao;
       if (url.length > limitOfUrl) {
         problems.push({
           campo: "urlDoBotao",
@@ -96,14 +96,14 @@ export function problemasDoModelo(template: ModeloParaMedir): ProblemaDoModelo[]
   });
   measure("botoes", buttons.length);
 
-  for (const variable of variaveisSemExemplo(template.corpo, template.exemplos)) {
+  for (const variable of variablesWithoutExample(template.corpo, template.exemplos)) {
     problems.push({ campo: "exemploDaVariavel", atual: 0, limite: 1, excesso: 1, variavel: variable });
   }
 
   return problems;
 }
 
-const MESSAGES: Record<CampoDoModelo, string> = {
+const MESSAGES: Record<TemplateField, string> = {
   corpo: "The template body has {atual} characters and Meta's limit is {limite}.",
   cabecalhoTexto: "The text header has {atual} characters and Meta's limit is {limite}.",
   imagemDoCabecalho: "The header image exceeds Meta's 5 MB limit.",
@@ -115,8 +115,8 @@ const MESSAGES: Record<CampoDoModelo, string> = {
     "Body variable {variavel} has no example. Meta's review requires a sample value for each variable.",
 };
 
-export function textoDoProblema(
-  problem: ProblemaDoModelo,
+export function issueText(
+  problem: TemplateIssue,
   translate: (textLocal3: string) => string,
 ): string {
   return translate(MESSAGES[problem.campo])

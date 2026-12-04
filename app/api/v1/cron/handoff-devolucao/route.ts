@@ -17,7 +17,7 @@ import { devolverAtendimentoAoAgente } from "@/lib/escalacao/retomada";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authorizeCron } from "@/lib/auth/cron-auth";
-import { recursoOcioso } from "@/lib/cron/piso-ocioso";
+import { idleResource } from "@/lib/cron/piso-ocioso";
 
 export const dynamic = "force-dynamic";
 
@@ -179,7 +179,7 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
   // THE IDLE FLOOR (#3731): with no conversation in human service there is no handoff to return.
-  if (await recursoOcioso("devolucao_de_handoff")) return ok({ pulado: "recurso_ocioso" }, { requestId });
+  if (await idleResource("devolucao_de_handoff")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
   let resultado: DevolucaoResultado;
   try {

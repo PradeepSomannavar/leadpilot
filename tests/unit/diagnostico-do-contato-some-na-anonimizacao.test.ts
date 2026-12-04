@@ -4,11 +4,11 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
-  aplicarDiagnostico,
-  autoriaDoUsuario,
-  CHAVES_DO_DIAGNOSTICO,
-  diagnosticoVazio,
-  lerDiagnostico,
+  applyDiagnostic,
+  userAuthorship,
+  DIAGNOSTIC_KEYS,
+  emptyDiagnostic,
+  readDiagnostic,
 } from "@/lib/contacts/diagnostico-do-contato";
 
 const ROOT = join(__dirname, "..", "..");
@@ -43,7 +43,7 @@ describe("anonymization erases the diagnosis from the record", () => {
   });
 
   it("⭐ every diagnostic key is saved INSIDE custom_fields", () => {
-    const recorded = aplicarDiagnostico(
+    const recorded = applyDiagnostic(
       {},
       { segmento: "", cnpj: "", resumo: "", oferta: "", observacoes: "" },
       {
@@ -53,13 +53,13 @@ describe("anonymization erases the diagnosis from the record", () => {
         oferta: "Cardápio pelo WhatsApp.",
         observacoes: "Dono atende à tarde.",
       },
-      autoriaDoUsuario("22222222-2222-4222-8222-222222222222"),
+      userAuthorship("22222222-2222-4222-8222-222222222222"),
     );
 
-    expect(Object.keys(recorded).sort()).toEqual(Object.values(CHAVES_DO_DIAGNOSTICO).sort());
+    expect(Object.keys(recorded).sort()).toEqual(Object.values(DIAGNOSTIC_KEYS).sort());
 
 
-    for (const key of Object.values(CHAVES_DO_DIAGNOSTICO)) {
+    for (const key of Object.values(DIAGNOSTIC_KEYS)) {
       expect(baseline, `"${key}" virou coluna no baseline`).not.toMatch(
         new RegExp(`(^\\s+"${key}" |add column (if not exists )?"?${key}"?\\s)`, "im"),
       );
@@ -67,6 +67,6 @@ describe("anonymization erases the diagnosis from the record", () => {
   });
 
   it("the custom_fields of an anonymized ({}) leaves the tab empty", () => {
-    expect(diagnosticoVazio(lerDiagnostico({}))).toBe(true);
+    expect(emptyDiagnostic(readDiagnostic({}))).toBe(true);
   });
 });

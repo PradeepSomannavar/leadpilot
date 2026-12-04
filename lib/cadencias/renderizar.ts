@@ -1,13 +1,13 @@
 
 const DEFAULT = /\{\{\s*([a-z_]+)\s*\}\}/g;
 
-export interface DadosParaRenderizar {
+export interface RenderData {
   nomeDoContato: string | null;
   nomeDoVendedor: string | null;
   segmento: string;
 }
 
-export function renderizarComLead(text: string, data: DadosParaRenderizar): string {
+export function renderWithLead(text: string, data: RenderData): string {
   const fullName = (data.nomeDoContato ?? "").trim();
   const firstName = fullName.split(/\s+/)[0] || "";
   const values: Record<string, string | undefined> = {

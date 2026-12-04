@@ -5,7 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import { aiEventInAssistedMode } from "@/lib/automation/parada-no-assistido";
 import { ORIGEM_DA_PLANILHA } from "@/lib/leads/planilha";
-import { normalizarTag } from "@/lib/contacts/tag-normalizada";
+import { normalizeTag } from "@/lib/contacts/tag-normalizada";
 import { flowGraphSchema } from "./graph-schema";
 import { triggerConfigSchema } from "./api-schemas";
 import {
@@ -95,8 +95,8 @@ export function casaComOFiltro(
   if (!filter) return true;
   if (filter.pipelineId && card.pipelineId !== filter.pipelineId) return false;
   if (filter.tag) {
-    const target = normalizarTag(filter.tag);
-    if (!card.tags.some((t) => normalizarTag(t) === target)) return false;
+    const target = normalizeTag(filter.tag);
+    if (!card.tags.some((t) => normalizeTag(t) === target)) return false;
   }
   return true;
 }

@@ -11,7 +11,7 @@ vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 vi.mock("@/lib/channels", () => ({
-  provedoresQueConferemNumero: () => mocks.provedores,
+  providersThatVerifyNumber: () => mocks.provedores,
   getAdapter: () => (mocks.temMetodo ? { numeroTemConta: mocks.numeroTemConta } : {}),
   resolveSessionRef: (c: { ref: string }) => c.ref,
 }));

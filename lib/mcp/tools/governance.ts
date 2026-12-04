@@ -8,7 +8,7 @@ import {
 } from "@/lib/atendimento/setor-da-conversa";
 import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
-import { normalizarTags } from "@/lib/contacts/tag-normalizada";
+import { normalizeTags } from "@/lib/contacts/tag-normalizada";
 import { conversationTagSchema, conversationTagsSchema } from "@/lib/schemas/messaging";
 import { getQueueStatus } from "@/lib/routing/queue";
 import { assistedModeMarker } from "@/lib/automation/parada-no-assistido";
@@ -197,7 +197,7 @@ export const crmManageTags: McpToolDefinition<typeof tagsInputShape> = {
 
     // O que já está gravado pode vir em caixa mista (dado anterior à #1224):
     // sem normalizar aqui, `remove:
-    const current = normalizarTags(row.tags ?? []);
+    const current = normalizeTags(row.tags ?? []);
     const merged = [...current, ...addTags].filter((t) => !removeTags.has(t));
     // Dedup + teto de 20 (rejeita se estourar) — mesma validação da G3-05.
     const nextTags = conversationTagsSchema.parse(merged);

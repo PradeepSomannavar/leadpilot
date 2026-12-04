@@ -3,12 +3,12 @@ import { describe, expect, it } from "vitest";
 import { acceptsInboundWebhook, verifyInboundWebhookSignature } from "@/lib/channels/inbound";
 import {
   capabilitiesOf,
-  PROVIDERS_DE_MENSAGEM,
-  PROVIDERS_DE_TELEFONE,
-  transportaMensagem,
+  MESSAGE_PROVIDERS,
+  PHONE_PROVIDERS,
+  carriesMessages,
 } from "@/lib/channels/capabilities";
-import { CANAIS_DE_CONVERSA } from "@/lib/channels/canais-de-conversa";
-import { origemDoNegocioPeloCanal } from "@/lib/channels/origem-do-negocio";
+import { CONVERSATION_CHANNELS } from "@/lib/channels/canais-de-conversa";
+import { dealSourceFromChannel } from "@/lib/channels/origem-do-negocio";
 import { getAdapter } from "@/lib/channels";
 import { TELEGRAM_SECRET_HEADER } from "@/lib/channels/bot/webhook";
 
@@ -36,9 +36,9 @@ describe("capability do Telegram", () => {
   });
 
   it("is in MESSAGE_PROVIDERS and OUT of PHONE_PROVIDERS", () => {
-    expect(PROVIDERS_DE_MENSAGEM).toContain("telegram");
-    expect(PROVIDERS_DE_TELEFONE).not.toContain("telegram");
-    expect(transportaMensagem("telegram")).toBe(true);
+    expect(MESSAGE_PROVIDERS).toContain("telegram");
+    expect(PHONE_PROVIDERS).not.toContain("telegram");
+    expect(carriesMessages("telegram")).toBe(true);
   });
 
   it("the adapter is registered — provider in the matrix and without an adapter it is a dead channel", () => {
@@ -47,11 +47,11 @@ describe("capability do Telegram", () => {
   });
 
   it("the conversation channel exists in the list derived from the catalog", () => {
-    expect(CANAIS_DE_CONVERSA).toContain("telegram");
+    expect(CONVERSATION_CHANNELS).toContain("telegram");
   });
 
   it("the origin of the business is its own — otherwise every bot lead counts as WhatsApp", () => {
-    const origin = origemDoNegocioPeloCanal("telegram");
+    const origin = dealSourceFromChannel("telegram");
     expect(origin.source).toBe("telegram");
     expect(origin.rotulo).toBe("Telegram");
   });

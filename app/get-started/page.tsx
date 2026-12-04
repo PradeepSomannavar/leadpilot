@@ -2,13 +2,13 @@ import { redirect } from "next/navigation";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { createClient } from "@/lib/supabase/server";
-import { marcaDaSaida } from "@/lib/branding/saida";
+import { outputBranding } from "@/lib/branding/saida";
 import { RecoverOrganizationForm } from "@/components/auth/RecoverOrganizationForm";
 import { signupMode } from "@/lib/auth/politica-de-cadastro";
 import { requestState } from "@/lib/auth/registration-requests";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
-import { lerCadastroNaTela, planoInicialDoSeletor } from "@/lib/cobranca/cadastro";
+import { readSignupView, initialSelectorPlan } from "@/lib/cobranca/cadastro";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
@@ -44,16 +44,16 @@ export default async function GetStartedPage() {
 
   // O nome em texto vem do resolvedor do BANCO (`marcaDaSaida`), não do
   // `branding()` — o banco vence e o `.env` é o piso.
-  const marca = await marcaDaSaida(null);
+  const marca = await outputBranding(null);
 
   // Os planos do cadastro (#2846): quem chega aqui sem plano escolhido (conta
   // nova pelo Google, ou cadastro anterior à cobrança) escolhe agora.
-  const cadastro = aguardando ? null : await lerCadastroNaTela(createAdminClient());
+  const cadastro = aguardando ? null : await readSignupView(createAdminClient());
   const planos = cadastro?.oferecidos ?? [];
   const escolhido = authUser?.user_metadata?.cobranca_plan_id;
   const planoInicial = planos.some((p) => p.id === escolhido)
     ? (escolhido as string)
-    : planoInicialDoSeletor(planos, cadastro?.padraoId ?? null);
+    : initialSelectorPlan(planos, cadastro?.padraoId ?? null);
 
   return (
     <IdiomaProvider locale={user.idioma}>

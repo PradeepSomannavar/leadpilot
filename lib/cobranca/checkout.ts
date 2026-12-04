@@ -1,13 +1,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { audit } from "@/lib/audit";
-import { provedorDaInstalacao } from "@/lib/cobranca/configuracao";
-import { documentoDoPagador, exigeDocumento } from "@/lib/cobranca/documento";
-import { limiteDoProvedorPorOrg, recusaDoProvedor } from "@/lib/cobranca/falhas";
-import { adaptador, modoDoProvedor } from "@/lib/cobranca/provedores";
-import { ErroDoProvedor } from "@/lib/cobranca/provedores/contrato";
-import { desistirDoAjuste } from "@/lib/cobranca/troca";
-import type { EstadoDaAssinatura, Intervalo, Moeda, ProvedorDeCobranca } from "@/lib/cobranca/vocabulario";
+import { installationProvider } from "@/lib/cobranca/configuracao";
+import { payerDocument, requiresDocument } from "@/lib/cobranca/documento";
+import { providerLimitPerOrg, providerRejection } from "@/lib/cobranca/falhas";
+import { adapter, providerMode } from "@/lib/cobranca/provedores";
+import { ProviderError } from "@/lib/cobranca/provedores/contrato";
+import { abandonProration } from "@/lib/cobranca/troca";
+import type { SubscriptionState, Interval, Currency, BillingProvider } from "@/lib/cobranca/vocabulario";
 import { logger } from "@/lib/logger";
 
 const RESERVATION_MS = 2 * 60_000;
@@ -15,9 +15,9 @@ const VALIDITY_DEFAULT_MS = 24 * 3_600_000;
 
 interface Read {
   plano_id: string;
-  estado: EstadoDaAssinatura;
+  estado: SubscriptionState;
   trial_ate: string | null;
-  provedor: ProvedorDeCobranca | null;
+  provedor: BillingProvider | null;
   provedor_cliente_id: string | null;
   checkout_url: string | null;
   checkout_expira_em: string | null;
@@ -27,11 +27,11 @@ interface Read {
   troca_reserva_ate: string | null;
 }
 
-export type ResultadoDoCheckout =
+export type CheckoutResult =
   | { ok: true; url: string }
   | { ok: false; status: number; code: string; message: string; details?: unknown; headers?: Record<string, string> };
 
-export async function gerarLinkDePagamento(
+export async function generatePaymentLink(
   admin: SupabaseClient,
   p: {
     orgId: string;
@@ -45,16 +45,16 @@ export async function gerarLinkDePagamento(
     comoDono: boolean;
     planoEsperado?: string;
   },
-): Promise<ResultadoDoCheckout> {
+): Promise<CheckoutResult> {
   const { orgId } = p;
-  const reject = (status: number, code: string, message: string, details?: unknown): ResultadoDoCheckout => ({
+  const reject = (status: number, code: string, message: string, details?: unknown): CheckoutResult => ({
     ok: false,
     status,
     code,
     message,
     ...(details === undefined ? {} : { details }),
   });
-  const document = p.documentoBruto === undefined ? null : documentoDoPagador(p.documentoBruto);
+  const document = p.documentoBruto === undefined ? null : payerDocument(p.documentoBruto);
   if (p.documentoBruto !== undefined && document === null) {
     return reject(422, "documento_invalido", "Check the tax ID (CPF or CNPJ): the digits don't match.");
   }
@@ -77,15 +77,15 @@ export async function gerarLinkDePagamento(
   if (!read.checkout_url && expires !== null && expires > nowLocal.getTime()) {
     return reject(409, "checkout_em_preparo", "We're already generating your payment link. Wait a few seconds.");
   }
-  const provider = read.provedor ?? (await provedorDaInstalacao());
+  const provider = read.provedor ?? (await installationProvider());
   if (!provider) return reject(409, "provedor_nao_conectado", "The system administrator hasn't connected billing yet.");
-  if (exigeDocumento(provider, read.provedor_cliente_id !== null) && document === null) {
+  if (requiresDocument(provider, read.provedor_cliente_id !== null) && document === null) {
     return reject(422, "documento_obrigatorio", "Enter the payer's tax ID (CPF or CNPJ): the payment provider requires it to issue the charge.");
   }
   if (p.email === null && read.provedor_cliente_id === null) {
     return reject(409, "empresa_sem_email", "The company doesn't have an administrator with an email yet. Generate the link after an administrator invitation is accepted.");
   }
-  if (!(await limiteDoProvedorPorOrg(orgId))) {
+  if (!(await providerLimitPerOrg(orgId))) {
     return {
       ok: false,
       status: 429,
@@ -136,7 +136,7 @@ export async function gerarLinkDePagamento(
     return { ok: true, url: url.url };
   } catch (e) {
     await releaseReservation(admin, orgId, reservation);
-    if (!(e instanceof ErroDoProvedor)) {
+    if (!(e instanceof ProviderError)) {
       logger.error("cobranca: checkout falhou fora do provedor", {
         requestId: p.requestId,
         organizationId: orgId,
@@ -157,7 +157,7 @@ export async function gerarLinkDePagamento(
     if (e.codigo === "invalid_cpfCnpj") {
       return reject(422, "documento_recusado", "The payment provider didn't accept this tax ID (CPF or CNPJ). Check the number or enter another document.");
     }
-    const r = recusaDoProvedor(e);
+    const r = providerRejection(e);
     return reject(r.status, r.code, r.message);
   }
 }
@@ -180,7 +180,7 @@ async function generateCheckout(
   admin: SupabaseClient,
   orgId: string,
   readLocal: Read,
-  providerLocal: ProvedorDeCobranca,
+  providerLocal: BillingProvider,
   who: {
     reserva: string;
     email: string;
@@ -191,14 +191,14 @@ async function generateCheckout(
     urlDeVolta: string;
     comoDono: boolean;
   },
-): Promise<{ url: string } | { vivo: string | null } | { recusa: ResultadoDoCheckout }> {
-  const ad = adaptador(providerLocal);
+): Promise<{ url: string } | { vivo: string | null } | { recusa: CheckoutResult }> {
+  const ad = adapter(providerLocal);
   if (readLocal.provedor_cliente_id) {
     const statusLocal = await ad.lerSituacao({ clienteRef: readLocal.provedor_cliente_id });
     if (statusLocal.assinaturasVivas > 0) return { vivo: statusLocal.linkDePagamento };
   }
   if (readLocal.troca_id) {
-    const withdrawal = await desistirDoAjuste(admin, orgId, readLocal, () => ad, new Date());
+    const withdrawal = await abandonProration(admin, orgId, readLocal, () => ad, new Date());
     if (withdrawal && !withdrawal.ok) return { recusa: withdrawal };
   }
   const [org, plan] = await Promise.all([
@@ -207,14 +207,14 @@ async function generateCheckout(
   ]);
   if (org.error || plan.error || !plan.data) throw new Error("cobranca: unreadable company or plan at checkout");
   const names = org.data as { legal_name: string | null; display_name: string } | null;
-  const p = plan.data as { id: string; nome: string; preco_cents: number; moeda: Moeda; intervalo: Intervalo };
+  const p = plan.data as { id: string; nome: string; preco_cents: number; moeda: Currency; intervalo: Interval };
   const customerRef =
     readLocal.provedor_cliente_id ??
     (await ad.garantirCliente({ id: orgId, nome: names?.legal_name || names?.display_name || orgId, email: who.email, documento: who.documento }));
   if (providerLocal === "asaas" && readLocal.provedor_cliente_id === null) {
     const { data: withCustomer, error: errorOfCustomer } = await admin
       .from("cobranca_assinaturas")
-      .update({ provedor: providerLocal, modo: await modoDoProvedor(providerLocal), provedor_cliente_id: customerRef, updated_at: new Date().toISOString() })
+      .update({ provedor: providerLocal, modo: await providerMode(providerLocal), provedor_cliente_id: customerRef, updated_at: new Date().toISOString() })
       .eq("organization_id", orgId)
       .eq("checkout_expira_em", who.reserva)
       .is("checkout_url", null)
@@ -230,7 +230,7 @@ async function generateCheckout(
     urlDeVolta: who.urlDeVolta,
     chaveIdempotencia: who.chaveIdempotencia,
   });
-  const mode = await modoDoProvedor(providerLocal);
+  const mode = await providerMode(providerLocal);
   const { data: stored, error } = await admin
     .from("cobranca_assinaturas")
     .update({

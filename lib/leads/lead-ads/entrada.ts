@@ -2,7 +2,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { ApiError } from "@/lib/api/types";
-import { encontrarContatoPorTelefoneComNome } from "@/lib/channels/contato-por-telefone";
+import { findContactByPhoneWithName } from "@/lib/channels/contato-por-telefone";
 import { canonicalPhoneBR } from "@/lib/channels/phone-variants";
 import { logger } from "@/lib/logger";
 import { motivoDaRecusaDaCriacao, registrarCaptacao } from "@/lib/webhooks/captacao";
@@ -66,7 +66,7 @@ async function contactOfLead(
   lead: LeadDoFormulario,
 ): Promise<{ id: string | null; criado: boolean }> {
   if (lead.telefone) {
-    const found = await encontrarContatoPorTelefoneComNome(admin, organizationId, lead.telefone);
+    const found = await findContactByPhoneWithName(admin, organizationId, lead.telefone);
     if (found) return { id: found.id, criado: false };
   }
 
@@ -109,7 +109,7 @@ async function contactOfLead(
 
 
     if (lead.telefone) {
-      const found = await encontrarContatoPorTelefoneComNome(admin, organizationId, lead.telefone);
+      const found = await findContactByPhoneWithName(admin, organizationId, lead.telefone);
       if (found) return { id: found.id, criado: false };
     }
     if (lead.email) {

@@ -4,7 +4,7 @@ import { env } from "@/lib/env";
 import { drainEventLog } from "@/lib/event-log/drain";
 import { comOrigemDeRequest } from "@/lib/event-log/origem-do-dreno";
 import { ensureHandlersRegistered } from "@/lib/event-log/register-handlers";
-import { idsDoContatoEGemeos } from "@/lib/channels/contato-por-telefone";
+import { contactAndTwinIds } from "@/lib/channels/contato-por-telefone";
 import { aplicarTextoNosFollowups } from "@/lib/followup/aplicar-inbound";
 import {
   avancarEnrollmentAtivo,
@@ -54,7 +54,7 @@ async function tickActiveItemsOfContact(
   statuses: ReadonlyArray<"active" | "waiting_reply"> = ["active"],
   opts?: { mesmoAntesDoPrazo?: boolean },
 ): Promise<number> {
-  const ids = await idsDoContatoEGemeos(admin, contact.organizationId, contact.contactId);
+  const ids = await contactAndTwinIds(admin, contact.organizationId, contact.contactId);
   let q = admin
     .from("followup_enrollments")
     .select("*")
@@ -101,7 +101,7 @@ async function accelerateThisContact(
   contactLocal: ContatoDoPipeline,
   opts?: { incluirEsperaDeResposta?: boolean },
 ): Promise<void> {
-  const ids = await idsDoContatoEGemeos(admin, contactLocal.organizationId, contactLocal.contactId);
+  const ids = await contactAndTwinIds(admin, contactLocal.organizationId, contactLocal.contactId);
   const statuses: ReadonlyArray<"active" | "waiting_reply"> = opts?.incluirEsperaDeResposta
     ? ["active", "waiting_reply"]
     : ["active"];

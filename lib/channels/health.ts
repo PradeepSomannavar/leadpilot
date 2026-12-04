@@ -3,37 +3,37 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { traduzir } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
-import { PROVIDERS_DE_MENSAGEM } from "./capabilities";
+import { MESSAGE_PROVIDERS } from "./capabilities";
 import {
-  DETALHE_NAO_RECEBE,
-  PREFIXO_ENVIO_RESTRITO,
-  defeitoDoNumero,
-  type DefeitoDoNumero,
+  CANNOT_RECEIVE_DETAIL,
+  RESTRICTED_SEND_PREFIX,
+  numberDefect,
+  type NumberDefect,
 } from "./defeito-do-numero";
-import { ehNomeDeSessaoE2E } from "./sessoes-e2e";
+import { isE2ESessionName } from "./sessoes-e2e";
 
-export const STATUS_SAUDAVEL = "WORKING";
+export const HEALTHY_STATUS = "WORKING";
 
-export const STATUS_QUE_AVISAM = ["SCAN_QR_CODE", "FAILED", "STOPPED"] as const;
+export const NOTICE_STATUSES = ["SCAN_QR_CODE", "FAILED", "STOPPED"] as const;
 
-export const REF_KIND_SESSAO = "channel_session";
+export const SESSION_REF_KIND = "channel_session";
 
-export const DETALHE_CREDENCIAL_RECUSADA = "credencial_recusada_pelo_transporte";
+export const REJECTED_CREDENTIAL_DETAIL = "credencial_recusada_pelo_transporte";
 
-export { DETALHE_NAO_RECEBE, PREFIXO_ENVIO_RESTRITO, defeitoDoNumero, type DefeitoDoNumero };
+export { CANNOT_RECEIVE_DETAIL, RESTRICTED_SEND_PREFIX, numberDefect, type NumberDefect };
 
-export function motivoParaGravar(
-  health: SaudeObservada,
+export function reasonToWrite(
+  health: ObservedHealth,
   reasonCurrent: string | null | undefined,
 ): string | null | undefined {
-  if (!health.reachable || (health.status ?? "").toUpperCase() !== STATUS_SAUDAVEL) return undefined;
-  const defect = defeitoDoNumero(health.detail) ? health.detail : null;
+  if (!health.reachable || (health.status ?? "").toUpperCase() !== HEALTHY_STATUS) return undefined;
+  const defect = numberDefect(health.detail) ? health.detail : null;
   if (defect) return defect === reasonCurrent ? undefined : defect;
   if (defectFollowsWithoutMeasurement(health, reasonCurrent)) return undefined;
-  return defeitoDoNumero(reasonCurrent) ? null : undefined;
+  return numberDefect(reasonCurrent) ? null : undefined;
 }
 
-function noticeOfDefect(defectLocal: DefeitoDoNumero, nickname: string, language: Idioma): AvisoDeConexao {
+function noticeOfDefect(defectLocal: NumberDefect, nickname: string, language: Idioma): ConnectionNotice {
   const t = (text: string) => traduzir(text, language);
   if (defectLocal.tipo === "nao_recebe") {
     return {
@@ -69,26 +69,26 @@ function noticeOfDefect(defectLocal: DefeitoDoNumero, nickname: string, language
   };
 }
 
-export const PREFIXO_EMPURRAO = "PUSH:";
+export const PUSH_PREFIX = "PUSH:";
 
-export const CONFIRMACOES_PARA_QUEDA = 2;
+export const DISCONNECT_CONFIRMATIONS = 2;
 
-export interface JulgamentoDaQueda {
+export interface DisconnectJudgment {
   confirmada: boolean;
   contador: number;
 }
 
-export function julgarQueda(healthLocal: SaudeObservada, counterCurrent: number): JulgamentoDaQueda {
+export function judgeDisconnect(healthLocal: ObservedHealth, counterCurrent: number): DisconnectJudgment {
   const status = (healthLocal.status ?? "").toUpperCase();
-  const bad = !healthLocal.reachable || (STATUS_QUE_AVISAM as readonly string[]).includes(status);
+  const bad = !healthLocal.reachable || (NOTICE_STATUSES as readonly string[]).includes(status);
 
   if (!bad) return { confirmada: false, contador: 0 };
 
-  const counter = Math.min(counterCurrent + 1, CONFIRMACOES_PARA_QUEDA);
-  return { confirmada: counter >= CONFIRMACOES_PARA_QUEDA, contador: counter };
+  const counter = Math.min(counterCurrent + 1, DISCONNECT_CONFIRMATIONS);
+  return { confirmada: counter >= DISCONNECT_CONFIRMATIONS, contador: counter };
 }
 
-export interface AvisoDeConexao {
+export interface ConnectionNotice {
   kind: "qr_rescan" | "channel_number_alert";
   severity: "warn" | "critical";
   title: string;
@@ -96,25 +96,25 @@ export interface AvisoDeConexao {
   episodio: string;
 }
 
-export interface SaudeObservada {
+export interface ObservedHealth {
   reachable: boolean;
   status: string | null;
   detail: string | null;
-  defeitosSemMedida?: DefeitoDoNumero["tipo"][];
+  defeitosSemMedida?: NumberDefect["tipo"][];
 }
 
-function defectFollowsWithoutMeasurement(healthLocal2: SaudeObservada, reasonCurrentLocal: string | null | undefined): boolean {
-  const open = defeitoDoNumero(reasonCurrentLocal);
+function defectFollowsWithoutMeasurement(healthLocal2: ObservedHealth, reasonCurrentLocal: string | null | undefined): boolean {
+  const open = numberDefect(reasonCurrentLocal);
   return open !== null && (healthLocal2.defeitosSemMedida ?? []).includes(open.tipo);
 }
 
-export function avisoDaConexao(
-  healthLocal3: SaudeObservada,
+export function connectionNotice(
+  healthLocal3: ObservedHealth,
   nicknameLocal: string,
   languageLocal: Idioma = "en",
-): AvisoDeConexao | null {
+): ConnectionNotice | null {
   if (!healthLocal3.reachable) {
-    if (healthLocal3.detail === DETALHE_CREDENCIAL_RECUSADA) {
+    if (healthLocal3.detail === REJECTED_CREDENTIAL_DETAIL) {
       return {
         kind: "channel_number_alert",
         severity: "critical",
@@ -135,12 +135,12 @@ export function avisoDaConexao(
   }
 
   const status = (healthLocal3.status ?? "").toUpperCase();
-  if (status === STATUS_SAUDAVEL) {
-    const defectLocal2 = defeitoDoNumero(healthLocal3.detail);
+  if (status === HEALTHY_STATUS) {
+    const defectLocal2 = numberDefect(healthLocal3.detail);
     return defectLocal2 ? noticeOfDefect(defectLocal2, nicknameLocal, languageLocal) : null;
   }
   if (!status) return null;
-  if (!(STATUS_QUE_AVISAM as readonly string[]).includes(status)) return null;
+  if (!(NOTICE_STATUSES as readonly string[]).includes(status)) return null;
 
   if (status === "SCAN_QR_CODE") {
     return {
@@ -161,26 +161,26 @@ export function avisoDaConexao(
   };
 }
 
-export interface ConexaoCaida {
+export interface DisconnectedConnection {
   id: string;
   apelido: string;
   status: string;
 }
 
-export async function listarConexoesCaidas(
+export async function listDisconnectedConnections(
   customer: SupabaseClient,
   organizationId: string,
-): Promise<ConexaoCaida[]> {
+): Promise<DisconnectedConnection[]> {
   const { data } = await customer
     .from("channel_sessions")
     .select("id, display_name, phone_number, status, waha_session_name")
     .eq("organization_id", organizationId)
     .is("archived_at", null)
-    .in("provider", [...PROVIDERS_DE_MENSAGEM])
-    .in("status", [...STATUS_QUE_AVISAM]);
+    .in("provider", [...MESSAGE_PROVIDERS])
+    .in("status", [...NOTICE_STATUSES]);
 
   return (data ?? [])
-    .filter((s) => !ehNomeDeSessaoE2E(s.waha_session_name as string | null))
+    .filter((s) => !isE2ESessionName(s.waha_session_name as string | null))
     // ─── E sessão SEM NÚMERO E SEM NOME também não (#3416) ────────────────────
     //
     // Abriu o QR, não leu, o código expirou: a linha fica `FAILED` sem nunca
@@ -219,15 +219,15 @@ interface SessionToWatch {
   phone_number?: string | null;
 }
 
-export async function sincronizarSaudeDaConexao(
+export async function synchronizeConnectionHealth(
   admin: SupabaseClient,
   session: SessionToWatch,
-  healthLocal4: SaudeObservada,
+  healthLocal4: ObservedHealth,
   nicknameLocal2: string,
   source: "varredura" | "empurrao" = "varredura",
   languageLocal2: Idioma = "en",
 ): Promise<"avisado" | "ja_avisado" | "resolvido" | "sem_mudanca"> {
-  const notice = session.phone_number === null ? null : avisoDaConexao(healthLocal4, nicknameLocal2, languageLocal2);
+  const notice = session.phone_number === null ? null : connectionNotice(healthLocal4, nicknameLocal2, languageLocal2);
 
   const { data: row } = await admin
     .from("channel_session_health")
@@ -239,7 +239,7 @@ export async function sincronizarSaudeDaConexao(
 
   if (!notice) {
     if (!alreadyEscalated) return "sem_mudanca";
-    if (source === "varredura" && alreadyEscalated.startsWith(PREFIXO_EMPURRAO)) {
+    if (source === "varredura" && alreadyEscalated.startsWith(PUSH_PREFIX)) {
       return "sem_mudanca";
     }
     if (defectFollowsWithoutMeasurement(healthLocal4, session.status_reason)) return "sem_mudanca";
@@ -247,7 +247,7 @@ export async function sincronizarSaudeDaConexao(
       .from("agent_inbox_items")
       .update({ status: "resolved" })
       .eq("organization_id", session.organization_id)
-      .eq("ref_kind", REF_KIND_SESSAO)
+      .eq("ref_kind", SESSION_REF_KIND)
       .eq("ref_id", session.id)
       .eq("status", "open");
     await saveEpisode(admin, session, null);
@@ -255,7 +255,7 @@ export async function sincronizarSaudeDaConexao(
   }
 
   const episode =
-    source === "empurrao" ? `${PREFIXO_EMPURRAO}${notice.episodio}` : notice.episodio;
+    source === "empurrao" ? `${PUSH_PREFIX}${notice.episodio}` : notice.episodio;
 
   if (alreadyEscalated === episode) return "ja_avisado";
 
@@ -265,14 +265,14 @@ export async function sincronizarSaudeDaConexao(
     severity: notice.severity,
     title: notice.title,
     body: notice.body,
-    ref_kind: REF_KIND_SESSAO,
+    ref_kind: SESSION_REF_KIND,
     ref_id: session.id,
   });
   await saveEpisode(admin, session, episode);
   return "avisado";
 }
 
-export async function resolverSaudeDaConexaoRemovida(
+export async function resolveRemovedConnectionHealth(
   admin: SupabaseClient,
   sessionLocal: SessionToWatch,
 ): Promise<"resolvido" | "sem_mudanca"> {
@@ -280,7 +280,7 @@ export async function resolverSaudeDaConexaoRemovida(
     .from("agent_inbox_items")
     .select("id")
     .eq("organization_id", sessionLocal.organization_id)
-    .eq("ref_kind", REF_KIND_SESSAO)
+    .eq("ref_kind", SESSION_REF_KIND)
     .eq("ref_id", sessionLocal.id)
     .eq("status", "open");
   if (errorRead) throw failureInStage("read the open notifications", errorRead);
@@ -292,7 +292,7 @@ export async function resolverSaudeDaConexaoRemovida(
       .from("agent_inbox_items")
       .update({ status: "resolved" })
       .eq("organization_id", sessionLocal.organization_id)
-      .eq("ref_kind", REF_KIND_SESSAO)
+      .eq("ref_kind", SESSION_REF_KIND)
       .eq("ref_id", sessionLocal.id)
       .eq("status", "open");
     if (error) throw failureInStage("resolve the open notifications", error);

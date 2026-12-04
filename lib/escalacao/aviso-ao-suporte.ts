@@ -2,7 +2,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createHash } from "node:crypto";
 
-import { canalDesativado } from "@/lib/channels/desativado";
+import { channelDisabled } from "@/lib/channels/desativado";
 import { phoneLookupVariants } from "@/lib/channels/phone-variants";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import type { Idioma } from "@/lib/i18n/idiomas";
@@ -799,7 +799,7 @@ export function createSupabaseAvisoDb(admin: SupabaseClient): AvisoDb {
       };
 
 
-      const { capabilitiesOf, transportaMensagem: transportsMessage } = await import("@/lib/channels/capabilities");
+      const { capabilitiesOf, carriesMessages: transportsMessage } = await import("@/lib/channels/capabilities");
       let accepted = false;
       if (transportsMessage(rowLocal.provider)) {
         try {
@@ -813,7 +813,7 @@ export function createSupabaseAvisoDb(admin: SupabaseClient): AvisoDb {
         status: rowLocal.status,
         archived_at: rowLocal.archived_at,
         aceitaMensagemLivre: accepted,
-        desativado: canalDesativado(rowLocal.metadata),
+        desativado: channelDisabled(rowLocal.metadata),
       };
     },
 
@@ -900,12 +900,12 @@ export function createSupabaseAvisoDb(admin: SupabaseClient): AvisoDb {
         .maybeSingle();
       if (error) throw new Error(error.message);
       if (!data) return null;
-      const { nomeDoContato: nameOfContact } = await import("@/lib/contacts/rotulo-do-contato");
+      const { contactName: nameOfContact } = await import("@/lib/contacts/rotulo-do-contato");
       return nameOfContact(data as never);
     },
 
     async marcaDaOrganizacao(orgId) {
-      const [{ marcaDaSaida: markFromOutput }, { normalizarIdioma: normalizeLanguage }] = await Promise.all([
+      const [{ outputBranding: markFromOutput }, { normalizarIdioma: normalizeLanguage }] = await Promise.all([
         import("@/lib/branding/saida"),
         import("@/lib/i18n/idiomas"),
       ]);

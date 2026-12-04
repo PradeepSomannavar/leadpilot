@@ -46,7 +46,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { destinationRejectionReason } from "@/lib/automation/destinos-internos-autorizados";
 import { DETALHE_TECNICO } from "@/lib/event-log/aviso-de-evento-morto";
 import { MENSAGEM_REDIGIDA } from "@/lib/lgpd/cascata";
-import { lerPessoalDaConversa } from "@/lib/contacts/contato-pessoal";
+import { readConversationPersonalStatus } from "@/lib/contacts/contato-pessoal";
 import { avaliarPedidosFalados } from "@/workers/media-derive-worker.pedidos";
 
 export const MEDIA_DERIVE_CONSUMER_KEY = "media_derive_v1";
@@ -136,7 +136,7 @@ export async function deriveMessageMedia(row: EventRow): Promise<HandlerResult> 
   if (msg.media_derived_status === "ready") return { consumer_key, status: "skipped", detail: "already derived" };
 
 
-  const ownerOfMedia = await lerPessoalDaConversa(admin, {
+  const ownerOfMedia = await readConversationPersonalStatus(admin, {
     organizationId: msg.organization_id,
     conversationId: msg.conversation_id,
   });

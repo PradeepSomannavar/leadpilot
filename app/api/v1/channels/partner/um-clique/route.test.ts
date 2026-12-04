@@ -32,16 +32,16 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: h.limit }));
 vi.mock("@/lib/branding/saida", () => ({
-  marcaDaSaida: async () => ({ nome: "Branding", accent: "#206ce8" }),
+  outputBranding: async () => ({ nome: "Branding", accent: "#206ce8" }),
 }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/channels/conexao-um-clique", async (original) => ({
   ...(await original<typeof ConexaoUmClique>()),
-  iniciarConexaoUmClique: h.iniciar,
-  concluirConexaoUmClique: h.concluir,
+  startOneClickConnection: h.iniciar,
+  completeOneClickConnection: h.concluir,
 }));
 
-import { ErroDaConexaoUmClique } from "@/lib/channels/conexao-um-clique";
+import { OneClickConnectionError } from "@/lib/channels/conexao-um-clique";
 
 import { POST } from "./route";
 
@@ -148,7 +148,7 @@ it("complete saves and audits the connection", async () => {
 
 it("flow refusal returns the status and translated message", async () => {
   h.concluir.mockRejectedValue(
-    new ErroDaConexaoUmClique("The connection was canceled in the Meta window.", 422),
+    new OneClickConnectionError("The connection was canceled in the Meta window.", 422),
   );
   const r = await callRequest({
     acao: "concluir",

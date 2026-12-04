@@ -9,13 +9,13 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { loadAuthUser, isMfaOutstanding } from "@/lib/auth/server";
 import { apiActiveOrganization, requireRole } from "@/lib/auth/require-role";
 import { CHANNEL_PROVIDER_SOCIAL, CHANNEL_PROVIDER_WAHA } from "@/lib/channels/capabilities";
-import { BOT_CHANNEL_PROVIDER, desligarRoboNoFornecedor } from "@/lib/channels/bot/connect";
-import { PARTNER_CHANNEL_PROVIDER, desfazerNoProvedor } from "@/lib/channels/connect";
-import { resolverSaudeDaConexaoRemovida } from "@/lib/channels/health";
-import { sincronizarAvisoDePausa } from "@/lib/channels/central-de-pausa";
-import { desfazerWebhookDoNumero } from "@/lib/channels/meta/webhook-override";
-import { numeroObservadoDaSessao } from "@/lib/channels/numero-observado";
-import { apagarAssinaturaSocial } from "@/lib/channels/social/store";
+import { BOT_CHANNEL_PROVIDER, disconnectBotAtProvider } from "@/lib/channels/bot/connect";
+import { PARTNER_CHANNEL_PROVIDER, undoAtProvider } from "@/lib/channels/connect";
+import { resolveRemovedConnectionHealth } from "@/lib/channels/health";
+import { synchronizePauseNotice } from "@/lib/channels/central-de-pausa";
+import { undoNumberWebhook } from "@/lib/channels/meta/webhook-override";
+import { observedSessionNumber } from "@/lib/channels/numero-observado";
+import { deleteSocialSubscription } from "@/lib/channels/social/store";
 import { isChannelStatus } from "@/lib/schemas/channels";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -162,7 +162,7 @@ export async function GET(
     liveStatus = remote?.status ?? "STOPPED";
     // The number comes from the JID (`<phone>@c.us`), and the rule for when it is VALID lives
     // in `numeroObservadoDaSessao` — including why it cannot simply always be saved. …
-    phoneNumber = numeroObservadoDaSessao({
+    phoneNumber = observedSessionNumber({
       jid: typeof remote?.me?.id === "string" ? remote.me.id : null,
       statusAoVivo: liveStatus,
       gravado: phoneNumber,
@@ -295,7 +295,7 @@ export async function DELETE(
     // The Zernio subscription is keyed by key, not account. From here down, the route
     // archives the row and rotates `webhook_path_token`:
     try {
-      socialWebhook = await apagarAssinaturaSocial(createAdminClient(), activeOrg.orgId, id);
+      socialWebhook = await deleteSocialSubscription(createAdminClient(), activeOrg.orgId, id);
     } catch (err) {
       socialWebhook = "falhou";
       logger.warn("Falha ao apagar a assinatura do webhook social no Zernio", {
@@ -313,7 +313,7 @@ export async function DELETE(
     // The message bot (#3486): its webhook points to this installation.
     // Delete it there BEFORE the patch, which rotates the path token;
     try {
-      bot = await desligarRoboNoFornecedor(createAdminClient(), activeOrg.orgId, id);
+      bot = await disconnectBotAtProvider(createAdminClient(), activeOrg.orgId, id);
     } catch (err) {
       bot = "falhou";
       logger.warn("Falha ao apagar o webhook do robô no fornecedor", {
@@ -328,7 +328,7 @@ export async function DELETE(
     // One-click connection put the organization's profile on the installation's
     // SINGLE webhook and connected the number to ITS account;
     try {
-      partner = await desfazerNoProvedor(createAdminClient(), activeOrg.orgId, id);
+      partner = await undoAtProvider(createAdminClient(), activeOrg.orgId, id);
     } catch (err) {
       partner = "falhou";
       logger.warn("Falha ao desfazer a conexão no provedor parceiro", {
@@ -369,7 +369,7 @@ export async function DELETE(
             },
           );
         } else {
-          const outcome = await desfazerWebhookDoNumero({
+          const outcome = await undoNumberWebhook({
             phoneNumberId: session.meta_phone_number_id,
             token,
           });
@@ -430,7 +430,7 @@ export async function DELETE(
   // `session.status` to `sincronizarSaudeDaConexao` — and, when archiving, the …
   let closedAlerts: "resolvido" | "sem_mudanca" | "falhou" = "sem_mudanca";
   try {
-    closedAlerts = await resolverSaudeDaConexaoRemovida(createAdminClient(), {
+    closedAlerts = await resolveRemovedConnectionHealth(createAdminClient(), {
       id,
       organization_id: activeOrg.orgId,
       status: "STOPPED",
@@ -446,7 +446,7 @@ export async function DELETE(
   }
 
   // Same reason and same measure as the block above: archiving/deleting removes the sender.
-  await sincronizarAvisoDePausa(
+  await synchronizePauseNotice(
     createAdminClient(),
     { id, organization_id: activeOrg.orgId },
     { autor: (user.full_name ?? "").trim() || user.email || user.id, idioma: user.idioma },

@@ -4,13 +4,13 @@ import { audit } from "@/lib/audit";
 import { invalidateOrganization, invalidateUser } from "@/lib/auth/cache-curto";
 import { estaSuspensa } from "@/lib/organizacao/operante";
 import {
-  desligarCanaisInventariados,
-  inventariarCanaisDaOrganizacao,
-  inventarioDaLapide,
-  type CanalNaLapide,
-  type InventarioDeCanais,
+  disconnectInventoriedChannels,
+  inventoryOrganizationChannels,
+  tombstoneInventory,
+  type TombstonedChannel,
+  type ChannelInventory,
 } from "@/lib/channels/desligar-da-organizacao";
-import { sincronizar } from "@/lib/cobranca/sincronizar";
+import { synchronize } from "@/lib/cobranca/sincronizar";
 import { logger } from "@/lib/logger";
 import { NuvemshopApiClient } from "@/lib/nuvemshop/api-client";
 import { desligarSessaoDeVozNoTransporte } from "@/lib/voice/desparear";
@@ -59,7 +59,7 @@ interface TombstoneOfDeletion {
   contagens?: Record<string, number>;
   membros?: string[];
   inventario_externo?: {
-    canais?: CanalNaLapide[];
+    canais?: TombstonedChannel[];
     nuvemshop_store_id?: string | null;
   };
 }
@@ -258,12 +258,12 @@ export async function excluirOrganizacao(
     );
   }
 
-  const reread = await sincronizar(admin, entry.orgId);
+  const reread = await synchronize(admin, entry.orgId);
   if (reread.tipo === "falhou") {
     throw new ExclusaoRecusada("provedor_indisponivel", MESSAGE_OF_PROVIDER_UNAVAILABLE);
   }
 
-  const inventory = await inventariarCanaisDaOrganizacao(admin, entry.orgId);
+  const inventory = await inventoryOrganizationChannels(admin, entry.orgId);
   const storeLocal = await inventoryNuvemshop(admin, entry.orgId);
 
   let rpc: { data: unknown; error: { code?: string; message: string } | null };
@@ -336,7 +336,7 @@ async function resume(admin: SupabaseClient, entryLocal: Entry): Promise<Resulta
   return completeAfterOfCommit(admin, entryLocal, {
     slug: tombstone.slug,
     contagens: tombstone.contagens ?? {},
-    inventario: inventarioDaLapide(tombstone.inventario_externo?.canais ?? []),
+    inventario: tombstoneInventory(tombstone.inventario_externo?.canais ?? []),
     loja: storeId ? { storeId, accessToken: null, webhookIds: [] } : null,
     removiveis: (removableItems ?? []) as string[],
     retomada: true,
@@ -349,7 +349,7 @@ async function completeAfterOfCommit(
   after: {
     slug: string;
     contagens: Record<string, number>;
-    inventario: InventarioDeCanais;
+    inventario: ChannelInventory;
     loja: StoreInventoried | null;
     removiveis: string[];
     retomada: boolean;
@@ -358,7 +358,7 @@ async function completeAfterOfCommit(
   try {
     invalidateOrganization(entryLocal2.orgId);
 
-    const channels = await desligarCanaisInventariados(after.inventario);
+    const channels = await disconnectInventoriedChannels(after.inventario);
     const voice = await disableVoice(entryLocal2.orgId, after.inventario.sessaoDeVoz);
     const nuvemshop = await disableNuvemshop(entryLocal2.orgId, after.loja);
 

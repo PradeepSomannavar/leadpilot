@@ -14,7 +14,7 @@ import { ContadorDeTarefas } from "@/components/shell/ContadorDeTarefas";
 import { VersionFooter } from "@/components/shell/VersionFooter";
 import { LogotipoDoProduto, SimboloDoProduto } from "@/components/branding/MarcaDoProduto";
 import { marcaEhADoProduto } from "@/lib/branding";
-import { useMarcaDaInstalacao } from "@/lib/branding/contexto";
+import { useInstallationBranding } from "@/lib/branding/contexto";
 import { GRUPO_NO_RODAPE, sidebarGroups } from "@/lib/navigation/registry";
 import { classeDoGrupo, classeDoItem } from "@/lib/navigation/classes-estaveis";
 import { usePrefetchPorIntencao } from "@/hooks/navigation/prefetchPorIntencao";
@@ -72,7 +72,7 @@ export function SidebarContent({
     });
   }
 
-  const brand = useMarcaDaInstalacao();
+  const brand = useInstallationBranding();
   const nameLocal = activeOrg?.marca?.nome ?? brand.name;
   const logo = activeOrg?.marca?.logoUrl || brand.logoUrl;
   const logoDark =

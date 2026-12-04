@@ -6,11 +6,11 @@ import type { NextRequest } from "next/server";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import {
-  avaliarCanal,
-  DIAS_ATE_AVISAR,
-  KIND_CANAL_MUDO,
-  type CanalParaAvaliar,
-  type MotivoDaResolucao,
+  evaluateChannel,
+  DAYS_BEFORE_NOTICE,
+  MUTED_CHANNEL_KIND,
+  type ChannelForEvaluation,
+  type ResolutionReason,
 } from "@/lib/channels/canal-mudo";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -25,7 +25,7 @@ const LIMIT = 500;
 const NOTICE_BODY =
   "This channel is in test mode and has no authorized number, so the AI doesn't reply to anyone on it — messages arrive in the Inbox and get no automatic reply. In Connections, authorize the test numbers or open the channel to the public.";
 
-const READABLE_REASON: Record<MotivoDaResolucao, string> = {
+const READABLE_REASON: Record<ResolutionReason, string> = {
   ganhou_numero: "the channel got an authorized number",
   saiu_do_modo_de_teste: "the channel left test mode",
   canal_arquivado: "the channel was archived",
@@ -51,7 +51,7 @@ async function handle(req: NextRequest): Promise<Response> {
   const { data: openRaw, error: noticesError } = await admin
     .from("agent_inbox_items")
     .select("id, ref_id")
-    .eq("kind", KIND_CANAL_MUDO)
+    .eq("kind", MUTED_CHANNEL_KIND)
     .eq("status", "open")
     .limit(LIMIT);
 
@@ -82,11 +82,11 @@ async function handle(req: NextRequest): Promise<Response> {
     return fail("internal_error", channelsError.message, 500, { requestId });
   }
 
-  const channels = (channelsRaw ?? []) as CanalParaAvaliar[];
+  const channels = (channelsRaw ?? []) as ChannelForEvaluation[];
   let notified = 0;
   let resolved = 0;
 
-  const resolveNotice = async (notice: OpenNotice, motivo: MotivoDaResolucao): Promise<void> => {
+  const resolveNotice = async (notice: OpenNotice, motivo: ResolutionReason): Promise<void> => {
     const { data } = await admin
       .from("agent_inbox_items")
       .update({
@@ -105,7 +105,7 @@ Resolved by the system: ${READABLE_REASON[motivo]}.`,
   };
 
   for (const channel of channels) {
-    const outcome = avaliarCanal(channel, now);
+    const outcome = evaluateChannel(channel, now);
     const openNotice = openNotices.get(channel.id);
     openNotices.delete(channel.id);
 
@@ -119,7 +119,7 @@ Resolved by the system: ${READABLE_REASON[motivo]}.`,
       .from("agent_inbox_items")
       .insert({
         organization_id: channel.organization_id,
-        kind: KIND_CANAL_MUDO,
+        kind: MUTED_CHANNEL_KIND,
         // `warn`, not `critical`: nothing is broken, and the channel was set up
         // that way on purpose.
         severity: "warn",
@@ -146,7 +146,7 @@ It's been like this for ${outcome.diasMudo} day(s).`,
       action: "channel.canal_mudo_watcher_run",
       organizationId: null,
       bypassedRls: true,
-      metadata: { canais: channels.length, avisados: notified, resolvidos: resolved, diasAteAvisar: DIAS_ATE_AVISAR },
+      metadata: { canais: channels.length, avisados: notified, resolvidos: resolved, diasAteAvisar: DAYS_BEFORE_NOTICE },
       requestId,
     });
   }

@@ -8,18 +8,18 @@ vi.mock("@/lib/audit", () => ({
   }),
 }));
 vi.mock("@/lib/channels/desligar-da-organizacao", () => ({
-  inventarioDaLapide: vi.fn((rows: Array<{ id: string }>) => ({
+  tombstoneInventory: vi.fn((rows: Array<{ id: string }>) => ({
     canais: rows.map((l) => ({ id: l.id, provider: "p", wahaSessionName: `sessao-${l.id}`, meta: null })),
     sessaoDeVoz: "voz-da-lapide",
   })),
-  inventariarCanaisDaOrganizacao: vi.fn(async () => {
+  inventoryOrganizationChannels: vi.fn(async () => {
     steps.push("canais.inventario");
     return {
       canais: [{ id: "canal-1", provider: "qr", wahaSessionName: "s1", meta: null }],
       sessaoDeVoz: "voz-1",
     };
   }),
-  desligarCanaisInventariados: vi.fn(async () => {
+  disconnectInventoriedChannels: vi.fn(async () => {
     steps.push("canais.desligar");
     return [{ id: "canal-1", provedor: "qr", desfecho: "ok" }];
   }),
@@ -49,7 +49,7 @@ vi.mock("@/lib/auth/cache-curto", () => ({
 }));
 
 import { audit } from "@/lib/audit";
-import { desligarCanaisInventariados, inventarioDaLapide } from "@/lib/channels/desligar-da-organizacao";
+import { disconnectInventoriedChannels, tombstoneInventory } from "@/lib/channels/desligar-da-organizacao";
 
 import { excluirOrganizacao, ExclusaoInterrompida, ExclusaoRecusada } from "./exclusao";
 
@@ -365,7 +365,7 @@ describe("Interruption after commit resumes on retry", () => {
   };
 
   it("Postcommit throws become ExclusaoInterrompida, never a false claim that nothing was deleted", async () => {
-    vi.mocked(desligarCanaisInventariados).mockRejectedValueOnce(new Error("processo caiu"));
+    vi.mocked(disconnectInventoriedChannels).mockRejectedValueOnce(new Error("processo caiu"));
     const admin = adminFake({ status: "suspended" });
     await expect(excluirOrganizacao(admin as never, entry)).rejects.toBeInstanceOf(
       ExclusaoInterrompida,
@@ -380,8 +380,8 @@ describe("Interruption after commit resumes on retry", () => {
     });
     const r = await excluirOrganizacao(admin as never, entry);
 
-    expect(inventarioDaLapide).toHaveBeenCalledWith([{ id: "c-1" }, { id: "c-2" }]);
-    const inventory = vi.mocked(desligarCanaisInventariados).mock.calls[0]![0];
+    expect(tombstoneInventory).toHaveBeenCalledWith([{ id: "c-1" }, { id: "c-2" }]);
+    const inventory = vi.mocked(disconnectInventoriedChannels).mock.calls[0]![0];
     expect(inventory.canais.map((c) => c.wahaSessionName)).toEqual(["sessao-c-1", "sessao-c-2"]);
     expect(steps).toContain("voz.desligar:voz-da-lapide");
     expect(r.nuvemshop).toBe("falhou");
@@ -399,7 +399,7 @@ describe("Interruption after commit resumes on retry", () => {
       auditoria: [TOMBSTONE, { action: "organization.deletion_completed", metadata: {} }],
     });
     await expect(excluirOrganizacao(admin as never, entry)).rejects.toMatchObject({ codigo: "not_found" });
-    expect(desligarCanaisInventariados).not.toHaveBeenCalled();
+    expect(disconnectInventoriedChannels).not.toHaveBeenCalled();
     expect(admin.rpc).not.toHaveBeenCalled();
   });
 
@@ -408,7 +408,7 @@ describe("Interruption after commit resumes on retry", () => {
     await expect(
       excluirOrganizacao(admin as never, { ...entry, confirmacao: "outra" }),
     ).rejects.toMatchObject({ codigo: "confirmacao_divergente" });
-    expect(desligarCanaisInventariados).not.toHaveBeenCalled();
+    expect(disconnectInventoriedChannels).not.toHaveBeenCalled();
   });
 });
 

@@ -8,7 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { createHash, randomUUID } from "node:crypto";
-import { lerPlano } from "@/lib/cobranca/dono";
+import { readPlan } from "@/lib/cobranca/dono";
 import { moduloLigado } from "@/lib/instalacao/modulos";
 import { querySchema, listarTenants } from "./_lista";
 
@@ -105,7 +105,7 @@ export async function POST(req: NextRequest) {
   // billing plan (or none):
   const billingEnabled = await moduloLigado(admin, "cobranca");
   if (parsed.data.plano_id !== undefined) {
-    const plano = billingEnabled ? await lerPlano(admin, parsed.data.plano_id) : null;
+    const plano = billingEnabled ? await readPlan(admin, parsed.data.plano_id) : null;
     if (plano === "erro") return fail("internal_error", "Couldn't read the plan", 500, { requestId });
     if (!plano || plano.arquivado_em !== null) {
       return fail(

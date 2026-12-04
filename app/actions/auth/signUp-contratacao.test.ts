@@ -6,11 +6,11 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 vi.mock("@/lib/auth/politica-de-cadastro", () => ({ signupMode: async () => "aberto" }));
 vi.mock("@/lib/auth/rate-limit", () => ({ authRateLimited: async () => false, AUTH_LIMITS: { signup: {} } }));
 vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: async () => true }));
-vi.mock("@/lib/cobranca/cadastro", () => ({ cadastroExigeEscolhaDePlano: () => false,
-  lerPlanosDoCadastro: async () => ({ padraoId: h.plano, oferecidos: h.offered ? [{ id: h.plano, trial_dias: h.trial }] : [] }) }));
+vi.mock("@/lib/cobranca/cadastro", () => ({ signupRequiresPlanSelection: () => false,
+  readSignupPlans: async () => ({ padraoId: h.plano, oferecidos: h.offered ? [{ id: h.plano, trial_dias: h.trial }] : [] }) }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit, hashEmail: () => "hash-de-teste" }));
 import { signUp } from "./signUp";
-import { verificarIntencaoDeContratacao } from "@/lib/cobranca/intencao-assinada";
+import { verifySubscriptionSignupIntent } from "@/lib/cobranca/intencao-assinada";
 const U = "22222222-2222-4222-8222-222222222222";
 const entrada = () => ({ org_name: "Empresa fictícia", email: "teste@example.test", password: "SenhaTeste2026!", password_confirm: "SenhaTeste2026!", cobranca_plan_id: h.plano, continuar_pagamento: true });
 beforeEach(() => {
@@ -21,7 +21,7 @@ const intent = () => h.audit.mock.calls.find(c => c[0]?.action === "auth.signup_
 describe("sign-up records only authentic, validated intent", () => {
   it("signs the paid-plan intent and keeps confirmation mandatory", async () => {
     expect(await signUp(entrada())).toEqual({ ok: true, sessao_ativa: false });
-    expect(verificarIntencaoDeContratacao(intent(), U, h.plano)).not.toBeNull();
+    expect(verifySubscriptionSignupIntent(intent(), U, h.plano)).not.toBeNull();
     const data = h.signup.mock.calls[0]?.[0]?.options?.data;
     expect(data).toEqual({ org_name: "Empresa fictícia", cobranca_plan_id: h.plano });
   });

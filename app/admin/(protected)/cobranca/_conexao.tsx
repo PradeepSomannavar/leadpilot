@@ -14,7 +14,7 @@ import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 import { copyToClipboard } from "@/lib/clipboard";
-import type { ProvedorDeCobranca } from "@/lib/cobranca/vocabulario";
+import type { BillingProvider } from "@/lib/cobranca/vocabulario";
 
 interface ManualNotice {
   url: string;
@@ -60,7 +60,7 @@ export function ConexaoDaCobranca({
 }) {
   const t = useT();
   const router = useRouter();
-  const [selected, setSelected] = useState<ProvedorDeCobranca>(provider === "asaas" ? "asaas" : "stripe");
+  const [selected, setSelected] = useState<BillingProvider>(provider === "asaas" ? "asaas" : "stripe");
   const [apiKey, setApiKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [toPublish, setToPublish] = useState<number | null>(null);

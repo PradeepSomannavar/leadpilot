@@ -12,11 +12,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import {
-  CANAIS_DE_ENTRADA,
-  CATEGORIAS_DE_CONVERSAO,
-  type CanalDeEntrada,
-  type CategoriaDeConversao,
-  type RegraDeConversaoGoogle,
+  INBOUND_CHANNELS,
+  CONVERSION_CATEGORIES,
+  type InboundChannel,
+  type ConversionCategory,
+  type GoogleConversionRule,
 } from "@/lib/conversoes/regras-google";
 import { traduzir } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
@@ -35,9 +35,9 @@ interface Rascunho {
   enabled: boolean;
   label: string;
   googleActionId: string;
-  category: CategoriaDeConversao;
+  category: ConversionCategory;
   includedInConversions: boolean;
-  channel: CanalDeEntrada;
+  channel: InboundChannel;
 }
 
 const ERRO_EM_PORTUGUES: Record<string, string> = {
@@ -70,7 +70,7 @@ export function RegrasDeConversaoGoogle({
   podeCriarAcao,
 }: {
   etapas: EtapaAberta[];
-  regras: RegraDeConversaoGoogle[];
+  regras: GoogleConversionRule[];
   idioma: Idioma;
   /** A instalação tem developer token e a conta autorizou o escopo do Google Ads. */
   podeCriarAcao: boolean;
@@ -201,7 +201,7 @@ export function RegrasDeConversaoGoogle({
                     {" · "}
                     {r.enabled
                       ? `${r.label || t("no name")} · ${
-                          CATEGORIAS_DE_CONVERSAO.find((c) => c.valor === r.category)?.rotulo ??
+                          CONVERSION_CATEGORIES.find((c) => c.valor === r.category)?.rotulo ??
                           r.category
                         }`
                       : t("doesn't send a conversion")}
@@ -257,10 +257,10 @@ export function RegrasDeConversaoGoogle({
                       className="rounded-md border bg-background p-2 text-sm"
                       value={r.category}
                       onChange={(ev) =>
-                        mudar(e.id, { category: ev.target.value as CategoriaDeConversao })
+                        mudar(e.id, { category: ev.target.value as ConversionCategory })
                       }
                     >
-                      {CATEGORIAS_DE_CONVERSAO.map((c) => (
+                      {CONVERSION_CATEGORIES.map((c) => (
                         <option key={c.valor} value={c.valor}>
                           {t(c.rotulo)}
                         </option>
@@ -276,9 +276,9 @@ export function RegrasDeConversaoGoogle({
                       id={`canal-${e.id}`}
                       className="rounded-md border bg-background p-2 text-sm"
                       value={r.channel}
-                      onChange={(ev) => mudar(e.id, { channel: ev.target.value as CanalDeEntrada })}
+                      onChange={(ev) => mudar(e.id, { channel: ev.target.value as InboundChannel })}
                     >
-                      {CANAIS_DE_ENTRADA.map((c) => (
+                      {INBOUND_CHANNELS.map((c) => (
                         <option key={c.valor} value={c.valor}>
                           {t(c.rotulo)}
                         </option>

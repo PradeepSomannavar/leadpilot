@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { NEUTROS_DE_SAIDA, type MarcaDeSaida } from "@/lib/branding/saida";
+import { OUTPUT_NEUTRALS, type OutputBranding } from "@/lib/branding/saida";
 import type { SmtpConfig } from "@/lib/email/config";
 import { buildInviteEmail } from "@/lib/email/templates/invite";
 
-const BRAND: MarcaDeSaida = {
+const BRAND: OutputBranding = {
   nome: "Vendas Turbo",
   logoUrl: null,
   accent: "#2f6f4e",
@@ -45,8 +45,8 @@ describe("team invitation", () => {
   it("the rest of the body comes from ruler neutrals, not invented grays", () => {
     const { html } = invitation();
 
-    expect(html).toContain(NEUTROS_DE_SAIDA.texto);
-    expect(html).toContain(NEUTROS_DE_SAIDA.suave);
+    expect(html).toContain(OUTPUT_NEUTRALS.texto);
+    expect(html).toContain(OUTPUT_NEUTRALS.suave);
 
     for (const orphan of ["#1c1917", "#57534e", "#78716c", "#f5f5f4", "#0c0a09"]) {
       expect(html).not.toContain(orphan);

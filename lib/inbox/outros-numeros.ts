@@ -1,4 +1,4 @@
-import { transportaMensagem } from "@/lib/channels/capabilities";
+import { carriesMessages } from "@/lib/channels/capabilities";
 
 
 export interface SessaoDeNumero {
@@ -20,7 +20,7 @@ export function outrosNumerosDoContato<S extends SessaoDeNumero>(
   sessionCurrentId: string,
 ): OutroNumero<S>[] {
   return (sessions ?? [])
-    .filter((s) => s.id !== sessionCurrentId && !!s.phone_number && transportaMensagem(s.provider))
+    .filter((s) => s.id !== sessionCurrentId && !!s.phone_number && carriesMessages(s.provider))
     .map((s) => ({ ...s, conectado: s.status === CONNECTED }));
 }
 

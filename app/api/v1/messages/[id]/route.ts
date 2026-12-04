@@ -11,14 +11,14 @@ import {
   CHANNEL_SESSION_REF_COLUMNS,
   getAdapter,
   resolveSessionRef,
-  transportaMensagem,
+  carriesMessages,
   type ChannelProvider,
   type ChannelSessionRef,
 } from "@/lib/channels";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { previaDaMensagem } from "@/lib/messaging/previa-da-mensagem";
 import { createClient } from "@/lib/supabase/server";
-import { enderecoDaUltimaRecebida } from "@/lib/channels/endereco-da-ultima-recebida";
+import { lastReceivedAddress } from "@/lib/channels/endereco-da-ultima-recebida";
 
 export const dynamic = "force-dynamic";
 
@@ -76,7 +76,7 @@ async function editMessage(req: NextRequest, ctx: Ctx, action: "edit" | "revoke"
   ]);
   // The channel decides whether it can edit: the route tests the method's presence, never
   // WHICH provider it is (invariant 1 of docs/doctrine/restricao-de-canal.md).
-  const adapter = session && !session.archived_at && transportaMensagem(session.provider)
+  const adapter = session && !session.archived_at && carriesMessages(session.provider)
     ? getAdapter(session.provider as ChannelProvider) : null;
   const sessionRef = session ? resolveSessionRef(session as unknown as ChannelSessionRef) : null;
   if (!adapter?.editMessage || !adapter.revokeMessage || !sessionRef) {
@@ -88,7 +88,7 @@ async function editMessage(req: NextRequest, ctx: Ctx, action: "edit" | "revoke"
 
   // Extra-phone record: the address is that of the last inbound message (the
   // number the person wrote). The channel gate decides who has that.
-  const lastInboundChatId = await enderecoDaUltimaRecebida(supabase, {
+  const lastInboundChatId = await lastReceivedAddress(supabase, {
     provider: session?.provider,
     isGroup: conversation.is_group,
     organizationId: authz.org.orgId,

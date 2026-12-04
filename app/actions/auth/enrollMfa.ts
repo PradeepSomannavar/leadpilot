@@ -3,7 +3,7 @@
 import QRCode from "qrcode";
 import { redirect } from "next/navigation";
 
-import { marcaDaSaida } from "@/lib/branding/saida";
+import { outputBranding } from "@/lib/branding/saida";
 import { createClient } from "@/lib/supabase/server";
 import { logger } from "@/lib/logger";
 import { sessionAal } from "@/lib/auth/server";
@@ -53,7 +53,7 @@ export async function enrollMfa(): Promise<EnrollMfaResult> {
 
   // `friendlyName` is NOT part of the `otpauth://` URI (verified against GoTrue
   // v2.188.1);
-  const brand = await marcaDaSaida(null);
+  const brand = await outputBranding(null);
   const { data, error } = await supabase.auth.mfa.enroll({
     factorType: "totp",
     friendlyName: `Acesso ${new Date().toISOString().slice(0, 10)}`,

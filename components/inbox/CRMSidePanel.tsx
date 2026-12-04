@@ -56,7 +56,7 @@ import { useBulkAction } from "@/hooks/kanban/useBulkAction";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { NEW_MESSAGE_NEXT_STEP } from "@/lib/atendimento/proximo-passo-padrao";
-import { rotuloParaAEquipe } from "@/lib/contacts/rotulo-do-contato";
+import { labelForTeam } from "@/lib/contacts/rotulo-do-contato";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
 import { AtalhosDoNegocio } from "@/components/kanban/AtalhosDoCard";
 import type { AtalhoDoCard } from "@/lib/leads/atalhos-do-card";
@@ -832,7 +832,7 @@ export function CRMSidePanel({
   }, []);
 
   const tags = contact?.tags ?? [];
-  const displayName = rotuloParaAEquipe(contact, t);
+  const displayName = labelForTeam(contact, t);
 
   const sectionsLoading = useMemo(
     () =>

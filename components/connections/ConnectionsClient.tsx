@@ -55,9 +55,9 @@ import {
   UsersThree,
   Warning,
 } from "@/lib/ui/icons";
-import { canalDesativado } from "@/lib/channels/desativado";
-import { lerEstadoDoCanal } from "@/lib/channels/estado";
-import { fonteDeTemplates } from "@/lib/channels/templates-fonte";
+import { channelDisabled } from "@/lib/channels/desativado";
+import { readChannelState } from "@/lib/channels/estado";
+import { templateSource } from "@/lib/channels/templates-fonte";
 import { useT } from "@/hooks/i18n/useT";
 import { AgendaDePausa } from "@/components/connections/AgendaDePausa";
 import { RenomearConexao } from "./RenomearConexao";
@@ -69,7 +69,7 @@ function statusInfo(
   status: string,
   t: (text: string) => string,
 ): { label: string; variant: Variant } {
-  const l = lerEstadoDoCanal(status);
+  const l = readChannelState(status);
   return { label: t(l.rotulo), variant: l.tom };
 }
 
@@ -82,7 +82,7 @@ function dependsOfTransport(c: ChannelSession): boolean {
 }
 
 function isChannelOfficial(c: ChannelSession): boolean {
-  return fonteDeTemplates(c.provider) === "oficial";
+  return templateSource(c.provider) === "oficial";
 }
 
 function count(
@@ -165,8 +165,8 @@ export function ConnectionsClient({ wahaConfigured }: { wahaConfigured: boolean 
   const pacingItems = usePacingKnobs().data?.items ?? [];
 
   const list = (sessions ?? []).filter((session) => session.provider !== CHANNEL_PROVIDER_SOCIAL);
-  const toPause = list.filter((c) => !canalDesativado(c.metadata));
-  const toResume = list.filter((c) => canalDesativado(c.metadata));
+  const toPause = list.filter((c) => !channelDisabled(c.metadata));
+  const toResume = list.filter((c) => channelDisabled(c.metadata));
 
   const invalidate = useCallback(() => {
     void qc.invalidateQueries({ queryKey: ["channel-sessions"] });
@@ -243,7 +243,7 @@ export function ConnectionsClient({ wahaConfigured }: { wahaConfigured: boolean 
 
   const handleToggleDisabled = useCallback(
     async (c: ChannelSession) => {
-      const disable = !canalDesativado(c.metadata);
+      const disable = !channelDisabled(c.metadata);
       setBusyId(c.id);
       try {
         await apiClient.patch(`/api/v1/channel-sessions/${c.id}/disabled`, { disabled: disable });
@@ -455,7 +455,7 @@ export function ConnectionsClient({ wahaConfigured }: { wahaConfigured: boolean 
             const info = numeroComDefeito(c.status, c.status_reason)
               ? { label: t("Warning"), variant: "warning" as const }
               : statusInfo(c.status, t);
-            const paused = canalDesativado(c.metadata);
+            const paused = channelDisabled(c.metadata);
             const policy = routing.data?.data?.channels?.find((channel) => channel.id === c.id);
             const liveInTransport = dependsOfTransport(c);
             const canDelete = wahaConfigured || !liveInTransport;

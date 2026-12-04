@@ -7,7 +7,7 @@ import { type NextRequest } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { loadAuthUser } from "@/lib/auth/server";
-import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 
@@ -162,7 +162,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     const anonymized = contact.is_anonymized === true;
     numbers.push({
       contact_id: contact.id,
-      nome: nomeDoContato(contact),
+      nome: contactName(contact),
       papel: role,
       papel_do_vinculo: linkRole,
       ...(!anonymized && contact.phone_number ? { telefone: contact.phone_number } : {}),

@@ -8,7 +8,7 @@ import {
   CHANNEL_CAPABILITIES,
   CHANNEL_PROVIDER_SOCIAL,
   CHANNEL_PROVIDER_TELEGRAM,
-  PROVIDERS_DE_MENSAGEM,
+  MESSAGE_PROVIDERS,
   capabilitiesOf,
 } from "@/lib/channels/capabilities";
 import { getAdapter } from "@/lib/channels";
@@ -54,7 +54,7 @@ describe("matrix — who delivers the AI voice note", () => {
   });
 
   it("WhatsApp channels keep talking — the repair doesn’t silence those who deliver", () => {
-    const whoSpeech = PROVIDERS_DE_MENSAGEM.filter((p) => CHANNEL_CAPABILITIES[p].voiceNote !== "none");
+    const whoSpeech = MESSAGE_PROVIDERS.filter((p) => CHANNEL_CAPABILITIES[p].voiceNote !== "none");
     expect([...whoSpeech].sort()).toEqual(["datafy", "meta_cloud", "waha", "zernio"]);
   });
 });

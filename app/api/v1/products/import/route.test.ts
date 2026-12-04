@@ -10,8 +10,8 @@ import { NextRequest } from "next/server";
 
 import { requireRole } from "@/lib/auth/require-role";
 import { audit } from "@/lib/audit";
-import { fotoPertenceAoProduto } from "@/lib/catalogo/fotos";
-import { lerPlanilha } from "@/lib/catalogo/planilha";
+import { photoBelongsToProduct } from "@/lib/catalogo/fotos";
+import { readSpreadsheet } from "@/lib/catalogo/planilha";
 import { createClient } from "@/lib/supabase/server";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
@@ -396,7 +396,7 @@ describe("POST /api/v1/products/import — photo by URL", () => {
     // This is the UI path accepted by agent reads (`fotoPertenceAoProduto`),
     // using the same bucket upload rather than a second one.
     const path = (row.fotos as string[])[0]!;
-    expect(fotoPertenceAoProduto(path, ORG_ID, row.id as string)).toBe(true);
+    expect(photoBelongsToProduct(path, ORG_ID, row.id as string)).toBe(true);
 
     expect(sonda.uploads).toHaveLength(1);
     expect(sonda.uploads[0]!.caminho).toBe(path);
@@ -574,7 +574,7 @@ describe("POST /api/v1/products/import — photo by URL", () => {
     // An existing product does NOT get an `id` in its row shape (do not overwrite its key).
     expect(row).not.toHaveProperty("id");
     const path = (row.fotos as string[])[0]!;
-    expect(fotoPertenceAoProduto(path, ORG_ID, oldId)).toBe(true);
+    expect(photoBelongsToProduct(path, ORG_ID, oldId)).toBe(true);
     expect(insercoes).toEqual([]);
     // The photo replaced by the spreadsheet is not left orphaned in the bucket.
     expect(sonda.removidos).toEqual([[oldPhoto]]);
@@ -605,7 +605,7 @@ describe("POST /api/v1/products/import — photo by URL", () => {
     const text = (await (await GET()).text()).replace("\ufeff", "");
 
     expect(text.split("\n")[0]).toBe("codigo,nome,marca,categoria,preco,custo,estoque,descricao,foto");
-    const parsed = lerPlanilha(text);
+    const parsed = readSpreadsheet(text);
     if ("erro" in parsed) throw new Error(`o modelo devolvido não é lido pelo importador: ${parsed.erro}`);
     // Template rows have an EMPTY photo column: importing the template as-is
     // downloads nothing and rejects no rows.

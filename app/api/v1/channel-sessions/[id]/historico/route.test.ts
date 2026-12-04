@@ -6,7 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { audit } from "@/lib/audit";
 import { fail } from "@/lib/api/wrappers";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { calcularPrevia, lerSessaoDoHistorico } from "@/lib/channels/historico/previa";
+import { calculatePreview, readHistorySession } from "@/lib/channels/historico/previa";
 import { GET, POST } from "./route";
 
 vi.mock("@/lib/auth/server", () => ({ loadAuthUser: vi.fn() }));
@@ -14,7 +14,7 @@ vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn() }));
-vi.mock("@/lib/channels/historico/previa", () => ({ lerSessaoDoHistorico: vi.fn(), calcularPrevia: vi.fn() }));
+vi.mock("@/lib/channels/historico/previa", () => ({ readHistorySession: vi.fn(), calculatePreview: vi.fn() }));
 
 const org = "11111111-1111-4111-8111-111111111111";
 const otherOrg = "33333333-3333-4333-8333-333333333333";
@@ -111,10 +111,10 @@ beforeEach(() => {
   vi.mocked(loadAuthUser).mockResolvedValue(null);
   vi.mocked(requireSupportWrite).mockResolvedValue(null);
   asAdmin();
-  vi.mocked(lerSessaoDoHistorico).mockImplementation(async (_db, orgId, id) =>
+  vi.mocked(readHistorySession).mockImplementation(async (_db, orgId, id) =>
     orgId === org && id === channel ? { guardarHistorico: true, nomeNoCanal: "sessao-1" } : null,
   );
-  vi.mocked(calcularPrevia).mockResolvedValue(previaOk);
+  vi.mocked(calculatePreview).mockResolvedValue(previaOk);
   vi.mocked(createAdminClient).mockReturnValue({
     rpc,
     from: (t: string) => {
@@ -130,7 +130,7 @@ describe("history import routes (#999)", () => {
     const r = await POST(req({ acao: "previa", dias: 90 }), context());
     expect(r.status).toBe(409);
     expect((await r.json()).error.code).toBe("state_conflict");
-    expect(calcularPrevia).not.toHaveBeenCalled();
+    expect(calculatePreview).not.toHaveBeenCalled();
     expect(writes.filter((e) => e.op === "insert")).toHaveLength(0);
     expect(audit).not.toHaveBeenCalled();
   });
@@ -143,7 +143,7 @@ describe("history import routes (#999)", () => {
   it("all four periods are accepted, including 180 days", async () => {
     for (const days of [30, 90, 180, 365]) {
       expect((await POST(req({ acao: "previa", dias: days }), context())).status).toBe(200);
-      expect(vi.mocked(calcularPrevia)).toHaveBeenLastCalledWith(expect.anything(), org, "so_crm", "sessao-1", days);
+      expect(vi.mocked(calculatePreview)).toHaveBeenLastCalledWith(expect.anything(), org, "so_crm", "sessao-1", days);
     }
     const inseridas = writes.filter((e) => e.op === "insert").map((e) => (e.payload as { dias?: number }).dias);
     expect(inseridas).toContain(180);
@@ -180,7 +180,7 @@ describe("history import routes (#999)", () => {
   });
 
   it("a database error while reading the session returns 500 without writing or auditing", async () => {
-    vi.mocked(lerSessaoDoHistorico).mockRejectedValue(new Error("sessao_leitura: timeout"));
+    vi.mocked(readHistorySession).mockRejectedValue(new Error("sessao_leitura: timeout"));
     expect((await GET(req({}, "GET"), context())).status).toBe(500);
     const r = await POST(req({ acao: "previa", dias: 90 }), context());
     expect(r.status).toBe(500);
@@ -209,18 +209,18 @@ describe("history import routes (#999)", () => {
   });
 
   it("preview with 'Keep history' disabled returns 409 with the screen's message", async () => {
-    vi.mocked(lerSessaoDoHistorico).mockResolvedValue({ guardarHistorico: false, nomeNoCanal: "sessao-1" });
+    vi.mocked(readHistorySession).mockResolvedValue({ guardarHistorico: false, nomeNoCanal: "sessao-1" });
     const r = await POST(req({ acao: "previa", dias: 90 }), context());
     expect(r.status).toBe(409);
     expect((await r.json()).error.message).toContain("Turn on 'Keep history' and connect the number again");
-    expect(calcularPrevia).not.toHaveBeenCalled();
+    expect(calculatePreview).not.toHaveBeenCalled();
     expect(writes).toEqual([]);
   });
 
   it("a successful preview saves status 'previa' with its data for the path's organization and number, and audits", async () => {
     const r = await POST(req({ acao: "previa", dias: 90, organization_id: otherOrg }), context());
     expect(r.status).toBe(200);
-    expect(calcularPrevia).toHaveBeenCalledWith(expect.anything(), org, "so_crm", "sessao-1", 90);
+    expect(calculatePreview).toHaveBeenCalledWith(expect.anything(), org, "so_crm", "sessao-1", 90);
     expect(tableRows).toHaveLength(1);
     expect(tableRows[0]).toMatchObject({ organization_id: org, channel_session_id: channel, status: "previa", dias: 90, escopo: "so_crm", previa: previaOk, criada_por: "u1" });
     expect((await r.json()).data.importacao).toMatchObject({ status: "previa", previa: previaOk });
@@ -229,7 +229,7 @@ describe("history import routes (#999)", () => {
   });
 
   it("a preview the channel cannot answer returns 502 without writing", async () => {
-    vi.mocked(calcularPrevia).mockRejectedValue(new Error("canal_chats_500"));
+    vi.mocked(calculatePreview).mockRejectedValue(new Error("canal_chats_500"));
     expect((await POST(req({ acao: "previa", dias: 30 }), context())).status).toBe(502);
     expect(writes).toEqual([]);
     expect(audit).not.toHaveBeenCalled();
@@ -300,7 +300,7 @@ describe("history import routes (#999)", () => {
     expect((await POST(req({ acao: "previa", dias: 30, escopo: "algum" }), context())).status).toBe(422);
     const scopes = writes.filter((e) => e.op === "insert").map((e) => (e.payload as { escopo?: string }).escopo);
     expect(scopes).toEqual(["so_crm", "todos"]);
-    expect(vi.mocked(calcularPrevia).mock.calls.map((c) => c[2] as string)).toEqual(["so_crm", "todos"]);
+    expect(vi.mocked(calculatePreview).mock.calls.map((c) => c[2] as string)).toEqual(["so_crm", "todos"]);
   });
 
   it("Spec 32: while recovery is pending, manual preview and import return 409 without touching the database", async () => {
@@ -308,7 +308,7 @@ describe("history import routes (#999)", () => {
     const previa = row({ status: "previa" });
     const r = await POST(req({ acao: "previa", dias: 90 }), context());
     expect(r.status).toBe(409);
-    expect(calcularPrevia).not.toHaveBeenCalled();
+    expect(calculatePreview).not.toHaveBeenCalled();
     const imp = await POST(req({ acao: "importar", importacaoId: previa.id }), context());
     expect(imp.status).toBe(409);
     expect(previa.status).toBe("previa");

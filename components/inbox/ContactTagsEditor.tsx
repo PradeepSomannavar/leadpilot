@@ -16,10 +16,10 @@ import { useDefinirCorDaEtiqueta } from "@/hooks/tags/useDefinirCorDaEtiqueta";
 import { chaveDaEtiqueta } from "@/lib/tags/cor-da-etiqueta";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { sugestoesDeEtiqueta, etiquetaParaGravar, opcaoDeCriar } from "@/lib/contacts/etiquetas";
+import { tagSuggestions, tagToWrite, createOption } from "@/lib/contacts/etiquetas";
 import {
-  normalizarTags,
-  TAMANHO_MAXIMO_DA_TAG,
+  normalizeTags,
+  MAX_TAG_SIZE,
 } from "@/lib/contacts/tag-normalizada";
 
 type TargetOfEditor =
@@ -66,20 +66,20 @@ export function ContactTagsEditor(props: Props) {
     ofPerson.mutate({ tags: next });
   }
 
-  const known = normalizarTags([
+  const known = normalizeTags([
     ...(vocabulary ?? []),
     ...(draft.trim() ? (found ?? []) : []),
   ]);
-  const suggestions = sugestoesDeEtiqueta({
+  const suggestions = tagSuggestions({
     conhecidas: known,
     selecionadas: tags,
     digitado: draft,
   });
 
-  const newLocal = opcaoDeCriar({ conhecidas: known, selecionadas: tags, digitado: draft });
+  const newLocal = createOption({ conhecidas: known, selecionadas: tags, digitado: draft });
 
   function create(raw: string, chosen: string | null): string | null {
-    const tag = etiquetaParaGravar({ conhecidas: known, selecionadas: tags, digitado: raw });
+    const tag = tagToWrite({ conhecidas: known, selecionadas: tags, digitado: raw });
     if (!tag || tags.length >= 20) return null;
     apply([...tags, tag]);
     if (chosen) void setColorLocal(tag, chosen);
@@ -139,7 +139,7 @@ export function ContactTagsEditor(props: Props) {
             }
           }}
           placeholder={t("New tag…")}
-          maxLength={TAMANHO_MAXIMO_DA_TAG}
+          maxLength={MAX_TAG_SIZE}
           disabled={pending || tags.length >= 20}
           className="h-7 text-xs"
           aria-label={labelField}

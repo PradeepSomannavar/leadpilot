@@ -11,7 +11,7 @@ import { Switch } from "@/components/ui/switch";
 import { useT } from "@/hooks/i18n/useT";
 import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
 import { apiClient } from "@/lib/api/client";
-import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/rotulo-do-contato";
 
 type Config = {
   ativa: boolean;
@@ -145,7 +145,7 @@ function NewEnrollment() {
             <option value="">{t("Choose the contact")}</option>
             {(contacts ?? []).map((c) => (
               <option key={c.id} value={c.id}>
-                {nomeDoContato(c) ?? c.phone_number ?? t("Contact")}
+                {contactName(c) ?? c.phone_number ?? t("Contact")}
               </option>
             ))}
           </select>

@@ -3,20 +3,20 @@ import { join } from "node:path";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { formatadorDeData } from "@/lib/cobranca/fuso";
+import { dateFormatter } from "@/lib/cobranca/fuso";
 
-import { ErroDoProvedor, type AdaptadorDeCobranca } from "./contrato";
+import { ProviderError, type BillingAdapter } from "./contrato";
 import {
   ASAAS_API_BASE,
-  criarAdaptadorAsaas,
-  erroDoAsaas,
-  modoDaChaveAsaas,
-  dataCivilEmSaoPaulo,
-  fimDoDiaEmSaoPaulo,
-  somarCiclo,
-  verificarWebhookAsaas,
-  EVENTOS_DO_WEBHOOK_ASAAS,
-  type DependenciasDoAsaas,
+  createAsaasAdapter,
+  asaasError,
+  asaasKeyMode,
+  saoPauloCivilDate,
+  endOfDayInSaoPaulo,
+  addBillingCycle,
+  verifyAsaasWebhook,
+  ASAAS_WEBHOOK_EVENTS,
+  type AsaasDependencies,
 } from "./asaas";
 
 const KEY_SANDBOX = ["$aact", "hmlg", "000ChaveDeMentiraDoSandbox00"].join("_");
@@ -50,10 +50,10 @@ function asaasFake(routes: Record<string, Reply>) {
   return { fetchFalso: fetchFake, chamadas: callsLocal };
 }
 
-function mount(routesLocal: Record<string, Reply>, extra: Partial<DependenciasDoAsaas> = {}) {
+function mount(routesLocal: Record<string, Reply>, extra: Partial<AsaasDependencies> = {}) {
   const { fetchFalso: fetchFakeLocal, chamadas: callsLocal2 } = asaasFake(routesLocal);
   const waits: number[] = [];
-  const adapter = criarAdaptadorAsaas({
+  const adapter = createAsaasAdapter({
     lerChave: async () => KEY_SANDBOX,
     fetch: fetchFakeLocal,
     esperar: async (ms) => {
@@ -103,7 +103,7 @@ describe("Asaas transport", () => {
     [` ${["$aact", "hmlg", "000ChaveDeMentiraDoSandbox00"].join("_")}`, null],
     ["", null],
   ])("modoDaChaveAsaas(%#) = %s", (key, mode) => {
-    expect(modoDaChaveAsaas(key)).toBe(mode);
+    expect(asaasKeyMode(key)).toBe(mode);
   });
 
   it("A missing key or environment prefix rejects credentials without network access", async () => {
@@ -124,13 +124,13 @@ describe("Asaas transport", () => {
     [429, null, { status: 429, codigo: "rate_limit", transitorio: true }],
     [503, null, { status: 503, codigo: "provedor_fora", transitorio: true }],
   ])("HTTP %i becomes the correct ErroDoProvedor", (status, bodyLocal3, expected) => {
-    const error = erroDoAsaas(status, bodyLocal3);
-    expect(error).toBeInstanceOf(ErroDoProvedor);
+    const error = asaasError(status, bodyLocal3);
+    expect(error).toBeInstanceOf(ProviderError);
     expect(error).toMatchObject(expected);
   });
 
   it("⭐ Errors never contain Asaas description, which echoes payer data", () => {
-    const errorLocal = erroDoAsaas(400, {
+    const errorLocal = asaasError(400, {
       errors: [{ code: "invalid_cpfCnpj", description: `CPF 529.982.247-25 recusado para ${KEY_SANDBOX}` }],
     });
     expect(errorLocal.message).toBe("provedor 400 invalid_cpfCnpj");
@@ -188,7 +188,7 @@ describe("Asaas transport", () => {
 
   it("A base outside the official/loopback allowlist throws during construction", () => {
     expect(() =>
-      criarAdaptadorAsaas({ lerChave: async () => KEY_SANDBOX, baseUrl: "https://coletor.example.com/v3", marca: BRAND }),
+      createAsaasAdapter({ lerChave: async () => KEY_SANDBOX, baseUrl: "https://coletor.example.com/v3", marca: BRAND }),
     ).toThrow(/rejected/);
   });
 
@@ -221,19 +221,19 @@ void list;
 
 describe("Asaas civil dates", () => {
   it("⭐ '2026-10-05' lasts until 23:59:59 São Paulo = 2026-10-06T02:59:59Z; wording says 05/10", () => {
-    const end = fimDoDiaEmSaoPaulo("2026-10-05");
+    const end = endOfDayInSaoPaulo("2026-10-05");
     expect(end.toISOString()).toBe("2026-10-06T02:59:59.000Z");
-    expect(formatadorDeData("en", "America/Sao_Paulo", { day: "2-digit", month: "2-digit" }).format(end)).toBe("10/05");
+    expect(dateFormatter("en", "America/Sao_Paulo", { day: "2-digit", month: "2-digit" }).format(end)).toBe("10/05");
   });
 
   it("⭐ Time rollover uses the timezone table, never fixed '-3'; 2018 DST started on 04/11", () => {
-    expect(fimDoDiaEmSaoPaulo("2018-11-03").toISOString()).toBe("2018-11-04T02:59:59.000Z");
-    expect(fimDoDiaEmSaoPaulo("2018-11-04").toISOString()).toBe("2018-11-05T01:59:59.000Z");
+    expect(endOfDayInSaoPaulo("2018-11-03").toISOString()).toBe("2018-11-04T02:59:59.000Z");
+    expect(endOfDayInSaoPaulo("2018-11-04").toISOString()).toBe("2018-11-05T01:59:59.000Z");
   });
 
   it("⭐ 02:30 UTC on 06/10 is still 05/10 in São Paulo; 03:00 is 06/10 (Review Focus 5)", () => {
-    expect(dataCivilEmSaoPaulo(new Date("2026-10-06T02:30:00Z"))).toBe("2026-10-05");
-    expect(dataCivilEmSaoPaulo(new Date("2026-10-06T03:00:00Z"))).toBe("2026-10-06");
+    expect(saoPauloCivilDate(new Date("2026-10-06T02:30:00Z"))).toBe("2026-10-05");
+    expect(saoPauloCivilDate(new Date("2026-10-06T03:00:00Z"))).toBe("2026-10-06");
   });
 
   it.each([
@@ -247,19 +247,19 @@ describe("Asaas civil dates", () => {
     ["2026-10-05", "WEEKLY", "2026-10-12"],
     ["2026-12-25", "BIWEEKLY", "2027-01-08"],
   ])("⭐ Month end: %s + %s = %s without spilling into the next month", (data, cycleLocal, expectedLocal) => {
-    expect(somarCiclo(data, cycleLocal)).toBe(expectedLocal);
+    expect(addBillingCycle(data, cycleLocal)).toBe(expectedLocal);
   });
 
   it("31/01 monthly payment lasts until 28/02 23:59:59 in São Paulo", () => {
-    expect(fimDoDiaEmSaoPaulo(somarCiclo("2026-01-31", "MONTHLY")).toISOString()).toBe("2026-03-01T02:59:59.000Z");
+    expect(endOfDayInSaoPaulo(addBillingCycle("2026-01-31", "MONTHLY")).toISOString()).toBe("2026-03-01T02:59:59.000Z");
   });
 
   it.each([["2026-02-30"], ["05/10/2026"], [""]])("Impossible date %j → resposta_invalida", (data) => {
-    expect(() => fimDoDiaEmSaoPaulo(data)).toThrow(ErroDoProvedor);
+    expect(() => endOfDayInSaoPaulo(data)).toThrow(ProviderError);
   });
 
   it("Unknown cycle → resposta_invalida, never an invented period", () => {
-    expect(() => somarCiclo("2026-10-05", "DAILY")).toThrow(ErroDoProvedor);
+    expect(() => addBillingCycle("2026-10-05", "DAILY")).toThrow(ProviderError);
   });
 });
 
@@ -319,7 +319,7 @@ describe("Verify webhook", () => {
   const cab = (valueLocal: string) => new Headers({ "asaas-access-token": valueLocal });
 
   it("⭐ Correct token produces a pointer-only signal with no body content", () => {
-    expect(verificarWebhookAsaas(BODY, cab(TOKEN), TOKEN)).toEqual({ eventoId: EVENT.id, tipo: "PAYMENT_RECEIVED", clienteRef: CUSTOMER });
+    expect(verifyAsaasWebhook(BODY, cab(TOKEN), TOKEN)).toEqual({ eventoId: EVENT.id, tipo: "PAYMENT_RECEIVED", clienteRef: CUSTOMER });
   });
 
   it("⭐ A leaked token and a body claiming paid still produce pointers only (Review Focus 1)", () => {
@@ -329,19 +329,19 @@ describe("Verify webhook", () => {
       payment: { object: "payment", id: "pay_inventado", customer: CUSTOMER, status: "RECEIVED", value: 9999, paymentDate: "2026-10-05" },
       subscription: { id: "sub_x", status: "ACTIVE", customer: CUSTOMER },
     });
-    const signal = verificarWebhookAsaas(lie, cab(TOKEN), TOKEN);
+    const signal = verifyAsaasWebhook(lie, cab(TOKEN), TOKEN);
     expect(Object.keys(signal ?? {}).sort()).toEqual(["clienteRef", "eventoId", "tipo"]);
     expect(JSON.stringify(signal)).not.toMatch(/9999|pay_inventado|2026-10-05|sub_x/);
   });
 
   it("A subscription event gets its customer from subscription.customer", () => {
     const bodyLocal4 = JSON.stringify({ id: "evt_sub_1", event: "SUBSCRIPTION_DELETED", subscription: { id: "sub_1", customer: CUSTOMER } });
-    expect(verificarWebhookAsaas(bodyLocal4, cab(TOKEN), TOKEN)).toEqual({ eventoId: "evt_sub_1", tipo: "SUBSCRIPTION_DELETED", clienteRef: CUSTOMER });
+    expect(verifyAsaasWebhook(bodyLocal4, cab(TOKEN), TOKEN)).toEqual({ eventoId: "evt_sub_1", tipo: "SUBSCRIPTION_DELETED", clienteRef: CUSTOMER });
   });
 
   it("An event without payment or subscription has null clienteRef so the route records cliente_desconhecido", () => {
     const bodyLocal5 = JSON.stringify({ id: "evt_x", event: "ACCOUNT_STATUS_UPDATED" });
-    expect(verificarWebhookAsaas(bodyLocal5, cab(TOKEN), TOKEN)?.clienteRef).toBeNull();
+    expect(verifyAsaasWebhook(bodyLocal5, cab(TOKEN), TOKEN)?.clienteRef).toBeNull();
   });
 
   it.each([
@@ -350,7 +350,7 @@ describe("Verify webhook", () => {
     ["sem header", new Headers(), TOKEN],
     ["segredo vazio nunca valida", cab(""), ""],
   ])("%s → null without throwing", (_name, headers, secret) => {
-    expect(verificarWebhookAsaas(BODY, headers, secret)).toBeNull();
+    expect(verifyAsaasWebhook(BODY, headers, secret)).toBeNull();
   });
 
   it.each([
@@ -364,17 +364,17 @@ describe("Verify webhook", () => {
   ])(
     "Correct token and body %s → an organization-free pointer with short stable ID, never 401 that would pause Asaas",
     (_nameLocal, bodyLocal6) => {
-      const signalLocal = verificarWebhookAsaas(bodyLocal6, cab(TOKEN), TOKEN);
+      const signalLocal = verifyAsaasWebhook(bodyLocal6, cab(TOKEN), TOKEN);
       expect(signalLocal?.clienteRef).toBeNull();
       expect(signalLocal?.eventoId).toMatch(/^forma:[0-9a-f]{40}$/);
       expect(signalLocal?.tipo.length).toBeLessThanOrEqual(64);
-      expect(verificarWebhookAsaas(bodyLocal6, cab(TOKEN), TOKEN)?.eventoId).toBe(signalLocal?.eventoId);
+      expect(verifyAsaasWebhook(bodyLocal6, cab(TOKEN), TOKEN)?.eventoId).toBe(signalLocal?.eventoId);
     },
   );
 
   it("⭐ Constant time: compares both sha256 hashes with timingSafeEqual, never ===", () => {
     const source = readFileSync(join(__dirname, "asaas.ts"), "utf8");
-    const bodyLocal7 = source.slice(source.indexOf("export function verificarWebhookAsaas"), source.indexOf("export function criarAdaptadorAsaas"));
+    const bodyLocal7 = source.slice(source.indexOf("export function verifyAsaasWebhook"), source.indexOf("export function createAsaasAdapter"));
     expect(bodyLocal7).toMatch(/timingSafeEqual\(createHash\("sha256"\)/);
     expect(bodyLocal7).not.toMatch(/recebido\s*[!=]==|[!=]==\s*recebido/);
   });
@@ -407,9 +407,9 @@ describe("Prepare and remove webhooks", () => {
       apiVersion: 3,
       sendType: "SEQUENTIALLY",
       authToken: preparation.segredo,
-      events: [...EVENTOS_DO_WEBHOOK_ASAAS],
+      events: [...ASAAS_WEBHOOK_EVENTS],
     });
-    expect(EVENTOS_DO_WEBHOOK_ASAAS).toHaveLength(11);
+    expect(ASAAS_WEBHOOK_EVENTS).toHaveLength(11);
   });
 
   it("Every connection generates a fresh token", async () => {
@@ -489,7 +489,7 @@ describe("Prepare and remove webhooks", () => {
   ])("⭐ Definitive rejection (%i) takes the manual URL/token/events branch without deletion or repetition", async (status, bodyLocal8) => {
     const { adaptador: adapterLocal16, chamadas: callsLocal16 } = mount({ "POST /webhooks": { status, corpo: bodyLocal8 } });
     expect(await adapterLocal16.prepararWebhook(URL_OF_NOTICE, "d@example.com")).toEqual({
-      manual: { url: expect.stringMatching(WITH_QUERY), segredo: expect.stringMatching(TOKEN_43), eventos: [...EVENTOS_DO_WEBHOOK_ASAAS] },
+      manual: { url: expect.stringMatching(WITH_QUERY), segredo: expect.stringMatching(TOKEN_43), eventos: [...ASAAS_WEBHOOK_EVENTS] },
     });
     expect(callsLocal16).toHaveLength(1);
   });
@@ -783,7 +783,7 @@ describe("Start subscription", () => {
   });
 });
 
-const endLocal = (data: string) => fimDoDiaEmSaoPaulo(data);
+const endLocal = (data: string) => endOfDayInSaoPaulo(data);
 
 describe("Read status", () => {
   const read = (subscriptions: Row[], charges: Row[], now = NOW) => {
@@ -1033,7 +1033,7 @@ describe("Cancel at end and management URL", () => {
   });
 
   it("⭐ Satisfies the complete contract", () => {
-    const a: AdaptadorDeCobranca = mount({}).adaptador;
+    const a: BillingAdapter = mount({}).adaptador;
     expect(a.id).toBe("asaas");
     expect(Object.keys(a).sort()).toEqual(
       ["id", "testarChave", "prepararWebhook", "removerWebhooks", "clienteExiste", "verificarWebhook", "garantirCliente",

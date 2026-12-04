@@ -129,7 +129,7 @@ vi.mock("@/lib/followup/reactivity", () => ({
   },
 }));
 vi.mock("@/lib/campanhas/resposta", () => ({
-  aplicarRespostaNaCampanha: async () => ({ atribuiu: false, optOut: 0 }),
+  applyReplyToCampaign: async () => ({ atribuiu: false, optOut: 0 }),
 }));
 
 const after = vi.hoisted(() => ({ tarefas: [] as Array<() => Promise<unknown>> }));
@@ -155,7 +155,7 @@ const ingestao = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/channels/zernio/ingest", async (orig) => ({
   ...(await orig<typeof Ingest>()),
-  aplicarEdicaoZernio: async () => "aplicado",
+  applyZernioEdit: async () => "aplicado",
   ingestZernioInbound: async (
     _a: unknown,
     input: { organizationId: string; retomada?: boolean; payload: { message: { platformMessageId: string } } },
@@ -177,17 +177,17 @@ vi.mock("@/lib/channels/zernio/ingest", async (orig) => ({
 import { POST } from "@/app/api/v1/webhooks/channel/[token]/route";
 import { GET as cronWebhookReplay } from "@/app/api/v1/cron/webhook-replay/route";
 import {
-  ESPERA_DA_ENTRADA_MS,
-  JANELA_DA_ENTRADA_MS,
-  reprocessarEntradasAceitas,
+  INBOUND_WAIT_MS,
+  INBOUND_WINDOW_MS,
+  replayAcceptedInbounds,
 } from "@/lib/channels/reprocessar-entradas-aceitas";
-import { MAX_TENTATIVAS } from "@/lib/channels/reprocessar-arquivo-de-webhook";
+import { MAX_ATTEMPTS } from "@/lib/channels/reprocessar-arquivo-de-webhook";
 import {
   MENSAGEM_DO_NUMERO_OFICIAL_QUE_NAO_ENTROU,
   MENSAGEM_DO_NUMERO_OFICIAL_SEM_ATENDIMENTO,
 } from "@/lib/event-log/aviso-de-evento-morto";
 import { avisarEventoMorto } from "@/lib/event-log/drain";
-import { esquecerRetrato, RECURSOS_DO_CRON, semearRetrato, type RecursoDoCron } from "@/lib/cron/piso-ocioso";
+import { forgetSnapshot, CRON_RESOURCES, seedSnapshot, type CronResource } from "@/lib/cron/piso-ocioso";
 
 const SECRET = "segredo-da-sessao-longo-o-bastante";
 const ACCOUNT = "acc_sintetica_desta_sessao";
@@ -262,7 +262,7 @@ function rowAccept(now: Date, ageMs: number, extra: Row = {}): Row {
   return l;
 }
 
-const EXPIRED = JANELA_DA_ENTRADA_MS + 60_000;
+const EXPIRED = INBOUND_WINDOW_MS + 60_000;
 const ORDER_OF_SAIR = "parar";
 const SENT_IN = message().message.sentAt;
 
@@ -319,8 +319,8 @@ function seedMessageInCrm(options: { marco?: boolean; direction?: string } = {})
 beforeEach(() => {
 
 
-  esquecerRetrato();
-  semearRetrato(Object.fromEntries(RECURSOS_DO_CRON.map((r) => [r, true])) as Record<RecursoDoCron, boolean>);
+  forgetSnapshot();
+  seedSnapshot(Object.fromEntries(CRON_RESOURCES.map((r) => [r, true])) as Record<CronResource, boolean>);
   database.tabelas = { channel_sessions: [{ ...SESSION }] };
   database.seq = 0;
   database.falhaDeEscrita = {};
@@ -430,10 +430,10 @@ describe("cron reprocesses the accepted input that was left in the middle", () =
     after.tarefas.length = 0;
 
     const tenMinAfter = new Date(receivedIn + 10 * 60_000);
-    const r1 = await reprocessarEntradasAceitas(admin as never, tenMinAfter);
+    const r1 = await replayAcceptedInbounds(admin as never, tenMinAfter);
     expect(r1).toEqual({ lidas: 1, processadas: 1, ainda_falhando: 0, desistidas: 0 });
 
-    const r2 = await reprocessarEntradasAceitas(admin as never, new Date(tenMinAfter.getTime() + 60_000));
+    const r2 = await replayAcceptedInbounds(admin as never, new Date(tenMinAfter.getTime() + 60_000));
     expect(r2.lidas, "a rodada seguinte releu a linha já processada").toBe(0);
 
     expect(ingestao.chamadas).toBe(1);
@@ -447,7 +447,7 @@ describe("cron reprocesses the accepted input that was left in the middle", () =
     ingestao.mensagens.add("org-1:wamid.SINTETICO");
     rowAccept(now, 10 * 60_000);
 
-    const r = await reprocessarEntradasAceitas(admin as never, now);
+    const r = await replayAcceptedInbounds(admin as never, now);
 
     expect(r.processadas).toBe(1);
     expect(ingestao.mensagens.size, "a mensagem foi gravada duas vezes").toBe(1);
@@ -456,9 +456,9 @@ describe("cron reprocesses the accepted input that was left in the middle", () =
 
   it("recent line is not touched: the after() of the request itself may still be running", async () => {
     const now = new Date();
-    rowAccept(now, ESPERA_DA_ENTRADA_MS - 60_000);
+    rowAccept(now, INBOUND_WAIT_MS - 60_000);
 
-    const r = await reprocessarEntradasAceitas(admin as never, now);
+    const r = await replayAcceptedInbounds(admin as never, now);
 
     expect(r.lidas).toBe(0);
     expect(ingestao.chamadas).toBe(0);
@@ -467,12 +467,12 @@ describe("cron reprocesses the accepted input that was left in the middle", () =
 
   it("does not ring unaccepted line, from another channel or already processed", async () => {
     const now = new Date();
-    rowAccept(now, JANELA_DA_ENTRADA_MS + 60_000, { wamid: "w.velha-nao-aceita", valid_signature: null });
+    rowAccept(now, INBOUND_WINDOW_MS + 60_000, { wamid: "w.velha-nao-aceita", valid_signature: null });
     rowAccept(now, 10 * 60_000, { wamid: "w.nao-aceita", valid_signature: null });
     rowAccept(now, 10 * 60_000, { wamid: "w.outro-canal", provider: "waha" });
     rowAccept(now, 10 * 60_000, { wamid: "w.processada", status: "processed" });
 
-    const r = await reprocessarEntradasAceitas(admin as never, now);
+    const r = await replayAcceptedInbounds(admin as never, now);
 
     expect(r.lidas).toBe(0);
     expect(ingestao.chamadas).toBe(0);
@@ -481,9 +481,9 @@ describe("cron reprocesses the accepted input that was left in the middle", () =
 
   it("⭐ passed the window without finishing: do not ingest, become `dead` and open the warning", async () => {
     const now = new Date();
-    rowAccept(now, JANELA_DA_ENTRADA_MS + 60_000, { attempts: 2 });
+    rowAccept(now, INBOUND_WINDOW_MS + 60_000, { attempts: 2 });
 
-    const r = await reprocessarEntradasAceitas(admin as never, now);
+    const r = await replayAcceptedInbounds(admin as never, now);
 
     expect(r).toEqual({ lidas: 1, processadas: 0, ainda_falhando: 0, desistidas: 1 });
     expect(ingestao.chamadas, "responderia uma mensagem velha").toBe(0);
@@ -496,9 +496,9 @@ describe("cron reprocesses the accepted input that was left in the middle", () =
   it("⭐ passed the window with the message already in the CRM (only the closing failed): closes, without false warning", async () => {
     const now = new Date();
     seedMessageInCrm({ marco: true });
-    rowAccept(now, JANELA_DA_ENTRADA_MS + 60_000);
+    rowAccept(now, INBOUND_WINDOW_MS + 60_000);
 
-    const r = await reprocessarEntradasAceitas(admin as never, now);
+    const r = await replayAcceptedInbounds(admin as never, now);
 
     expect(r).toMatchObject({ processadas: 1, desistidas: 0 });
     expect(file()[0]).toMatchObject({ status: "processed", error_message: "vencida_com_a_mensagem_no_crm" });
@@ -508,9 +508,9 @@ describe("cron reprocesses the accepted input that was left in the middle", () =
   it("passed the window and the same message exists in ANOTHER organization: it is still lost here", async () => {
     const now = new Date();
     database.tabelas.messages = [{ id: "m1", organization_id: "org-2", external_id: "wamid.SINTETICO" }];
-    rowAccept(now, JANELA_DA_ENTRADA_MS + 60_000);
+    rowAccept(now, INBOUND_WINDOW_MS + 60_000);
 
-    await reprocessarEntradasAceitas(admin as never, now);
+    await replayAcceptedInbounds(admin as never, now);
 
     expect(file()[0]).toMatchObject({ status: "dead" });
     expect(notices()).toHaveLength(1);
@@ -521,7 +521,7 @@ describe("cron reprocesses the accepted input that was left in the middle", () =
     seedMessageInCrm();
     rowAccept(now, EXPIRED, { texto: ORDER_OF_SAIR });
 
-    const r = await reprocessarEntradasAceitas(admin as never, now);
+    const r = await replayAcceptedInbounds(admin as never, now);
 
     expect(r).toMatchObject({ processadas: 1, desistidas: 0 });
     expect(contact()).toMatchObject({ is_blocked: true, blocked_reason: "stop_keyword" });
@@ -541,9 +541,9 @@ describe("cron reprocesses the accepted input that was left in the middle", () =
     seedMessageInCrm();
     rowAccept(now, EXPIRED, { texto: ORDER_OF_SAIR });
 
-    await reprocessarEntradasAceitas(admin as never, now);
+    await replayAcceptedInbounds(admin as never, now);
     Object.assign(file()[0]!, { status: "received", error_message: null });
-    await reprocessarEntradasAceitas(admin as never, now);
+    await replayAcceptedInbounds(admin as never, now);
 
     expect(blocks()).toHaveLength(1);
     expect(conversation()).toMatchObject({ unread_count_for_assignee: 1 });
@@ -556,7 +556,7 @@ describe("cron reprocesses the accepted input that was left in the middle", () =
     seedMessageInCrm({ marco: true });
     rowAccept(now, EXPIRED, { texto: ORDER_OF_SAIR });
 
-    await reprocessarEntradasAceitas(admin as never, now);
+    await replayAcceptedInbounds(admin as never, now);
 
     expect(file()[0]).toMatchObject({ status: "processed", error_message: "vencida_com_a_mensagem_no_crm" });
     expect(contact()).toMatchObject({ is_blocked: false });
@@ -573,7 +573,7 @@ describe("cron reprocesses the accepted input that was left in the middle", () =
     Object.assign(conversation(), { last_message_at: SENT_IN, unread_count_for_assignee: 1 });
     rowAccept(now, EXPIRED);
 
-    await reprocessarEntradasAceitas(admin as never, now);
+    await replayAcceptedInbounds(admin as never, now);
 
     expect(conversation()).toMatchObject({ unread_count_for_assignee: 1 });
     expect(file()[0]).toMatchObject({ status: "processed", error_message: "vencida_efeitos_sem_ia" });
@@ -585,7 +585,7 @@ describe("cron reprocesses the accepted input that was left in the middle", () =
     Object.assign(contact(), { is_blocked: true, blocked_reason: "stop_keyword" });
     rowAccept(now, EXPIRED, { texto: ORDER_OF_SAIR });
 
-    await reprocessarEntradasAceitas(admin as never, now);
+    await replayAcceptedInbounds(admin as never, now);
 
     expect(blocks()).toHaveLength(0);
     expect(file()[0]).toMatchObject({ status: "processed" });
@@ -596,7 +596,7 @@ describe("cron reprocesses the accepted input that was left in the middle", () =
     seedMessageInCrm({ direction: "outbound" });
     rowAccept(now, EXPIRED, { texto: ORDER_OF_SAIR });
 
-    await reprocessarEntradasAceitas(admin as never, now);
+    await replayAcceptedInbounds(admin as never, now);
 
     expect(file()[0]).toMatchObject({ status: "processed", error_message: "vencida_com_a_mensagem_no_crm" });
     expect(contact()).toMatchObject({ is_blocked: false });
@@ -609,12 +609,12 @@ describe("cron reprocesses the accepted input that was left in the middle", () =
     rowAccept(now, EXPIRED, { texto: ORDER_OF_SAIR });
 
     database.falhaDeEscrita.contacts = "canceling statement due to statement timeout";
-    await reprocessarEntradasAceitas(admin as never, now);
+    await replayAcceptedInbounds(admin as never, now);
     expect(file()[0]).toMatchObject({ status: "received" });
     expect(notices()).toHaveLength(0);
 
     delete database.falhaDeEscrita.contacts;
-    await reprocessarEntradasAceitas(admin as never, now);
+    await replayAcceptedInbounds(admin as never, now);
     expect(contact()).toMatchObject({ is_blocked: true });
     expect(file()[0]).toMatchObject({ status: "processed" });
   });
@@ -624,7 +624,7 @@ describe("cron reprocesses the accepted input that was left in the middle", () =
     seedRecord();
     rowAccept(now, EXPIRED, { texto: ORDER_OF_SAIR });
 
-    await reprocessarEntradasAceitas(admin as never, now);
+    await replayAcceptedInbounds(admin as never, now);
 
     expect(file()[0]).toMatchObject({ status: "dead" });
     expect(contact()).toMatchObject({ is_blocked: true, blocked_reason: "stop_keyword" });
@@ -637,12 +637,12 @@ describe("cron reprocesses the accepted input that was left in the middle", () =
     const now = new Date();
     seedRecord({ phone_number: null });
     database.tabelas.conversations = [conversationOfRecord()];
-    rowAccept(now, 10 * 60_000, { texto: ORDER_OF_SAIR, attempts: MAX_TENTATIVAS - 1 });
+    rowAccept(now, 10 * 60_000, { texto: ORDER_OF_SAIR, attempts: MAX_ATTEMPTS - 1 });
     ingestao.falhasRestantes = 99;
 
-    await reprocessarEntradasAceitas(admin as never, now);
+    await replayAcceptedInbounds(admin as never, now);
 
-    expect(file()[0]).toMatchObject({ status: "dead", attempts: MAX_TENTATIVAS });
+    expect(file()[0]).toMatchObject({ status: "dead", attempts: MAX_ATTEMPTS });
     expect(contact()).toMatchObject({ is_blocked: true });
   });
 
@@ -650,13 +650,13 @@ describe("cron reprocesses the accepted input that was left in the middle", () =
     const now = new Date();
     seedRecord();
     rowAccept(now, EXPIRED);
-    await reprocessarEntradasAceitas(admin as never, now);
+    await replayAcceptedInbounds(admin as never, now);
     expect(contact()).toMatchObject({ is_blocked: false });
 
     contact().organization_id = "org-2";
     file().length = 0;
     rowAccept(now, EXPIRED, { texto: ORDER_OF_SAIR });
-    await reprocessarEntradasAceitas(admin as never, now);
+    await replayAcceptedInbounds(admin as never, now);
     expect(file()[0]).toMatchObject({ status: "dead" });
     expect(contact()).toMatchObject({ is_blocked: false });
   });
@@ -673,7 +673,7 @@ describe("cron reprocesses the accepted input that was left in the middle", () =
     };
     rowAccept(now, EXPIRED, { raw_body: JSON.stringify(output), payload_parsed: output });
 
-    await reprocessarEntradasAceitas(admin as never, now);
+    await replayAcceptedInbounds(admin as never, now);
 
     expect(file()[0]).toMatchObject({ status: "dead" });
     expect(contact()).toMatchObject({ is_blocked: false });
@@ -685,11 +685,11 @@ describe("cron reprocesses the accepted input that was left in the middle", () =
     rowAccept(now, EXPIRED, { texto: ORDER_OF_SAIR });
 
     database.falhaDeEscrita.contacts = "canceling statement due to statement timeout";
-    await reprocessarEntradasAceitas(admin as never, now);
+    await replayAcceptedInbounds(admin as never, now);
     expect(file()[0]).toMatchObject({ status: "received" });
 
     delete database.falhaDeEscrita.contacts;
-    await reprocessarEntradasAceitas(admin as never, now);
+    await replayAcceptedInbounds(admin as never, now);
     expect(file()[0]).toMatchObject({ status: "dead" });
     expect(contact()).toMatchObject({ is_blocked: true });
   });
@@ -716,9 +716,9 @@ describe("cron reprocesses the accepted input that was left in the middle", () =
 
   it("passed the window without a body: there is no way to check, so let us know", async () => {
     const now = new Date();
-    rowAccept(now, JANELA_DA_ENTRADA_MS + 60_000, { raw_body: null });
+    rowAccept(now, INBOUND_WINDOW_MS + 60_000, { raw_body: null });
 
-    await reprocessarEntradasAceitas(admin as never, now);
+    await replayAcceptedInbounds(admin as never, now);
 
     expect(file()[0]).toMatchObject({ status: "dead" });
     expect(notices()).toHaveLength(1);
@@ -726,25 +726,25 @@ describe("cron reprocesses the accepted input that was left in the middle", () =
 
   it("the expired line does not take the turn of the recent one, and the next round does not reread it", async () => {
     const now = new Date();
-    rowAccept(now, JANELA_DA_ENTRADA_MS + 60_000, { wamid: "w.velha" });
+    rowAccept(now, INBOUND_WINDOW_MS + 60_000, { wamid: "w.velha" });
     rowAccept(now, 10 * 60_000, { wamid: "w.recente" });
 
-    const r1 = await reprocessarEntradasAceitas(admin as never, now);
+    const r1 = await replayAcceptedInbounds(admin as never, now);
     expect(r1).toEqual({ lidas: 2, processadas: 1, ainda_falhando: 0, desistidas: 1 });
     expect(file().map((l) => l.status)).toEqual(["dead", "processed"]);
 
-    const r2 = await reprocessarEntradasAceitas(admin as never, now);
+    const r2 = await replayAcceptedInbounds(admin as never, now);
     expect(r2.lidas).toBe(0);
     expect(notices()).toHaveLength(1);
   });
 
   it("two overlapping rounds only count one withdrawal from the same won line", async () => {
     const now = new Date();
-    rowAccept(now, JANELA_DA_ENTRADA_MS + 60_000);
+    rowAccept(now, INBOUND_WINDOW_MS + 60_000);
 
     const rodadas = await Promise.all([
-      reprocessarEntradasAceitas(admin as never, now),
-      reprocessarEntradasAceitas(admin as never, now),
+      replayAcceptedInbounds(admin as never, now),
+      replayAcceptedInbounds(admin as never, now),
     ]);
 
     expect(rodadas.map((r) => r.lidas)).toEqual([1, 1]);
@@ -755,17 +755,17 @@ describe("cron reprocesses the accepted input that was left in the middle", () =
 
   it("dead write fails at ceiling and next round recovers message without loss warning", async () => {
     const now = new Date();
-    rowAccept(now, 10 * 60_000, { attempts: MAX_TENTATIVAS - 1 });
+    rowAccept(now, 10 * 60_000, { attempts: MAX_ATTEMPTS - 1 });
     ingestao.falhasRestantes = 1;
     database.falhaAoDesistir = true;
 
-    const r1 = await reprocessarEntradasAceitas(admin as never, now);
-    expect(file()[0]).toMatchObject({ status: "received", attempts: MAX_TENTATIVAS });
+    const r1 = await replayAcceptedInbounds(admin as never, now);
+    expect(file()[0]).toMatchObject({ status: "received", attempts: MAX_ATTEMPTS });
     expect(r1).toMatchObject({ ainda_falhando: 1, desistidas: 0 });
     expect(notices()).toHaveLength(0);
 
     database.falhaAoDesistir = false;
-    const r2 = await reprocessarEntradasAceitas(admin as never, now);
+    const r2 = await replayAcceptedInbounds(admin as never, now);
     expect(r2).toMatchObject({ processadas: 1, desistidas: 0 });
     expect(file()[0]).toMatchObject({ status: "processed" });
     expect(ingestao.mensagens.size).toBe(1);
@@ -778,8 +778,8 @@ describe("cron reprocesses the accepted input that was left in the middle", () =
     ingestao.demoraMs = 50;
 
     const [a, b] = await Promise.all([
-      reprocessarEntradasAceitas(admin as never, now),
-      reprocessarEntradasAceitas(admin as never, now),
+      replayAcceptedInbounds(admin as never, now),
+      replayAcceptedInbounds(admin as never, now),
     ]);
 
     expect(a.processadas + b.processadas).toBe(1);
@@ -788,17 +788,17 @@ describe("cron reprocesses the accepted input that was left in the middle", () =
 
   it("failure that repeats itself: adds up attempts and, at the ceiling, becomes `dead` with ONE warning at the Central", async () => {
     const now = new Date();
-    rowAccept(now, 10 * 60_000, { attempts: MAX_TENTATIVAS - 2 });
+    rowAccept(now, 10 * 60_000, { attempts: MAX_ATTEMPTS - 2 });
     ingestao.falhasRestantes = 99;
 
-    const r1 = await reprocessarEntradasAceitas(admin as never, now);
+    const r1 = await replayAcceptedInbounds(admin as never, now);
     expect(r1).toMatchObject({ ainda_falhando: 1, desistidas: 0 });
-    expect(file()[0]).toMatchObject({ status: "received", attempts: MAX_TENTATIVAS - 1 });
+    expect(file()[0]).toMatchObject({ status: "received", attempts: MAX_ATTEMPTS - 1 });
     expect(notices()).toHaveLength(0);
 
-    const r2 = await reprocessarEntradasAceitas(admin as never, now);
+    const r2 = await replayAcceptedInbounds(admin as never, now);
     expect(r2).toMatchObject({ ainda_falhando: 0, desistidas: 1 });
-    expect(file()[0]).toMatchObject({ status: "dead", attempts: MAX_TENTATIVAS });
+    expect(file()[0]).toMatchObject({ status: "dead", attempts: MAX_ATTEMPTS });
     expect(notices()).toHaveLength(1);
     expect(notices()[0]).toMatchObject({
       kind: "event_dead",
@@ -809,11 +809,11 @@ describe("cron reprocesses the accepted input that was left in the middle", () =
 
     expect(String(notices()[0]!.body)).toContain("check the conversations from that time in the number's provider dashboard and reply there.");
     expect(String(notices()[0]!.body)).toContain("marque-o como resolvido");
-    expect(String(notices()[0]!.body)).toContain(`${MAX_TENTATIVAS} tentativas`);
+    expect(String(notices()[0]!.body)).toContain(`${MAX_ATTEMPTS} tentativas`);
 
 
-    rowAccept(now, 10 * 60_000, { wamid: "w.outra", attempts: MAX_TENTATIVAS - 1 });
-    await reprocessarEntradasAceitas(admin as never, now);
+    rowAccept(now, 10 * 60_000, { wamid: "w.outra", attempts: MAX_ATTEMPTS - 1 });
+    await replayAcceptedInbounds(admin as never, now);
     expect(notices()).toHaveLength(1);
   });
 
@@ -822,7 +822,7 @@ describe("cron reprocesses the accepted input that was left in the middle", () =
     database.tabelas.channel_sessions![0]!.archived_at = "2026-10-27T00:00:00.000Z";
     rowAccept(now, 10 * 60_000);
 
-    const r = await reprocessarEntradasAceitas(admin as never, now);
+    const r = await replayAcceptedInbounds(admin as never, now);
 
     expect(r.desistidas).toBe(1);
     expect(ingestao.chamadas).toBe(0);
@@ -859,7 +859,7 @@ describe("cron reprocesses the accepted input that was left in the middle", () =
 
     const clock = () => (t += 15_000);
 
-    const r = await reprocessarEntradasAceitas(admin as never, now, { relogio: clock });
+    const r = await replayAcceptedInbounds(admin as never, now, { relogio: clock });
 
     expect(r.processadas).toBe(1);
     expect(file().map((l) => l.status)).toEqual(["processed", "received"]);

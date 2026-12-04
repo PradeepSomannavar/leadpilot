@@ -11,7 +11,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { listServiceTypes } from "@/lib/agenda/consulta";
 import { MAX_EXTRA_REMINDERS } from "@/lib/agenda/lembretes";
 import { reminderFilledVariables } from "@/lib/agenda/lembrete-por-modelo";
-import { transportaMensagem } from "@/lib/channels/capabilities";
+import { carriesMessages } from "@/lib/channels/capabilities";
 import { traduzir } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
@@ -277,7 +277,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       return fail("internal_error", t("We couldn't check the reminder channel."), 500, {
         requestId,
       });
-    if (!channel || channel.archived_at || !transportaMensagem(channel.provider)) {
+    if (!channel || channel.archived_at || !carriesMessages(channel.provider)) {
       return fail(
         "validation_failed",
         t("Choose a non-archived messaging channel from this organization."),
@@ -366,7 +366,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
       return fail("internal_error", t("We couldn't check the reminder channel."), 500, {
         requestId,
       });
-    if (!channel || channel.archived_at || !transportaMensagem(channel.provider)) {
+    if (!channel || channel.archived_at || !carriesMessages(channel.provider)) {
       return fail(
         "validation_failed",
         t("Choose a non-archived messaging channel from this organization."),

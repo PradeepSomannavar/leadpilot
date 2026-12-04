@@ -6,14 +6,14 @@ vi.mock("@/lib/logger", () => ({
 
 
 vi.mock("@/lib/campanhas/origem-do-lead", () => ({
-  origemDeCampanhaDaConversa: vi.fn(async () => null),
-  marcaDaOrigem: vi.fn(() => ({ source: "campanha", source_metadata: {} })),
+  conversationCampaignOrigin: vi.fn(async () => null),
+  originMarker: vi.fn(() => ({ source: "campanha", source_metadata: {} })),
 }));
 vi.mock("@/lib/leads/activity-emitter", () => ({
   emitLeadActivity: vi.fn(async () => ({ ok: true })),
 }));
 vi.mock("@/lib/contacts/cliente-pela-agenda", () => ({
-  lerClientePelaAgenda: vi.fn(async () => false),
+  readCustomerFromAddressBook: vi.fn(async () => false),
 }));
 
 import { garantirLeadDaConversa } from "@/lib/leads/nascimento-do-lead";

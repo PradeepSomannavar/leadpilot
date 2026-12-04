@@ -1,12 +1,12 @@
-import { canalDesativado } from "@/lib/channels/desativado";
-import { nomeDoCanal } from "@/lib/channels/estado";
+import { channelDisabled } from "@/lib/channels/desativado";
+import { channelName } from "@/lib/channels/estado";
 import { tagDeIdioma } from "@/lib/i18n/datas";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { FUSO_PADRAO } from "@/lib/tempo/fusos";
 
-export const KIND_CANAL_PAUSADO = "canal_pausado" as const;
+export const PAUSED_CHANNEL_KIND = "canal_pausado" as const;
 
-export interface CanalAvaliado {
+export interface EvaluatedChannel {
   id: string;
   organization_id: string;
   display_name?: string | null;
@@ -15,34 +15,34 @@ export interface CanalAvaliado {
   metadata: Record<string, unknown> | null;
 }
 
-export interface ItemDePausaAberto {
+export interface OpenPauseItem {
   id: string;
   body: string | null;
 }
 
-export type MotivoDaResolucaoDePausa = "reativado" | "canal_arquivado";
+export type PauseResolutionReason = "reativado" | "canal_arquivado";
 
-export type DecisaoDeAvisoDePausa =
+export type PauseNoticeDecision =
   | { acao: "abrir"; titulo: string; corpo: string }
-  | { acao: "atualizar"; item: ItemDePausaAberto; titulo: string; corpo: string }
-  | { acao: "resolver"; item: ItemDePausaAberto; motivo: MotivoDaResolucaoDePausa; corpo: string }
+  | { acao: "atualizar"; item: OpenPauseItem; titulo: string; corpo: string }
+  | { acao: "resolver"; item: OpenPauseItem; motivo: PauseResolutionReason; corpo: string }
   | { acao: "nada" };
 
-export interface ContextoDaPausa {
+export interface PauseContext {
   autor: string;
   agora: Date;
   idioma?: Idioma;
 }
 
-const REASON_READABLE: Record<MotivoDaResolucaoDePausa, string> = {
+const REASON_READABLE: Record<PauseResolutionReason, string> = {
   reativado: "the channel was reactivated",
   canal_arquivado: "the channel was archived",
 };
 
-export const TITULO_DO_AVISO_DE_PAUSA =
+export const PAUSE_NOTICE_TITLE =
   "This channel is paused — it doesn't receive or send messages";
 
-export function momentoDaPausa(now: Date, language?: Idioma): string {
+export function pauseTime(now: Date, language?: Idioma): string {
   return new Intl.DateTimeFormat(tagDeIdioma(language ?? "en"), {
     dateStyle: "short",
     timeStyle: "short",
@@ -50,39 +50,39 @@ export function momentoDaPausa(now: Date, language?: Idioma): string {
   }).format(now);
 }
 
-export function corpoDoAvisoDePausa(
-  channel: CanalAvaliado,
-  context: ContextoDaPausa,
+export function pauseNoticeBody(
+  channel: EvaluatedChannel,
+  context: PauseContext,
 ): string {
-  const label = nomeDoCanal(channel);
+  const label = channelName(channel);
   return (
-    `«${label}» has been paused since ${momentoDaPausa(context.agora, context.idioma)} — it was paused by ${context.autor}.
+    `«${label}» has been paused since ${pauseTime(context.agora, context.idioma)} — it was paused by ${context.autor}.
 
 While the pause lasts, messages don't come in or go out through this channel. To get back, resume it in Connections.`
   );
 }
 
-export function avaliarAvisoDePausa(
-  channelLocal: CanalAvaliado,
-  item: ItemDePausaAberto | null,
-  contextLocal: ContextoDaPausa,
-): DecisaoDeAvisoDePausa {
+export function evaluatePauseNotice(
+  channelLocal: EvaluatedChannel,
+  item: OpenPauseItem | null,
+  contextLocal: PauseContext,
+): PauseNoticeDecision {
   if (channelLocal.archived_at !== null) {
     return item ? resolve(item, "canal_arquivado") : { acao: "nada" };
   }
-  if (!canalDesativado(channelLocal.metadata)) {
+  if (!channelDisabled(channelLocal.metadata)) {
     return item ? resolve(item, "reativado") : { acao: "nada" };
   }
-  const title = TITULO_DO_AVISO_DE_PAUSA;
-  const bodyLocal = corpoDoAvisoDePausa(channelLocal, contextLocal);
+  const title = PAUSE_NOTICE_TITLE;
+  const bodyLocal = pauseNoticeBody(channelLocal, contextLocal);
   if (item) return { acao: "atualizar", item, titulo: title, corpo: bodyLocal };
   return { acao: "abrir", titulo: title, corpo: bodyLocal };
 }
 
 function resolve(
-  item: ItemDePausaAberto,
-  reason: MotivoDaResolucaoDePausa,
-): DecisaoDeAvisoDePausa {
+  item: OpenPauseItem,
+  reason: PauseResolutionReason,
+): PauseNoticeDecision {
   const previous = (item.body ?? "").trim();
   const row = `Resolved by the system: ${REASON_READABLE[reason]}.`;
   return {

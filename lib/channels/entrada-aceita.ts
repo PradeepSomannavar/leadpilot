@@ -2,21 +2,21 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
 
-import { fecharArquivoDoWebhook } from "./arquivo-de-webhook";
-import { processarEventoAceito, type InboundWebhookInput } from "./inbound";
+import { closeWebhookArchive } from "./arquivo-de-webhook";
+import { processAcceptedEvent, type InboundWebhookInput } from "./inbound";
 
-export interface EntradaAceita {
+export interface AcceptedInbound {
   sessao: InboundWebhookInput["session"];
   rawBody: string;
   arquivoId: string;
 }
 
-export type DesfechoDaEntradaAceita =
+export type AcceptedInboundOutcome =
   | { tipo: "processada" }
   | { tipo: "recusada"; motivo: string }
   | { tipo: "falhou"; detalhe: string };
 
-export async function aceitarEntrada(admin: SupabaseClient, fileId: string): Promise<boolean> {
+export async function acceptInbound(admin: SupabaseClient, fileId: string): Promise<boolean> {
   try {
     const { data, error } = await admin
       .from("webhook_events_log")
@@ -41,14 +41,14 @@ export async function aceitarEntrada(admin: SupabaseClient, fileId: string): Pro
   }
 }
 
-export async function processarEntradaAceita(
+export async function processAcceptedInbound(
   admin: SupabaseClient,
-  entry: EntradaAceita,
+  entry: AcceptedInbound,
   options: { retomada?: boolean } = {},
-): Promise<DesfechoDaEntradaAceita> {
-  let r: Awaited<ReturnType<typeof processarEventoAceito>>;
+): Promise<AcceptedInboundOutcome> {
+  let r: Awaited<ReturnType<typeof processAcceptedEvent>>;
   try {
-    r = await processarEventoAceito(admin, {
+    r = await processAcceptedEvent(admin, {
       session: entry.sessao,
       rawBody: entry.rawBody,
       retomada: options.retomada,
@@ -58,7 +58,7 @@ export async function processarEntradaAceita(
   }
 
   if (r.ok) {
-    await fecharArquivoDoWebhook(admin, entry.arquivoId, {
+    await closeWebhookArchive(admin, entry.arquivoId, {
       status: "processed",
       validSignature: true,
       erro: typeof r.body.reason === "string" ? r.body.reason : null,
@@ -66,7 +66,7 @@ export async function processarEntradaAceita(
     return { tipo: "processada" };
   }
 
-  await fecharArquivoDoWebhook(admin, entry.arquivoId, {
+  await closeWebhookArchive(admin, entry.arquivoId, {
     status: "error",
     validSignature: true,
     erro: r.message,
@@ -74,7 +74,7 @@ export async function processarEntradaAceita(
   return { tipo: "recusada", motivo: r.message };
 }
 
-export async function registrarFalhaDaEntrada(
+export async function recordInboundFailure(
   admin: SupabaseClient,
   fileIdLocal: string,
   attemptsLocal: number,
@@ -100,11 +100,11 @@ export async function registrarFalhaDaEntrada(
   }
 }
 
-export async function processarDepoisDaResposta(
+export async function processAfterResponse(
   admin: SupabaseClient,
-  entryLocal: EntradaAceita & { requestId: string },
-): Promise<DesfechoDaEntradaAceita> {
-  const outcome = await processarEntradaAceita(admin, entryLocal);
+  entryLocal: AcceptedInbound & { requestId: string },
+): Promise<AcceptedInboundOutcome> {
+  const outcome = await processAcceptedInbound(admin, entryLocal);
   if (outcome.tipo === "falhou") {
     logger.warn("[entrada-aceita] ingestão depois da resposta falhou — fica para o reprocessamento", {
       organization_id: entryLocal.sessao.organization_id,
@@ -113,7 +113,7 @@ export async function processarDepoisDaResposta(
       request_id: entryLocal.requestId,
       detail: outcome.detalhe.slice(0, 160),
     });
-    await registrarFalhaDaEntrada(admin, entryLocal.arquivoId, 1, outcome.detalhe);
+    await recordInboundFailure(admin, entryLocal.arquivoId, 1, outcome.detalhe);
   }
   return outcome;
 }

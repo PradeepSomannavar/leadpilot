@@ -5,18 +5,18 @@ import { metadataInicialDoCanal } from "@/lib/ai/elegibilidade/pre-go-live";
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "./archived";
 import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
 import { CHANNEL_PROVIDER_ZERNIO } from "./capabilities";
-import { limparModelosDeOutraConta } from "./modelos-de-outra-conta";
+import { clearOtherAccountTemplates } from "./modelos-de-outra-conta";
 import {
-  apagarWebhook,
-  contaEstaNoPerfil,
-  desconectarConta,
-  garantirWebhook,
+  deleteWebhook,
+  accountIsInProfile,
+  disconnectAccount,
+  ensureWebhook,
 } from "./zernio/conexao-pela-instalacao";
-import { chaveDaInstalacao, zernioBaseUrl } from "./zernio/credentials";
+import { installationKey, zernioBaseUrl } from "./zernio/credentials";
 import {
-  CAMINHO_DA_ENTRADA_DA_INSTALACAO,
-  idDoWebhookDaInstalacao,
-  sincronizarWebhookDaInstalacao,
+  INSTALLATION_INBOUND_PATH,
+  installationWebhookId,
+  synchronizeInstallationWebhook,
 } from "./zernio/webhook-da-instalacao";
 import type { ChannelProvider } from "./types";
 
@@ -214,7 +214,7 @@ export async function savePartnerSession(
       .eq("organization_id", input.organizationId);
     if (error) return { error: error.message, id: null };
 
-    await limparModelosDeOutraConta(admin, {
+    await clearOtherAccountTemplates(admin, {
       organizationId: input.organizationId,
       sessionId: input.existingId,
       accountId: input.accountId,
@@ -229,7 +229,7 @@ export async function savePartnerSession(
   return { error: error?.message ?? null, id: (data as { id: string } | null)?.id ?? null };
 }
 
-export async function segredoAtualDoWebhook(
+export async function currentWebhookSecret(
   admin: SupabaseClient,
   organizationId: string,
   sessionId: string,
@@ -245,7 +245,7 @@ export async function segredoAtualDoWebhook(
   return decryptWebhookSecret(admin, encrypted);
 }
 
-export async function registrarWebhookDoNumero(
+export async function registerNumberWebhook(
   admin: SupabaseClient,
   input: {
     organizationId: string;
@@ -258,7 +258,7 @@ export async function registrarWebhookDoNumero(
   },
 ): Promise<string | null> {
   try {
-    const webhookId = await garantirWebhook(input.apiKey, {
+    const webhookId = await ensureWebhook(input.apiKey, {
       url: input.url,
       segredo: input.segredo,
       segredoNovo: input.segredoNovo,
@@ -281,7 +281,7 @@ export async function registrarWebhookDoNumero(
   }
 }
 
-export async function registrarNoWebhookDaInstalacao(
+export async function registerWithInstallationWebhook(
   admin: SupabaseClient,
   input: {
     organizationId: string;
@@ -293,13 +293,13 @@ export async function registrarNoWebhookDaInstalacao(
   },
 ): Promise<string | null> {
   try {
-    const webhookId = await sincronizarWebhookDaInstalacao(admin, input.apiKey, {
-      url: `${input.publicBase}${CAMINHO_DA_ENTRADA_DA_INSTALACAO}`,
+    const webhookId = await synchronizeInstallationWebhook(admin, input.apiKey, {
+      url: `${input.publicBase}${INSTALLATION_INBOUND_PATH}`,
       nome: input.nome,
     });
     if (!webhookId) throw new Error("the installation's webhook was left without the connection");
     if (input.legado && input.legado !== webhookId) {
-      await apagarWebhook(input.apiKey, input.legado).catch((errorLocal2: unknown) =>
+      await deleteWebhook(input.apiKey, input.legado).catch((errorLocal2: unknown) =>
         logger.warn("[channels.connect] assinatura antiga do número não apagada", {
           session_id: input.sessionId,
           detail: errorLocal2 instanceof Error ? errorLocal2.message : String(errorLocal2),
@@ -322,7 +322,7 @@ export async function registrarNoWebhookDaInstalacao(
   }
 }
 
-export async function desfazerNoProvedor(
+export async function undoAtProvider(
   admin: SupabaseClient,
   organizationId: string,
   sessionId: string,
@@ -347,29 +347,29 @@ export async function desfazerNoProvedor(
   const byInstallationLocal = rowLocal2.zernio_credencial_da_instalacao === true;
   if (!rowLocal2.zernio_webhook_id && !byInstallationLocal) return "nada_a_desfazer";
   const key = byInstallationLocal
-    ? await chaveDaInstalacao()
+    ? await installationKey()
     : rowLocal2.zernio_token_encrypted
       ? await decryptWebhookSecret(admin, rowLocal2.zernio_token_encrypted)
       : null;
   if (!key) return "sem_credencial";
   if (!byInstallationLocal) {
-    if (rowLocal2.zernio_webhook_id) await apagarWebhook(key, rowLocal2.zernio_webhook_id);
+    if (rowLocal2.zernio_webhook_id) await deleteWebhook(key, rowLocal2.zernio_webhook_id);
     return "desfeito";
   }
   const accountLocal = rowLocal2.zernio_account_id;
   const profile = rowLocal2.zernio_profile_id;
-  if (accountLocal && profile && (await contaEstaNoPerfil(key, profile, accountLocal))) {
-    const shared = await idDoWebhookDaInstalacao();
+  if (accountLocal && profile && (await accountIsInProfile(key, profile, accountLocal))) {
+    const shared = await installationWebhookId();
     if (rowLocal2.zernio_webhook_id && rowLocal2.zernio_webhook_id !== shared) {
-      await apagarWebhook(key, rowLocal2.zernio_webhook_id);
+      await deleteWebhook(key, rowLocal2.zernio_webhook_id);
     }
-    await desconectarConta(key, accountLocal);
+    await disconnectAccount(key, accountLocal);
   } else if (accountLocal) {
     logger.warn("[channels.connect] conta fora do perfil da organização: nada desconectado no provedor", {
       session_id: sessionId,
       organization_id: organizationId,
     });
   }
-  await sincronizarWebhookDaInstalacao(admin, key, { nome: "", excluirSessao: sessionId });
+  await synchronizeInstallationWebhook(admin, key, { nome: "", excluirSessao: sessionId });
   return "desfeito";
 }

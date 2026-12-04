@@ -1,19 +1,19 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { marcaDaOrigem, origemDeCampanhaDaConversa } from "@/lib/campanhas/origem-do-lead";
+import { originMarker, conversationCampaignOrigin } from "@/lib/campanhas/origem-do-lead";
 import { entradaDoInboxDeclarada } from "@/lib/leads/entrada-do-inbox";
 
 import { logger } from "@/lib/logger";
-import { ORIGEM_DO_WHATSAPP } from "@/lib/channels/origem-do-negocio";
+import { WHATSAPP_SOURCE } from "@/lib/channels/origem-do-negocio";
 
-import { lerRegrasDeCliente } from "@/lib/contacts/regras-de-cliente";
-import { ehContatoInterno, lerTagsInternas } from "@/lib/contacts/tags-internas";
-import { ehContatoDaEquipe, lerTagsDaEquipe } from "@/lib/contacts/tags-da-equipe";
+import { readCustomerRules } from "@/lib/contacts/regras-de-cliente";
+import { isInternalContact, readInternalTags } from "@/lib/contacts/tags-internas";
+import { isTeamContact, readTeamTags } from "@/lib/contacts/tags-da-equipe";
 import { campanhaDeProspeccaoDaConversa, recusaSemInteresseRecente } from "@/lib/lgpd/sem-interesse";
 import {
-  ehIdentificadorTecnico,
-  rotuloDoContato,
-  SEM_NOME,
+  isTechnicalIdentifier,
+  contactLabel,
+  NO_NAME,
 } from "@/lib/contacts/rotulo-do-contato";
 
 import { decidirPelaVenda, lerVendaAnterior } from "./cliente-pela-venda";
@@ -43,7 +43,7 @@ export interface OrigemDoNascimento {
 
 
 
-const ORIGEM_PADRAO: OrigemDoNascimento = ORIGEM_DO_WHATSAPP;
+const ORIGEM_PADRAO: OrigemDoNascimento = WHATSAPP_SOURCE;
 
 
 export type MotivoSemLead =
@@ -240,13 +240,13 @@ export async function garantirLeadDaConversa(
 
   const tagsOfContact = (contact as { tags?: string[] } | null)?.tags ?? [];
   if (tagsOfContact.length > 0) {
-    const tagsInternal = await lerTagsInternas(db, organizationId);
-    if (ehContatoInterno(tagsOfContact, tagsInternal))
+    const tagsInternal = await readInternalTags(db, organizationId);
+    if (isInternalContact(tagsOfContact, tagsInternal))
       return { criado: false, motivo: "contato_interno" };
 
 
-    const tagsOfTeam = await lerTagsDaEquipe(db, organizationId);
-    if (ehContatoDaEquipe(tagsOfContact, tagsOfTeam))
+    const tagsOfTeam = await readTeamTags(db, organizationId);
+    if (isTeamContact(tagsOfContact, tagsOfTeam))
       return { criado: false, motivo: "contato_da_equipe" };
   }
 
@@ -276,7 +276,7 @@ export async function garantirLeadDaConversa(
   if (existing) return { criado: false, motivo: "ja_existe" };
 
 
-  const rules = await lerRegrasDeCliente(db, organizationId);
+  const rules = await readCustomerRules(db, organizationId);
   const sale = rules.pelaVenda ? await lerVendaAnterior(db, organizationId, contactId) : null;
   const bySale = decidirPelaVenda({
     pelaVenda: rules.pelaVenda,
@@ -300,7 +300,7 @@ export async function garantirLeadDaConversa(
 
   const isCustomer = (contact?.first_service_at != null && rules.pelaAgenda) || bySale.cliente;
 
-  const sourceOfCampaign = await origemDeCampanhaDaConversa(db, organizationId, conversationId);
+  const sourceOfCampaign = await conversationCampaignOrigin(db, organizationId, conversationId);
   const destination = sourceOfCampaign?.pipelineId
     ? await destinationOfCampaign(
         db,
@@ -338,12 +338,12 @@ export async function garantirLeadDaConversa(
     };
   }
 
-  const ofRegistration = rotuloDoContato(contact);
+  const ofRegistration = contactLabel(contact);
   const ofPayload = (data.nomeDoContato ?? "").trim();
   const title =
-    ofRegistration !== SEM_NOME
+    ofRegistration !== NO_NAME
       ? ofRegistration
-      : ofPayload !== "" && !ehIdentificadorTecnico(ofPayload)
+      : ofPayload !== "" && !isTechnicalIdentifier(ofPayload)
         ? ofPayload
         :
 
@@ -359,7 +359,7 @@ export async function garantirLeadDaConversa(
 
 
 
-  const brand = sourceOfCampaign ? marcaDaOrigem(sourceOfCampaign) : null;
+  const brand = sourceOfCampaign ? originMarker(sourceOfCampaign) : null;
 
 
   const { data: newId, error } = await db.rpc(

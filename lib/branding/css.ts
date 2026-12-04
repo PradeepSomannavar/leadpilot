@@ -4,27 +4,27 @@
  * A serialização dos tokens da marca em CSS — a única parte deste sistema que
  * escreve texto que o navegador executa. Falha FECHADA: na dúvida, `null`.
  */
-import { GRAUS, stop } from "./rampa";
-import { ehFormaDeValorPermitida, ehNomeDeToken } from "./formas-de-valor";
-import type { CorResolvida } from "./resolve";
+import { GRADES, stop } from "./rampa";
+import { isAllowedValueForm, isTokenName } from "./formas-de-valor";
+import type { ResolvedColor } from "./resolve";
 
-export type CodigoDoCss =
+export type CssCode =
   | "nome_de_token_invalido"
   | "valor_fora_da_allowlist"
   | "saida_suspeita"
   | "token_nao_serializado";
 
-export type MotivoDoCss = {
-  readonly codigo: CodigoDoCss;
+export type CssReason = {
+  readonly codigo: CssCode;
   readonly alvo: string | null;
   readonly detalhe: string;
 };
 
-export type CssDaMarca = {
+export type BrandingCss = {
 
   /** O texto pronto para o `<style>`, ou `null` — nunca uma string parcial. */
   readonly css: string | null;
-  readonly motivos: readonly MotivoDoCss[];
+  readonly motivos: readonly CssReason[];
 };
 
 
@@ -42,7 +42,7 @@ function toDiagnostic(value: string): string {
 
 type Declaration = readonly [nome: string, valor: string];
 
-function declarationsOfTheme(color: CorResolvida, theme: "claro" | "escuro"): Declaration[] {
+function declarationsOfTheme(color: ResolvedColor, theme: "claro" | "escuro"): Declaration[] {
 
 
   const output: Declaration[] = [["--color-brand", color.semente]];
@@ -56,7 +56,7 @@ function declarationsOfTheme(color: CorResolvida, theme: "claro" | "escuro"): De
 
 
 
-  for (const [i, degree] of GRAUS.entries()) {
+  for (const [i, degree] of GRADES.entries()) {
     output.push([`--color-accent-${degree}`, stop(source.rampa, i + t.deslocamento)]);
   }
 
@@ -70,18 +70,18 @@ function declarationsOfTheme(color: CorResolvida, theme: "claro" | "escuro"): De
 }
 
 
-export const ESCOPO_DA_INSTALACAO = [
+export const INSTALLATION_SCOPE = [
   [":root:root", "claro"],
   [':root:root[data-theme="dark"]', "escuro"],
 ] as const;
 
 
-export const ESCOPO_DA_ORGANIZACAO = [
+export const ORGANIZATION_SCOPE = [
   ["body:has([data-marca-org])", "claro"],
   ['[data-theme="dark"] body:has([data-marca-org])', "escuro"],
 ] as const;
 
-export type EscopoDaMarca = typeof ESCOPO_DA_INSTALACAO | typeof ESCOPO_DA_ORGANIZACAO;
+export type BrandingScope = typeof INSTALLATION_SCOPE | typeof ORGANIZATION_SCOPE;
 
 function buildBlock(selector: string, decls: readonly Declaration[]): string {
   const rows = decls.map(([name, value]) => `  ${name}: ${value};`);
@@ -89,13 +89,13 @@ function buildBlock(selector: string, decls: readonly Declaration[]): string {
 }
 
 
-export function cssDaMarca(
-  color: CorResolvida | null,
-  scope: EscopoDaMarca = ESCOPO_DA_INSTALACAO,
-): CssDaMarca {
+export function brandingCss(
+  color: ResolvedColor | null,
+  scope: BrandingScope = INSTALLATION_SCOPE,
+): BrandingCss {
   if (!color) return { css: null, motivos: [] };
 
-  const reasons: MotivoDoCss[] = [];
+  const reasons: CssReason[] = [];
 
 
 
@@ -113,7 +113,7 @@ export function cssDaMarca(
   for (const [selector, theme] of scope) {
     const decls = declarationsOfTheme(color, theme);
     for (const [name, value] of decls) {
-      if (!ehNomeDeToken(name)) {
+      if (!isTokenName(name)) {
         reasons.push({
           codigo: "nome_de_token_invalido",
           alvo: toDiagnostic(name),
@@ -121,7 +121,7 @@ export function cssDaMarca(
         });
         return { css: null, motivos: reasons };
       }
-      if (!ehFormaDeValorPermitida(value)) {
+      if (!isAllowedValueForm(value)) {
         reasons.push({
           codigo: "valor_fora_da_allowlist",
           alvo: name,

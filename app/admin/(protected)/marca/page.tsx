@@ -4,14 +4,14 @@ import { CssPersonalizado } from "./_css-personalizado";
 import { TemaDaPlataforma } from "./_tema-da-plataforma";
 import { loadAuthUser } from "@/lib/auth/server";
 import {
-  cssPersonalizadoDaInstalacao,
-  cssPersonalizadoEscuroDaInstalacao,
-  validarCssPersonalizado,
+  installationCustomCss,
+  installationCustomDarkCss,
+  validateCustomCss,
 } from "@/lib/branding/css-personalizado";
-import { marcaDaInstalacao } from "@/lib/branding/instalacao";
-import { logoDaCamada } from "@/lib/branding/logo";
-import { REGUA_DO_PRODUTO } from "@/lib/branding/regua-do-produto";
-import { camadaDaInstalacao, camadaDoAmbiente, resolverMarca } from "@/lib/branding/resolve";
+import { installationBranding } from "@/lib/branding/instalacao";
+import { layerLogo } from "@/lib/branding/logo";
+import { PRODUCT_SCALE } from "@/lib/branding/regua-do-produto";
+import { installationLayer, environmentLayer, resolveLayeredBranding } from "@/lib/branding/resolve";
 import { env } from "@/lib/env";
 import {
   idDoTemaDaPlataforma,
@@ -44,24 +44,24 @@ export default async function Page() {
 
   const [row, customCss, darkCustomCss, installedThemes, selectedTheme] =
     await Promise.all([
-      marcaDaInstalacao(),
-      cssPersonalizadoDaInstalacao(),
-      cssPersonalizadoEscuroDaInstalacao(),
+      installationBranding(),
+      installationCustomCss(),
+      installationCustomDarkCss(),
       temasInstaladosDaPlataforma(),
       idDoTemaDaPlataforma(),
     ]);
   // Each field has its OWN scope: the layout applies the same prefix, so the
   // screen reports exactly what is active (or the error for the right field).
-  const cssValidation = validarCssPersonalizado(customCss, "claro");
-  const darkCssValidation = validarCssPersonalizado(darkCustomCss, "escuro");
+  const cssValidation = validateCustomCss(customCss, "claro");
+  const darkCssValidation = validateCustomCss(darkCustomCss, "escuro");
   // The SAME stack as `app/layout.tsx` — database first, installation file below.
-  const brand = resolverMarca([camadaDaInstalacao(row), camadaDoAmbiente(env)], REGUA_DO_PRODUTO);
+  const brand = resolveLayeredBranding([installationLayer(row), environmentLayer(env)], PRODUCT_SCALE);
 
   // What would appear WITHOUT the uploaded file — the SAME stack with
   // `logo_path` cleared, not an isolated read of `APP_LOGO_URL`.
-  const withoutUploadedFile = resolverMarca(
-    [camadaDaInstalacao(row ? { ...row, logo_path: null } : null), camadaDoAmbiente(env)],
-    REGUA_DO_PRODUTO,
+  const withoutUploadedFile = resolveLayeredBranding(
+    [installationLayer(row ? { ...row, logo_path: null } : null), environmentLayer(env)],
+    PRODUCT_SCALE,
   );
 
   return (
@@ -91,7 +91,7 @@ export default async function Page() {
         logoEmVigor={brand.logoUrl}
         logoEscuroEmVigor={brand.logoDarkUrl}
         // Same path-to-logo-URL conversion; `null` when no file was uploaded.
-        iconeDaAba={logoDaCamada(row?.favicon_path, null)}
+        iconeDaAba={layerLogo(row?.favicon_path, null)}
         logoDoAmbiente={withoutUploadedFile.logoUrl}
         origens={brand.origens}
         // When `seeded_from_env` is set, this row was copied from the

@@ -3,7 +3,7 @@ import type { TemplateContract } from "./template-contract";
 
 const MEDIA = new Set(["image", "video", "document"]);
 
-export type MesclaDeValores =
+export type ValueMerge =
   | { ok: true; valores: Record<string, string> }
   | { ok: false; motivo: "chave_nao_e_midia"; chave: string }
   | { ok: false; motivo: "link_invalido"; chave: string };
@@ -17,11 +17,11 @@ function isLinkPublicValue(value: string): boolean {
   }
 }
 
-export function mesclarValoresSalvos(
+export function mergeSavedValues(
   contract: TemplateContract,
   currentItems: Record<string, unknown>,
   newLocal: Record<string, string>,
-): MesclaDeValores {
+): ValueMerge {
   const keysOfMedia = new Set(
     contract.slots.filter((s) => MEDIA.has(s.expects)).map((s) => slotKey(s.address, s.key)),
   );

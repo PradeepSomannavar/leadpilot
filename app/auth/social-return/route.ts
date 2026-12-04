@@ -1,4 +1,4 @@
-import { marcaDaSaida } from "@/lib/branding/saida";
+import { outputBranding } from "@/lib/branding/saida";
 import { bridgeResponse } from "@/lib/auth/ponte-de-volta";
 
 // Uma navegação externa de OAuth omite cookies de sessão sob SameSite=Strict.
@@ -12,6 +12,6 @@ function destino(params: URLSearchParams): string {
 
 export async function GET(request: Request) {
   const target = destino(new URL(request.url).searchParams);
-  const marca = await marcaDaSaida(null);
+  const marca = await outputBranding(null);
   return bridgeResponse(target, marca.nome, "Going back to your connections…");
 }

@@ -2,7 +2,7 @@
 
 import type pg from 'pg';
 
-import type { RecursoDoPlano } from '@/lib/cobranca/vocabulario';
+import type { PlanResource } from '@/lib/cobranca/vocabulario';
 
 import type { OrigemDaChaveLlm } from './credentials';
 
@@ -297,7 +297,7 @@ export function decidirTetoDoPlano(e: {
   return { acao: 'bloquear', porque: 'teto_do_plano' };
 }
 
-const AI_CAP_RESOURCE: RecursoDoPlano = 'ia_usd_cents';
+const AI_CAP_RESOURCE: PlanResource = 'ia_usd_cents';
 
 
 export const SQL_TETO_DO_PLANO = `

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { lerPlanilha } from "@/lib/catalogo/planilha";
+import { readSpreadsheet } from "@/lib/catalogo/planilha";
 import { traduzir } from "@/lib/i18n/dicionario";
 
 function read(quantity: string, idioma: "en" = "en") {
-  const r = lerPlanilha(`codigo;nome;preco;estoque\nP1;Produto;10;${quantity}\n`, (text) =>
+  const r = readSpreadsheet(`codigo;nome;preco;estoque\nP1;Produto;10;${quantity}\n`, (text) =>
     traduzir(text, idioma),
   );
   if ("erro" in r) throw new Error(r.erro);
@@ -52,7 +52,7 @@ describe("spreadsheet stock does not invent a quantity", () => {
   });
 
   it("rejects the bad line without reserving the code or preventing the corrected line", () => {
-    const r = lerPlanilha("codigo;nome;preco;estoque\nP1;Produto;10;-5\nP1;Produto;10;5\n");
+    const r = readSpreadsheet("codigo;nome;preco;estoque\nP1;Produto;10;-5\nP1;Produto;10;5\n");
     if ("erro" in r) throw new Error(r.erro);
     expect(r.erros).toHaveLength(1);
     expect(r.produtos).toEqual([

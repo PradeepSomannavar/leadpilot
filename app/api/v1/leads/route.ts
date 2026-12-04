@@ -1,6 +1,6 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { carteiraDoContato } from "@/lib/carteira/dono";
-import { MOTIVO_DA_RECUSA, recusaNegocioNaCarteiraDeOutro } from "@/lib/carteira/negocio-novo";
+import { contactPortfolio } from "@/lib/carteira/dono";
+import { REJECTION_REASON, rejectDealInAnotherPortfolio } from "@/lib/carteira/negocio-novo";
 import { traduzir } from "@/lib/i18n/dicionario";
 /** POST /api/v1/leads — creates a lead (handler in ./_handler.ts). */
 import { randomUUID } from "node:crypto";
@@ -77,15 +77,15 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (selfOnly(modo)) {
       // The #2547 default above assigns the deal to whoever created it — but that's
       // only fair while nobody OWNS the customer.
-      const portfolio = await carteiraDoContato(admin, activeOrg.orgId, input.contact_id);
+      const portfolio = await contactPortfolio(admin, activeOrg.orgId, input.contact_id);
       if (
-        recusaNegocioNaCarteiraDeOutro({
+        rejectDealInAnotherPortfolio({
           modo,
           criadorId: authUser.id,
           donoDaCarteira: portfolio.qualificado ? portfolio.dono : null,
         })
       ) {
-        return fail("carteira_de_outro_vendedor", traduzir(MOTIVO_DA_RECUSA, authUser.idioma), 403, {
+        return fail("carteira_de_outro_vendedor", traduzir(REJECTION_REASON, authUser.idioma), 403, {
           requestId,
         });
       }

@@ -6,7 +6,7 @@ import { withRequestId, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authorizeCron } from "@/lib/auth/cron-auth";
-import { recursoOcioso } from "@/lib/cron/piso-ocioso";
+import { idleResource } from "@/lib/cron/piso-ocioso";
 export const dynamic = "force-dynamic";
 
 /** WHAT RUNS AFTER THE IDLE-FLOOR GATE (#3773), in file order. */
@@ -30,7 +30,7 @@ async function executar(req: NextRequest) {
     ), req);
   // THE IDLE FLOOR (#3731): with no appointment that `googlePushCandidates` would pick up
   // (the same `or`, with no connection status filter — the route doesn't have one either), the …
-  if (await recursoOcioso("agenda_google_push")) return ok({ pulado: "recurso_ocioso" });
+  if (await idleResource("agenda_google_push")) return ok({ pulado: "recurso_ocioso" });
   const db = createAdminClient();
   const { data, error } = await googlePushCandidates(db);
   if (error)

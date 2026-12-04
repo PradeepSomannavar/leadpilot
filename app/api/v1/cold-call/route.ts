@@ -3,19 +3,19 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
-import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import {
-  configDoFunil,
-  ETAPAS_DO_COLD_CALL,
-  MOTIVOS_DE_PERDA_DO_COLD_CALL,
-  motivoParaNaoLigar,
-  roteiroPadrao,
-  roteiroSchema,
+  pipelineConfig,
+  COLD_CALL_STAGES,
+  COLD_CALL_LOSS_REASONS,
+  doNotCallReason,
+  defaultScript,
+  scriptSchema,
 } from "@/lib/cold-call/regras";
-import { seColdCallDesligado } from "@/lib/cold-call/modulo";
+import { ifColdCallDisabled } from "@/lib/cold-call/modulo";
 import { lotesDeIds } from "@/lib/kanban/selecao";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { posicaoEntre, slugDeFunil } from "@/lib/pipelines/pipeline-editing";
@@ -52,7 +52,7 @@ async function findColdCallPipeline(supabase: Supabase, orgId: string) {
     .eq("is_archived", false);
   if (error) throw new Error(error.message);
   for (const pipeline of data ?? []) {
-    const config = configDoFunil(pipeline.settings);
+    const config = pipelineConfig(pipeline.settings);
     if (config) return { funil: pipeline, config };
   }
   return null;
@@ -62,7 +62,7 @@ export async function GET(): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "crm_leads" });
   if (!authz.ok) return authz.response;
-  const disabledResponse = await seColdCallDesligado(requestId);
+  const disabledResponse = await ifColdCallDisabled(requestId);
   if (disabledResponse) return disabledResponse;
   const orgId = authz.org.orgId;
   const supabase = await createClient();
@@ -145,10 +145,10 @@ export async function GET(): Promise<Response> {
         roteiro: found.config.roteiro,
         leads: (leads ?? []).map((l) => {
           const contact = l.contact_id ? contactById.get(l.contact_id) : undefined;
-          const doNotCallReason = motivoParaNaoLigar(contact);
+          const callBlockReason = doNotCallReason(contact);
           // A contact who cannot receive a call needs no phone, email, address, or conversation
           // in the queue: the screen shows only the name and reason, and the data is not sent to the browser.
-          const callableContact = doNotCallReason ? undefined : contact;
+          const callableContact = callBlockReason ? undefined : contact;
           const attempts = history.get(l.id) ?? [];
           const latestAttempt = attempts[attempts.length - 1];
           const rua = callableContact ? [callableContact.street, callableContact.number].filter(Boolean).join(", ") : "";
@@ -159,13 +159,13 @@ export async function GET(): Promise<Response> {
             descricao: l.description,
             tags: l.tags ?? [],
             contato_id: l.contact_id,
-            contato_nome: nomeDoContato(contact),
+            contato_nome: contactName(contact),
             tem_foto: Boolean(contact?.avatar_storage_path && !contact.is_anonymized),
-            nao_ligar: doNotCallReason,
+            nao_ligar: callBlockReason,
             telefone: callableContact?.phone_number ?? null,
             email: callableContact?.email ?? null,
             endereco: [rua, callableContact?.district, city].filter(Boolean).join(" - ") || null,
-            conversa_id: l.contact_id && !doNotCallReason ? (conversationByContact.get(l.contact_id) ?? null) : null,
+            conversa_id: l.contact_id && !callBlockReason ? (conversationByContact.get(l.contact_id) ?? null) : null,
             responsavel_id: l.owner_user_id,
             etapa: stageById.get(l.stage_id)?.slug ?? "",
             etapa_nome: stageById.get(l.stage_id)?.name ?? "",
@@ -191,7 +191,7 @@ export async function POST(): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "crm_pipelines" });
   if (!authz.ok) return authz.response;
-  const disabledResponse = await seColdCallDesligado(requestId);
+  const disabledResponse = await ifColdCallDisabled(requestId);
   if (disabledResponse) return disabledResponse;
   const orgId = authz.org.orgId;
   const supabase = await createClient();
@@ -214,8 +214,8 @@ export async function POST(): Promise<Response> {
         position: posicaoEntre(pipelines[pipelines.length - 1]?.position ?? null, null),
         is_default: false,
         settings: {
-          cold_call: { ativo: true, roteiro: roteiroPadrao(authz.user.idioma) },
-          lost_reasons: [...MOTIVOS_DE_PERDA_DO_COLD_CALL],
+          cold_call: { ativo: true, roteiro: defaultScript(authz.user.idioma) },
+          lost_reasons: [...COLD_CALL_LOSS_REASONS],
         },
       })
       .select("id")
@@ -223,7 +223,7 @@ export async function POST(): Promise<Response> {
     if (error) throw new Error(error.message);
 
     const { error: stagesError } = await supabase.from("crm_stages").insert(
-      ETAPAS_DO_COLD_CALL.map((stage, i) => ({
+      COLD_CALL_STAGES.map((stage, i) => ({
         organization_id: orgId,
         pipeline_id: created.id,
         name: stage.name,
@@ -261,12 +261,12 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "crm_pipelines" });
   if (!authz.ok) return authz.response;
-  const disabledResponse = await seColdCallDesligado(requestId);
+  const disabledResponse = await ifColdCallDisabled(requestId);
   if (disabledResponse) return disabledResponse;
   const t = (text: string) => traduzir(text, authz.user.idioma);
   const orgId = authz.org.orgId;
 
-  const parsed = roteiroSchema.safeParse(await req.json().catch(() => null));
+  const parsed = scriptSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail("unprocessable_entity", t("Write the script before saving."), 422, { requestId });
 
   const supabase = await createClient();

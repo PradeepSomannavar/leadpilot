@@ -3,11 +3,11 @@ import { redirect } from "next/navigation";
 import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { emailDeSuporte } from "@/lib/branding/saida";
+import { supportEmail } from "@/lib/branding/saida";
 import { Card } from "@/components/ui/card";
 import { AcoesDaAssinatura } from "@/components/cobranca/AcoesDaAssinatura";
 import { PainelDaAssinatura } from "@/components/cobranca/PainelDaAssinatura";
-import { lerPainelDaAssinatura } from "@/lib/cobranca/painel";
+import { readSubscriptionDashboard } from "@/lib/cobranca/painel";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { moduloLigado } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -28,9 +28,9 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const idioma = user.idioma;
   const admin = createAdminClient();
   const painel = (await moduloLigado(admin, "cobranca"))
-    ? await lerPainelDaAssinatura(admin, activeOrg.orgId)
+    ? await readSubscriptionDashboard(admin, activeOrg.orgId)
     : null;
-  const suporte = painel ? null : await emailDeSuporte();
+  const suporte = painel ? null : await supportEmail();
   return (
     <div className="flex h-full flex-col gap-6 p-6">
       {/* Mesmo nome do item de menu (catalogo.ts), ligada ou não. */}

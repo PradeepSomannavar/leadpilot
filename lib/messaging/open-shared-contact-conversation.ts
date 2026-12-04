@@ -5,9 +5,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ensureConversation, chooseSessionForSend } from "@/lib/automation/start-conversation";
-import { encontrarContatoPorTelefone } from "@/lib/channels/contato-por-telefone";
-import { canalDesativado } from "@/lib/channels/desativado";
-import { lerEstadoDoCanal } from "@/lib/channels/estado";
+import { findContactByPhone } from "@/lib/channels/contato-por-telefone";
+import { channelDisabled } from "@/lib/channels/desativado";
+import { readChannelState } from "@/lib/channels/estado";
 import { phoneLookupVariants, canonicalPhoneBR } from "@/lib/channels/phone-variants";
 import { parseDialablePhone } from "@/lib/messaging/contact-card";
 
@@ -34,7 +34,7 @@ async function findContactByPhoneVariants(
   orgId: string,
   rawPhone: string,
 ): Promise<{ id: string; phone_number: string } | null> {
-  return encontrarContatoPorTelefone(admin as never, orgId, rawPhone);
+  return findContactByPhone(admin as never, orgId, rawPhone);
 }
 
 async function resolveContactId(
@@ -117,8 +117,8 @@ export async function openSharedContactConversation(
     status: string | null;
     metadata: unknown;
   };
-  if (canalDesativado(sessionLocal.metadata)) throw new Error("session_unavailable");
-  if (chosenByCaller && !lerEstadoDoCanal(sessionLocal.status).utilizavel) {
+  if (channelDisabled(sessionLocal.metadata)) throw new Error("session_unavailable");
+  if (chosenByCaller && !readChannelState(sessionLocal.status).utilizavel) {
     throw new Error("session_unavailable");
   }
 

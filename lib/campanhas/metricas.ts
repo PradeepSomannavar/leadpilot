@@ -1,6 +1,6 @@
 
 
-export interface ContagemDaCampanha {
+export interface CampaignCount {
 
   total: number;
   elegiveis: number;
@@ -22,7 +22,7 @@ export interface ContagemDaCampanha {
   optOut: number;
 }
 
-export interface TaxasDaCampanha {
+export interface CampaignRates {
   entrega: number | null;
   leitura: number | null;
   resposta: number | null;
@@ -37,7 +37,7 @@ function rate(numerator: number, denominator: number): number | null {
 }
 
 
-export function taxasDaCampanha(c: ContagemDaCampanha): TaxasDaCampanha {
+export function campaignRates(c: CampaignCount): CampaignRates {
   const attempted = c.enviados + c.falharam;
   return {
     entrega: rate(c.entregues, c.enviados),
@@ -49,7 +49,7 @@ export function taxasDaCampanha(c: ContagemDaCampanha): TaxasDaCampanha {
 }
 
 
-export function progresso(c: ContagemDaCampanha): number {
+export function progress(c: CampaignCount): number {
 
 
   if (c.total <= 0) return 0;

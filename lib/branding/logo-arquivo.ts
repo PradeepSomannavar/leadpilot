@@ -1,9 +1,9 @@
 
 
-import { caminhoBateComPrefixo } from "./logo";
+import { pathMatchesPrefix } from "./logo";
 
 
-export type TipoDeLogo = "image/png" | "image/jpeg";
+export type LogoType = "image/png" | "image/jpeg";
 
 
 const SNIFF_BYTES = 1024;
@@ -20,14 +20,14 @@ function startsWith(bytes: Uint8Array, signature: readonly number[]): boolean {
 }
 
 
-export function farejarTipo(bytes: Uint8Array): TipoDeLogo | null {
+export function sniffType(bytes: Uint8Array): LogoType | null {
   if (startsWith(bytes, PNG)) return "image/png";
   if (startsWith(bytes, JPEG)) return "image/jpeg";
   return null;
 }
 
 
-export function pareceSvg(bytes: Uint8Array): boolean {
+export function looksLikeSvg(bytes: Uint8Array): boolean {
   const window = bytes.subarray(0, SNIFF_BYTES);
 
 
@@ -37,13 +37,13 @@ export function pareceSvg(bytes: Uint8Array): boolean {
 }
 
 
-export function extensaoDe(type: TipoDeLogo): "png" | "jpg" {
+export function extensionOf(type: LogoType): "png" | "jpg" {
   return type === "image/png" ? "png" : "jpg";
 }
 
 
-export function podeApagar(path: string | null | undefined, prefix: string): boolean {
+export function canDelete(path: string | null | undefined, prefix: string): boolean {
   const clean = (path ?? "").trim();
   if (clean.length === 0) return false;
-  return caminhoBateComPrefixo(clean, prefix);
+  return pathMatchesPrefix(clean, prefix);
 }

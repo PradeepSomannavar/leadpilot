@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { reservarDestinatario } from "./rodada";
+import { reserveRecipient } from "./rodada";
 
 vi.mock("@/lib/logger", () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
@@ -20,12 +20,12 @@ const NOW = new Date("2026-09-19T12:00:00.000Z");
 
 describe("recipient reservation", () => {
   it("one affected row means reservation acquired", async () => {
-    const r = await reservarDestinatario(fakeAdmin({ data: [{ id: "r1" }] }), "r1", NOW);
+    const r = await reserveRecipient(fakeAdmin({ data: [{ id: "r1" }] }), "r1", NOW);
     expect(r).toEqual({ reservado: true });
   });
 
   it("zero rows WITHOUT error means another worker won the race", async () => {
-    const r = await reservarDestinatario(fakeAdmin({ data: [] }), "r1", NOW);
+    const r = await reserveRecipient(fakeAdmin({ data: [] }), "r1", NOW);
     expect(r).toEqual({ reservado: false });
     expect(r.erro).toBeUndefined();
   });
@@ -33,7 +33,7 @@ describe("recipient reservation", () => {
   it("database ERROR is not concurrency: returns the real message", async () => {
 
 
-    const r = await reservarDestinatario(
+    const r = await reserveRecipient(
       fakeAdmin({
         error: {
           message:
@@ -50,8 +50,8 @@ describe("recipient reservation", () => {
   it("CONTROL: the two rejection outcomes are distinguishable", async () => {
 
 
-    const concurrency = await reservarDestinatario(fakeAdmin({ data: [] }), "r1", NOW);
-    const failure = await reservarDestinatario(fakeAdmin({ error: { message: "boom" } }), "r1", NOW);
+    const concurrency = await reserveRecipient(fakeAdmin({ data: [] }), "r1", NOW);
+    const failure = await reserveRecipient(fakeAdmin({ error: { message: "boom" } }), "r1", NOW);
     expect(concurrency.erro).toBeUndefined();
     expect(failure.erro).toBe("boom");
   });

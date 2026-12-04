@@ -63,7 +63,7 @@ describe("Installation tag memo crosses module instances", () => {
   beforeEach(async () => {
     database.linha = WITHOUT_LOGO;
     database.leituras = 0;
-    (await instancia()).invalidarMarcaDaInstalacao();
+    (await instancia()).invalidateInstallationBranding();
   });
 
   it("the invalidation made by the ROUTE instance reaches the SCREEN instance", async () => {
@@ -75,33 +75,33 @@ describe("Installation tag memo crosses module instances", () => {
     ).not.toBe(route);
 
 
-    expect((await screen.marcaDaInstalacao())?.logo_path).toBeNull();
+    expect((await screen.installationBranding())?.logo_path).toBeNull();
 
 
 
     database.linha = WITH_LOGO;
-    route.invalidarMarcaDaInstalacao();
+    route.invalidateInstallationBranding();
 
 
 
-    expect((await screen.marcaDaInstalacao())?.logo_path).toBe(PATH_SUBIDO);
+    expect((await screen.installationBranding())?.logo_path).toBe(PATH_SUBIDO);
   });
 
   it("and in the opposite direction — whoever records the screen is seen by whoever creates the email", async () => {
     const screen = await instancia();
     const route = await instancia();
 
-    expect((await route.marcaDaInstalacao())?.logo_path).toBeNull();
+    expect((await route.installationBranding())?.logo_path).toBeNull();
     database.linha = WITH_LOGO;
-    screen.invalidarMarcaDaInstalacao();
-    expect((await route.marcaDaInstalacao())?.logo_path).toBe(PATH_SUBIDO);
+    screen.invalidateInstallationBranding();
+    expect((await route.installationBranding())?.logo_path).toBe(PATH_SUBIDO);
   });
 
   it("two instances, ONE trip to the bank — the memo is also from the process in reading", async () => {
     const screen = await instancia();
     const route = await instancia();
-    await screen.marcaDaInstalacao();
-    await route.marcaDaInstalacao();
+    await screen.installationBranding();
+    await route.installationBranding();
     expect(database.leituras, "cada instância manteve o próprio cache").toBe(1);
   });
 
@@ -109,9 +109,9 @@ describe("Installation tag memo crosses module instances", () => {
 
 
     const screen = await instancia();
-    expect((await screen.marcaDaInstalacao())?.logo_path).toBeNull();
+    expect((await screen.installationBranding())?.logo_path).toBeNull();
     database.linha = WITH_LOGO;
-    expect((await screen.marcaDaInstalacao())?.logo_path).toBeNull();
+    expect((await screen.installationBranding())?.logo_path).toBeNull();
     expect(database.leituras, "o memo deixou de ser memo").toBe(1);
   });
 });
@@ -121,7 +121,7 @@ describe("Writing DURING reading cannot be undone by reading", () => {
     database.linha = WITHOUT_LOGO;
     database.leituras = 0;
     database.portao = null;
-    (await instancia()).invalidarMarcaDaInstalacao();
+    (await instancia()).invalidateInstallationBranding();
   });
 
   it("reading that started before writing DOES NOT reinstall the old value", async () => {
@@ -131,11 +131,11 @@ describe("Writing DURING reading cannot be undone by reading", () => {
 
     let release!: () => void;
     database.portao = { liberar: () => {}, esperar: new Promise<void>((r) => (release = r)) };
-    const inVoo = screen.marcaDaInstalacao();
+    const inVoo = screen.installationBranding();
 
 
     database.linha = WITH_LOGO;
-    route.invalidarMarcaDaInstalacao();
+    route.invalidateInstallationBranding();
 
 
     release();
@@ -144,7 +144,7 @@ describe("Writing DURING reading cannot be undone by reading", () => {
 
     database.portao = null;
     const readingsBefore = database.leituras;
-    const after = await screen.marcaDaInstalacao();
+    const after = await screen.installationBranding();
     expect(
       database.leituras,
       "a leitura seguinte tem de ir ao banco — o memo não pode ter sido reinstalado",
@@ -158,9 +158,9 @@ describe("Writing DURING reading cannot be undone by reading", () => {
     return (async () => {
       const screen = await instancia();
       const first = database.leituras;
-      await screen.marcaDaInstalacao();
+      await screen.installationBranding();
       const afterOfFirst = database.leituras;
-      await screen.marcaDaInstalacao();
+      await screen.installationBranding();
       expect(database.leituras, "a segunda leitura tem de vir do memo").toBe(afterOfFirst);
       expect(afterOfFirst, "a primeira tem de ter ido ao banco").toBeGreaterThan(first);
     })();
@@ -173,7 +173,7 @@ describe("the reading that FAILED after writing does not become a memorized fact
     database.leituras = 0;
     database.portao = null;
     database.erro = null;
-    (await instancia()).invalidarMarcaDaInstalacao();
+    (await instancia()).invalidateInstallationBranding();
   });
 
   it("the next render ASKS the bank again, and sees the logo raised", async () => {
@@ -182,16 +182,16 @@ describe("the reading that FAILED after writing does not become a memorized fact
 
 
 
-    route.invalidarMarcaDaInstalacao();
+    route.invalidateInstallationBranding();
 
 
 
     database.erro = { code: "503", message: "pooler sem resposta" };
-    expect(await screen.marcaDaInstalacao(), "na falha vale o `.env` deste render").toBeNull();
+    expect(await screen.installationBranding(), "na falha vale o `.env` deste render").toBeNull();
     expect(database.leituras, "controle: a leitura falhando foi ao banco uma vez").toBe(1);
 
     database.erro = null;
-    const row = await screen.marcaDaInstalacao();
+    const row = await screen.installationBranding();
     expect(
       database.leituras,
       "a falha não pode ser servida do memo como se fosse leitura",
@@ -205,8 +205,8 @@ describe("the reading that FAILED after writing does not become a memorized fact
 
 
     const screen = await instancia();
-    expect((await screen.marcaDaInstalacao())?.logo_path).toBe(PATH_SUBIDO);
-    await screen.marcaDaInstalacao();
+    expect((await screen.installationBranding())?.logo_path).toBe(PATH_SUBIDO);
+    await screen.installationBranding();
     expect(database.leituras, "uma ida ao banco por TTL continua sendo o contrato").toBe(1);
   });
 });
@@ -218,7 +218,7 @@ describe("render fetch deduplication does not resurrect the pre-written line", (
     database.portao = null;
     database.erro = null;
     database.render = null;
-    (await instancia()).invalidarMarcaDaInstalacao();
+    (await instancia()).invalidateInstallationBranding();
   });
 
   it("the SAME render call made after invalidation actually reads the database", async () => {
@@ -227,20 +227,20 @@ describe("render fetch deduplication does not resurrect the pre-written line", (
 
 
     database.render = { linhaGuardada: null, respondido: false };
-    expect((await screen.marcaDaInstalacao())?.logo_path).toBeNull();
+    expect((await screen.installationBranding())?.logo_path).toBeNull();
 
 
     database.linha = WITH_LOGO;
-    route.invalidarMarcaDaInstalacao();
+    route.invalidateInstallationBranding();
 
 
-    await screen.marcaDaInstalacao();
+    await screen.installationBranding();
     database.render = null;
 
 
 
     expect(
-      (await screen.marcaDaInstalacao())?.logo_path,
+      (await screen.installationBranding())?.logo_path,
       "o memo guardou a resposta deduplicada de ANTES do upload",
     ).toBe(PATH_SUBIDO);
   });

@@ -2,21 +2,21 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Logger } from "@/lib/agent-engine/obs/logger";
 
-export const TITULO_DO_AVISO_DO_AGENDADOR =
+export const SCHEDULER_NOTICE_TITLE =
   "The scheduled connection pause isn't being applied";
 
-export const CORPO_DO_AVISO_DO_AGENDADOR =
+export const SCHEDULER_NOTICE_BODY =
   "The maintenance window scheduler couldn't apply a tick: a window may have failed to pause or resume at the set time. The next attempt is automatic; if this warning stays open, check the scheduler log.";
 
 const KIND_OF_NOTICE = "other";
 
-export type EstadoDoAgendador =
+export type SchedulerState =
   | { estado: "falhou"; motivo: string }
   | { estado: "saudavel" };
 
-export async function sincronizarAvisoDoAgendador(
+export async function synchronizeSchedulerNotice(
   admin: SupabaseClient,
-  state: EstadoDoAgendador,
+  state: SchedulerState,
   log: Logger,
 ): Promise<void> {
   try {
@@ -25,7 +25,7 @@ export async function sincronizarAvisoDoAgendador(
         .from("agent_inbox_items")
         .select("id")
         .eq("kind", KIND_OF_NOTICE)
-        .eq("title", TITULO_DO_AVISO_DO_AGENDADOR)
+        .eq("title", SCHEDULER_NOTICE_TITLE)
         .eq("status", "open")
         .limit(1);
       if (errorRead) throw new Error(`read open notifications: ${errorRead.message}`);
@@ -35,7 +35,7 @@ export async function sincronizarAvisoDoAgendador(
         .from("agent_inbox_items")
         .update({ status: "resolved", resolved_at: new Date().toISOString() })
         .eq("kind", KIND_OF_NOTICE)
-        .eq("title", TITULO_DO_AVISO_DO_AGENDADOR)
+        .eq("title", SCHEDULER_NOTICE_TITLE)
         .eq("status", "open");
       if (error) throw new Error(`resolve notification: ${error.message}`);
       return;
@@ -53,7 +53,7 @@ export async function sincronizarAvisoDoAgendador(
       .from("agent_inbox_items")
       .select("organization_id")
       .eq("kind", KIND_OF_NOTICE)
-      .eq("title", TITULO_DO_AVISO_DO_AGENDADOR)
+      .eq("title", SCHEDULER_NOTICE_TITLE)
       .eq("status", "open");
     if (errorExisting) throw new Error(`list existing notifications: ${errorExisting.message}`);
 
@@ -70,8 +70,8 @@ export async function sincronizarAvisoDoAgendador(
         organization_id,
         kind: KIND_OF_NOTICE,
         severity: "warn" as const,
-        title: TITULO_DO_AVISO_DO_AGENDADOR,
-        body: CORPO_DO_AVISO_DO_AGENDADOR,
+        title: SCHEDULER_NOTICE_TITLE,
+        body: SCHEDULER_NOTICE_BODY,
         ref_kind: null,
         ref_id: null,
       })),

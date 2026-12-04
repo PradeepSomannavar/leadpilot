@@ -3,17 +3,17 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { lerPlanilha } from "@/lib/catalogo/planilha";
-import { decodificarCsv } from "@/lib/contacts/csv";
+import { readSpreadsheet } from "@/lib/catalogo/planilha";
+import { decodeCsv } from "@/lib/contacts/csv";
 
 const cp1252 = (text: string) => Buffer.from(text, "latin1");
 const bytes = (b: number[]) => Buffer.from(b);
 
 
-function importValue(buf: Buffer): ReturnType<typeof lerPlanilha> {
-  const d = decodificarCsv(buf);
+function importValue(buf: Buffer): ReturnType<typeof readSpreadsheet> {
+  const d = decodeCsv(buf);
   if ("erro" in d) return { erro: d.erro };
-  return lerPlanilha(d.texto);
+  return readSpreadsheet(d.texto);
 }
 
 describe("bytes cp1252 do Excel pt-BR", () => {
@@ -52,7 +52,7 @@ describe("bytes cp1252 do Excel pt-BR", () => {
 
 describe("what is not text is REFUSED, never guessed", () => {
   it("binary file renamed to .csv becomes file error", () => {
-    const r = decodificarCsv(bytes([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0x00, 0x00, 0x08, 0x00, 0xe7, 0x9c, 0xff]));
+    const r = decodeCsv(bytes([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0x00, 0x00, 0x08, 0x00, 0xe7, 0x9c, 0xff]));
 
     expect("erro" in r).toBe(true);
     if (!("erro" in r)) return;
@@ -61,7 +61,7 @@ describe("what is not text is REFUSED, never guessed", () => {
 
   it("tab, CR and LF remain text", () => {
 
-    const r = decodificarCsv(cp1252("nome\tpreço\r\nCafé\t9,90\r\n"));
+    const r = decodeCsv(cp1252("nome\tpreço\r\nCafé\t9,90\r\n"));
 
     if ("erro" in r) throw new Error(r.erro);
     expect(r.texto).toBe("nome\tpreço\r\nCafé\t9,90\r\n");
@@ -100,7 +100,7 @@ describe("import routes decode by BYTES", () => {
 
 
 
-    expect(code.includes("decodificarCsv(")).toBe(true);
+    expect(code.includes("decodeCsv(")).toBe(true);
 
     expect(/\b(arquivo|file)\.text\(\)/.test(code)).toBe(false);
   });
@@ -108,10 +108,10 @@ describe("import routes decode by BYTES", () => {
   it("the guard sees the call when it exists (positive control)", () => {
 
 
-    const withDefect = "const t = await file.text();\n// decodificarCsv(bytes)\n";
+    const withDefect = "const t = await file.text();\n// decodeCsv(bytes)\n";
 
     expect(/\b(arquivo|file)\.text\(\)/.test(withoutComments(withDefect))).toBe(true);
-    expect(withoutComments(withDefect).includes("decodificarCsv(")).toBe(false);
+    expect(withoutComments(withDefect).includes("decodeCsv(")).toBe(false);
   });
 });
 
@@ -123,7 +123,7 @@ describe("one bad byte does not doom the entire file", () => {
     const medium = Math.floor(limpo.length / 2);
     const sujo = Buffer.concat([limpo.subarray(0, medium), Buffer.from([0x92]), limpo.subarray(medium)]);
 
-    const r = decodificarCsv(new Uint8Array(sujo));
+    const r = decodeCsv(new Uint8Array(sujo));
     const text = "texto" in r ? r.texto : "";
     expect(
       (text.match(/Ação/g) ?? []).length,
@@ -137,7 +137,7 @@ describe("one bad byte does not doom the entire file", () => {
 
 
     const latin = Buffer.from(cemRows, "latin1");
-    const r = decodificarCsv(new Uint8Array(latin));
+    const r = decodeCsv(new Uint8Array(latin));
     const text = "texto" in r ? r.texto : "";
     expect(
       (text.match(/Ação/g) ?? []).length,

@@ -24,10 +24,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { normalizarTags } from "@/lib/contacts/tag-normalizada";
+import { normalizeTags } from "@/lib/contacts/tag-normalizada";
 import {
-  CAMPOS_DO_ENDERECO,
-  type EnderecoDoContato,
+  ADDRESS_FIELDS,
+  type ContactAddress,
 } from "@/lib/contacts/endereco-por-cep";
 import { camposQueMudaram, mensagemDaRecusa, recusasDePadrao } from "@/lib/leads/padrao-do-campo";
 import {
@@ -116,8 +116,8 @@ export function EditContactDialog({
   const tags = useWatch({ control: form.control, name: "tags" }) ?? [];
   const typeOfContact = useWatch({ control: form.control, name: "contact_type" }) ?? "cliente";
   const [zipCode, street, number, complement, district, city, state] =
-    useWatch({ control: form.control, name: CAMPOS_DO_ENDERECO }) ?? [];
-  const address: EnderecoDoContato = {
+    useWatch({ control: form.control, name: ADDRESS_FIELDS }) ?? [];
+  const address: ContactAddress = {
     zip_code: zipCode ?? "",
     street: street ?? "",
     number: number ?? "",
@@ -176,7 +176,7 @@ export function EditContactDialog({
       return;
     }
 
-    const tags = normalizarTags([
+    const tags = normalizeTags([
       ...(values.tags ?? []),
       ...(tagPending ? [tagPending] : []),
     ]);
@@ -186,7 +186,7 @@ export function EditContactDialog({
     if (values.email?.trim()) payload.email = values.email.trim();
     if (values.phone_number?.trim()) payload.phone_number = values.phone_number.trim();
     if (values.birthdate?.trim()) payload.birthdate = values.birthdate.trim();
-    for (const field of CAMPOS_DO_ENDERECO) {
+    for (const field of ADDRESS_FIELDS) {
       const valueLocal = values[field]?.trim();
       if (valueLocal) payload[field] = valueLocal;
       else if (contact[field]) payload[field] = null;

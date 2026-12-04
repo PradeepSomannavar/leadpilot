@@ -3,17 +3,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("./credentials", () => ({ zernioBaseUrl: () => "https://zernio.test" }));
 
 import {
-  EVENTOS_DO_WEBHOOK,
-  apagarWebhook,
-  contaConectadaNoPerfil,
-  contaEstaNoPerfil,
-  desconectarConta,
-  garantirPerfil,
-  garantirWebhook,
-  motivoDaVolta,
-  nomeDoPerfil,
-  urlDaPaginaDeConexao,
-  whatsappDoPerfil,
+  WEBHOOK_EVENTS,
+  deleteWebhook,
+  connectedAccountInProfile,
+  accountIsInProfile,
+  disconnectAccount,
+  ensureProfile,
+  ensureWebhook,
+  callbackReason,
+  profileName,
+  connectionPageUrl,
+  profileWhatsApp,
 } from "./conexao-pela-instalacao";
 
 interface Call {
@@ -70,17 +70,17 @@ describe("Ensure profile", () => {
         ? { status: 200, body: { profiles: [{ _id: PROFILE, name: "x" }] } }
         : undefined,
     );
-    expect(await garantirPerfil("k", { ...ORG, perfilGravado: PROFILE })).toBe(PROFILE);
+    expect(await ensureProfile("k", { ...ORG, perfilGravado: PROFILE })).toBe(PROFILE);
     expect(calls.filter((c) => c.metodo === "POST")).toHaveLength(0);
   });
 
   it("Finds a profile created by an earlier attempt through its name", async () => {
     reply((c) =>
       c.metodo === "GET"
-        ? { status: 200, body: { profiles: [{ _id: PROFILE, name: nomeDoPerfil(ORG) }] } }
+        ? { status: 200, body: { profiles: [{ _id: PROFILE, name: profileName(ORG) }] } }
         : undefined,
     );
-    expect(await garantirPerfil("k", { ...ORG, perfilGravado: null })).toBe(PROFILE);
+    expect(await ensureProfile("k", { ...ORG, perfilGravado: null })).toBe(PROFILE);
     expect(calls.filter((c) => c.metodo === "POST")).toHaveLength(0);
   });
 
@@ -93,7 +93,7 @@ describe("Ensure profile", () => {
           }
         : undefined,
     );
-    expect(await garantirPerfil("k", { ...ORG, marca: "Marca Nova", perfilGravado: null })).toBe(
+    expect(await ensureProfile("k", { ...ORG, marca: "Marca Nova", perfilGravado: null })).toBe(
       PROFILE,
     );
     expect(calls.filter((c) => c.metodo === "POST")).toHaveLength(0);
@@ -109,7 +109,7 @@ describe("Ensure profile", () => {
     reply((c) =>
       c.metodo === "POST" ? { status: 201, body: { profile: { _id: PROFILE } } } : undefined,
     );
-    expect(await garantirPerfil("k", { ...ORG, perfilGravado: null })).toBe(PROFILE);
+    expect(await ensureProfile("k", { ...ORG, perfilGravado: null })).toBe(PROFILE);
   });
 
   it("Creates with organization name and full organization ID at the end", async () => {
@@ -117,7 +117,7 @@ describe("Ensure profile", () => {
     reply((c) =>
       c.metodo === "POST" ? { status: 201, body: { profile: { _id: PROFILE } } } : undefined,
     );
-    expect(await garantirPerfil("k", { ...ORG, perfilGravado: null })).toBe(PROFILE);
+    expect(await ensureProfile("k", { ...ORG, perfilGravado: null })).toBe(PROFILE);
     expect(calls.find((c) => c.metodo === "POST")?.corpo).toEqual({
       name: `Loja da Ana · ${ORG.id}`,
     });
@@ -128,17 +128,17 @@ describe("Ensure profile", () => {
     reply((c) =>
       c.metodo === "POST" ? { status: 201, body: { profile: { _id: PROFILE } } } : undefined,
     );
-    await garantirPerfil("k", { ...ORG, marca: "  Marca   Exemplo ", perfilGravado: null });
+    await ensureProfile("k", { ...ORG, marca: "  Marca   Exemplo ", perfilGravado: null });
     expect(calls.find((c) => c.metodo === "POST")?.corpo).toEqual({
       name: `Marca Exemplo · Loja da Ana · ${ORG.id}`,
     });
   });
 
   it("Long brand and name are truncated; without a brand, uses the prefix-free format", () => {
-    const nameLocal = nomeDoPerfil({ id: ORG.id, nome: "N".repeat(80), marca: "M".repeat(80) });
+    const nameLocal = profileName({ id: ORG.id, nome: "N".repeat(80), marca: "M".repeat(80) });
     expect(nameLocal).toBe(`${"M".repeat(30)} · ${"N".repeat(40)} · ${ORG.id}`);
-    expect(nomeDoPerfil({ ...ORG, marca: null })).toBe(`Loja da Ana · ${ORG.id}`);
-    expect(nomeDoPerfil({ ...ORG, marca: "   " })).toBe(`Loja da Ana · ${ORG.id}`);
+    expect(profileName({ ...ORG, marca: null })).toBe(`Loja da Ana · ${ORG.id}`);
+    expect(profileName({ ...ORG, marca: "   " })).toBe(`Loja da Ana · ${ORG.id}`);
   });
 
   it("Creation 409 converges to the existing profile", async () => {
@@ -147,14 +147,14 @@ describe("Ensure profile", () => {
       c.metodo === "GET"
         ? {
             status: 200,
-            body: { profiles: lists++ === 0 ? [] : [{ _id: PROFILE, name: nomeDoPerfil(ORG) }] },
+            body: { profiles: lists++ === 0 ? [] : [{ _id: PROFILE, name: profileName(ORG) }] },
           }
         : undefined,
     );
     reply((c) =>
       c.metodo === "POST" ? { status: 409, body: { error: "duplicado" } } : undefined,
     );
-    expect(await garantirPerfil("k", { ...ORG, perfilGravado: null })).toBe(PROFILE);
+    expect(await ensureProfile("k", { ...ORG, perfilGravado: null })).toBe(PROFILE);
   });
 });
 
@@ -173,7 +173,7 @@ describe("Connection page URL", () => {
       status: 200,
       body: { authUrl: "https://zernio.test/connect/whatsapp/embedded-signup?x=1", state: "s" },
     }));
-    expect(await urlDaPaginaDeConexao("k", base)).toBe(
+    expect(await connectionPageUrl("k", base)).toBe(
       "https://zernio.test/connect/whatsapp/embedded-signup?x=1",
     );
     const q = new URLSearchParams(call(0).caminho.split("?")[1]);
@@ -191,7 +191,7 @@ describe("Connection page URL", () => {
 
   it("A cloud-only number requests `api`; invalid color is omitted", async () => {
     reply(() => ({ status: 200, body: { authUrl: "https://zernio.test/x" } }));
-    await urlDaPaginaDeConexao("k", { ...base, coexistencia: false, cor: "azul", idioma: "pt-BR" });
+    await connectionPageUrl("k", { ...base, coexistencia: false, cor: "azul", idioma: "pt-BR" });
     const q = new URLSearchParams(call(0).caminho.split("?")[1]);
     expect(q.get("onboarding")).toBe("api");
     expect(q.get("language")).toBe("pt-BR");
@@ -200,12 +200,12 @@ describe("Connection page URL", () => {
 
   it("Accepts http only on the local machine for visual-proof doubles", async () => {
     reply(() => ({ status: 200, body: { authUrl: "http://127.0.0.1:3996/cadastro" } }));
-    expect(await urlDaPaginaDeConexao("k", base)).toBe("http://127.0.0.1:3996/cadastro");
+    expect(await connectionPageUrl("k", base)).toBe("http://127.0.0.1:3996/cadastro");
   });
 
   it("Rejects a non-https address", async () => {
     reply(() => ({ status: 200, body: { authUrl: "http://zernio.test/x" } }));
-    await expect(urlDaPaginaDeConexao("k", base)).rejects.toThrow("inseguro");
+    await expect(connectionPageUrl("k", base)).rejects.toThrow("inseguro");
   });
 });
 
@@ -226,14 +226,14 @@ describe("Profile WhatsApp account", () => {
         ],
       },
     }));
-    expect(await whatsappDoPerfil("k", PROFILE)).toEqual({
+    expect(await profileWhatsApp("k", PROFILE)).toEqual({
       accountId: ACCOUNT,
       telefone: "+13105551234",
       nome: null,
     });
     responses = [];
     reply(() => ({ status: 200, body: { accounts: [] } }));
-    expect(await whatsappDoPerfil("k", PROFILE)).toBeNull();
+    expect(await profileWhatsApp("k", PROFILE)).toBeNull();
   });
 });
 
@@ -249,7 +249,7 @@ describe("Connected account in profile", () => {
 
   it("An active WhatsApp account in the profile returns an E.164 phone", async () => {
     reply(() => ({ status: 200, body: { accounts: [account] } }));
-    expect(await contaConectadaNoPerfil("k", PROFILE, ACCOUNT)).toEqual({
+    expect(await connectedAccountInProfile("k", PROFILE, ACCOUNT)).toEqual({
       accountId: ACCOUNT,
       telefone: "+5511987650000",
       nome: "Store",
@@ -264,7 +264,7 @@ describe("Connected account in profile", () => {
     ["com outro id", { _id: "d".repeat(24) }],
   ])("Account %s is invalid", async (_name, change) => {
     reply(() => ({ status: 200, body: { accounts: [{ ...account, ...change }] } }));
-    expect(await contaConectadaNoPerfil("k", PROFILE, ACCOUNT)).toBeNull();
+    expect(await connectedAccountInProfile("k", PROFILE, ACCOUNT)).toBeNull();
   });
 });
 
@@ -279,9 +279,9 @@ describe("Account belongs to profile", () => {
         ],
       },
     }));
-    expect(await contaEstaNoPerfil("k", PROFILE, ACCOUNT)).toBe(true);
+    expect(await accountIsInProfile("k", PROFILE, ACCOUNT)).toBe(true);
     expect(call(0).caminho).toBe(`accounts?profileId=${PROFILE}`);
-    expect(await contaEstaNoPerfil("k", PROFILE, "d".repeat(24))).toBe(false);
+    expect(await accountIsInProfile("k", PROFILE, "d".repeat(24))).toBe(false);
   });
 });
 
@@ -306,12 +306,12 @@ describe("Ensure webhook", () => {
     reply((c) =>
       c.metodo === "POST" ? { status: 200, body: { webhook: { _id: "w-novo" } } } : undefined,
     );
-    expect(await garantirWebhook("k", w)).toBe("w-novo");
+    expect(await ensureWebhook("k", w)).toBe("w-novo");
     expect(calls.find((c) => c.metodo === "POST")?.corpo).toEqual({
       name: "CRM WhatsApp",
       url: w.url,
       secret: "s3gr3d0",
-      events: [...EVENTOS_DO_WEBHOOK],
+      events: [...WEBHOOK_EVENTS],
       accountIds: [ACCOUNT],
       isActive: true,
     });
@@ -327,7 +327,7 @@ describe("Ensure webhook", () => {
     reply((c) =>
       c.metodo === "POST" ? { status: 200, body: { webhook: { _id: "w-novo" } } } : undefined,
     );
-    expect(await garantirWebhook("k", { ...w, segredoNovo: true })).toBe("w-novo");
+    expect(await ensureWebhook("k", { ...w, segredoNovo: true })).toBe("w-novo");
     expect(calls.map((c) => c.metodo)).toEqual(["GET", "DELETE", "POST"]);
     expect(call(1).caminho).toBe("webhooks/settings?webhookId=w-velho");
     expect((call(2).corpo as { secret: string }).secret).toBe("s3gr3d0");
@@ -340,7 +340,7 @@ describe("Ensure webhook", () => {
         : undefined,
     );
     reply((c) => (c.metodo === "PUT" ? { status: 200, body: {} } : undefined));
-    expect(await garantirWebhook("k", w)).toBe("w-velho");
+    expect(await ensureWebhook("k", w)).toBe("w-velho");
     expect(calls.filter((c) => c.metodo === "POST")).toHaveLength(0);
     expect(calls.find((c) => c.metodo === "PUT")?.corpo).toEqual({
       webhookId: "w-velho",
@@ -353,8 +353,8 @@ describe("Ensure webhook", () => {
 describe("Delete at the provider", () => {
   it("404 converges", async () => {
     reply(() => ({ status: 404, body: { error: "not found" } }));
-    await expect(apagarWebhook("k", "w1")).resolves.toBeUndefined();
-    await expect(desconectarConta("k", ACCOUNT)).resolves.toBeUndefined();
+    await expect(deleteWebhook("k", "w1")).resolves.toBeUndefined();
+    await expect(disconnectAccount("k", ACCOUNT)).resolves.toBeUndefined();
     expect(calls.map((c) => `${c.metodo} ${c.caminho}`)).toEqual([
       "DELETE webhooks/settings?webhookId=w1",
       `DELETE accounts/${ACCOUNT}`,
@@ -363,15 +363,15 @@ describe("Delete at the provider", () => {
 
   it("Other failures throw so removal can be retried", async () => {
     reply(() => ({ status: 500, body: {} }));
-    await expect(desconectarConta("k", ACCOUNT)).rejects.toThrow();
+    await expect(disconnectAccount("k", ACCOUNT)).rejects.toThrow();
   });
 });
 
 describe("Return reason", () => {
   it("Translates return codes and uses generic wording for unknown values", () => {
-    expect(motivoDaVolta("connection_cancelled")).toContain("canceled");
-    expect(motivoDaVolta("payment_required")).toContain("This installation's provider account needs a payment method.");
-    expect(motivoDaVolta("one_whatsapp_per_profile")).toContain("já tem um número");
-    expect(motivoDaVolta("xyz")).toBe(motivoDaVolta(null));
+    expect(callbackReason("connection_cancelled")).toContain("canceled");
+    expect(callbackReason("payment_required")).toContain("This installation's provider account needs a payment method.");
+    expect(callbackReason("one_whatsapp_per_profile")).toContain("já tem um número");
+    expect(callbackReason("xyz")).toBe(callbackReason(null));
   });
 });

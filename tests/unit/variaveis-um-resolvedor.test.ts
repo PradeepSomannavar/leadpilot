@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { renderFollowupText } from "@/lib/automation/texto-do-followup";
 import { renderTemplate } from "@/lib/automation/template";
-import { renderizar } from "@/lib/campanhas/renderizador";
+import { render } from "@/lib/campanhas/renderizador";
 import { interpolateTemplate } from "@/lib/inbox/template-vars";
-import { valorDaFonte } from "@/lib/channels/meta/variaveis-do-fluxo";
+import { sourceValue } from "@/lib/channels/meta/variaveis-do-fluxo";
 import { resolverVariaveis } from "@/lib/variaveis/resolvedor";
 
 const CONTACT = {
@@ -39,7 +39,7 @@ function inFourScreens(phrase: string): Record<string, string> {
     inbox: interpolateTemplate(phrase, { name: "Ana Souza", displayName: null }, NOW),
     automacao: renderTemplate(phrase, { contact: CONTACT, lead: DEAL }, undefined, NOW),
     followup: renderFollowupText(phrase, { contact: CONTACT, lead: DEAL }, NOW),
-    campanha: renderizar(phrase, { nome: "Ana Souza" }, { agora: MEDIUM_DAY, fuso: TIMEZONE }).texto,
+    campanha: render(phrase, { nome: "Ana Souza" }, { agora: MEDIUM_DAY, fuso: TIMEZONE }).texto,
   };
 }
 
@@ -66,7 +66,7 @@ describe("the same sentence, the same contact, the four screens", () => {
       inbox: interpolateTemplate(phrase, { name: "Ana Souza" }),
       automacao: renderTemplate(phrase, { contact: CONTACT, lead: DEAL }),
       followup: renderFollowupText(phrase, { contact: CONTACT, lead: DEAL }),
-      campanha: renderizar(phrase, { nome: "Ana Souza" }).texto,
+      campanha: render(phrase, { nome: "Ana Souza" }).texto,
     };
     expect(new Set(Object.values(exits)).size).toBe(1);
     expect(exits.campanha).toBe("{{saudacao}}, Ana!");
@@ -78,7 +78,7 @@ describe("the same sentence, the same contact, the four screens", () => {
       inbox: interpolateTemplate(withoutName, { name: null }),
       automacao: renderTemplate(withoutName, { contact: { name: null } }),
       followup: renderFollowupText(withoutName, { contact: { name: null } }),
-      campanha: renderizar(withoutName, { nome: null }).texto,
+      campanha: render(withoutName, { nome: null }).texto,
     }).toEqual({
       inbox: "Oi aluno!",
       automacao: "Oi aluno!",
@@ -122,7 +122,7 @@ describe("the opposing sides: what happens when it doesn't work out", () => {
     const inbox = interpolateTemplate(phrase, { name: "Ana Souza" }, NOW);
     const automation = renderTemplate(phrase, { contact: CONTACT, lead: DEAL }, undefined, NOW);
     const followUp = renderFollowupText(phrase, { contact: CONTACT, lead: DEAL }, NOW);
-    const campaign = renderizar(phrase, { nome: "Ana Souza" }, { agora: MEDIUM_DAY, fuso: TIMEZONE });
+    const campaign = render(phrase, { nome: "Ana Souza" }, { agora: MEDIUM_DAY, fuso: TIMEZONE });
 
 
     expect(inbox).toBe("Oi, {{variavel_que_nao_existe}}!");
@@ -141,7 +141,7 @@ describe("the opposing sides: what happens when it doesn't work out", () => {
     const exits = [
       renderTemplate(phrase, withoutCompany),
       renderFollowupText(phrase, withoutCompany),
-      renderizar(phrase, { nome: "Ana Souza" }, { agora: MEDIUM_DAY, fuso: TIMEZONE }).texto,
+      render(phrase, { nome: "Ana Souza" }, { agora: MEDIUM_DAY, fuso: TIMEZONE }).texto,
       interpolateTemplate(phrase, { name: "Ana Souza" }),
     ];
     for (const output of exits) {
@@ -153,14 +153,14 @@ describe("the opposing sides: what happens when it doesn't work out", () => {
   });
 
   it("(c) ALREADY RECORDED automation with the positional map continues to solve the same", () => {
-    expect(valorDaFonte({ kind: "contact_name" }, DATA_DO_FLOW)).toBe("Ana Souza");
-    expect(valorDaFonte({ kind: "contact_first_name" }, DATA_DO_FLOW)).toBe("Ana");
-    expect(valorDaFonte({ kind: "lead_custom", key: "servico" }, DATA_DO_FLOW)).toBe(
+    expect(sourceValue({ kind: "contact_name" }, DATA_DO_FLOW)).toBe("Ana Souza");
+    expect(sourceValue({ kind: "contact_first_name" }, DATA_DO_FLOW)).toBe("Ana");
+    expect(sourceValue({ kind: "lead_custom", key: "servico" }, DATA_DO_FLOW)).toBe(
       "Site institucional",
     );
 
 
-    expect(valorDaFonte({ kind: "variavel", chave: "saudacao" }, DATA_DO_FLOW)).toBeNull();
+    expect(sourceValue({ kind: "variavel", chave: "saudacao" }, DATA_DO_FLOW)).toBeNull();
   });
 
   it("(d) value with `{{` in the middle DOES NOT go into a loop: it solves once and stops", () => {
@@ -171,7 +171,7 @@ describe("the opposing sides: what happens when it doesn't work out", () => {
     expect(renderFollowupText("Oi, {{nome}}!", contact)).toBe(
       "Oi, Ana {{primeiro_nome}} Souza!",
     );
-    expect(renderizar("Oi, {{nome}}!", { nome: nameWithKeys }, { agora: MEDIUM_DAY, fuso: TIMEZONE }).texto).toBe(
+    expect(render("Oi, {{nome}}!", { nome: nameWithKeys }, { agora: MEDIUM_DAY, fuso: TIMEZONE }).texto).toBe(
       "Oi, Ana {{primeiro_nome}} Souza!",
     );
     expect(interpolateTemplate("Oi, {{nome}}!", { name: nameWithKeys })).toBe(
@@ -187,7 +187,7 @@ describe("the opposing sides: what happens when it doesn't work out", () => {
 
     expect(renderTemplate("{{nome}}", org)).toBe("Ana Souza");
     expect(interpolateTemplate("{{nome}}", { name: "Carla Dias" })).toBe("Carla Dias");
-    expect(renderizar("{{nome}}", { nome: "Davi" }, { agora: MEDIUM_DAY, fuso: TIMEZONE }).texto).toBe(
+    expect(render("{{nome}}", { nome: "Davi" }, { agora: MEDIUM_DAY, fuso: TIMEZONE }).texto).toBe(
       "Davi",
     );
   });

@@ -4,7 +4,7 @@ import { socialRequest as pedirAoProvedor, SocialError as ErroDoProvedor } from 
 
 export { ErroDoProvedor };
 
-export const EVENTOS_DO_WEBHOOK = [
+export const WEBHOOK_EVENTS = [
   "message.received",
   "message.sent",
   "message.delivered",
@@ -27,9 +27,9 @@ export const EVENTOS_DO_WEBHOOK = [
   "whatsapp.template.category_updated",
 ] as const;
 
-export const ID_DO_PROVEDOR = /^[a-f0-9]{24}$/;
+export const PROVIDER_ID = /^[a-f0-9]{24}$/;
 
-export function nomeDoPerfil(org: { id: string; nome: string; marca?: string | null }): string {
+export function profileName(org: { id: string; nome: string; marca?: string | null }): string {
   const nameLocal = org.nome.trim().replace(/\s+/g, " ").slice(0, 40) || "Organization";
   const brand = (org.marca ?? "").trim().replace(/\s+/g, " ").slice(0, 30);
   return brand ? `${brand} · ${nameLocal} · ${org.id}` : `${nameLocal} · ${org.id}`;
@@ -39,14 +39,14 @@ const profilesSchema = z.object({
   profiles: z.array(z.object({ _id: z.string(), name: z.string() })),
 });
 
-export async function garantirPerfil(
+export async function ensureProfile(
   key: string,
   org: { id: string; nome: string; marca?: string | null; perfilGravado: string | null },
 ): Promise<string> {
   const profilesLocal = profilesSchema.parse(await pedirAoProvedor(key, "profiles")).profiles;
   if (org.perfilGravado && profilesLocal.some((p) => p._id === org.perfilGravado))
     return org.perfilGravado;
-  const nameLocal2 = nomeDoPerfil(org);
+  const nameLocal2 = profileName(org);
   const ofOrganization = (p: { name: string }) => p.name.endsWith(` · ${org.id}`);
   const existing = profilesLocal.find(ofOrganization);
   if (existing) return existing._id;
@@ -65,7 +65,7 @@ export async function garantirPerfil(
   }
 }
 
-export interface PaginaDeConexao {
+export interface ConnectionPage {
   profileId: string;
   redirectUrl: string;
   coexistencia: boolean;
@@ -89,7 +89,7 @@ function addressSafe(url: string): boolean {
   );
 }
 
-export async function urlDaPaginaDeConexao(keyLocal: string, p: PaginaDeConexao): Promise<string> {
+export async function connectionPageUrl(keyLocal: string, p: ConnectionPage): Promise<string> {
   const query = new URLSearchParams({
     profileId: p.profileId,
     redirect_url: p.redirectUrl,
@@ -120,7 +120,7 @@ const accountsSchema = z.object({
   ),
 });
 
-export interface ContaConectada {
+export interface ConnectedAccount {
   accountId: string;
   telefone: string | null;
   nome: string | null;
@@ -143,7 +143,7 @@ async function whatsappsOfProfile(keyLocal3: string, profileId: string): Promise
   );
 }
 
-export async function contaEstaNoPerfil(
+export async function accountIsInProfile(
   keyLocal4: string,
   profileId: string,
   accountId: string,
@@ -151,7 +151,7 @@ export async function contaEstaNoPerfil(
   return (await accountsOfProfile(keyLocal4, profileId)).some((a) => a._id === accountId);
 }
 
-function toAccountConnected(account: AccountOfProvider): ContaConectada {
+function toAccountConnected(account: AccountOfProvider): ConnectedAccount {
   const digits = (account.username ?? "").replace(/\D/g, "");
   return {
     accountId: account._id,
@@ -160,19 +160,19 @@ function toAccountConnected(account: AccountOfProvider): ContaConectada {
   };
 }
 
-export async function contaConectadaNoPerfil(
+export async function connectedAccountInProfile(
   keyLocal5: string,
   profileId: string,
   accountId: string,
-): Promise<ContaConectada | null> {
+): Promise<ConnectedAccount | null> {
   const accountLocal = (await whatsappsOfProfile(keyLocal5, profileId)).find((a) => a._id === accountId);
   return accountLocal ? toAccountConnected(accountLocal) : null;
 }
 
-export async function whatsappDoPerfil(
+export async function profileWhatsApp(
   keyLocal6: string,
   profileId: string,
-): Promise<ContaConectada | null> {
+): Promise<ConnectedAccount | null> {
   const [accountLocal2] = await whatsappsOfProfile(keyLocal6, profileId);
   return accountLocal2 ? toAccountConnected(accountLocal2) : null;
 }
@@ -181,14 +181,14 @@ const webhooksSchema = z.object({
   webhooks: z.array(z.object({ _id: z.string(), url: z.string(), isActive: z.boolean() })),
 });
 
-export async function garantirWebhook(
+export async function ensureWebhook(
   keyLocal7: string,
   w: { url: string; segredo: string; segredoNovo: boolean; accountId: string; nome: string },
 ): Promise<string> {
   const { webhooks } = webhooksSchema.parse(await pedirAoProvedor(keyLocal7, "webhooks/settings"));
   const foundLocal = webhooks.find((h) => h.url === w.url);
   if (foundLocal && w.segredoNovo) {
-    await apagarWebhook(keyLocal7, foundLocal._id);
+    await deleteWebhook(keyLocal7, foundLocal._id);
   } else if (foundLocal) {
     await pedirAoProvedor(
       keyLocal7,
@@ -203,7 +203,7 @@ export async function garantirWebhook(
       name: w.nome.slice(0, 50),
       url: w.url,
       secret: w.segredo,
-      events: [...EVENTOS_DO_WEBHOOK],
+      events: [...WEBHOOK_EVENTS],
       accountIds: [w.accountId],
       isActive: true,
     }),
@@ -219,15 +219,15 @@ async function deleteInProvider(keyLocal8: string, path: string): Promise<void> 
   }
 }
 
-export async function apagarWebhook(keyLocal9: string, webhookId: string): Promise<void> {
+export async function deleteWebhook(keyLocal9: string, webhookId: string): Promise<void> {
   await deleteInProvider(keyLocal9, `webhooks/settings?webhookId=${encodeURIComponent(webhookId)}`);
 }
 
-export async function desconectarConta(keyLocal10: string, accountId: string): Promise<void> {
+export async function disconnectAccount(keyLocal10: string, accountId: string): Promise<void> {
   await deleteInProvider(keyLocal10, `accounts/${encodeURIComponent(accountId)}`);
 }
 
-export function motivoDaVolta(code: string | null): string {
+export function callbackReason(code: string | null): string {
   switch (code) {
     case "connection_cancelled":
       return "The connection was canceled in the Meta window.";

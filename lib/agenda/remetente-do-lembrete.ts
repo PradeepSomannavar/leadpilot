@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { PROVIDERS_DE_TELEFONE, transportaMensagem } from "@/lib/channels/capabilities";
-import { canalAceitaTextoLivreAgora } from "@/lib/channels/janela";
+import { PHONE_PROVIDERS, carriesMessages } from "@/lib/channels/capabilities";
+import { channelAcceptsFreeTextNow } from "@/lib/channels/janela";
 
 export interface ReminderChannel {
   id: string;
@@ -37,11 +37,11 @@ export function decideReminderSender(
     c.status === "WORKING" &&
     !c.archived_at &&
     c.metadata?.disabled !== true &&
-    transportaMensagem(c.provider);
+    carriesMessages(c.provider);
   if (specifiedChannelId) {
     const channel = channels.find((c) => c.id === specifiedChannelId);
     if (!channel || !operational(channel)) return { canal: null, motivo: "canal_indicado_indisponivel" };
-    return canalAceitaTextoLivreAgora(channel.provider, channel.lastInboundAt, now)
+    return channelAcceptsFreeTextNow(channel.provider, channel.lastInboundAt, now)
       ? { canal: channel, motivo: null }
       : { canal: null, motivo: "canal_fora_da_janela_24h", foraDaJanela: channel };
   }
@@ -50,13 +50,13 @@ export function decideReminderSender(
     if (contactPhone === undefined) return list;
     const hasPhone = Boolean(contactPhone?.trim());
     const preferred = list.filter(
-      (c) => (PROVIDERS_DE_TELEFONE as readonly string[]).includes(c.provider ?? "") === hasPhone,
+      (c) => (PHONE_PROVIDERS as readonly string[]).includes(c.provider ?? "") === hasPhone,
     );
     return preferred.length > 0 ? preferred : list;
   };
   const operationalLocal = channels.filter(operational);
   const candidates = prefer(
-    operationalLocal.filter((c) => canalAceitaTextoLivreAgora(c.provider, c.lastInboundAt, now)),
+    operationalLocal.filter((c) => channelAcceptsFreeTextNow(c.provider, c.lastInboundAt, now)),
   );
   if (candidates.length > 1) return { canal: null, motivo: "remetente_ambiguo" };
   const unique = candidates[0];
@@ -103,7 +103,7 @@ export async function resolveReminderSender(
   }
   const channels: ReminderChannel[] = (data ?? []).map((c) => ({ ...c, lastInboundAt: null }));
   const restricted = channels.filter(
-    (c) => transportaMensagem(c.provider) && !canalAceitaTextoLivreAgora(c.provider, null, now),
+    (c) => carriesMessages(c.provider) && !channelAcceptsFreeTextNow(c.provider, null, now),
   );
   if (restricted.length) {
     const { data: conversations, error: errorLocal } = await admin

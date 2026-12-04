@@ -40,8 +40,8 @@ vi.mock("@/lib/audit", () => ({
   isServiceRoleConfigured: () => state.serviceRole,
 }));
 vi.mock("@/lib/branding/saida", () => ({
-  NEUTROS_DE_SAIDA: { texto: "#111111", suave: "#666666", fundo: "#f5f5f5", linha: "#dddddd" },
-  marcaDaSaida: async () => ({
+  OUTPUT_NEUTRALS: { texto: "#111111", suave: "#666666", fundo: "#f5f5f5", linha: "#dddddd" },
+  outputBranding: async () => ({
     nome: "Branding",
     logoUrl: null,
     accent: "#506d48",

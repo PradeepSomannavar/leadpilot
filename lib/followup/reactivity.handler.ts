@@ -1,7 +1,7 @@
 
 import type { EventHandler, HandlerResult } from "@/lib/event-log/dispatcher";
 import { aplicarTextoNosFollowups, textoDoPayloadInbound } from "@/lib/followup/aplicar-inbound";
-import { canalDoEventoDesativado } from "@/lib/channels/desativado";
+import { eventChannelDisabled } from "@/lib/channels/desativado";
 import { applyReactivityEvent, createSupabaseReactivityClient } from "@/lib/followup/reactivity";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -16,7 +16,7 @@ export const followupReactivityHandler: EventHandler = {
       const admin = createAdminClient();
 
 
-      if (await canalDoEventoDesativado(admin, row.organization_id, row.payload)) {
+      if (await eventChannelDisabled(admin, row.organization_id, row.payload)) {
         return {
           consumer_key: FOLLOWUP_REACTIVITY_HANDLER_KEY,
           status: "skipped",

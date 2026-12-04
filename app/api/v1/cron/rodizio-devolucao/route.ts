@@ -9,7 +9,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { authorizeCron } from "@/lib/auth/cron-auth";
-import { recursoOcioso } from "@/lib/cron/piso-ocioso";
+import { idleResource } from "@/lib/cron/piso-ocioso";
 import {
   avaliarEntregaAoRodizio,
   CHAVE_DA_DEVOLUCAO_AO_RODIZIO,
@@ -284,7 +284,7 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
     // IDLE FLOOR (#3731): with no assigned conversation, there is no rotation assignment to undo.
-  if (await recursoOcioso("devolucao_ao_rodizio")) return ok({ pulado: "recurso_ocioso" }, { requestId });
+  if (await idleResource("devolucao_ao_rodizio")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
   let resultado: DevolucaoAoRodizioResultado;
   try {

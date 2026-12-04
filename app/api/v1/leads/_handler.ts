@@ -53,7 +53,7 @@ import {
 } from "@/lib/leads/campos-exigidos";
 import { ORIGEM_DA_PLANILHA } from "@/lib/leads/planilha";
 import { registraFalhaDeAtividade } from "@/lib/leads/activity-write-failure";
-import { moedaDaOrganizacao } from "@/lib/catalogo/moeda-da-org";
+import { organizationCurrency } from "@/lib/catalogo/moeda-da-org";
 import {
   desativaRecorrenciaDoNegocio,
   recorrenciaDoNegocio,
@@ -805,7 +805,7 @@ export async function createLeadHandler(
   // using euros was created in reais — and come through here. This must not break creation:
   // `moedaDaOrganizacao` falls back to the default and leaves a trace (console.error +
   // Sentry) instead of throwing.
-  const currency = input.currency ?? (await moedaDaOrganizacao(supabase, ctx.organization_id));
+  const currency = input.currency ?? (await organizationCurrency(supabase, ctx.organization_id));
 
   const serviceOrigin = ctx.serviceOrigin ?? await observeServiceOrigin(createAdminClient(), ctx.organization_id, input.contact_id ?? null);
   await guardServiceEffect();

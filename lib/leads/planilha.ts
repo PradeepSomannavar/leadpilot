@@ -1,4 +1,4 @@
-import { normalizaTelefone, parseCsv } from "@/lib/contacts/csv";
+import { normalizePhoneNumber, parseCsv } from "@/lib/contacts/csv";
 import { precoParaCentavos } from "@/lib/schemas/produtos";
 
 
@@ -132,7 +132,7 @@ export function lerPlanilhaDeLeads(
     }
 
     const phoneText = value("telefone");
-    const phone = phoneText === "" ? null : normalizaTelefone(phoneText);
+    const phone = phoneText === "" ? null : normalizePhoneNumber(phoneText);
     if (phoneText !== "" && phone === null) {
 
 

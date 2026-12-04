@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { marcaDaSaida: brandOfOutput } = vi.hoisted(() => ({ marcaDaSaida: vi.fn() }));
-vi.mock("@/lib/branding/saida", () => ({ marcaDaSaida: brandOfOutput }));
+vi.mock("@/lib/branding/saida", () => ({ outputBranding: brandOfOutput }));
 
 vi.mock("@/lib/branding/instalacao", () => ({
-  marcaDaInstalacao: vi.fn().mockResolvedValue(null),
+  installationBranding: vi.fn().mockResolvedValue(null),
 }));
 
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));

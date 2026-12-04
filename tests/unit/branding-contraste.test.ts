@@ -3,35 +3,35 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
-  DICROMACIAS,
-  LIMIAR_ACROMATICO,
-  PISOS,
-  PISO_DE_CROMA,
-  PISO_DE_SEPARACAO_DO_NEUTRO,
-  PISO_DE_SEPARACAO_SIMULADA,
-  ROTACAO_MAXIMA,
-  deltaESimulado,
-  derivarMarca,
-  escolherAccent,
-  extrairRegua,
-  medirPares,
-  melhorFrenteSobre,
-  razaoDeContraste,
-  reconciliarSemanticas,
-  separacaoDoNeutro,
-  simularDicromacia,
-  superficiesDoTema,
+  DICHROMACIES,
+  ACHROMATIC_THRESHOLD,
+  FLOORS,
+  MIN_CHROMA,
+  MIN_NEUTRAL_SEPARATION,
+  MIN_SIMULATED_SEPARATION,
+  MAX_ROTATION,
+  simulatedDeltaE,
+  deriveBranding,
+  chooseAccent,
+  extractScale,
+  measurePairs,
+  bestForegroundOver,
+  contrastRatio,
+  reconcileSemanticColors,
+  neutralSeparation,
+  simulateDichromacy,
+  themeSurfaces,
 } from "@/lib/branding/contraste";
-import type { Regua, TemaDaRegua } from "@/lib/branding/contraste";
-import { deltaEOklab, hexParaOklch, rampaDeSemente } from "@/lib/branding/rampa";
-import type { Rampa } from "@/lib/branding/rampa";
+import type { Scale, ScaleTheme } from "@/lib/branding/contraste";
+import { deltaEOklab, hexToOklch, seedRamp } from "@/lib/branding/rampa";
+import type { Ramp } from "@/lib/branding/rampa";
 
 const ROOT = process.cwd();
 const CSS = fs.readFileSync(path.join(ROOT, "app/globals.css"), "utf8");
-const RULE: Regua = extrairRegua(CSS);
+const RULE: Scale = extractScale(CSS);
 
-const rampFlat = (hex: string): Rampa =>
-  Array.from({ length: 11 }, () => hex) as unknown as Rampa;
+const rampFlat = (hex: string): Ramp =>
+  Array.from({ length: 11 }, () => hex) as unknown as Ramp;
 
 const FIXTURE = [
   "#0f172a", "#f5c518", "#ffffff", "#000000", "#808080", "#dc2626", "#22c55e", "#f59e0b",
@@ -82,17 +82,17 @@ describe("extractRuler — pairs come out of globals.css, never from list by han
     ]);
     expect(RULE.escuro.papeis).toHaveLength(6);
 
-    expect(superficiesDoTema(RULE.claro, RULE.rampaDoProduto, 0)).toHaveLength(4);
+    expect(themeSurfaces(RULE.claro, RULE.rampaDoProduto, 0)).toHaveLength(4);
 
 
-    expect(superficiesDoTema(RULE.escuro, RULE.rampaDoProduto, 0)).toHaveLength(6);
+    expect(themeSurfaces(RULE.escuro, RULE.rampaDoProduto, 0)).toHaveLength(6);
 
-    expect(medirPares(RULE.claro, RULE.rampaDoProduto, 0)).toHaveLength(18);
-    expect(medirPares(RULE.escuro, RULE.rampaDoProduto, 0)).toHaveLength(26);
+    expect(measurePairs(RULE.claro, RULE.rampaDoProduto, 0)).toHaveLength(18);
+    expect(measurePairs(RULE.escuro, RULE.rampaDoProduto, 0)).toHaveLength(26);
   });
 
   it("reproduces hand-measured ratios in the design system", () => {
-    const pairs = medirPares(RULE.claro, RULE.rampaDoProduto, 0);
+    const pairs = measurePairs(RULE.claro, RULE.rampaDoProduto, 0);
     const reason = (role: string, superficie: string) =>
       pairs.find((p) => p.papel === role && p.superficie === superficie)?.razao ?? 0;
 
@@ -103,7 +103,7 @@ describe("extractRuler — pairs come out of globals.css, never from list by han
 
   it("the entire Sage, as it is in CSS, fits on the floors", () => {
     for (const theme of [RULE.claro, RULE.escuro]) {
-      const reprovas = medirPares(theme, RULE.rampaDoProduto, 0).filter((p) => !p.passa);
+      const reprovas = measurePairs(theme, RULE.rampaDoProduto, 0).filter((p) => !p.passa);
       expect(reprovas, `${theme.nome}: ${JSON.stringify(reprovas)}`).toEqual([]);
     }
   });
@@ -112,7 +112,7 @@ describe("extractRuler — pairs come out of globals.css, never from list by han
 describe("dichromacy — the angle ruler orders REVERSED", () => {
   it("reproduces the pair that knocks down the angle ruler", () => {
     const angleBetween = (a: string, b: string) => {
-      const d = Math.abs(hexParaOklch(a).h - hexParaOklch(b).h);
+      const d = Math.abs(hexToOklch(a).h - hexToOklch(b).h);
       return d > 180 ? 360 - d : d;
     };
     const warning = "#b07a2b";
@@ -120,15 +120,15 @@ describe("dichromacy — the angle ruler orders REVERSED", () => {
 
 
     expect(angleBetween("#7f8c3a", warning)).toBeCloseTo(44.7, 1);
-    expect(deltaESimulado("#7f8c3a", warning)).toBeCloseTo(0.0231, 4);
+    expect(simulatedDeltaE("#7f8c3a", warning)).toBeCloseTo(0.0231, 4);
 
 
     expect(angleBetween("#1abc9c", success)).toBeCloseTo(27.2, 1);
-    expect(deltaESimulado("#1abc9c", success)).toBeCloseTo(0.1262, 4);
+    expect(simulatedDeltaE("#1abc9c", success)).toBeCloseTo(0.1262, 4);
 
 
     expect(angleBetween("#7f8c3a", warning)).toBeGreaterThan(angleBetween("#1abc9c", success));
-    expect(deltaESimulado("#7f8c3a", warning)).toBeLessThan(deltaESimulado("#1abc9c", success));
+    expect(simulatedDeltaE("#7f8c3a", warning)).toBeLessThan(simulatedDeltaE("#1abc9c", success));
   });
 
   it("the simulation actually collapses the red-green axis", () => {
@@ -136,26 +136,26 @@ describe("dichromacy — the angle ruler orders REVERSED", () => {
     const green = "#4d9351";
     const raw = deltaEOklab(red, green);
     expect(raw).toBeGreaterThan(0.2);
-    for (const type of DICROMACIAS) {
-      const simulated = deltaEOklab(simularDicromacia(red, type), simularDicromacia(green, type));
+    for (const type of DICHROMACIES) {
+      const simulated = deltaEOklab(simulateDichromacy(red, type), simulateDichromacy(green, type));
       expect(simulated, type).toBeLessThan(raw * 0.5);
     }
 
 
     expect(
-      deltaEOklab(simularDicromacia(red, "deuteranopia"), simularDicromacia(green, "deuteranopia")),
+      deltaEOklab(simulateDichromacy(red, "deuteranopia"), simulateDichromacy(green, "deuteranopia")),
     ).toBeLessThan(raw * 0.1);
 
 
-    expect(deltaESimulado("#2563eb", "#f5c518")).toBeGreaterThan(deltaEOklab("#2563eb", "#f5c518") * 0.85);
+    expect(simulatedDeltaE("#2563eb", "#f5c518")).toBeGreaterThan(deltaEOklab("#2563eb", "#f5c518") * 0.85);
   });
 
   it("uses the WORST case among the dichromacies, not the average", () => {
 
 
-    const target = deltaESimulado("#a94a3c", "#506d48");
-    const byType = DICROMACIAS.map((t) =>
-      deltaEOklab(simularDicromacia("#a94a3c", t), simularDicromacia("#506d48", t)),
+    const target = simulatedDeltaE("#a94a3c", "#506d48");
+    const byType = DICHROMACIES.map((t) =>
+      deltaEOklab(simulateDichromacy("#a94a3c", t), simulateDichromacy("#506d48", t)),
     );
     expect(target).toBeCloseTo(Math.min(...byType), 10);
     expect(Math.max(...byType)).toBeGreaterThan(target);
@@ -163,7 +163,7 @@ describe("dichromacy — the angle ruler orders REVERSED", () => {
 });
 
 describe("derivarMarca — as 16 sementes adversariais", () => {
-  const results = FIXTURE.map((s) => ({ semente: s, marca: derivarMarca(s, RULE) }));
+  const results = FIXTURE.map((s) => ({ semente: s, marca: deriveBranding(s, RULE) }));
 
   it("the fixture has the size and positive control that declares", () => {
     expect(FIXTURE).toHaveLength(16);
@@ -212,7 +212,7 @@ describe("derivarMarca — as 16 sementes adversariais", () => {
 
     for (const { semente, marca: brand } of results) {
       if (brand.origemDaRampa !== "semente") continue;
-      const ramp = rampaDeSemente(semente);
+      const ramp = seedRamp(semente);
       expect(ramp, `${semente}`).toContain(brand.claro.accent);
       expect(ramp, `${semente}`).toContain(brand.escuro.accent);
       expect(brand.marca).toBe(semente);
@@ -238,17 +238,17 @@ describe("derivarMarca — as 16 sementes adversariais", () => {
   });
 
   it("--color-accent-fg is calculated, and changes sides depending on the accent", () => {
-    expect(melhorFrenteSobre("#f5c518")).toBe("#000000");
-    expect(melhorFrenteSobre("#0f172a")).toBe("#ffffff");
-    expect(melhorFrenteSobre("#506d48")).toBe("#ffffff");
-    expect(melhorFrenteSobre("#67885d")).toBe("#000000");
+    expect(bestForegroundOver("#f5c518")).toBe("#000000");
+    expect(bestForegroundOver("#0f172a")).toBe("#ffffff");
+    expect(bestForegroundOver("#506d48")).toBe("#ffffff");
+    expect(bestForegroundOver("#67885d")).toBe("#000000");
 
     for (const { semente, marca: brand } of results) {
       for (const theme of [brand.claro, brand.escuro] as const) {
-        expect(razaoDeContraste(theme.accentFg, theme.accent), semente).toBeGreaterThanOrEqual(
-          PISOS.texto,
+        expect(contrastRatio(theme.accentFg, theme.accent), semente).toBeGreaterThanOrEqual(
+          FLOORS.texto,
         );
-        expect(theme.accentFg).toBe(melhorFrenteSobre(theme.accent));
+        expect(theme.accentFg).toBe(bestForegroundOver(theme.accent));
       }
     }
   });
@@ -256,7 +256,7 @@ describe("derivarMarca — as 16 sementes adversariais", () => {
   it("--color-accent-soft from the dark theme is derived, not the raw Sage green", () => {
 
 
-    const blue = derivarMarca("#2563eb", RULE);
+    const blue = deriveBranding("#2563eb", RULE);
     expect(blue.escuro.accentSoft).toMatch(/^rgba\(\d+, \d+, \d+, 0\.16\)$/);
     expect(blue.escuro.accentSoft).not.toContain("130, 160, 119");
 
@@ -270,7 +270,7 @@ describe("reconciliation — OUR semantics are what moves", () => {
       RULE.rampaDoProduto[4],
     );
 
-    const sage = derivarMarca("#506d48", RULE);
+    const sage = deriveBranding("#506d48", RULE);
     const movidas = sage.motivos.filter((m) => m.codigo === "semantica_deslocada");
     expect(movidas.length).toBeGreaterThan(0);
     expect(movidas).toHaveLength(3);
@@ -282,7 +282,7 @@ describe("reconciliation — OUR semantics are what moves", () => {
   });
 
   it("returns signal — and not distortion — when there is no rotation to resolve", () => {
-    const sage = derivarMarca("#506d48", RULE);
+    const sage = deriveBranding("#506d48", RULE);
     const signals = sage.motivos.filter(
       (m) => m.codigo === "redundancia_nao_cromatica_necessaria",
     );
@@ -294,7 +294,7 @@ describe("reconciliation — OUR semantics are what moves", () => {
   it("does not invent impossible rotation in a semantics without chroma", () => {
 
 
-    const r = reconciliarSemanticas("#808080", [
+    const r = reconcileSemanticColors("#808080", [
       { nome: "success", hex: "#7f7f7f" },
       { nome: "warning", hex: "#b07a2b" },
     ]);
@@ -306,16 +306,16 @@ describe("reconciliation — OUR semantics are what moves", () => {
   it("all semantics moved slack from the accent and remain within the rotation budget", () => {
     let movementsInRun = 0;
     for (const semente of FIXTURE) {
-      const brand = derivarMarca(semente, RULE);
+      const brand = deriveBranding(semente, RULE);
       for (const [theme, rule] of [
         [brand.claro, RULE.claro],
         [brand.escuro, RULE.escuro],
       ] as const) {
-        const r = reconciliarSemanticas(theme.accent, rule.semanticas);
+        const r = reconcileSemanticColors(theme.accent, rule.semanticas);
         movementsInRun += r.movimentos.length;
         for (const m of r.movimentos) {
-          expect(Math.abs(m.rotacao), `${semente} ${m.nome}`).toBeLessThanOrEqual(ROTACAO_MAXIMA);
-          expect(m.separacaoDepois).toBeGreaterThanOrEqual(PISO_DE_SEPARACAO_SIMULADA);
+          expect(Math.abs(m.rotacao), `${semente} ${m.nome}`).toBeLessThanOrEqual(MAX_ROTATION);
+          expect(m.separacaoDepois).toBeGreaterThanOrEqual(MIN_SIMULATED_SEPARATION);
           expect(m.separacaoDepois).toBeGreaterThan(m.separacaoAntes);
           expect(m.para).not.toBe(m.de);
         }
@@ -324,8 +324,8 @@ describe("reconciliation — OUR semantics are what moves", () => {
           const moved = r.movimentos.some((m) => m.nome === s.nome);
           const withoutOutput = r.semSaida.some((x) => x.nome === s.nome);
           if (!moved && !withoutOutput) {
-            expect(deltaESimulado(s.hex, theme.accent), `${semente} ${s.nome}`).toBeGreaterThanOrEqual(
-              PISO_DE_SEPARACAO_SIMULADA,
+            expect(simulatedDeltaE(s.hex, theme.accent), `${semente} ${s.nome}`).toBeGreaterThanOrEqual(
+              MIN_SIMULATED_SEPARATION,
             );
           }
         }
@@ -341,8 +341,8 @@ describe("achromatic brand — the product accent remains", () => {
 
   it("grey, black and white do not become an accent", () => {
     for (const gray of CINZAS) {
-      const brand = derivarMarca(gray, RULE);
-      expect(hexParaOklch(gray).C, gray).toBeLessThan(LIMIAR_ACROMATICO);
+      const brand = deriveBranding(gray, RULE);
+      expect(hexToOklch(gray).C, gray).toBeLessThan(ACHROMATIC_THRESHOLD);
       expect(brand.origemDaRampa, gray).toBe("produto");
       expect(brand.rampa).toEqual(RULE.rampaDoProduto);
 
@@ -353,34 +353,34 @@ describe("achromatic brand — the product accent remains", () => {
   });
 
   it("the accent that remains is chromatic and separable from the neutral of the same degree", () => {
-    const brand = derivarMarca("#808080", RULE);
+    const brand = deriveBranding("#808080", RULE);
     for (const [theme, rule] of [
       [brand.claro, RULE.claro],
       [brand.escuro, RULE.escuro],
     ] as const) {
-      expect(hexParaOklch(theme.accent).C).toBeGreaterThanOrEqual(PISO_DE_CROMA);
+      expect(hexToOklch(theme.accent).C).toBeGreaterThanOrEqual(MIN_CHROMA);
       expect(
-        separacaoDoNeutro(rule, theme.grauDoAccent, theme.accent),
-      ).toBeGreaterThanOrEqual(PISO_DE_SEPARACAO_DO_NEUTRO);
+        neutralSeparation(rule, theme.grauDoAccent, theme.accent),
+      ).toBeGreaterThanOrEqual(MIN_NEUTRAL_SEPARATION);
     }
-    expect(separacaoDoNeutro(RULE.claro, brand.claro.grauDoAccent, brand.claro.accent)).toBeCloseTo(0.0681, 4);
-    expect(separacaoDoNeutro(RULE.escuro, brand.escuro.grauDoAccent, brand.escuro.accent)).toBeCloseTo(0.1994, 4);
-    expect(separacaoDoNeutro(RULE.claro, brand.claro.grauDoAccent, brand.claro.accent)).toBeLessThan(0.08);
+    expect(neutralSeparation(RULE.claro, brand.claro.grauDoAccent, brand.claro.accent)).toBeCloseTo(0.0681, 4);
+    expect(neutralSeparation(RULE.escuro, brand.escuro.grauDoAccent, brand.escuro.accent)).toBeCloseTo(0.1994, 4);
+    expect(neutralSeparation(RULE.claro, brand.claro.grauDoAccent, brand.claro.accent)).toBeLessThan(0.08);
 
 
 
-    expect(hexParaOklch("#5d594f").C).toBeLessThan(PISO_DE_CROMA);
+    expect(hexToOklch("#5d594f").C).toBeLessThan(MIN_CHROMA);
     expect(deltaEOklab("#5d594f", "#5d594f")).toBe(0);
   });
 
   it("navy is NOT achromatic — the trigger does not decide on the fourth decimal", () => {
-    expect(hexParaOklch("#0f172a").C).toBeLessThan(PISO_DE_CROMA);
-    expect(hexParaOklch("#1a1f36").C).toBeGreaterThan(PISO_DE_CROMA);
-    expect(Math.abs(hexParaOklch("#0f172a").C - hexParaOklch("#1a1f36").C)).toBeLessThan(0.005);
+    expect(hexToOklch("#0f172a").C).toBeLessThan(MIN_CHROMA);
+    expect(hexToOklch("#1a1f36").C).toBeGreaterThan(MIN_CHROMA);
+    expect(Math.abs(hexToOklch("#0f172a").C - hexToOklch("#1a1f36").C)).toBeLessThan(0.005);
 
     for (const navy of ["#0f172a", "#1a1f36"] as const) {
-      const brand = derivarMarca(navy, RULE);
-      expect(hexParaOklch(navy).C, navy).toBeGreaterThan(LIMIAR_ACROMATICO);
+      const brand = deriveBranding(navy, RULE);
+      expect(hexToOklch(navy).C, navy).toBeGreaterThan(ACHROMATIC_THRESHOLD);
       expect(brand.origemDaRampa, navy).toBe("semente");
       expect(brand.claro.accent, navy).toBe(navy);
     }
@@ -388,7 +388,7 @@ describe("achromatic brand — the product accent remains", () => {
 });
 
 describe("degraded branch — ramps that have no solution", () => {
-  const SINTETICAS: readonly (readonly [string, Rampa])[] = [
+  const SINTETICAS: readonly (readonly [string, Ramp])[] = [
 
 
     ["L uniforme", rampFlat("#7f7f7f")],
@@ -400,13 +400,13 @@ describe("degraded branch — ramps that have no solution", () => {
     const alcancados: string[] = [];
     for (const [name, ramp] of SINTETICAS) {
       for (const theme of [RULE.claro, RULE.escuro]) {
-        const choice = escolherAccent(ramp, theme);
+        const choice = chooseAccent(ramp, theme);
         expect(choice.motivo, `${name}/${theme.nome}`).toBe("sem_deslocamento_que_satisfaz");
         expect(choice.reprovas.length).toBeGreaterThan(0);
         expect(choice.pares.length).toBeGreaterThan(0);
 
 
-        expect(() => escolherAccent(ramp, theme)).not.toThrow();
+        expect(() => chooseAccent(ramp, theme)).not.toThrow();
         alcancados.push(`${name}/${theme.nome}`);
       }
     }
@@ -414,7 +414,7 @@ describe("degraded branch — ramps that have no solution", () => {
   });
 
   it("a flat ramp has no internal contrast or displacement", () => {
-    const choice = escolherAccent(rampFlat("#7f7f7f"), RULE.claro);
+    const choice = chooseAccent(rampFlat("#7f7f7f"), RULE.claro);
     const selection = choice.pares.find((p) => p.papel.includes("::selection"));
     expect(selection?.razao).toBeCloseTo(1, 6);
     expect(selection?.passa).toBe(false);
@@ -423,8 +423,8 @@ describe("degraded branch — ramps that have no solution", () => {
   it("a good ramp DOES NOT fall into the degraded branch", () => {
 
 
-    for (const theme of [RULE.claro, RULE.escuro] as TemaDaRegua[]) {
-      expect(escolherAccent(RULE.rampaDoProduto, theme).motivo).toBeNull();
+    for (const theme of [RULE.claro, RULE.escuro] as ScaleTheme[]) {
+      expect(chooseAccent(RULE.rampaDoProduto, theme).motivo).toBeNull();
     }
   });
 });

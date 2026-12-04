@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import { PUBLIC_PATHS } from "@/lib/auth/public-paths";
-import type { MarcaDeSaida } from "@/lib/branding/saida";
+import type { OutputBranding } from "@/lib/branding/saida";
 import {
   MODELOS_DE_ACESSO,
   assuntoDoModelo,
   montarTemplateDeAcesso,
 } from "@/lib/email/templates/acesso-gotrue";
 
-const BRAND: MarcaDeSaida = {
+const BRAND: OutputBranding = {
   nome: 'Acme "Test" & Cia',
   logoUrl: "https://exemplo.test/logo.png",
   accent: "#506d48",

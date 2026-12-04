@@ -38,7 +38,7 @@ vi.mock("@/lib/audit", () => ({ audit: async () => undefined }));
 vi.mock("@/lib/instalacao/config", () => ({ valorDaInstalacao: d.instalacao }));
 vi.mock("@/lib/branding/saida", async (importOriginal) => {
   const real = await importOriginal<typeof Saida>();
-  return { ...real, marcaDaSaida: d.marca };
+  return { ...real, outputBranding: d.marca };
 });
 vi.mock("@/lib/legal/perfil-do-pais", async (importOriginal) => {
   const real = await importOriginal<typeof PerfilDoPais>();

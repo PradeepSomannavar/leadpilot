@@ -1,10 +1,10 @@
 import { logger } from "@/lib/logger";
 
 
-export async function folhaPersonalizadaDaInstalacao(disabled: boolean): Promise<string | null> {
+export async function installationCustomStylesheet(disabled: boolean): Promise<string | null> {
   if (disabled) return null;
   try {
-    const { validacaoDoCssDaInstalacao: validationOfCssOfInstallation, validacaoDoCssEscuroDaInstalacao: validationOfCssDarkOfInstallation } =
+    const { installationCssValidation: validationOfCssOfInstallation, installationDarkCssValidation: validationOfCssDarkOfInstallation } =
       await import("./css-personalizado");
     const [light, dark] = await Promise.all([
       validationOfCssOfInstallation(),

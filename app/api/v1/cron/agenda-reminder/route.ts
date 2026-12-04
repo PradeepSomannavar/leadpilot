@@ -12,7 +12,7 @@ import { spaceOutSend } from "@/lib/automation/throttle";
 import { tagDeIdioma } from "@/lib/i18n/datas";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { IDIOMA_PADRAO, normalizarIdioma, type Idioma } from "@/lib/i18n/idiomas";
-import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { resolveReminderSender, type ReminderChannel } from "@/lib/agenda/remetente-do-lembrete";
@@ -31,7 +31,7 @@ import {
   type MeetingLink,
 } from "@/lib/agenda/degraus-do-lembrete";
 import { authorizeCron } from "@/lib/auth/cron-auth";
-import { recursoOcioso } from "@/lib/cron/piso-ocioso";
+import { idleResource } from "@/lib/cron/piso-ocioso";
 import {
   OrgNaoOperanteError,
   STATUS_OPERANTE,
@@ -307,7 +307,7 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
     // IDLE FLOOR (#3731): without a future appointment, there is no calendar reminder to decide.
-  if (await recursoOcioso("lembrete_de_agenda")) return ok({ pulado: "recurso_ocioso" }, { requestId });
+  if (await idleResource("lembrete_de_agenda")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
   const admin = createAdminClient();
   const agora = new Date();
@@ -461,7 +461,7 @@ async function handle(req: NextRequest): Promise<Response> {
 
     const organization = await organizacaoDe(org);
     const reminderData = {
-      nomeDoContato: nomeDoContato(contact),
+      nomeDoContato: contactName(contact),
       titulo: linha.title,
       quando: new Date(linha.starts_at),
       timezone: organization?.timezone ?? "America/Sao_Paulo",

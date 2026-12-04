@@ -3,9 +3,9 @@ import { z } from "zod";
 
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { fail } from "@/lib/api/wrappers";
-import { gerarIconeDoApp, lerArquivoDoIcone } from "@/lib/branding/icone-do-app";
-import { marcaDaInstalacao } from "@/lib/branding/instalacao";
-import { marcaDaSaida } from "@/lib/branding/saida";
+import { generateAppIcon, readIconFile } from "@/lib/branding/icone-do-app";
+import { installationBranding } from "@/lib/branding/instalacao";
+import { outputBranding } from "@/lib/branding/saida";
 import { ipDoCliente } from "@/lib/http/ip-do-cliente";
 
 export const dynamic = "force-dynamic";
@@ -29,11 +29,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ size
   const key = createHash("sha256").update(ip).digest("hex");
   const limit = await checkRateLimit(`app-icon:${key}`, 60, 60);
   if (!limit.allowed) return fail("rate_limited", "Too many icon reads.", 429);
-  const branding = await marcaDaSaida(null);
-  const row = await marcaDaInstalacao();
-  const uploadedFile = await lerArquivoDoIcone(row?.favicon_path);
+  const branding = await outputBranding(null);
+  const row = await installationBranding();
+  const uploadedFile = await readIconFile(row?.favicon_path);
   const [side, content] = DIAGRAM[readValue.data];
-  const body = await gerarIconeDoApp(side, branding, uploadedFile, content);
+  const body = await generateAppIcon(side, branding, uploadedFile, content);
   return new Response(body, {
     headers: {
       "content-type": "image/png",

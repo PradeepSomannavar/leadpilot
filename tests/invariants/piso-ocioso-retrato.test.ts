@@ -2,17 +2,17 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
-import { CANAIS_QUE_RESPONDEM_ANTES } from "@/lib/channels/capabilities";
-import { esquecerRetrato, recursoTemTrabalho, type RecursoDoCron } from "@/lib/cron/piso-ocioso";
+import { REPLY_FIRST_CHANNELS } from "@/lib/channels/capabilities";
+import { forgetSnapshot, resourceHasWork, type CronResource } from "@/lib/cron/piso-ocioso";
 
 const pool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT ?? 54329}/postgres`,
   max: 2,
 });
 afterAll(() => pool.end());
-beforeEach(() => esquecerRetrato());
+beforeEach(() => forgetSnapshot());
 
-const QUEUES: RecursoDoCron[] = [
+const QUEUES: CronResource[] = [
   "fila_de_soneca",
   "mensagem_presa",
   "ligacao_presa",
@@ -26,9 +26,9 @@ const QUEUES: RecursoDoCron[] = [
   "roteamento",
 ];
 
-async function reading(resource: RecursoDoCron): Promise<boolean> {
-  esquecerRetrato();
-  return recursoTemTrabalho(resource, Date.now(), pool);
+async function reading(resource: CronResource): Promise<boolean> {
+  forgetSnapshot();
+  return resourceHasWork(resource, Date.now(), pool);
 }
 
 
@@ -124,7 +124,7 @@ describe("portrait of the idle floor against the baseline", () => {
   });
 
   it("input accepted without outcome keeps webhook-replay awake; the one for the capture and the one outside the window", async () => {
-    const channel = String(CANAIS_QUE_RESPONDEM_ANTES[0]);
+    const channel = String(REPLY_FIRST_CHANNELS[0]);
     const accept = randomUUID();
     const capture = randomUUID();
     const old = randomUUID();

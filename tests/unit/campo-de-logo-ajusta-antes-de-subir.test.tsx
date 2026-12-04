@@ -6,16 +6,16 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.f
 
 vi.mock("@/lib/branding/lona-do-navegador", async () => {
   const { motorDePngSintetico: engineOfPngSintetico } = await import("../helpers/png-sintetico");
-  return { lonaDoNavegador: engineOfPngSintetico };
+  return { browserCanvas: engineOfPngSintetico };
 });
 
 import { toast } from "sonner";
 
 import { CampoDeLogo } from "@/components/branding/CampoDeLogo";
-import { TAMANHO_MAXIMO_DO_LOGO } from "@/lib/branding/logo";
+import { MAX_LOGO_SIZE } from "@/lib/branding/logo";
 import { lerPng, montarPng, ruidoPuro, ruidoQuantizado } from "../helpers/png-sintetico";
 
-const LIMIT = TAMANHO_MAXIMO_DO_LOGO;
+const LIMIT = MAX_LOGO_SIZE;
 
 
 const REASON_OF_ROUTE =

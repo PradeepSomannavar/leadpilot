@@ -4,9 +4,9 @@ import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 
-import { assertWahaConnectionIdle, ChannelConnectionError, renomearSessaoParaOTeto } from "@/lib/channels/connect-waha";
-import { lerGuardarHistorico } from "@/lib/channels/acervo-do-historico";
-import { nomeDaSessaoCabeNoWaha, podeRenomearSessaoDoWaha } from "@/lib/channels/nome-da-sessao";
+import { assertWahaConnectionIdle, ChannelConnectionError, renameSessionForLimit } from "@/lib/channels/connect-waha";
+import { readKeepHistory } from "@/lib/channels/acervo-do-historico";
+import { sessionNameFitsWaha, canRenameWahaSession } from "@/lib/channels/nome-da-sessao";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sincronizarRecebimentoDeGrupos } from "@/lib/grupos/sincronizar-filtro";
 import { isMfaOutstanding } from "@/lib/auth/server";
@@ -17,7 +17,7 @@ import { ARCHIVED_AT, queryTolerantToMissingArchived } from "@/lib/channels/arch
 import { createClient } from "@/lib/supabase/server";
 import { getWahaClient, wahaFriendlyError } from "@/lib/waha/client";
 import { traduzir } from "@/lib/i18n/dicionario";
-import { traduzirLimiteDoPlano } from "@/lib/cobranca/limites";
+import { translatePlanLimit } from "@/lib/cobranca/limites";
 
 export const dynamic = "force-dynamic";
 
@@ -108,8 +108,8 @@ export async function POST(
   // Reconnecting with a name beyond WAHA's limit would mean three consecutive 400s
   // (stop, logout, start). Same boundary as the connect flow:
   let transportSessionName = sessionName;
-  if (!nomeDaSessaoCabeNoWaha(sessionName)) {
-    if (!podeRenomearSessaoDoWaha(session)) {
+  if (!sessionNameFitsWaha(sessionName)) {
+    if (!canRenameWahaSession(session)) {
       return fail(
         "connection_session_name_too_long",
         t("This connection's identifier exceeds the limit WhatsApp accepts and can't be changed without disconnecting the number. Contact support before reconnecting."),
@@ -118,7 +118,7 @@ export async function POST(
       );
     }
     try {
-      transportSessionName = await renomearSessaoParaOTeto(createAdminClient(), {
+      transportSessionName = await renameSessionForLimit(createAdminClient(), {
         id: session.id, organization_id: activeOrg.orgId, waha_session_name: sessionName,
       });
     } catch {
@@ -137,7 +137,7 @@ export async function POST(
     // using a slot again.
     const slot = await createAdminClient().rpc("fn_vaga_ao_reviver_canal", { p_org: activeOrg.orgId, p_canal: id });
     if (slot.error) {
-      const planLimit = traduzirLimiteDoPlano(slot.error, authz.user.idioma);
+      const planLimit = translatePlanLimit(slot.error, authz.user.idioma);
       if (planLimit) return fail(planLimit.code, planLimit.message, 409, { requestId, details: planLimit.details });
       return fail("internal_error", t("We couldn't complete the connection. Try again."), 500, { requestId });
     }
@@ -147,7 +147,7 @@ export async function POST(
     if (force) await waha.logoutSession(transportSessionName);
     // When history archive is enabled for this connection, start also converges the
     // store (for an already-paired number, it keeps history from now on).
-    const archiveOptions = lerGuardarHistorico(session.metadata) ? { guardarHistorico: true } : undefined;
+    const archiveOptions = readKeepHistory(session.metadata) ? { guardarHistorico: true } : undefined;
     const remote = (await (archiveOptions
       ? waha.startSession(transportSessionName, archiveOptions)
       : waha.startSession(transportSessionName))) as { status?: string };

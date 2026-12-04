@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { cadenciasHabilitadas } from "@/lib/cadencias/modulo";
+import { cadencesEnabled } from "@/lib/cadencias/modulo";
 import { moduloLigado } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { Configuracao } from "./Configuracao";
@@ -23,7 +23,7 @@ export default async function Page() {
       <div className="mx-auto w-full max-w-3xl px-6 pt-6">
         <CabecalhoDaSubTela idioma={user.idioma} />
       </div>
-      <Configuracao enabled={cadenciasHabilitadas(data.settings)} />
+      <Configuracao enabled={cadencesEnabled(data.settings)} />
     </>
   );
 }

@@ -9,7 +9,7 @@ import { falasDoSnapshot } from "@/lib/agent-engine/agent/conversa-do-caso/leitu
 import { midiaDerivavelPendente } from "@/lib/agent-engine/edge/crm/midia-derivavel";
 import { normalizarInstante } from "@/lib/ai/elegibilidade/gate";
 import { isPresent } from "@/lib/atendimento/presenca";
-import { acaoDaAgenda } from "@/lib/channels/agenda-de-pausa";
+import { scheduleAction } from "@/lib/channels/agenda-de-pausa";
 import { serializarValor } from "@/lib/external-db/montagem";
 import { diaDoValor } from "@/lib/followup/condicao-por-data";
 import { camposAlterados } from "@/lib/leads/campos-alterados";
@@ -119,7 +119,7 @@ export function reguasDeData(pool: pg.Pool): ReguaDeData[] {
       onde: "lib/channels/agenda-de-pausa.ts:70",
       entrada: "valor",
       exercitar: (valueRaw) =>
-        acaoDaAgenda(
+        scheduleAction(
           {
             starts_at: valueRaw as string,
             ends_at: "2026-11-04T10:10:00.123Z",

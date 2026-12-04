@@ -20,15 +20,15 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/channels/contato-por-telefone", () => ({
-  encontrarContatoPorTelefone: async () => state.contatoExistente,
-  encontrarContatoPorTelefoneComAnonimizacao: async () => state.contatoExistente,
+  findContactByPhone: async () => state.contatoExistente,
+  findContactByPhoneWithAnonymization: async () => state.contatoExistente,
 }));
 vi.mock("@/lib/escalacao/numero-interno-de-aviso", () => ({
   ehNumeroInternoDeAviso: async () => state.numeroInterno,
   registrarMensagemIgnorada: async () => undefined,
 }));
 vi.mock("@/lib/channels/marcar-conversa", () => ({
-  marcarConversaComMensagem: async (_a: unknown, args: Record<string, unknown>) => {
+  markConversationWithMessage: async (_a: unknown, args: Record<string, unknown>) => {
     state.marcacoes.push(args);
   },
 }));
@@ -284,13 +284,13 @@ describe("official webhook route delivers contact from app to ingestion", () => 
       metaSessionByWebhookToken: async () => ({ id: "sess-1", organizationId: "org-1", wabaId: "waba-1" }),
     }));
     vi.doMock("@/lib/channels/meta/app", () => ({
-      appDaMeta: async () => ({ appSecret: secret, verifyToken: null }),
+      metaApp: async () => ({ appSecret: secret, verifyToken: null }),
     }));
     vi.doMock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
     vi.doMock("@/lib/channels/meta/titular-apagado", () => ({
-      perguntarTitularesApagadosNoLote: async () => ({ apagados: new Set<string>() }),
-      MOTIVO_TITULAR_APAGADO: "titular_apagado_a_pedido",
-      MOTIVO_CONTATO_ANONIMIZADO: "contato_anonimizado",
+      askDeletedBatchDataSubjects: async () => ({ apagados: new Set<string>() }),
+      DELETED_DATA_SUBJECT_REASON: "titular_apagado_a_pedido",
+      ANONYMIZED_CONTACT_REASON: "contato_anonimizado",
     }));
     vi.doMock("@/lib/channels/meta/ingest", () => ({
       ingestMetaInbound: async () => ({ status: "ingested" }),
@@ -354,13 +354,13 @@ describe("contact from the app without a valid signature does not reach the inge
         metaSessionByWebhookToken: async () => ({ id: "sess-1", organizationId: "org-1", wabaId: "waba-1" }),
       }));
       vi.doMock("@/lib/channels/meta/app", () => ({
-        appDaMeta: async () => ({ appSecret: secret, verifyToken: null }),
+        metaApp: async () => ({ appSecret: secret, verifyToken: null }),
       }));
       vi.doMock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
       vi.doMock("@/lib/channels/meta/titular-apagado", () => ({
-        perguntarTitularesApagadosNoLote: async () => ({ apagados: new Set<string>() }),
-        MOTIVO_TITULAR_APAGADO: "titular_apagado_a_pedido",
-        MOTIVO_CONTATO_ANONIMIZADO: "contato_anonimizado",
+        askDeletedBatchDataSubjects: async () => ({ apagados: new Set<string>() }),
+        DELETED_DATA_SUBJECT_REASON: "titular_apagado_a_pedido",
+        ANONYMIZED_CONTACT_REASON: "contato_anonimizado",
       }));
       vi.doMock("@/lib/channels/meta/ingest", () => ({
         ingestMetaInbound: async () => ({ status: "ingested" }),
@@ -398,12 +398,12 @@ describe("partner channel: app contact from ANOTHER number does not leak", () =>
     vi.stubEnv("DATAFY_ENABLED", "true");
     const synchronized: unknown[] = [];
     vi.doMock("@/lib/channels/graph-parceiro/session", () => ({
-      graphPartnerRefsDaSessao: async () => ({ phoneNumberId: "phone-1", wabaId: "waba-1" }),
+      sessionGraphPartnerRefs: async () => ({ phoneNumberId: "phone-1", wabaId: "waba-1" }),
     }));
     vi.doMock("@/lib/channels/meta/titular-apagado", () => ({
-      perguntarTitularesApagadosNoLote: async () => ({ apagados: new Set<string>() }),
-      MOTIVO_TITULAR_APAGADO: "titular_apagado_a_pedido",
-      MOTIVO_CONTATO_ANONIMIZADO: "contato_anonimizado",
+      askDeletedBatchDataSubjects: async () => ({ apagados: new Set<string>() }),
+      DELETED_DATA_SUBJECT_REASON: "titular_apagado_a_pedido",
+      ANONYMIZED_CONTACT_REASON: "contato_anonimizado",
     }));
     vi.doMock("@/lib/channels/meta/ingest", () => ({
       ingestMetaInbound: async () => ({ status: "ingested" }),

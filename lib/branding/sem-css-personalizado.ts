@@ -1,3 +1,3 @@
 
-export const PARAMETRO_SEM_CSS = "sem_css";
-export const CABECALHO_SEM_CSS = "x-sem-css-personalizado";
+export const NO_CSS_PARAM = "sem_css";
+export const NO_CSS_HEADER = "x-sem-css-personalizado";

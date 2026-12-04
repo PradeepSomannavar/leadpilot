@@ -6,7 +6,7 @@ import type { NomesDeValor } from './vocabulario';
 import type { EtapaCitada } from './etapas-citadas';
 import type { ModelosDaConta } from './modelos-citados';
 import { recusaDeMotivoForaDoVocabulario } from '../leads/motivo-da-perda';
-import { capabilitiesOf, transportaMensagem, type ChannelProvider } from '../channels/capabilities';
+import { capabilitiesOf, carriesMessages, type ChannelProvider } from '../channels/capabilities';
 import { CUSTO_NO_MOTOR, TETO_DE_PASSOS_DO_MOTOR } from './custo-no-motor';
 import { horarioDaEsperaValido } from './espera-no-horario';
 
@@ -141,7 +141,7 @@ export function avisosDoGatilho(trigger: TriggerConfig | undefined): PublishVali
 
 export function algumCanalExigeModeloForaDaJanela(providers: readonly (string | null)[]): boolean {
   return providers.some((p) => {
-    if (!transportaMensagem(p)) return false;
+    if (!carriesMessages(p)) return false;
     const caps = capabilitiesOf(p as ChannelProvider);
     return !caps.freeformOutsideWindow && caps.requiresTemplates;
   });

@@ -1,9 +1,9 @@
-import { transportaMensagem } from "./capabilities";
-import { canalDesativado } from "./desativado";
-import { lerEstadoDoCanal } from "./estado";
-import { ehNomeDeSessaoE2E } from "./sessoes-e2e";
+import { carriesMessages } from "./capabilities";
+import { channelDisabled } from "./desativado";
+import { readChannelState } from "./estado";
+import { isE2ESessionName } from "./sessoes-e2e";
 
-export interface CanalObservado {
+export interface ObservedChannel {
   id: string;
   provider?: string | null;
   status?: string | null;
@@ -13,24 +13,24 @@ export interface CanalObservado {
   archived_at?: string | null;
 }
 
-export function candidatosParaConversaNova<T extends CanalObservado>(
+export function candidatesForNewConversation<T extends ObservedChannel>(
   channels: readonly T[] | undefined | null,
 ): T[] {
   if (!Array.isArray(channels)) return [];
   return channels.filter(
     (c) =>
-      transportaMensagem(c.provider) &&
+      carriesMessages(c.provider) &&
       !!c.phone_number &&
       !c.archived_at &&
-      !canalDesativado(c.metadata ?? null) &&
-      !ehNomeDeSessaoE2E(c.waha_session_name ?? null),
+      !channelDisabled(c.metadata ?? null) &&
+      !isE2ESessionName(c.waha_session_name ?? null),
   );
 }
 
-export function elegiveisParaConversaNova<T extends CanalObservado>(
+export function eligibleForNewConversation<T extends ObservedChannel>(
   candidates: readonly T[],
 ): T[] {
-  return candidates.filter((c) => lerEstadoDoCanal(c.status).utilizavel);
+  return candidates.filter((c) => readChannelState(c.status).utilizavel);
 }
 
 const LABEL_OF_TYPE: Record<string, string> = {
@@ -40,7 +40,7 @@ const LABEL_OF_TYPE: Record<string, string> = {
   datafy: "Datafy",
 };
 
-export function rotuloDoTipoDeCanal(provider: string | null | undefined): string | null {
+export function channelTypeLabel(provider: string | null | undefined): string | null {
   if (!provider) return null;
   return LABEL_OF_TYPE[provider] ?? null;
 }

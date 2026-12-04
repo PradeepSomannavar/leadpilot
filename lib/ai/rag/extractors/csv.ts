@@ -1,6 +1,6 @@
 /** CSV text extractor for the RAG ingestion pipeline. */
 
-import { decodificarCsv, parseCsv } from "@/lib/contacts/csv";
+import { decodeCsv, parseCsv } from "@/lib/contacts/csv";
 
 export class CsvExtractError extends Error {
   constructor(
@@ -17,7 +17,7 @@ export const CSV_MAX_LINHAS_DE_DADOS = 2000;
 
 
 export function extractCsvText(buffer: Buffer): string {
-  const decoded = decodificarCsv(buffer);
+  const decoded = decodeCsv(buffer);
   if ("erro" in decoded) {
     throw new CsvExtractError(decoded.erro);
   }

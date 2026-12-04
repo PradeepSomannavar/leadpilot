@@ -7,13 +7,13 @@ import { SeletorDeCorDaEtiqueta } from "@/components/tags/SeletorDeCorDaEtiqueta
 import { useCoresDasEtiquetas } from "@/components/tags/CoresDasEtiquetas";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/hooks/i18n/useT";
-import { TAMANHO_MAXIMO_DA_TAG } from "@/lib/contacts/tag-normalizada";
+import { MAX_TAG_SIZE } from "@/lib/contacts/tag-normalizada";
 import {
-  chaveDeComparacaoDeEtiqueta,
-  etiquetaExistentePara,
-  etiquetaParaGravar,
-  etiquetasConhecidas,
-  sugestoesDeEtiqueta,
+  tagComparisonKey,
+  existingTagFor,
+  tagToWrite,
+  knownTags,
+  tagSuggestions,
 } from "@/lib/contacts/etiquetas";
 import { chaveDaEtiqueta } from "@/lib/tags/cor-da-etiqueta";
 import { cn } from "@/lib/utils";
@@ -60,21 +60,21 @@ export function EtiquetasDoContato({
 
   const known = useMemo(
     () =>
-      etiquetasConhecidas({
+      knownTags({
         vocabulario: [...(vocabulary ?? []), ...(found ?? [])],
         canonicalTags,
       }),
     [vocabulary, found, canonicalTags],
   );
   const suggestions = useMemo(
-    () => sugestoesDeEtiqueta({ conhecidas: known, selecionadas: value, digitado: draft }),
+    () => tagSuggestions({ conhecidas: known, selecionadas: value, digitado: draft }),
     [known, value, draft],
   );
 
   const typed = draft.trim() !== "";
-  const existing = etiquetaExistentePara(known, draft);
+  const existing = existingTagFor(known, draft);
   const alreadySelected = value.some(
-    (v) => chaveDeComparacaoDeEtiqueta(v) === chaveDeComparacaoDeEtiqueta(draft),
+    (v) => tagComparisonKey(v) === tagComparisonKey(draft),
   );
   const textNew = typed && !existing && !alreadySelected;
   const inLimit = value.length >= MAXIMUM_OF_TAGS;
@@ -83,7 +83,7 @@ export function EtiquetasDoContato({
 
   function targetOfTyped(textLocal: string): string | null {
     if (disabled || inLimit) return null;
-    return etiquetaParaGravar({ conhecidas: known, selecionadas: value, digitado: textLocal });
+    return tagToWrite({ conhecidas: known, selecionadas: value, digitado: textLocal });
   }
 
   function setDraftLocal(textLocal2: string) {
@@ -94,8 +94,8 @@ export function EtiquetasDoContato({
 
   function add(tag: string): string | null {
     if (disabled || inLimit) return null;
-    const k = chaveDeComparacaoDeEtiqueta(tag);
-    if (k === "" || value.some((v) => chaveDeComparacaoDeEtiqueta(v) === k)) return null;
+    const k = tagComparisonKey(tag);
+    if (k === "" || value.some((v) => tagComparisonKey(v) === k)) return null;
     onChange([...value, tag]);
     setDraftLocal("");
     return tag;
@@ -176,7 +176,7 @@ export function EtiquetasDoContato({
           if (e.key === "Escape") setDraftLocal("");
         }}
         placeholder={t("Type to search tags…")}
-        maxLength={TAMANHO_MAXIMO_DA_TAG}
+        maxLength={MAX_TAG_SIZE}
         disabled={disabled || inLimit}
         autoComplete="off"
         aria-label={t("Add tag")}
@@ -202,7 +202,7 @@ export function EtiquetasDoContato({
               tabIndex={0}
               aria-label={`${t("Add tag")}: ${tag}`}
               aria-disabled={disabled || inLimit}
-              data-testid={`sugestao-${chaveDeComparacaoDeEtiqueta(tag)}`}
+              data-testid={`sugestao-${tagComparisonKey(tag)}`}
               onClick={() => chooseSuggestion(tag)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {

@@ -100,7 +100,7 @@ const isCallPortao = (expr: ts.Expression): boolean =>
   ts.isAwaitExpression(expr) &&
   ts.isCallExpression(expr.expression) &&
   ts.isIdentifier(expr.expression.expression) &&
-  expr.expression.expression.text === "recursoOcioso";
+  expr.expression.expression.text === "idleResource";
 
 function rowOf(inValue: ts.Node, arq: ts.SourceFile): number {
   return arq.getLineAndCharacterOfPosition(inValue.getStart(arq)).line + 1;
@@ -228,13 +228,13 @@ describe("idle floor gate × step below it (#3773)", () => {
   describe("the instrument accuses (negative control, in synthetic route)", () => {
     const ROUTE = `
       import { ok } from "@/lib/api/wrappers";
-      import { recursoOcioso } from "@/lib/cron/piso-ocioso";
+      import { idleResource } from "@/lib/cron/piso-ocioso";
 
       const PASSOS_DEPOIS_DO_PORTAO = ["const db", "const {data, error}", "if (error)", "return"];
       void PASSOS_DEPOIS_DO_PORTAO;
 
       async function handle() {
-        if (await recursoOcioso("campanhas")) return ok({ pulado: "recurso_ocioso" });
+        if (await idleResource("campanhas")) return ok({ pulado: "recurso_ocioso" });
         const db = createAdminClient();
         const { data, error } = await ler(db);
         if (error) return ok({ erro: true });
@@ -278,10 +278,10 @@ describe("idle floor gate × step below it (#3773)", () => {
 
     it("only the top level is declared — step INSIDE existing block does not enter (known limit)", () => {
       const withStepInsideDoLoop = `
-        import { recursoOcioso } from "@/lib/cron/piso-ocioso";
+        import { idleResource } from "@/lib/cron/piso-ocioso";
         const PASSOS_DEPOIS_DO_PORTAO = ["for (l of linhas)", "return"];
         async function handle() {
-          if (await recursoOcioso("historico")) return ok({ pulado: "recurso_ocioso" });
+          if (await idleResource("historico")) return ok({ pulado: "recurso_ocioso" });
           for (const l of linhas) {
             await fecharAviso(l);
           }

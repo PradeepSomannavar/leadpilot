@@ -8,22 +8,22 @@ import {
   DEFAULT_CHANNEL_PROVIDER,
   getAdapter,
   resolveSessionRef,
-  canalConhecidoSemMensagem,
+  isKnownNonMessagingChannel,
   type ChannelProvider,
   type ChannelSessionRef,
 } from "@/lib/channels";
 import {
-  defeitoDoNumero,
-  julgarQueda,
-  motivoParaGravar,
-  sincronizarSaudeDaConexao,
+  numberDefect,
+  judgeDisconnect,
+  reasonToWrite,
+  synchronizeConnectionHealth,
 } from "@/lib/channels/health";
 import { normalizarIdioma, type Idioma } from "@/lib/i18n/idiomas";
-import { ehNomeDeSessaoE2E } from "@/lib/channels/sessoes-e2e";
+import { isE2ESessionName } from "@/lib/channels/sessoes-e2e";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authorizeCron } from "@/lib/auth/cron-auth";
-import { recursoOcioso } from "@/lib/cron/piso-ocioso";
+import { idleResource } from "@/lib/cron/piso-ocioso";
 
 export const dynamic = "force-dynamic";
 
@@ -74,7 +74,7 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
     // IDLE FLOOR (#3731): without an active channel session, there's no channel health to watch.
-  if (await recursoOcioso("canal_vigiado")) return ok({ pulado: "recurso_ocioso" }, { requestId });
+  if (await idleResource("canal_vigiado")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
   const admin = createAdminClient();
 
@@ -101,7 +101,7 @@ async function handle(req: NextRequest): Promise<Response> {
   for (const s of sessoes) {
         // A KNOWN channel that doesn't transport messages has no message health to
         // monitor — the voice-call row (spec 18) is one such channel.
-    if (canalConhecidoSemMensagem(s.provider)) {
+    if (isKnownNonMessagingChannel(s.provider)) {
       ignoradas++;
       continue;
     }
@@ -110,7 +110,7 @@ async function handle(req: NextRequest): Promise<Response> {
             // A test session isn't anyone's connection (#1032): e2e seeds
             // write to `channel_sessions` and nothing deletes the row, so it remains …
       const sessionRef = resolveSessionRef(s);
-      if (ehNomeDeSessaoE2E(sessionRef)) {
+      if (isE2ESessionName(sessionRef)) {
         ignoradas++;
         continue;
       }
@@ -129,7 +129,7 @@ async function handle(req: NextRequest): Promise<Response> {
             // Measured: the official connection flapped for 5 minutes and the two messages
             // sent during that interval stayed `queued` forever.
       const previousCount = s.consecutive_health_fails ?? 0;
-      const verdict = julgarQueda(health, previousCount);
+      const verdict = judgeDisconnect(health, previousCount);
       if (verdict.contador !== previousCount) {
         await admin
           .from("channel_sessions")
@@ -159,7 +159,7 @@ async function handle(req: NextRequest): Promise<Response> {
 
             // An unhealthy connected number (can't receive, restricted sending) doesn't change
             // status — blocking sending would be worse — so the issue goes to …
-      const reason = motivoParaGravar(health, s.status_reason);
+      const reason = reasonToWrite(health, s.status_reason);
       if (reason !== undefined) {
         await admin
           .from("channel_sessions")
@@ -169,14 +169,14 @@ async function handle(req: NextRequest): Promise<Response> {
       }
 
       const label = s.display_name ?? s.phone_number ?? "no name";
-      const outcome = await sincronizarSaudeDaConexao(
+      const outcome = await synchronizeConnectionHealth(
         admin,
         { id: s.id, organization_id: s.organization_id, status: finalStatus, status_reason: s.status_reason },
         health,
         label,
         "varredura",
                 // The unhealthy-number alert uses the organization's locale.
-        defeitoDoNumero(health.detail) ? await organizationLanguage(admin, s.organization_id) : "en",
+        numberDefect(health.detail) ? await organizationLanguage(admin, s.organization_id) : "en",
       );
       desfechos[outcome] = (desfechos[outcome] ?? 0) + 1;
     } catch (err) {

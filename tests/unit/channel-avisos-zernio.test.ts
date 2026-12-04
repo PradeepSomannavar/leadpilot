@@ -3,9 +3,9 @@ import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {
-  atualizarEspelhoDoTemplate,
-  avisoDoEvento,
-  registrarAviso,
+  updateTemplateMirror,
+  eventNotice,
+  recordNotice,
 } from "@/lib/channels/zernio/avisos";
 
 const template = (status: string, reason: string | null = null) => ({
@@ -15,7 +15,7 @@ const template = (status: string, reason: string | null = null) => ({
 
 describe("model review", () => {
   it("failed is CRITICAL — the campaign that depended on him will not come to fruition", () => {
-    const a = avisoDoEvento(template("REJECTED", "Conteúdo promocional em modelo utility"));
+    const a = eventNotice(template("REJECTED", "Conteúdo promocional em modelo utility"));
     expect(a?.severity).toBe("critical");
     expect(a?.title).toContain("cuenta_activa");
     expect(a?.title).toContain("REJECTED");
@@ -23,26 +23,26 @@ describe("model review", () => {
   });
 
   it("approved is INFO — good news doesn’t interrupt anyone", () => {
-    expect(avisoDoEvento(template("APPROVED"))?.severity).toBe("info");
+    expect(eventNotice(template("APPROVED"))?.severity).toBe("info");
   });
 
   it("paused, asks for attention without stopping everything", () => {
-    expect(avisoDoEvento(template("PAUSED"))?.severity).toBe("warn");
+    expect(eventNotice(template("PAUSED"))?.severity).toBe("warn");
   });
 
   it("state that the platform invents then becomes warn, it does not explode", () => {
 
-    expect(avisoDoEvento(template("ALGO_NOVO"))?.severity).toBe("warn");
+    expect(eventNotice(template("ALGO_NOVO"))?.severity).toBe("warn");
   });
 
   it('"NONE" doesn\'t become a reason — it\'s like she says "no reason"', () => {
 
-    expect(avisoDoEvento(template("APPROVED", "NONE"))?.body).toBeNull();
+    expect(eventNotice(template("APPROVED", "NONE"))?.body).toBeNull();
   });
 });
 
 describe("number status", () => {
-  const ev = (event: string, reason?: string) => avisoDoEvento({ event, ...(reason ? { reason } : {}) });
+  const ev = (event: string, reason?: string) => eventNotice({ event, ...(reason ? { reason } : {}) });
 
   it("suspended is critical and says it CANNOT be sent", () => {
     const a = ev("whatsapp.number.suspended", "falta de pagamento");
@@ -71,8 +71,8 @@ describe("number status", () => {
   });
 
   it("message event does NOT become a warning — there is another way", () => {
-    expect(avisoDoEvento({ event: "message.received" })).toBeNull();
-    expect(avisoDoEvento(null)).toBeNull();
+    expect(eventNotice({ event: "message.received" })).toBeNull();
+    expect(eventNotice(null)).toBeNull();
   });
 });
 
@@ -122,7 +122,7 @@ describe("warning recording", () => {
   const notice = { kind: "channel_number_alert" as const, severity: "critical" as const, title: "Número SUSPENSO", body: null };
 
   it("records when it's new", async () => {
-    expect(await registrarAviso(admin, "org", notice)).toBe("criado");
+    expect(await recordNotice(admin, "org", notice)).toBe("criado");
     const ins = ops.find((o) => o.tabela === "agent_inbox_items" && o.op === "insert");
     expect(ins?.payload).toMatchObject({ kind: "channel_number_alert", severity: "critical" });
   });
@@ -131,21 +131,21 @@ describe("warning recording", () => {
 
 
     alreadyOpen = { id: "existente" };
-    expect(await registrarAviso(admin, "org", notice)).toBe("ja_aberto");
+    expect(await recordNotice(admin, "org", notice)).toBe("ja_aberto");
     expect(ops.some((o) => o.op === "insert")).toBe(false);
   });
 });
 
 describe("model local mirror", () => {
   it("updates the state — seeing the old state after the warning is worse than not warning", async () => {
-    const ok = await atualizarEspelhoDoTemplate(admin, "org", template("REJECTED", "motivo"));
+    const ok = await updateTemplateMirror(admin, "org", template("REJECTED", "motivo"));
     expect(ok).toBe(true);
     const up = ops.find((o) => o.tabela === "meta_templates" && o.op === "update");
     expect(up?.payload).toMatchObject({ status: "REJECTED", rejected_reason: "motivo" });
   });
 
   it("filters by channel_session_id when provided, avoiding changing homonymous connection", async () => {
-    const ok = await atualizarEspelhoDoTemplate(
+    const ok = await updateTemplateMirror(
       admin,
       "org",
       template("REJECTED", "motivo"),
@@ -164,7 +164,7 @@ describe("model local mirror", () => {
       event: "whatsapp.template.status_updated",
       template: { name: "cuenta_activa", status: "APPROVED", language: "pt_BR" },
     };
-    const ok = await atualizarEspelhoDoTemplate(admin, "org", evWithIdioma, "sessao-1");
+    const ok = await updateTemplateMirror(admin, "org", evWithIdioma, "sessao-1");
     expect(ok).toBe(true);
     const eqLang = eqCalls.find(
       (c) => c.tabela === "meta_templates" && c.campo === "language",
@@ -177,12 +177,12 @@ describe("model local mirror", () => {
 
 
     rowsAffected = [];
-    expect(await atualizarEspelhoDoTemplate(admin, "org", template("APPROVED"))).toBe(false);
+    expect(await updateTemplateMirror(admin, "org", template("APPROVED"))).toBe(false);
     expect(ops.some((o) => o.op === "insert")).toBe(false);
   });
 
   it("non-model event does not touch the table", async () => {
-    expect(await atualizarEspelhoDoTemplate(admin, "org", { event: "message.received" })).toBe(false);
+    expect(await updateTemplateMirror(admin, "org", { event: "message.received" })).toBe(false);
     expect(ops).toHaveLength(0);
   });
 });
@@ -190,17 +190,17 @@ describe("model local mirror", () => {
 describe("the link that disappears without noise", () => {
   it("the seam calls the warning And the mirror — one without the other is half a solution", () => {
     const source = readFileSync("lib/channels/inbound.ts", "utf8");
-    expect(source, "não registra o aviso").toMatch(/await registrarAviso\(/);
+    expect(source, "não registra o aviso").toMatch(/await recordNotice\(/);
     expect(source, "não atualiza o espelho do modelo").toMatch(
-      /await atualizarEspelhoDoTemplate\(/,
+      /await updateTemplateMirror\(/,
     );
-    expect(source, "não passa a sessão para atualizarEspelhoDoTemplate").toMatch(
-      /await atualizarEspelhoDoTemplate\(\s*admin,\s*input\.session\.organization_id,\s*payload,\s*input\.session\.id,?\s*\)/,
+    expect(source, "não passa a sessão para updateTemplateMirror").toMatch(
+      /await updateTemplateMirror\(\s*admin,\s*input\.session\.organization_id,\s*payload,\s*input\.session\.id,?\s*\)/,
     );
   });
 
   it("warning goes out BEFORE ingestion — review event is not a message", () => {
     const source = readFileSync("lib/channels/inbound.ts", "utf8");
-    expect(source.indexOf("avisoDoEvento")).toBeLessThan(source.indexOf("ingestZernioInbound(admin"));
+    expect(source.indexOf("eventNotice")).toBeLessThan(source.indexOf("ingestZernioInbound(admin"));
   });
 });

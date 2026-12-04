@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { mesmoTelefoneNaLista } from "@/lib/channels/phone-variants";
+import { samePhoneInList } from "@/lib/channels/phone-variants";
 import { logger } from "@/lib/logger";
 import { chatIdFromWaMessageId } from "@/lib/waha/message-id";
 
@@ -19,7 +19,7 @@ export function chatSegueNaFicha(
   numbersOfRecord: ReadonlyArray<string | null | undefined>,
 ): boolean {
   if (chat.endsWith("@lid")) return true;
-  return mesmoTelefoneNaLista(numbersOfRecord, `+${chat.slice(0, chat.indexOf("@"))}`) !== undefined;
+  return samePhoneInList(numbersOfRecord, `+${chat.slice(0, chat.indexOf("@"))}`) !== undefined;
 }
 
 export async function chatIdDaUltimaRecebida(

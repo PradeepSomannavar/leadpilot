@@ -61,8 +61,8 @@ vi.mock("@/lib/webhooks/secrets", () => ({
   encryptWebhookSecret: async (admin: unknown, value: string) => `cifra(${value})`,
 }));
 vi.mock("@/lib/agenda/google/config", () => ({ invalidateGoogleCredential: () => undefined }));
-vi.mock("@/lib/channels/meta/app", () => ({ invalidarAppDaMeta: () => undefined }));
-vi.mock("@/lib/branding/instalacao", () => ({ invalidarMarcaDaInstalacao: () => undefined }));
+vi.mock("@/lib/channels/meta/app", () => ({ invalidateMetaApp: () => undefined }));
+vi.mock("@/lib/branding/instalacao", () => ({ invalidateInstallationBranding: () => undefined }));
 
 
 const VAZAMENTOS = ["error.message", "constraint", "relation", "violates"];

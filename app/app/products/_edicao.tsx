@@ -9,10 +9,10 @@ import { Button } from "@/components/ui/button";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 import {
-  corpoDaEdicao,
-  rascunhoDaEdicao,
-  sincronizadoDeOrigem,
-  type RascunhoDaEdicao,
+  editBody,
+  editDraft,
+  syncedFromSource,
+  type EditDraft,
 } from "@/lib/catalogo/edicao-do-produto";
 import type { Produto } from "@/lib/schemas/produtos";
 
@@ -34,14 +34,14 @@ export function EdicaoDoProduto({
 }) {
   const t = useT();
   const router = useRouter();
-  const [rascunho, setRascunho] = React.useState<RascunhoDaEdicao>(() => rascunhoDaEdicao(produto));
+  const [rascunho, setRascunho] = React.useState<EditDraft>(() => editDraft(produto));
   const [salvando, setSalvando] = React.useState(false);
 
-  const somenteLeitura = sincronizadoDeOrigem(produto.origem);
+  const somenteLeitura = syncedFromSource(produto.origem);
   const desabilitado = somenteLeitura || salvando;
 
   async function salvar() {
-    const { corpo, erro } = corpoDaEdicao(rascunho, produto, t);
+    const { corpo, erro } = editBody(rascunho, produto, t);
     if (erro) {
       toast.error(erro);
       return;

@@ -53,7 +53,7 @@ describe("the option has a screen and has a writing path", () => {
 
     expect(page).toContain("telefoneDeFichaVaziaLigado");
     expect(page).toContain("<TelefoneDeFichaVazia");
-    expect(page).toContain("podeAdministrarEmpresa(user, activeOrg)");
+    expect(page).toContain("canManageCompany(user, activeOrg)");
   });
 
   it("the action MERGE the jsonb instead of replacing it", () => {
@@ -67,9 +67,9 @@ describe("the option has a screen and has a writing path", () => {
 
   it("new branch reads option before writing", () => {
     const rule = read("lib/contacts/proposta-de-dado.ts");
-    expect(rule).toContain("lerTelefoneDeFichaVazia");
+    expect(rule).toContain("readPhoneFromEmptyRecord");
 
-    expect(rule).toContain("registrarTelefoneAplicadoNaTimeline");
+    expect(rule).toContain("recordAppliedPhoneOnTimeline");
   });
 });
 

@@ -1,6 +1,6 @@
-import { LIMITES_DO_MODELO, numerosDoCorpo } from "./limites-do-modelo";
+import { TEMPLATE_LIMITS, bodyNumbers } from "./limites-do-modelo";
 
-export const IDIOMAS_DA_DEFINICAO: { codigo: string; rotulo: string }[] = [
+export const DEFINITION_LANGUAGES: { codigo: string; rotulo: string }[] = [
   { codigo: "es", rotulo: "Spanish" },
   { codigo: "es_AR", rotulo: "Spanish (Argentina)" },
   { codigo: "es_MX", rotulo: "Spanish (Mexico)" },
@@ -12,9 +12,9 @@ export const IDIOMAS_DA_DEFINICAO: { codigo: string; rotulo: string }[] = [
   { codigo: "en_GB", rotulo: "English (UK)" },
 ];
 
-export function idiomaInicialDaDefinicao(locale: string | null | undefined): string {
+export function initialDefinitionLanguage(locale: string | null | undefined): string {
   const code = (locale ?? "").trim().replace("-", "_");
-  const codes = IDIOMAS_DA_DEFINICAO.map((i) => i.codigo);
+  const codes = DEFINITION_LANGUAGES.map((i) => i.codigo);
   const base = code.split("_")[0]!.toLowerCase();
   return (
     codes.find((c) => c.toLowerCase() === code.toLowerCase()) ??
@@ -23,15 +23,15 @@ export function idiomaInicialDaDefinicao(locale: string | null | undefined): str
   );
 }
 
-export const LIMITE_CORPO = LIMITES_DO_MODELO.corpo;
-export const LIMITE_RODAPE = LIMITES_DO_MODELO.rodape;
-export const LIMITE_BOTOES = 3;
+export const BODY_LIMIT = TEMPLATE_LIMITS.corpo;
+export const FOOTER_LIMIT = TEMPLATE_LIMITS.rodape;
+export const BUTTON_LIMIT = 3;
 
 
-export type TipoDeBotao = "quick_reply" | "url" | "phone_number";
+export type ButtonType = "quick_reply" | "url" | "phone_number";
 
-export interface BotaoDaDefinicao {
-  tipo: TipoDeBotao;
+export interface DefinitionButton {
+  tipo: ButtonType;
   texto: string;
   url?: string;
   telefone?: string;
@@ -44,7 +44,7 @@ const obj = (v: unknown): Raw | null =>
 const str = (v: unknown): string | null =>
   typeof v === "string" && v.length > 0 ? v : null;
 
-export interface ConteudoDaDefinicao {
+export interface DefinitionContent {
   header: { formato: string; texto: string | null; midiaUrl?: string | null } | null;
   body: string | null;
   footer: string | null;
@@ -53,9 +53,9 @@ export interface ConteudoDaDefinicao {
   exemplos?: string[];
 }
 
-export function lerConteudo(components: unknown): ConteudoDaDefinicao {
+export function readContent(components: unknown): DefinitionContent {
   const list = Array.isArray(components) ? components : [];
-  const empty: ConteudoDaDefinicao = {
+  const empty: DefinitionContent = {
     header: null,
     body: null,
     footer: null,
@@ -97,23 +97,23 @@ export function lerConteudo(components: unknown): ConteudoDaDefinicao {
     }
   }
 
-  empty.variaveis = contarVariaveis(empty.body ?? "");
+  empty.variaveis = countVariables(empty.body ?? "");
   return empty;
 }
 
-export function contarVariaveis(textLocal: string): number {
-  const numbers = numerosDoCorpo(textLocal);
+export function countVariables(textLocal: string): number {
+  const numbers = bodyNumbers(textLocal);
   return numbers.length === 0 ? 0 : numbers[numbers.length - 1]!;
 }
 
-export function montarComponents(input: {
+export function buildComponents(input: {
   body: string;
   footer?: string | null;
   exemplos: string[];
   cabecalho?: { texto?: string | null; midiaUrl?: string | null } | null;
-  botoes?: BotaoDaDefinicao[];
+  botoes?: DefinitionButton[];
 }): unknown[] {
-  const n = contarVariaveis(input.body);
+  const n = countVariables(input.body);
   const components: unknown[] = [];
 
   const media = input.cabecalho?.midiaUrl?.trim();
@@ -126,7 +126,7 @@ export function montarComponents(input: {
     });
   } else if (titleText) {
     const headerComponent: Raw = { type: "HEADER", format: "TEXT", text: titleText };
-    const headerVariableCount = contarVariaveis(titleText);
+    const headerVariableCount = countVariables(titleText);
     if (headerVariableCount > 0)
       headerComponent.example = { header_text: Array.from({ length: headerVariableCount }, () => "exemplo") };
     components.push(headerComponent);
@@ -144,7 +144,7 @@ export function montarComponents(input: {
 
   const buttonsLocal = (input.botoes ?? [])
     .filter((b) => b.texto.trim())
-    .slice(0, LIMITE_BOTOES)
+    .slice(0, BUTTON_LIMIT)
     .map((b) => {
       const base: Raw = { type: b.tipo.toUpperCase(), text: b.texto.trim() };
       if (b.tipo === "url") base.url = (b.url ?? "").trim();
@@ -158,15 +158,15 @@ export function montarComponents(input: {
   return components;
 }
 
-export function paraFormulario(c: ConteudoDaDefinicao): {
+export function toForm(c: DefinitionContent): {
   cabecalho: string;
   midiaUrl: string;
   corpo: string;
   rodape: string;
   exemplos: string[];
-  botoes: BotaoDaDefinicao[];
+  botoes: DefinitionButton[];
 } {
-  const types: Record<string, TipoDeBotao> = { QUICK_REPLY: "quick_reply", URL: "url", PHONE_NUMBER: "phone_number" };
+  const types: Record<string, ButtonType> = { QUICK_REPLY: "quick_reply", URL: "url", PHONE_NUMBER: "phone_number" };
   return {
     cabecalho: c.header?.formato === "TEXT" ? (c.header.texto ?? "") : "",
     midiaUrl: c.header && c.header.formato !== "TEXT" ? (c.header.midiaUrl ?? "") : "",

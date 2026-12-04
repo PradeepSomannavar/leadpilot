@@ -1,5 +1,5 @@
 import { roleLabel } from "@/lib/auth/types";
-import { NEUTROS_DE_SAIDA, type MarcaDeSaida } from "@/lib/branding/saida";
+import { OUTPUT_NEUTRALS, type OutputBranding } from "@/lib/branding/saida";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { IDIOMA_PADRAO, type Idioma } from "@/lib/i18n/idiomas";
 
@@ -12,7 +12,7 @@ export interface InviteEmailOptions {
   acceptUrl: string;
   role: string;
   expiresAt: Date;
-  marca: MarcaDeSaida;
+  marca: OutputBranding;
   idioma?: Idioma;
 }
 
@@ -39,7 +39,7 @@ export function buildInviteEmail(opts: InviteEmailOptions): {
 
   const html = estruturaDeEmail(
     opts.marca,
-    `    <h1 style="font-size:22px;line-height:1.3;margin:0 0 16px;color:${NEUTROS_DE_SAIDA.texto}">
+    `    <h1 style="font-size:22px;line-height:1.3;margin:0 0 16px;color:${OUTPUT_NEUTRALS.texto}">
       ${escapeHtml(t("You've been invited to {organizacao}", { organizacao: opts.orgName }))}
     </h1>
     <p style="margin:0 0 16px;font-size:15px;line-height:1.5">
@@ -51,11 +51,11 @@ export function buildInviteEmail(opts: InviteEmailOptions): {
         ${escapeHtml(t("Accept invitation"))}
       </a>
     </p>
-    <p style="margin:0 0 8px;font-size:13px;color:${NEUTROS_DE_SAIDA.suave}">
+    <p style="margin:0 0 8px;font-size:13px;color:${OUTPUT_NEUTRALS.suave}">
       ${escapeHtml(t("Or copy and paste this link into your browser:"))}<br>
       <span style="word-break:break-all;color:${opts.marca.accent}">${escapeHtml(opts.acceptUrl)}</span>
     </p>
-    <p style="margin:24px 0 0;font-size:13px;color:${NEUTROS_DE_SAIDA.suave}">
+    <p style="margin:24px 0 0;font-size:13px;color:${OUTPUT_NEUTRALS.suave}">
       ${escapeHtml(t("This link expires in"))} <strong>${expiresStr}</strong>. ${escapeHtml(t("If you weren't expecting this invitation, you can ignore it."))}
     </p>`,
     language,

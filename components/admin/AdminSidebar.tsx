@@ -5,7 +5,7 @@ import { ArrowRight } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 import { SimboloDoProduto } from "@/components/branding/MarcaDoProduto";
 import { marcaEhADoProduto } from "@/lib/branding";
-import { useMarcaDaInstalacao } from "@/lib/branding/contexto";
+import { useInstallationBranding } from "@/lib/branding/contexto";
 import { useT } from "@/hooks/i18n/useT";
 import type { ModuloOpcional } from "@/lib/instalacao/modulos";
 import { destinosDoAdmin } from "@/lib/admin/navegacao";
@@ -27,7 +27,7 @@ export function AdminSidebar({ userEmail, variant = "desktop", modulosLigados = 
   const pathname = usePathname();
   // Por PROP do servidor, e nunca `branding()`: aquela função lê fontes
   // diferentes nos dois lados da fronteira (`window.__PUBLIC_ENV__` no …
-  const marca = useMarcaDaInstalacao();
+  const marca = useInstallationBranding();
   const destinos = destinosDoAdmin(modulosLigados);
 
   return (

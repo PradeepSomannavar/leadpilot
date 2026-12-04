@@ -25,7 +25,7 @@ vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async (
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/channels", () => ({
   CHANNEL_SESSION_REF_COLUMNS: "id, provider",
-  transportaMensagem: () => true,
+  carriesMessages: () => true,
   resolveSessionRef: () => ({ id: "sessao" }),
   getAdapter: () => ({
     editMessage: vi.fn(async () => undefined),

@@ -28,7 +28,7 @@ import { PROVEDOR_POR_ASSINATURA, PROVEDORES } from "@/lib/ai/pontos/provedores"
 
 import { ModelPicker, useModelMeta } from "./ModelPicker";
 import { CHAVE_DA_INSTALACAO, CredentialPicker, STATUS_LABEL, findCredential } from "./CredentialPicker";
-import { rotuloDoEstadoDoCanal } from "@/lib/channels/estado";
+import { channelStateLabel } from "@/lib/channels/estado";
 import { decidirAvisoDoModoDeTeste } from "@/lib/ai/elegibilidade/aviso-do-modo-de-teste";
 import { AvisoDoModoDeTeste } from "./AvisoDoModoDeTeste";
 import { bloqueioDePublicacao } from "@/lib/ai/agents/bloqueio-de-publicacao";
@@ -1077,7 +1077,7 @@ export function AgentForm(props: Props) {
                       */}
                       {s.display_name}
                       {s.phone_number ? ` · ${s.phone_number}` : ""} ·{" "}
-                      {rotuloDoEstadoDoCanal(s.status, t)}
+                      {channelStateLabel(s.status, t)}
                     </SelectItem>
                   ))}
                   {props.channelSessions.length === 0 ? (

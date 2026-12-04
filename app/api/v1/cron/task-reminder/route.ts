@@ -8,10 +8,10 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { ensureConversation, isSessionReadyToSend } from "@/lib/automation/start-conversation";
 import { spaceOutSend } from "@/lib/automation/throttle";
-import { contatosDonosDosExtras } from "@/lib/channels/contato-por-telefone";
+import { contactsOwningExtras } from "@/lib/channels/contato-por-telefone";
 import { phoneLookupVariants } from "@/lib/channels/phone-variants";
 import { authorizeCron } from "@/lib/auth/cron-auth";
-import { recursoOcioso } from "@/lib/cron/piso-ocioso";
+import { idleResource } from "@/lib/cron/piso-ocioso";
 import { logger } from "@/lib/logger";
 import { truncar } from "@/lib/notifications/push_payload";
 import { enviarPushAoUsuario } from "@/lib/notifications/web_push";
@@ -322,7 +322,7 @@ async function run(admin: ReturnType<typeof createAdminClient>, requestId: strin
                 // If no primary contact has that number, a record where it is an EXTRA gets the reminder.
                 // A read failure doesn't fail the whole run; treat it as "no contact."
         if (!contactId) {
-          const owners = await contatosDonosDosExtras(admin, task.organization_id, variants).catch(
+          const owners = await contactsOwningExtras(admin, task.organization_id, variants).catch(
             () => new Map<string, string>(),
           );
           contactId = [...owners.values()][0] ?? null;
@@ -394,7 +394,7 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
     // IDLE FLOOR (#3731): without a task with a deadline in the window, there's no reminder to decide.
-  if (await recursoOcioso("lembrete_de_tarefa")) return ok({ pulado: "recurso_ocioso" }, { requestId });
+  if (await idleResource("lembrete_de_tarefa")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
   let resultado: Round;
   try {

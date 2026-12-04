@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { contaDoEventoZernio, inboundPayloadBelongsToSession } from "@/lib/channels/inbound";
+import { zernioEventAccount, inboundPayloadBelongsToSession } from "@/lib/channels/inbound";
 
 const OF_SESSION = "acc_sintetica_desta_sessao";
 const OTHER_DO_SPACE = "acc_sintetica_de_outro_numero";
@@ -98,6 +98,6 @@ describe("the intermediary provider's WhatsApp only accepts events from YOUR acc
   });
 
   it("body that is not JSON does not drop the guard", () => {
-    expect(contaDoEventoZernio("isto não é json")).toBeNull();
+    expect(zernioEventAccount("isto não é json")).toBeNull();
   });
 });

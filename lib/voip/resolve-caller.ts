@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { encontrarContatoPorTelefoneComBloqueio } from "@/lib/channels/contato-por-telefone";
+import { findContactByPhoneWithBlock } from "@/lib/channels/contato-por-telefone";
 import { canonicalPhoneBR } from "@/lib/channels/phone-variants";
 
 export interface ContatoDaChamada {
@@ -18,7 +18,7 @@ export async function resolveOrCreateCallerContact(
   const canonical = canonicalPhoneBR(rawPhone);
   if (!canonical || canonical === "unknown") return null;
 
-  const existing = await encontrarContatoPorTelefoneComBloqueio(admin, orgId, canonical);
+  const existing = await findContactByPhoneWithBlock(admin, orgId, canonical);
   if (existing)
     return {
       id: existing.id,
@@ -40,7 +40,7 @@ export async function resolveOrCreateCallerContact(
   if (!error && data) return { id: data.id as string, is_blocked: false, is_personal: false };
 
   if (error?.code === "23505") {
-    const after = await encontrarContatoPorTelefoneComBloqueio(admin, orgId, canonical);
+    const after = await findContactByPhoneWithBlock(admin, orgId, canonical);
     if (after)
       return {
         id: after.id,

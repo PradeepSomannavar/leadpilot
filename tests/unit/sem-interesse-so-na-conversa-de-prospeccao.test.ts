@@ -1,8 +1,8 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { EntradaDaRecuperacao, EntradaDeMensagem } from "@/lib/channels/pos-entrada";
+import type { RecoveryInbound, MessageInbound } from "@/lib/channels/pos-entrada";
 import { contactMayBeProspected } from "@/lib/prospecting/guard";
-import { recusouMarketing } from "@/lib/campanhas/elegibilidade";
+import { optedOutOfMarketing } from "@/lib/campanhas/elegibilidade";
 import { ORIGEM_ADIAMENTO_DA_PROSPECCAO } from "@/lib/tarefas/vocabulario-de-origem";
 
 const audit = vi.fn(async (..._a: unknown[]) => {});
@@ -139,7 +139,7 @@ const admin = {
   rpc: async () => ({ data: null, error: null }),
 } as never;
 
-const ENTRY: EntradaDeMensagem = {
+const ENTRY: MessageInbound = {
   organizationId: "org-1",
   contactId: "contato-1",
   conversationId: "conversa-1",
@@ -151,8 +151,8 @@ const ENTRY: EntradaDeMensagem = {
   origem: "canal_de_teste",
 };
 
-async function run(over: Partial<EntradaDeMensagem> = {}) {
-  const { aplicarEfeitosPosEntrada: applyEffectsPostEntry } = await import("@/lib/channels/pos-entrada");
+async function run(over: Partial<MessageInbound> = {}) {
+  const { applyPostInboundEffects: applyEffectsPostEntry } = await import("@/lib/channels/pos-entrada");
   await applyEffectsPostEntry(admin, { ...ENTRY, ...over });
 }
 
@@ -211,7 +211,7 @@ describe("in the prospecting conversation", () => {
     expect(typeof marketing.declined_at).toBe("string");
     expect(scene.consent.legitimate_interest, "a recusa apagou outra finalidade").toEqual({ ref: "LIA-2026-01" });
     expect(contactMayBeProspected({ ...CONTACT_OF_STORES, consent: scene.consent })).toBe(false);
-    expect(recusouMarketing(scene.consent)).toBe(true);
+    expect(optedOutOfMarketing(scene.consent)).toBe(true);
   });
 
   it("audit lgpd.consent_changed without message text", async () => {
@@ -358,8 +358,8 @@ describe("STOP remains another rule", () => {
 });
 
 describe("the message recovered from a crash (applyEfeitosDaRecuperacao)", () => {
-  async function recover(over: Partial<EntradaDaRecuperacao> = {}) {
-    const { aplicarEfeitosDaRecuperacao: applyEffectsOfRecovery } = await import("@/lib/channels/pos-entrada");
+  async function recover(over: Partial<RecoveryInbound> = {}) {
+    const { applyRecoveryEffects: applyEffectsOfRecovery } = await import("@/lib/channels/pos-entrada");
     await applyEffectsOfRecovery(admin, {
       ...ENTRY,
       enviadaEm: "2026-11-14T10:00:00.000Z",
@@ -455,7 +455,7 @@ describe("2A · postponement becomes a task, not Lost", () => {
     await run({ texto: text });
     expect(scene.consent.marketing, "adiamento gravou recusa").toBeUndefined();
     expect(contactMayBeProspected({ ...CONTACT_OF_STORES, consent: scene.consent })).toBe(true);
-    expect(recusouMarketing(scene.consent)).toBe(false);
+    expect(optedOutOfMarketing(scene.consent)).toBe(false);
     expect(closesRequest, "adiamento mandou o negócio para Perdido").not.toHaveBeenCalled();
     expect(createTaskInternal).toHaveBeenCalledTimes(1);
     expect(createTaskInternal.mock.calls[0]?.[1]).toMatchObject({
@@ -480,7 +480,7 @@ describe("2A · postponement becomes a task, not Lost", () => {
     expect(enrollmentsClosed, "o toque automático continuaria saindo").toContain("inscricao-prospeccao");
     expect(enrollmentsClosed, "encerrou acompanhamento de atendimento").not.toContain("inscricao-atendimento");
     expect(closesRequest, "adiamento mandou o negócio para Perdido").not.toHaveBeenCalled();
-    expect(recusouMarketing(scene.consent)).toBe(false);
+    expect(optedOutOfMarketing(scene.consent)).toBe(false);
   });
 
   it("with an open task for the same salesperson, does not create another", async () => {

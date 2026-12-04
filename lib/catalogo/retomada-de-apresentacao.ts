@@ -68,10 +68,10 @@ export type CatalogPresentationResumeResult =
     };
 
 
-export const CODIGO_MIDIA_DA_APRESENTACAO_INDISPONIVEL = "catalog_presentation_media_unavailable";
+export const PRESENTATION_MEDIA_UNAVAILABLE_CODE = "catalog_presentation_media_unavailable";
 
 
-export function respostaAoVetoDaApresentacao(
+export function presentationVetoResponse(
   sent: number,
   veto: { code: string; message: string },
 ): { ok: false; code: "catalog_presentation_vetoed"; message: string } {
@@ -289,7 +289,7 @@ export async function resumePersistedCatalogPresentation(
     return {
       handled: true,
       disposition: "vetoed",
-      code: CODIGO_MIDIA_DA_APRESENTACAO_INDISPONIVEL,
+      code: PRESENTATION_MEDIA_UNAVAILABLE_CODE,
       message:
         "the photo or audio of one of the products was changed or removed in the catalog and can no longer be sent.",
       sent: sentBefore,

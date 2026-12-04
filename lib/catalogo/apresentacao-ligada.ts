@@ -4,7 +4,7 @@ import type { Queryable } from "@/lib/agent-engine/queue/queue";
 import { capacidadesDaOrganizacao } from "@/lib/organizacao/capacidades";
 
 
-export async function apresentacaoDoCatalogoLigada(
+export async function catalogPresentationEnabled(
   admin: SupabaseClient,
   organizationId: string,
 ): Promise<boolean> {
@@ -12,13 +12,13 @@ export async function apresentacaoDoCatalogoLigada(
 }
 
 
-export async function apresentacaoOferecidaNoTurno(
+export async function presentationOfferedInTurn(
   admin: SupabaseClient,
   db: Queryable,
   organizationId: string,
   log: { warn: (message: string, context?: Record<string, unknown>) => void },
 ): Promise<boolean> {
-  if (!(await apresentacaoDoCatalogoLigada(admin, organizationId))) return false;
+  if (!(await catalogPresentationEnabled(admin, organizationId))) return false;
   try {
     const { rows } = await db.query<{ ativa: boolean }>(
       `select exists(

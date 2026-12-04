@@ -1,4 +1,4 @@
-import type { LinhaDeClique } from "@/lib/conversoes/historico-de-cliques";
+import type { ClickRow } from "@/lib/conversoes/historico-de-cliques";
 import { traduzir } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { ReprocessarClique } from "./_reprocessarClique";
@@ -7,7 +7,7 @@ export function HistoricoDeCliques({
   linhas,
   idioma,
 }: {
-  linhas: LinhaDeClique[];
+  linhas: ClickRow[];
   idioma: Idioma;
 }) {
   const t = (texto: string) => traduzir(texto, idioma);

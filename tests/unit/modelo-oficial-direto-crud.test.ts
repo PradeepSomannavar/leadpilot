@@ -25,7 +25,7 @@ vi.mock("@/lib/channels/meta/template-sync", () => ({ syncTemplates: h.sync }));
 vi.mock("@/lib/channels/meta/session", async (original) => ({
   ...(await original<typeof Sessao>()),
   metaSessionForOrg: h.sessao,
-  metaWabaDoNumero: h.wabaDoNumero,
+  metaWabaForNumber: h.wabaDoNumero,
 }));
 vi.mock("@/lib/channels/meta/credentials", () => ({ resolveMetaCreds: h.creds }));
 vi.mock("@/lib/channels/graph-parceiro/credentials", () => ({

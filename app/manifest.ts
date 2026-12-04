@@ -1,10 +1,10 @@
 import type { MetadataRoute } from "next";
 
-import { coresDaBarraDoNavegador } from "@/lib/branding/barra-do-navegador";
-import { sufixoDoIcone } from "@/lib/branding/icone";
-import { marcaDaInstalacao } from "@/lib/branding/instalacao";
-import { REGUA_DO_PRODUTO } from "@/lib/branding/regua-do-produto";
-import { marcaDaSaida } from "@/lib/branding/saida";
+import { browserBarColors } from "@/lib/branding/barra-do-navegador";
+import { iconSuffix } from "@/lib/branding/icone";
+import { installationBranding } from "@/lib/branding/instalacao";
+import { PRODUCT_SCALE } from "@/lib/branding/regua-do-produto";
+import { outputBranding } from "@/lib/branding/saida";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { idiomaDoVisitante } from "@/lib/i18n/idiomaAnonimo";
 
@@ -13,12 +13,12 @@ import { idiomaDoVisitante } from "@/lib/i18n/idiomaAnonimo";
 export const dynamic = "force-dynamic";
 
 export default async function manifest(): Promise<MetadataRoute.Manifest> {
-  const marca = await marcaDaSaida(null);
-  const linha = await marcaDaInstalacao();
-  const versao = sufixoDoIcone(linha?.favicon_path);
+  const marca = await outputBranding(null);
+  const linha = await installationBranding();
+  const versao = iconSuffix(linha?.favicon_path);
   // A entrada clara da mesma régua da barra do navegador: o manifest não aceita
   // media query, então não há como declarar o tema escuro aqui.
-  const cor = coresDaBarraDoNavegador(REGUA_DO_PRODUTO)[0]?.color;
+  const cor = browserBarColors(PRODUCT_SCALE)[0]?.color;
   // A instalação não tem idioma próprio: o do aparelho que pede (Accept-Language).
   const idioma = await idiomaDoVisitante(null);
   return {

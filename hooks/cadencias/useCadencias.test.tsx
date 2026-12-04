@@ -1,11 +1,11 @@
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { configuracaoPadrao } from "@/lib/cadencias/exemplos";
+import { defaultConfig } from "@/lib/cadencias/exemplos";
 import { useCadencia, useCadencias } from "./useCadencias";
 const t = (s: string) => s;
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => t }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
-const row = { id: "cad-1", name: "Confirmed", status: "ativa", configuracao: configuracaoPadrao(), passos: [], versao: 1, created_at: "2026-10-26T00:00:00Z", updated_at: "2026-10-26T00:00:00Z" };
+const row = { id: "cad-1", name: "Confirmed", status: "ativa", configuracao: defaultConfig(), passos: [], versao: 1, created_at: "2026-10-26T00:00:00Z", updated_at: "2026-10-26T00:00:00Z" };
 const response = (data: unknown, status = 200) => new Response(JSON.stringify({ data }), { status });
 const http = vi.fn<typeof fetch>();
 beforeEach(() => { http.mockReset(); vi.stubGlobal("fetch", http); });

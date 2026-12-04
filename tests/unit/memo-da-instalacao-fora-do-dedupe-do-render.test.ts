@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { invalidarMarcaDaInstalacao, marcaDaInstalacao } from "@/lib/branding/instalacao";
+import { invalidateInstallationBranding, installationBranding } from "@/lib/branding/instalacao";
 import {
-  cssPersonalizadoDaInstalacao,
-  invalidarCssPersonalizadoDaInstalacao,
+  installationCustomCss,
+  invalidateInstallationCustomCss,
 } from "@/lib/branding/css-personalizado";
 import { carregarComportamentoDaInstalacao } from "@/lib/instalacao/comportamento-servidor";
 import { esquecerComportamento, invalidarComportamento } from "@/lib/instalacao/comportamento";
@@ -13,7 +13,7 @@ import {
   signupMode,
 } from "@/lib/auth/politica-de-cadastro";
 import { googleConfig, invalidateGoogleCredential } from "@/lib/agenda/google/config";
-import { appDaMeta, invalidarAppDaMeta } from "@/lib/channels/meta/app";
+import { metaApp, invalidateMetaApp } from "@/lib/channels/meta/app";
 
 
 let database: Record<string, Record<string, unknown> | null> = {};
@@ -87,8 +87,8 @@ const MEMOS: Memo[] = [
     tabela: "platform_branding",
     antes: ROW_OF_BRAND,
     depois: { ...ROW_OF_BRAND, logo_path: "platform/logo-novo.png" },
-    ler: async () => (await marcaDaInstalacao())?.logo_path ?? null,
-    invalidar: invalidarMarcaDaInstalacao,
+    ler: async () => (await installationBranding())?.logo_path ?? null,
+    invalidar: invalidateInstallationBranding,
     esperado: "platform/logo-novo.png",
   },
   {
@@ -106,8 +106,8 @@ const MEMOS: Memo[] = [
       eh_segredo: false,
       semeado_do_env: false,
     },
-    ler: cssPersonalizadoDaInstalacao,
-    invalidar: invalidarCssPersonalizadoDaInstalacao,
+    ler: installationCustomCss,
+    invalidar: invalidateInstallationCustomCss,
     esperado: "/* depois */",
   },
   {
@@ -142,8 +142,8 @@ const MEMOS: Memo[] = [
     tabela: "platform_meta_app",
     antes: null,
     depois: { app_secret_encrypted: "s1", verify_token_encrypted: "t1" },
-    ler: async () => (await appDaMeta()).appSecret,
-    invalidar: invalidarAppDaMeta,
+    ler: async () => (await metaApp()).appSecret,
+    invalidar: invalidateMetaApp,
     esperado: "claro:\\xs1",
   },
 ];

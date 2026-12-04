@@ -3,8 +3,8 @@ import { test } from 'vitest';
 import type { QueryResult, QueryResultRow } from 'pg';
 import type { JobKind, JobRow } from '@/lib/agent-engine/queue/queue';
 import type { ServiceBoundary } from '@/lib/atendimento/fronteira';
-import type { NomeDoTurnoIds } from './nome-informado';
-import { nomeCorrespondeAMensagem, origemConfiavelDoNome, registrarNomeInformado } from './nome-informado';
+import type { TurnNameIds } from './nome-informado';
+import { nameMatchesMessage, trustedNameSource, recordStatedName } from './nome-informado';
 
 const boundary: ServiceBoundary = { organization_id: 'org-a', contact_id: 'contato-a', conversation_id: 'conversa-a',
   service_revision: 3, demanda_id: null, demanda_revision: null };
@@ -17,7 +17,7 @@ const ids = { organizationId: 'org-a', contactId: 'contato-a', conversationId: '
 const guard = async () => {};
 
 test("Trusted context binds organization, contact, job, message, conversation and revision", () => {
-  assert.deepEqual(origemConfiavelDoNome(ctx, 'contato-a', job, boundary), ids);
+  assert.deepEqual(trustedNameSource(ctx, 'contato-a', job, boundary), ids);
   for (const [context, contact, work, limit] of [
     [{ ...ctx, organizationId: 'outra' }, 'contato-a', job, boundary],
     [{ ...ctx, contatoDoTurno: 'outro' }, 'contato-a', job, boundary],
@@ -29,14 +29,14 @@ test("Trusted context binds organization, contact, job, message, conversation an
     [ctx, 'contato-a', { ...job, payload: { ...job.payload, conversation_id: 'outra' } }, boundary],
     [ctx, 'contato-a', job, { ...boundary, service_revision: 4 }],
     [ctx, 'contato-a', job, { ...boundary, demanda_id: 'outra' }],
-  ] as const) assert.equal(origemConfiavelDoNome(context, contact, work, limit), null);
+  ] as const) assert.equal(trustedNameSource(context, contact, work, limit), null);
 });
 
 test("External MCP, jobless preview, operator and followup never gain automatic application", () => {
-  assert.equal(origemConfiavelDoNome({ organizationId: 'org-a' }, 'contato-a', null, null), null);
-  assert.equal(origemConfiavelDoNome(ctx, 'contato-a', null, boundary), null);
+  assert.equal(trustedNameSource({ organizationId: 'org-a' }, 'contato-a', null, null), null);
+  assert.equal(trustedNameSource(ctx, 'contato-a', null, boundary), null);
   for (const kind of ['operator_turn', 'followup_turn', 'case_reply_turn'] satisfies JobKind[]) {
-    assert.equal(origemConfiavelDoNome(ctx, 'contato-a', { ...job, kind }, boundary), null);
+    assert.equal(trustedNameSource(ctx, 'contato-a', { ...job, kind }, boundary), null);
   }
 });
 
@@ -47,7 +47,7 @@ test("Selected value matches the full body or an anchored self-introduction", ()
     ['João D’Ávila', 'Me chamo João D’Ávila', 'João D’Ávila'],
     ['Maria Silva', 'Pode me chamar de Maria Silva', 'Maria Silva'],
     ['José Silva', 'Jose\u0301 Silva', 'José Silva'],
-  ] as const) assert.equal(nomeCorrespondeAMensagem(value, bodyLocal), expected);
+  ] as const) assert.equal(nameMatchesMessage(value, bodyLocal), expected);
 });
 
 test("Rejects substrings, third parties, invented excerpts, mixed content and instruction characters", () => {
@@ -62,11 +62,11 @@ test("Rejects substrings, third parties, invented excerpts, mixed content and in
     ['Maria Silva', '<b>Maria Silva</b>'],
     ['Maria 123', 'Maria 123'],
     ['Maria', 'Meu nome é Maria'],
-  ] as const) assert.equal(nomeCorrespondeAMensagem(valueLocal, bodyLocal2), null);
+  ] as const) assert.equal(nameMatchesMessage(valueLocal, bodyLocal2), null);
 });
 
 test("Matching does not claim language classification; semantic selection stays in the tool", () => {
-  assert.equal(nomeCorrespondeAMensagem('Tudo bem', 'Tudo bem'), 'Tudo bem');
+  assert.equal(nameMatchesMessage('Tudo bem', 'Tudo bem'), 'Tudo bem');
 });
 
 function database({ nome: nameLocal = null, mensagem: message = 'Meu nome é Maria Silva', elegivel: eligible = true, antesDoUpdate: beforeOfUpdate }: {
@@ -98,52 +98,52 @@ function database({ nome: nameLocal = null, mensagem: message = 'Meu nome é Mar
 
 test("A valid selection fills an empty name once; replay uses the existing proposal/equality path", async () => {
   const db = database();
-  assert.deepEqual(await registrarNomeInformado(db, ids, 'Maria Silva', guard), { aplicado: true, nome: 'Maria Silva' });
-  assert.equal((await registrarNomeInformado(db, ids, 'Maria Silva', guard)).aplicado, false);
+  assert.deepEqual(await recordStatedName(db, ids, 'Maria Silva', guard), { aplicado: true, nome: 'Maria Silva' });
+  assert.equal((await recordStatedName(db, ids, 'Maria Silva', guard)).aplicado, false);
   assert.equal(db.auditorias, 1);
 });
 
 test("A preserved conflicting name offers actual text to the existing proposal", async () => {
   const db = database({ nome: 'Nome confirmado' });
-  assert.deepEqual(await registrarNomeInformado(db, ids, 'Maria Silva', guard),
+  assert.deepEqual(await recordStatedName(db, ids, 'Maria Silva', guard),
     { aplicado: false, textoOriginal: 'Meu nome é Maria Silva' });
   assert.equal(db.nome, 'Nome confirmado'); assert.equal(db.auditorias, 0);
 });
 
 test("Different scope/revision, disabled option and ineligible contacts produce no writes", async () => {
-  for (const field of Object.keys(ids) as (keyof NomeDoTurnoIds)[]) {
+  for (const field of Object.keys(ids) as (keyof TurnNameIds)[]) {
     const db = database();
-    assert.equal((await registrarNomeInformado(db, { ...ids, [field]: field === 'serviceRevision' ? 4 : 'outro' }, 'Maria Silva', guard)).aplicado, false);
+    assert.equal((await recordStatedName(db, { ...ids, [field]: field === 'serviceRevision' ? 4 : 'outro' }, 'Maria Silva', guard)).aplicado, false);
     assert.equal(db.nome, null);
   }
   const disabled = database({ elegivel: false });
-  assert.deepEqual(await registrarNomeInformado(disabled, ids, 'Maria Silva', guard), { aplicado: false });
+  assert.deepEqual(await recordStatedName(disabled, ids, 'Maria Silva', guard), { aplicado: false });
   assert.equal(disabled.auditorias, 0);
 });
 
 test("CAS protects edited names and original text changed between reading and writing", async () => {
   for (const beforeOfUpdateLocal of ['humano', 'mensagem'] as const) {
     const db = database({ antesDoUpdate: beforeOfUpdateLocal });
-    assert.equal((await registrarNomeInformado(db, ids, 'Maria Silva', guard)).aplicado, false);
+    assert.equal((await recordStatedName(db, ids, 'Maria Silva', guard)).aplicado, false);
     assert.equal(db.auditorias, 0);
   }
 });
 
 test("A lost guard rejects before writing", async () => {
   const db = database();
-  await assert.rejects(registrarNomeInformado(db, ids, 'Maria Silva', async () => { throw new Error('atendimento mudou'); }), /atendimento mudou/);
+  await assert.rejects(recordStatedName(db, ids, 'Maria Silva', async () => { throw new Error('atendimento mudou'); }), /atendimento mudou/);
   assert.equal(db.consultas.length, 1); assert.equal(db.nome, null);
 });
 
 test("A model-invented value absent from the message creates only a proposal without a write", async () => {
   const db = database({ mensagem: 'Tudo bem' });
-  assert.deepEqual(await registrarNomeInformado(db, ids, 'Maria Silva', guard),
+  assert.deepEqual(await recordStatedName(db, ids, 'Maria Silva', guard),
     { aplicado: false, textoOriginal: 'Tudo bem' });
   assert.equal(db.nome, null); assert.equal(db.auditorias, 0);
 });
 
 test("Two concurrent calls produce one write and one audit", async () => {
   const db = database();
-  const results = await Promise.all([registrarNomeInformado(db, ids, 'Maria Silva', guard), registrarNomeInformado(db, ids, 'Maria Silva', guard)]);
+  const results = await Promise.all([recordStatedName(db, ids, 'Maria Silva', guard), recordStatedName(db, ids, 'Maria Silva', guard)]);
   assert.equal(results.filter((r) => r.aplicado).length, 1); assert.equal(db.auditorias, 1);
 });

@@ -1,23 +1,23 @@
 /** Aba "Histórico de envios" de Configurações › Conversões (0436). */
 import { formatCentsBRL } from "@/lib/money";
 import {
-  PERIODOS,
-  rotuloDoEvento,
-  situacaoDaLinha,
-  TAMANHO_DA_PAGINA,
-  type FiltrosDoHistorico,
-  type LinhaDoHistorico,
-  type Situacao,
+  PERIODS,
+  eventLabel,
+  rowStatus,
+  PAGE_SIZE,
+  type HistoryFilters,
+  type HistoryRow,
+  type Status,
 } from "@/lib/conversoes/historico";
-import { MOTIVO_LEGIVEL } from "@/lib/conversoes/estado-da-conexao";
-import type { RegraDeConversaoGoogle } from "@/lib/conversoes/regras-google";
+import { READABLE_REASON } from "@/lib/conversoes/estado-da-conexao";
+import type { GoogleConversionRule } from "@/lib/conversoes/regras-google";
 import { traduzir } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 import { ReprocessarConversao } from "./_reprocessar";
 import { LinkDoNegocio } from "./_linkDoNegocio";
 
-const ROTULO_DO_PERIODO: Record<(typeof PERIODOS)[number], string> = {
+const ROTULO_DO_PERIODO: Record<(typeof PERIODS)[number], string> = {
   hoje: "Today",
   "24h": "Last 24h",
   "7d": "7 days",
@@ -25,7 +25,7 @@ const ROTULO_DO_PERIODO: Record<(typeof PERIODOS)[number], string> = {
   tudo: "All time",
 };
 
-const ROTULO_DA_SITUACAO: Record<Situacao, string> = {
+const ROTULO_DA_SITUACAO: Record<Status, string> = {
   todas: "All statuses",
   entregue: "Delivered",
   falha: "Failures",
@@ -33,14 +33,14 @@ const ROTULO_DA_SITUACAO: Record<Situacao, string> = {
   nao_enviado: "Not sent",
 };
 
-const ESTILO_DA_SITUACAO: Record<Exclude<Situacao, "todas">, string> = {
+const ESTILO_DA_SITUACAO: Record<Exclude<Status, "todas">, string> = {
   entregue: "border-emerald-500/40 bg-emerald-500/10",
   falha: "border-destructive/40 bg-destructive/10",
   aguardando: "border-sky-500/40 bg-sky-500/10",
   nao_enviado: "border-amber-500/40 bg-amber-500/10",
 };
 
-const ROTULO_CURTO: Record<Exclude<Situacao, "todas">, string> = {
+const ROTULO_CURTO: Record<Exclude<Status, "todas">, string> = {
   entregue: "Delivered",
   falha: "Failed",
   aguardando: "Waiting",
@@ -54,22 +54,22 @@ export function HistoricoDeEnvios({
   regras,
   idioma,
 }: {
-  linhas: LinhaDoHistorico[];
+  linhas: HistoryRow[];
   total: number;
-  filtros: FiltrosDoHistorico;
+  filtros: HistoryFilters;
   /** O nome de cada evento de etapa (Google e Meta), para o filtro e a tabela. */
-  regras: Pick<RegraDeConversaoGoogle, "eventName" | "label">[];
+  regras: Pick<GoogleConversionRule, "eventName" | "label">[];
   idioma: Idioma;
 }) {
   const t = (texto: string) => traduzir(texto, idioma);
-  const paginas = Math.max(1, Math.ceil(total / TAMANHO_DA_PAGINA));
+  const paginas = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const eventos = [
     { valor: "Purchase", rotulo: "Purchase" },
     { valor: "LeadSubmitted", rotulo: "Birth from ad" },
     ...regras.map((r) => ({ valor: r.eventName, rotulo: r.label })),
   ];
   const rotuloVisivel = (evento: string) => {
-    if (!evento.startsWith("MetaEtapa:")) return t(rotuloDoEvento(evento, regras));
+    if (!evento.startsWith("MetaEtapa:")) return t(eventLabel(evento, regras));
     const nome = regras.find((r) => r.eventName === evento)?.label;
     return nome ? `${t("Entry into stage")} ${nome}` : t("Entry into stage");
   };
@@ -97,7 +97,7 @@ export function HistoricoDeEnvios({
             defaultValue={filtros.periodo}
             className="rounded-md border bg-background p-2 text-sm"
           >
-            {PERIODOS.map((p) => (
+            {PERIODS.map((p) => (
               <option key={p} value={p}>
                 {t(ROTULO_DO_PERIODO[p])}
               </option>
@@ -111,7 +111,7 @@ export function HistoricoDeEnvios({
             defaultValue={filtros.situacao}
             className="rounded-md border bg-background p-2 text-sm"
           >
-            {(Object.keys(ROTULO_DA_SITUACAO) as Situacao[]).map((s) => (
+            {(Object.keys(ROTULO_DA_SITUACAO) as Status[]).map((s) => (
               <option key={s} value={s}>
                 {t(ROTULO_DA_SITUACAO[s])}
               </option>
@@ -173,7 +173,7 @@ export function HistoricoDeEnvios({
       ) : (
         <ul className="flex flex-col divide-y rounded-md border">
           {linhas.map((l) => {
-            const situacao = situacaoDaLinha(l.status, l.motivo) as Exclude<Situacao, "todas">;
+            const situacao = rowStatus(l.status, l.motivo) as Exclude<Status, "todas">;
             return (
               <li key={l.id}>
                 <details className="group">
@@ -201,7 +201,7 @@ export function HistoricoDeEnvios({
                     </span>
                   </summary>
                   <div className="flex flex-col gap-2 border-t bg-muted/30 p-3 text-xs">
-                    {l.motivo && <p>{t(MOTIVO_LEGIVEL[l.motivo] ?? l.motivo)}</p>}
+                    {l.motivo && <p>{t(READABLE_REASON[l.motivo] ?? l.motivo)}</p>}
                     {l.detalhe && <p className="text-muted-foreground">{l.detalhe}</p>}
                     <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
                       <dt className="text-muted-foreground">{t("Event ID")}</dt>

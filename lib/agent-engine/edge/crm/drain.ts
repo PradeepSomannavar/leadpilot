@@ -15,7 +15,7 @@ import {
 } from './intervalo-entre-respostas';
 import { avisoDeEventoMorto, IA_QUE_NAO_RESPONDEU } from '@/lib/event-log/aviso-de-evento-morto';
 import { acordarLacoDeEventLog } from '@/lib/event-log/sinal-de-trabalho';
-import { canalDesativado } from '@/lib/channels/desativado';
+import { channelDisabled } from '@/lib/channels/desativado';
 import { TETO_DA_ESPERA_DA_DERIVACAO_MS } from '@/lib/messaging/media/derivable';
 import {
   haLeitorDaDescricao,
@@ -230,7 +230,7 @@ async function processEvent(
       [event.organization_id, p.channel_session_id],
     );
     const meta = channelRows[0]?.metadata;
-    if (canalDesativado(meta)) {
+    if (channelDisabled(meta)) {
       log.info('drain: canal desativado — evento consumido sem job', { event_id: event.id });
       return 'processado';
     }

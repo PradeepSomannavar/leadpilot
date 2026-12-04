@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { observeMeeting, type MeetingObservation } from "./meet";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import {
   toGoogleEvent,
   appointmentAttendees,
@@ -94,7 +94,7 @@ export async function contactEmail(
     if (error || !data || data.is_anonymized) return null;
     const email = typeof data.email === "string" ? data.email.trim() : "";
     if (!email) return null;
-    return { email, nome: nomeDoContato(data) };
+    return { email, nome: contactName(data) };
   } catch {
     return null;
   }

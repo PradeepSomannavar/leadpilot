@@ -14,7 +14,7 @@ const h = vi.hoisted(() => ({
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: h.papel }));
 vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: async () => h.ligada }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: async () => ({ allowed: h.permitido }) }));
-vi.mock("@/lib/cobranca/sincronizar", () => ({ sincronizar: h.sincronizar }));
+vi.mock("@/lib/cobranca/sincronizar", () => ({ synchronize: h.sincronizar }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => h.banco.cliente }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
 

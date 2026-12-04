@@ -3,7 +3,7 @@ import { algumCanalExigeModeloForaDaJanela, CONTA_NO_TETO, custoNoMotorDoFluxo, 
 import { CUSTO_NO_MOTOR, TETO_DE_PASSOS_DO_MOTOR } from './custo-no-motor';
 import { idsDeEtapaCitados } from './etapas-citadas';
 import { flowGraphSchema, NODE_TYPES, type FlowGraph, type FlowNode, type FlowEdge } from './graph-schema';
-import { CHANNEL_CAPABILITIES, PROVIDERS_DE_MENSAGEM, PROVIDERS_SEM_MENSAGEM } from '../channels/capabilities';
+import { CHANNEL_CAPABILITIES, MESSAGE_PROVIDERS, NON_MESSAGING_PROVIDERS } from '../channels/capabilities';
 
 const pos = { x: 0, y: 0 };
 const TEMPLATE_ID = '00000000-0000-4000-8000-000000000000';
@@ -209,11 +209,11 @@ describe('validateFlowForPublish', () => {
 
   it('algumCanalExigeModeloForaDaJanela requires template enforcement AND approved catalog', () => {
 
-    const withoutWindow = PROVIDERS_DE_MENSAGEM.filter((p) => CHANNEL_CAPABILITIES[p].freeformOutsideWindow);
-    const requiresModel = PROVIDERS_DE_MENSAGEM.filter(
+    const withoutWindow = MESSAGE_PROVIDERS.filter((p) => CHANNEL_CAPABILITIES[p].freeformOutsideWindow);
+    const requiresModel = MESSAGE_PROVIDERS.filter(
       (p) => !CHANNEL_CAPABILITIES[p].freeformOutsideWindow && CHANNEL_CAPABILITIES[p].requiresTemplates,
     );
-    const closesWithoutCatalog = PROVIDERS_DE_MENSAGEM.filter(
+    const closesWithoutCatalog = MESSAGE_PROVIDERS.filter(
       (p) => !CHANNEL_CAPABILITIES[p].freeformOutsideWindow && !CHANNEL_CAPABILITIES[p].requiresTemplates,
     );
     expect(withoutWindow.length).toBeGreaterThan(0);
@@ -225,7 +225,7 @@ describe('validateFlowForPublish', () => {
     expect(algumCanalExigeModeloForaDaJanela(withoutWindow)).toBe(false);
     expect(algumCanalExigeModeloForaDaJanela(closesWithoutCatalog)).toBe(false);
     for (const p of requiresModel) expect(algumCanalExigeModeloForaDaJanela([...withoutWindow, p])).toBe(true);
-    expect(algumCanalExigeModeloForaDaJanela([...PROVIDERS_SEM_MENSAGEM, 'provider_do_futuro', null])).toBe(false);
+    expect(algumCanalExigeModeloForaDaJanela([...NON_MESSAGING_PROVIDERS, 'provider_do_futuro', null])).toBe(false);
   });
 
   it('flags cycle_without_wait for a cycle containing no sufficient wait node', () => {

@@ -14,9 +14,9 @@ import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
-import { documentoDoPagador } from "@/lib/cobranca/documento";
-import { ROTULO_DO_ESTADO } from "@/lib/cobranca/rotulos";
-import type { EstadoDaAssinatura } from "@/lib/cobranca/vocabulario";
+import { payerDocument } from "@/lib/cobranca/documento";
+import { STATE_LABEL } from "@/lib/cobranca/rotulos";
+import type { SubscriptionState } from "@/lib/cobranca/vocabulario";
 import { useIdioma } from "@/lib/i18n/IdiomaProvider";
 
 export interface PlanoDoCard {
@@ -27,7 +27,7 @@ export interface PlanoDoCard {
 
 export interface AssinaturaDoCard {
   plano_id: string;
-  estado: EstadoDaAssinatura;
+  estado: SubscriptionState;
   trial_ate: string | null;
   prazo_extra_ate: string | null;
   provedor: string | null;
@@ -95,7 +95,7 @@ export function CardDeCobranca({
   const [remover, setRemover] = useState<ReturnType<typeof oQueRemover>>([]);
   const [documento, setDocumento] = useState(documentoDoCadastro ?? "");
   const [link, setLink] = useState<string | null>(null);
-  const documentoNormalizado = documentoDoPagador(documento);
+  const documentoNormalizado = payerDocument(documento);
   const documentoErrado = documento.trim() !== "" && documentoNormalizado === null;
   const base = `/api/v1/admin/tenants/${orgId}/assinatura`;
   const data = new Intl.DateTimeFormat(idioma, { dateStyle: "short" });
@@ -161,7 +161,7 @@ export function CardDeCobranca({
             </>
           )}
           <dt className="text-muted-foreground">{t("Status")}</dt>
-          <dd>{t(ROTULO_DO_ESTADO[assinatura.estado])}</dd>
+          <dd>{t(STATE_LABEL[assinatura.estado])}</dd>
           {assinatura.trial_ate && (
             <>
               <dt className="text-muted-foreground">{t("Free trial until")}</dt>

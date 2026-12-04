@@ -8,7 +8,7 @@ import { revalidatePath } from "next/cache";
 import { audit } from "@/lib/audit";
 import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
 import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
-import { normalizarHex } from "@/lib/branding/rampa";
+import { normalizeHex } from "@/lib/branding/rampa";
 import {
   marcaDaOrganizacaoSchema,
   type MarcaDaOrganizacaoInput,
@@ -72,12 +72,12 @@ export async function updateMarcaDaOrganizacao(
         app_name: parsed.data.app_name,
         // Normalize because the function validates with `^#[0-9a-f]{6}$`:
         accent_hex:
-          parsed.data.accent_hex === null ? null : normalizarHex(parsed.data.accent_hex),
+          parsed.data.accent_hex === null ? null : normalizeHex(parsed.data.accent_hex),
         // The paired color (#2482): same normalization, same SQL function regex.
         accent_dark_hex:
           parsed.data.accent_dark_hex === null
             ? null
-            : normalizarHex(parsed.data.accent_dark_hex),
+            : normalizeHex(parsed.data.accent_dark_hex),
         // The automation sender (#3287, slice 1). Free text: the SQL function
         // does not validate these (only `accent_hex`), so shape validation came from …
         email_from_name: parsed.data.email_from_name,

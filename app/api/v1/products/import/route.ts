@@ -7,12 +7,12 @@ import { audit } from "@/lib/audit";
 import { withRequestId, fail, ok } from "@/lib/api/wrappers";
 import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
 import { requireRole } from "@/lib/auth/require-role";
-import { moedaDaOrganizacao } from "@/lib/catalogo/moeda-da-org";
-import { chaveDoCodigo, lerPlanilha, type ErroDaLinha } from "@/lib/catalogo/planilha";
-import { guardarFotosPorUrl } from "@/lib/catalogo/fotos-por-url";
-import { apagarDoBucket } from "@/lib/catalogo/fotos-no-bucket";
+import { organizationCurrency } from "@/lib/catalogo/moeda-da-org";
+import { codeKey, readSpreadsheet, type RowError } from "@/lib/catalogo/planilha";
+import { storePhotosByUrl } from "@/lib/catalogo/fotos-por-url";
+import { deleteFromBucket } from "@/lib/catalogo/fotos-no-bucket";
 import { traduzir } from "@/lib/i18n/dicionario";
-import { CSV_MAX_BYTES, CSV_MAX_DATA_ROWS, decodificarCsv } from "@/lib/contacts/csv";
+import { CSV_MAX_BYTES, CSV_MAX_DATA_ROWS, decodeCsv } from "@/lib/contacts/csv";
 import { capacidadesDaOrganizacao } from "@/lib/organizacao/capacidades";
 import { COLUNAS_DO_PRODUTO } from "@/lib/schemas/produtos";
 import { createClient } from "@/lib/supabase/server";
@@ -39,7 +39,7 @@ interface ImportSummary {
   atualizados: number;
   /** Number of products whose descriptions the spreadsheet updated. */
   descricoes: number;
-  erros: ErroDaLinha[];
+  erros: RowError[];
   colunas_ignoradas: string[];
 }
 
@@ -96,12 +96,12 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   // Read BYTES, not `arquivo.text()`: pt-BR Excel exports cp1252, but
   // `File.text()` always decodes UTF-8, which used to corrupt names.
-  const decodificado = decodificarCsv(await file.arrayBuffer());
+  const decodificado = decodeCsv(await file.arrayBuffer());
   if ("erro" in decodificado) {
     return fail("validation_failed", t(decodificado.erro), 422, { requestId });
   }
   const supabase = await createClient();
-  const parsed = lerPlanilha(decodificado.texto, t, {
+  const parsed = readSpreadsheet(decodificado.texto, t, {
     capacidade: (await capacidadesDaOrganizacao(supabase, orgId)).includes("capacidade_do_produto"),
   });
   // A FILE error (missing price column) returns 422 with the full message,
@@ -162,14 +162,14 @@ export async function POST(req: NextRequest): Promise<Response> {
   const photosByCode = new Map(knownProducts.map((r) => [r.codigo, r.fotos ?? []]));
   const byKey = new Map<string, string[]>();
   for (const codigo of registeredProducts) {
-    const key = chaveDoCodigo(codigo);
+    const key = codeKey(codigo);
     byKey.set(key, [...(byKey.get(key) ?? []), codigo]);
   }
 
-  const errors: ErroDaLinha[] = [...parsed.erros];
+  const errors: RowError[] = [...parsed.erros];
   const accepted = parsed.produtos.filter((p) => {
     if (previousProducts.has(p.codigo)) return true;
-    const differentCase = byKey.get(chaveDoCodigo(p.codigo));
+    const differentCase = byKey.get(codeKey(p.codigo));
     if (!differentCase) return true;
     errors.push({
       linha: p.linha,
@@ -187,7 +187,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   // Use the organization's currency, as in manual creation, but only for
   // NEW products.
-  const moeda = await moedaDaOrganizacao(supabase, orgId);
+  const moeda = await organizationCurrency(supabase, orgId);
 
   const base = (p: (typeof parsed.produtos)[number]) => ({
     linha: p.linha,
@@ -216,7 +216,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     }
     const existingId = idByCode.get(p.codigo);
     const productId = existingId ?? randomUUID();
-    const storedPhotos = await guardarFotosPorUrl({ orgId, produtoId: productId, urls: p.fotos, t });
+    const storedPhotos = await storePhotosByUrl({ orgId, produtoId: productId, urls: p.fotos, t });
     if (!storedPhotos.ok) {
       errors.push({ linha: p.linha, motivo: storedPhotos.motivo });
       continue;
@@ -292,7 +292,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     const id = p.id ?? idByCode.get(p.codigo);
     if (!id) continue;
     const oldPhotos = (photosByCode.get(p.codigo) ?? []).filter((c) => !p.fotos!.includes(c));
-    await apagarDoBucket(orgId, id, oldPhotos, requestId);
+    await deleteFromBucket(orgId, id, oldPhotos, requestId);
   }
 
   // Write descriptions SEPARATELY and only for cells with text (see the top

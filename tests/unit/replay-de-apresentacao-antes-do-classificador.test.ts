@@ -51,7 +51,7 @@ import {
 } from "@/lib/agent-engine/agent/inbound-turn";
 import { CAMADA_RESTRICAO_COMERCIAL } from "@/lib/agent-engine/guardrails/camadas-da-org";
 import { StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
-import { CHAVE_DO_SNAPSHOT_DA_APRESENTACAO, readCatalogPresentationSnapshot } from "@/lib/catalogo/snapshot-de-apresentacao";
+import { PRESENTATION_SNAPSHOT_KEY, readCatalogPresentationSnapshot } from "@/lib/catalogo/snapshot-de-apresentacao";
 
 const IDS = {
   organization: "11000000-0000-4000-8000-000000000001",
@@ -204,7 +204,7 @@ describe("replay of presentation persisted before classification", () => {
 
 
 it("columnNULL and legacy payload do not impede the normal path of a valid message",async()=>{
-  const legacy={...job,catalog_presentation_snapshot:null,payload:{...job.payload,[CHAVE_DO_SNAPSHOT_DA_APRESENTACAO]:{forged:true}}};
+  const legacy={...job,catalog_presentation_snapshot:null,payload:{...job.payload,[PRESENTATION_SNAPSHOT_KEY]:{forged:true}}};
   await expect(run(legacy)).rejects.toThrow("classifier_must_not_run");
   expect(mocks.resolveConversation).toHaveBeenCalledOnce();
   expect(mocks.resume).not.toHaveBeenCalled();

@@ -11,9 +11,9 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { activeOrganizationWithoutGate, requireAuth } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { emailDeSuporte } from "@/lib/branding/saida";
-import { lerPainelDoHub, oQueOHubMostra } from "@/lib/cobranca/hub";
-import { CAMINHO_DA_CONTRATACAO, podeContinuarContratacao, primeiroPagamentoPendente } from "@/lib/cobranca/contratacao";
+import { supportEmail } from "@/lib/branding/saida";
+import { readHubDashboard, hubDisplayContent } from "@/lib/cobranca/hub";
+import { SUBSCRIPTION_SIGNUP_PATH, canContinueSubscriptionSignup, firstPaymentPending } from "@/lib/cobranca/contratacao";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { moduloLigado } from "@/lib/instalacao/modulos";
@@ -71,7 +71,7 @@ export default async function AccountSuspendedPage({
   // Billing spec §9: suspended FOR NON-PAYMENT + administrator →
   // the payment dashboard. A failed dashboard read does NOT break the hub: it falls back to "contato".
   const isBillingEnabled = activeOrgSuspensionKind === "cobranca" && (await moduloLigado(admin, "cobranca"));
-  const dashboard = isBillingEnabled && canAdminister ? await lerPainelDoHub(admin, activeOrg.orgId) : null;
+  const dashboard = isBillingEnabled && canAdminister ? await readHubDashboard(admin, activeOrg.orgId) : null;
   // The UI does not mistake a new purchase for overdue debt. Regular users
   // still have no financial actions; an LGPD request never loses its destination.
   const initialPayment = isBillingEnabled
@@ -83,16 +83,16 @@ export default async function AccountSuspendedPage({
   if (initialPayment?.error) {
     logger.warn("account_suspended.primeiro_pagamento_indisponivel", { organizationId: activeOrg.orgId, code: initialPayment.error.code });
   }
-  const isFirstPaymentPending = initialPayment?.error ? false : primeiroPagamentoPendente(initialPayment?.data ?? null);
-  const canContinueSignup = podeContinuarContratacao(user, activeOrg.role);
+  const isFirstPaymentPending = initialPayment?.error ? false : firstPaymentPending(initialPayment?.data ?? null);
+  const canContinueSignup = canContinueSubscriptionSignup(user, activeOrg.role);
   if (isFirstPaymentPending && canContinueSignup && !validRequestId && help !== "1") {
-    redirect(`${CAMINHO_DA_CONTRATACAO}${returned === "1" ? "?voltou=1&retomar=1" : ""}`);
+    redirect(`${SUBSCRIPTION_SIGNUP_PATH}${returned === "1" ? "?voltou=1&retomar=1" : ""}`);
   }
-  const hubView = oQueOHubMostra({ administra: canAdminister, tipo: activeOrgSuspensionKind, cobrancaLigada: isBillingEnabled, temAssinatura: dashboard?.assinatura != null });
+  const hubView = hubDisplayContent({ administra: canAdminister, tipo: activeOrgSuspensionKind, cobrancaLigada: isBillingEnabled, temAssinatura: dashboard?.assinatura != null });
   // "Need help?" (from sign-up) arrives with `?ajuda=1`: administrators
   // see the support contact even when the screen shows payment.
   const isHelpRequested = help === "1";
-  const supportEmail = canAdminister && (hubView === "contato" || isHelpRequested) ? await emailDeSuporte() : "";
+  const supportEmailValue = canAdminister && (hubView === "contato" || isHelpRequested) ? await supportEmail() : "";
   const otherOrganizations = user.organizations
     .filter((o) => o.organization_id !== activeOrg.orgId && ehOperante(statusById.get(o.organization_id)))
     .map((o) => ({ id: o.organization_id, nome: o.organization_name }));
@@ -115,14 +115,14 @@ export default async function AccountSuspendedPage({
             <p className="text-sm text-muted-foreground">
               {t("Your account is suspended. Let your company's administrator know.")}
             </p>
-          ) : supportEmail ? (
+          ) : supportEmailValue ? (
             <p className="text-sm text-muted-foreground">
               {t("Your account is suspended. Contact")}{" "}
               <a
-                href={`mailto:${supportEmail}`}
+                href={`mailto:${supportEmailValue}`}
                 className="underline underline-offset-4 hover:text-foreground transition-colors"
               >
-                {supportEmail}
+                {supportEmailValue}
               </a>{" "}
               {t("for more information.")}
             </p>
@@ -133,11 +133,11 @@ export default async function AccountSuspendedPage({
               )}
             </p>
           )}
-          {isHelpRequested && supportEmail && (isFirstPaymentPending || hubView === "pagamento") && (
+          {isHelpRequested && supportEmailValue && (isFirstPaymentPending || hubView === "pagamento") && (
             <p className="text-sm text-muted-foreground">
               {t("Need help?")} {t("Contact support:")}{" "}
-              <a href={`mailto:${supportEmail}`} className="underline underline-offset-4 hover:text-foreground transition-colors">
-                {supportEmail}
+              <a href={`mailto:${supportEmailValue}`} className="underline underline-offset-4 hover:text-foreground transition-colors">
+                {supportEmailValue}
               </a>
             </p>
           )}
@@ -153,7 +153,7 @@ export default async function AccountSuspendedPage({
           </div>
         </Card>
         {isFirstPaymentPending && canContinueSignup && (
-          <Button asChild><a href={CAMINHO_DA_CONTRATACAO}>{t("Continue to payment")}</a></Button>
+          <Button asChild><a href={SUBSCRIPTION_SIGNUP_PATH}>{t("Continue to payment")}</a></Button>
         )}
         {!isFirstPaymentPending && hubView === "pagamento" && dashboard?.assinatura && (
           <section aria-label={t("Payment")} className="w-full max-w-xl space-y-4">

@@ -5,7 +5,7 @@ import {
   type DealContext,
   type ProposalItem,
 } from "@/lib/agenda/contexto-do-negocio";
-import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
@@ -77,7 +77,7 @@ async function readContact(
     .eq("id", contactId)
     .maybeSingle();
   if (!data || data.is_anonymized) return null;
-  const name = nomeDoContato(data);
+  const name = contactName(data);
   const phone = phoneForDisplay(data.phone_number);
   if (!name && !phone) return null;
   return { nome: name, telefone: phone || null };

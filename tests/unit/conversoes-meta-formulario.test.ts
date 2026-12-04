@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { lerAtribuicao } from "@/lib/conversoes/leitura-da-atribuicao";
+import { readAttribution } from "@/lib/conversoes/leitura-da-atribuicao";
 import { estamparAtribuicaoDoContato } from "@/lib/leads/atribuicao-de-anuncio";
 import { INTERNOS, transporteMeta } from "@/lib/plataformas-de-anuncio/meta/conversions";
 import type { ConversaoOffline } from "@/lib/plataformas-de-anuncio/types";
@@ -48,7 +48,7 @@ async function eventDoForm(payload: Record<string, unknown>): Promise<EventInWir
 
   const metadata = (rpc.mock.calls[0]?.[1] as { p_metadata: Record<string, unknown> }).p_metadata;
 
-  const reading = await lerAtribuicao(
+  const reading = await readAttribution(
     adminOfContact({
       phone_number: `+${entry.phone ?? PHONE}`,
       source_metadata: metadata,

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { podarArquivoDeWebhooks } from "@/lib/channels/retencao-do-arquivo";
+import { pruneWebhookArchive } from "@/lib/channels/retencao-do-arquivo";
 import { RETENCAO_TETO_DIAS } from "@/lib/retencao/politica";
 
 const KNOBS = ["WEBHOOK_LOG_BODY_RETENTION_DAYS", "WEBHOOK_LOG_ROW_RETENTION_DAYS"] as const;
@@ -113,7 +113,7 @@ function cutAgoDays(value: string, days: number, now: number): boolean {
 describe("the pruning cut has the same roof", () => {
   it("1e9 does not throw RangeError and 9999999 does not become year −25353: both cut to the ceiling", async () => {
     const cortes: string[] = [];
-    const r = await podarArquivoDeWebhooks(adminThatNotesCortes(cortes), {
+    const r = await pruneWebhookArchive(adminThatNotesCortes(cortes), {
       diasComCorpo: 1e9,
       diasParaApagar: 9999999,
     });
@@ -127,7 +127,7 @@ describe("the pruning cut has the same roof", () => {
 
   it("deadline WITHIN the interval passes intact — the ceiling does not shorten what is reasonable", async () => {
     const cortes: string[] = [];
-    await podarArquivoDeWebhooks(adminThatNotesCortes(cortes), {
+    await pruneWebhookArchive(adminThatNotesCortes(cortes), {
       diasComCorpo: 90,
       diasParaApagar: 400,
     });

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { cadenciasLigadas } from "@/lib/cadencias/modulo";
+import { cadencesOn } from "@/lib/cadencias/modulo";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
@@ -16,7 +16,7 @@ export default async function CadenciasPage() {
   if (!activeOrg) redirect("/app");
   if (ROLE_RANK[activeOrg.role] < ROLE_RANK.manager) redirect("/403");
 
-  if (!(await cadenciasLigadas(createAdminClient(), activeOrg.orgId))) notFound();
+  if (!(await cadencesOn(createAdminClient(), activeOrg.orgId))) notFound();
 
   return <ListaDeCadencias />;
 }

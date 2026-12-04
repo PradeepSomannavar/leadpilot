@@ -9,7 +9,7 @@ import { relativoEmBarraNormal } from "./helpers/caminho";
 import { AdminSidebar } from "@/components/admin/AdminSidebar";
 import { Sidebar } from "@/components/shell/Sidebar";
 import type { ActiveOrg, AuthUser } from "@/lib/auth/types";
-import { MarcaDaInstalacaoProvider } from "@/lib/branding/contexto";
+import { InstallationBrandingProvider } from "@/lib/branding/contexto";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/app/ai/agents", useRouter: () => ({ prefetch: vi.fn() }) }));
 vi.mock("@/app/actions/shell/toggleSidebar", () => ({ toggleSidebar: vi.fn() }));
@@ -62,7 +62,7 @@ type PublicEnv = Record<string, string> | undefined;
 function renderWithEnvironment(inValue: PublicEnv, tree: React.ReactElement): string {
   (window as unknown as { __PUBLIC_ENV__?: unknown }).__PUBLIC_ENV__ = inValue;
   return renderToStaticMarkup(
-    <MarcaDaInstalacaoProvider marca={BRAND_DATABASE}>{tree}</MarcaDaInstalacaoProvider>,
+    <InstallationBrandingProvider marca={BRAND_DATABASE}>{tree}</InstallationBrandingProvider>,
   );
 }
 
@@ -180,7 +180,7 @@ describe("turnstile: `branding()` is server-only", () => {
 
   it("the root layout mounts the provider around `children`", () => {
     const layoutRoot = fs.readFileSync(path.join(ROOT, "app/layout.tsx"), "utf8");
-    expect(layoutRoot).toMatch(/<MarcaDaInstalacaoProvider\s/);
+    expect(layoutRoot).toMatch(/<InstallationBrandingProvider\s/);
     expect(layoutRoot).toMatch(/<MarcaDosClientComponents>/);
   });
 });

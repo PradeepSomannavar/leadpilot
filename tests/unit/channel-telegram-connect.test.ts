@@ -24,7 +24,7 @@ vi.mock("@/lib/ai/elegibilidade/pre-go-live", () => ({
   metadataInicialDoCanal: () => ({ pre_go_live: true }),
 }));
 
-const { conectarRobo: connectRobot, novoSegredoDoWebhook: newSecretWebhook, acharSessaoDoRobo: findSessionDoRobot } = await import("@/lib/channels/bot/connect");
+const { connectBot: connectRobot, newWebhookSecret: newSecretWebhook, findBotSession: findSessionDoRobot } = await import("@/lib/channels/bot/connect");
 
 const adminFake = {
   from(table: string) {

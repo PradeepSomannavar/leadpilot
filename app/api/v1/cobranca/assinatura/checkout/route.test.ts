@@ -19,8 +19,8 @@ const h = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: h.papel }));
 vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: async () => h.ligada }));
-vi.mock("@/lib/cobranca/configuracao", () => ({ provedorDaInstalacao: async () => h.provedor }));
-vi.mock("@/lib/cobranca/provedores", () => ({ adaptador: () => h.ad, modoDoProvedor: async () => "teste" }));
+vi.mock("@/lib/cobranca/configuracao", () => ({ installationProvider: async () => h.provedor }));
+vi.mock("@/lib/cobranca/provedores", () => ({ adapter: () => h.ad, providerMode: async () => "teste" }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
 // The double records the requestId like the real logger does (lib/logger.ts): without it,
 // fail() does not know the route already logged and writes a 2nd line that does not exist in production.
@@ -36,10 +36,10 @@ vi.mock("@/lib/logger", async () => {
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => h.banco.cliente }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: async () => ({ allowed: h.taxaOk }) }));
-vi.mock("@/lib/cobranca/emails", () => ({ emailDoAdminDaEmpresa: h.emailDoAdmin }));
-vi.mock("@/lib/cobranca/contratacao", () => ({ lerIntencaoDeContratacao: h.intencao }));
+vi.mock("@/lib/cobranca/emails", () => ({ companyAdminEmail: h.emailDoAdmin }));
+vi.mock("@/lib/cobranca/contratacao", () => ({ readSubscriptionSignupIntent: h.intencao }));
 
-import { ErroDoProvedor } from "@/lib/cobranca/provedores/contrato";
+import { ProviderError } from "@/lib/cobranca/provedores/contrato";
 
 import { POST } from "./route";
 
@@ -203,18 +203,18 @@ describe("subscription checkout", () => {
   });
 
   it("provider down: 503 and the reservation is released", async () => {
-    h.ad.iniciarAssinatura.mockRejectedValue(new ErroDoProvedor(503, "api_error", true));
+    h.ad.iniciarAssinatura.mockRejectedValue(new ProviderError(503, "api_error", true));
     expect((await errorBody(await subscribe())).code).toBe("provedor_indisponivel");
     expect(updates().at(-1)).toEqual({ checkout_expira_em: null });
   });
 
   it("provider refused: 502", async () => {
-    h.ad.garantirCliente.mockRejectedValue(new ErroDoProvedor(400, "parameter_invalid", false));
+    h.ad.garantirCliente.mockRejectedValue(new ProviderError(400, "parameter_invalid", false));
     expect((await subscribe()).status).toBe(502);
   });
 
   it("correlates the refusal with HTTP and code without dumping the body or a secret", async () => {
-    const error = new ErroDoProvedor(400, "invalid_callback", false);
+    const error = new ProviderError(400, "invalid_callback", false);
     Object.assign(error, { response: { description: "segredo-fixture", url: "https://fixture.invalid/?token=segredo-fixture" } });
     h.ad.iniciarAssinatura.mockRejectedValue(error);
     const res = await subscribe();
@@ -230,7 +230,7 @@ describe("subscription checkout", () => {
 
   it.each(["https://fixture.invalid/?token=segredo-fixture", "$aact_hmlg_fixture", "99991111140", "fixture@example.invalid"])(
     "does not log a provider code shaped like sensitive data: %s", async (unsafeCode) => {
-      h.ad.iniciarAssinatura.mockRejectedValue(new ErroDoProvedor(400, unsafeCode, false));
+      h.ad.iniciarAssinatura.mockRejectedValue(new ProviderError(400, unsafeCode, false));
       expect((await subscribe()).status).toBe(502);
       expect(h.logWarn).toHaveBeenCalledWith("cobranca: checkout recusado pelo provedor", expect.objectContaining({ codigo: "codigo_nao_publicavel" }));
       expect(JSON.stringify(h.logWarn.mock.calls)).not.toContain(unsafeCode);
@@ -244,7 +244,7 @@ describe("subscription checkout", () => {
   });
 
   it("⭐ releasing and saving the link only touch THIS request's reservation (a slow one does not overwrite the other's reservation)", async () => {
-    h.ad.iniciarAssinatura.mockRejectedValue(new ErroDoProvedor(503, "api_error", true));
+    h.ad.iniciarAssinatura.mockRejectedValue(new ProviderError(503, "api_error", true));
     await subscribe();
     const writes = h.banco.cadeias.filter((c) => c.tabela === "cobranca_assinaturas" && operacao(c) === "update");
     const reservation = argumentos(writes[0]!, "update")?.[0] as { checkout_expira_em: string };
@@ -351,7 +351,7 @@ describe("subscription checkout through Asaas (PR 3b)", () => {
 
   it("⭐ Asaas refused a document with correct digits: 422 documento_recusado, not the 502 'talk to whoever administers'", async () => {
     h.provedor = "asaas";
-    h.ad.garantirCliente.mockRejectedValue(new ErroDoProvedor(400, "invalid_cpfCnpj", false));
+    h.ad.garantirCliente.mockRejectedValue(new ProviderError(400, "invalid_cpfCnpj", false));
     const res = await subscribe({ documento: CNPJ });
     expect(res.status).toBe(422);
     expect((await errorBody(res)).code).toBe("documento_recusado");

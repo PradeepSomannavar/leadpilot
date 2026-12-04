@@ -10,12 +10,12 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { loadAuthUser } from "@/lib/auth/server";
 import { apiActiveOrganization, requireRole } from "@/lib/auth/require-role";
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "@/lib/channels/archived";
-import { PROVIDERS_DE_MENSAGEM } from "@/lib/channels/capabilities";
+import { MESSAGE_PROVIDERS } from "@/lib/channels/capabilities";
 import { createChannelSchema } from "@/lib/schemas/channels";
 import { createClient } from "@/lib/supabase/server";
 import { getWahaClient } from "@/lib/waha/client";
 import { traduzir } from "@/lib/i18n/dicionario";
-import { traduzirLimiteDoPlano } from "@/lib/cobranca/limites";
+import { translatePlanLimit } from "@/lib/cobranca/limites";
 
 export const dynamic = "force-dynamic";
 
@@ -41,7 +41,7 @@ export async function GET(): Promise<Response> {
       // table, has its own card in Connections, and has no `waha_session_name` or
       // phone number: including it here would add a nameless entry to the inbox selector and
       // sidebar, with no monitored status and nowhere to send messages.
-      .in("provider", [...PROVIDERS_DE_MENSAGEM]);
+      .in("provider", [...MESSAGE_PROVIDERS]);
   // Archived channels survive only as anchors for RESTRICT foreign keys
   // (`conversations/messages`). To the user, they have been deleted.
   const { data, error, schemaOutdated } = await queryTolerantToMissingArchived(
@@ -111,7 +111,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     });
     return ok(result.channel, { requestId, status: result.replay ? 200 : 201 });
   } catch (error) {
-    const planLimit = traduzirLimiteDoPlano(error, authz.user.idioma);
+    const planLimit = translatePlanLimit(error, authz.user.idioma);
     if (planLimit) return fail(planLimit.code, planLimit.message, 409, { requestId, details: planLimit.details });
     if (error instanceof ChannelConnectionError) return fail(error.code,
       error.code === "connection_in_progress" ? t("The connection is still being prepared. Wait and try again.")

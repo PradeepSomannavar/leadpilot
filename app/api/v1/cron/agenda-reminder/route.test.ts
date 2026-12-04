@@ -7,9 +7,9 @@ import {
   CHANNEL_PROVIDER_SOCIAL,
   CHANNEL_PROVIDER_WACALLS,
   DEFAULT_CHANNEL_PROVIDER,
-  PROVIDERS_DE_MENSAGEM,
+  MESSAGE_PROVIDERS,
 } from "@/lib/channels/capabilities";
-import { canalAceitaTextoLivreAgora } from "@/lib/channels/janela";
+import { channelAcceptsFreeTextNow } from "@/lib/channels/janela";
 
 import { decideReminderSender } from "@/lib/agenda/remetente-do-lembrete";
 import { degrausPendentes, isDue, montarLembrete } from "./route";
@@ -395,7 +395,7 @@ describe("escolherCanalDoLembrete — outside the 24 h window it does not become
   });
 
   it("a provider the matrix does not know is not blocked by a rule that does not exist", () => {
-    expect(canalAceitaTextoLivreAgora(CHANNEL_PROVIDER_WACALLS, null, now)).toBe(true);
+    expect(channelAcceptsFreeTextNow(CHANNEL_PROVIDER_WACALLS, null, now)).toBe(true);
   });
 });
 
@@ -433,7 +433,7 @@ describe("the route chooses the channel BEFORE the stamp and records the skip (#
   });
 
   it("chooses by capability, naming no provider (doctrine invariant 1)", () => {
-    expect(readFileSync(join(__dirname, "../../../../../lib/agenda/remetente-do-lembrete.ts"), "utf8")).toContain("canalAceitaTextoLivreAgora");
-    for (const provider of PROVIDERS_DE_MENSAGEM) expect(source).not.toContain(`"${provider}"`);
+    expect(readFileSync(join(__dirname, "../../../../../lib/agenda/remetente-do-lembrete.ts"), "utf8")).toContain("channelAcceptsFreeTextNow");
+    for (const provider of MESSAGE_PROVIDERS) expect(source).not.toContain(`"${provider}"`);
   });
 });

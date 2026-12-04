@@ -10,9 +10,9 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import {
-  CONFIGURACAO_PADRAO,
-  configuracaoDeCampanhasSchema,
-  lerConfiguracao,
+  DEFAULT_CONFIG,
+  campaignConfigSchema,
+  readConfig,
 } from "@/lib/campanhas/configuracao";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
@@ -34,7 +34,7 @@ export async function GET(): Promise<Response> {
   if (error) return fail("internal_error", error.message, 500, { requestId });
 
   return ok(
-    { configuracao: lerConfiguracao((data as { settings?: unknown } | null)?.settings), padrao: CONFIGURACAO_PADRAO },
+    { configuracao: readConfig((data as { settings?: unknown } | null)?.settings), padrao: DEFAULT_CONFIG },
     { requestId },
   );
 }
@@ -48,7 +48,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   if (!authz.ok) return authz.response;
   const t = (sourceText: string) => traduzir(sourceText, authz.user.idioma);
 
-  const parsed = configuracaoDeCampanhasSchema.safeParse(await req.json().catch(() => null));
+  const parsed = campaignConfigSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return fail("validation_failed", t("Invalid data."), 422, {
       requestId,

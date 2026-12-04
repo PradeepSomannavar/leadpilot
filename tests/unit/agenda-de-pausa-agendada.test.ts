@@ -7,16 +7,16 @@ vi.mock("@/lib/env", () => ({
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/channels/central-de-pausa", () => ({
-  sincronizarAvisoDePausa: vi.fn(async () => "aberto"),
+  synchronizePauseNotice: vi.fn(async () => "aberto"),
 }));
 
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { sincronizarAvisoDePausa } from "@/lib/channels/central-de-pausa";
+import { synchronizePauseNotice } from "@/lib/channels/central-de-pausa";
 import {
-  acaoDaAgenda,
-  canalElegivelParaPausa,
-  canalElegivelParaRetomada,
+  scheduleAction,
+  channelEligibleForPause,
+  channelEligibleForResume,
 } from "@/lib/channels/agenda-de-pausa";
 import { instantFor } from "@/lib/agenda/fuso";
 import { aplicarAgendas, GET } from "@/app/api/v1/cron/channel-pause-scheduler/route";
@@ -134,39 +134,39 @@ describe("pure pause schedule rule (injected clock)", () => {
   const window = { starts_at: "2026-10-10T03:00:00Z", ends_at: "2026-10-10T05:00:00Z", status: "scheduled" as const };
 
   it("before the start is waiting; inside the window, pause", () => {
-    expect(acaoDaAgenda(window, new Date("2026-10-10T02:59:00Z"))).toBe("aguardando");
-    expect(acaoDaAgenda(window, new Date("2026-10-10T03:00:00Z"))).toBe("pausar");
-    expect(acaoDaAgenda(window, new Date("2026-10-10T04:59:00Z"))).toBe("pausar");
+    expect(scheduleAction(window, new Date("2026-10-10T02:59:00Z"))).toBe("aguardando");
+    expect(scheduleAction(window, new Date("2026-10-10T03:00:00Z"))).toBe("pausar");
+    expect(scheduleAction(window, new Date("2026-10-10T04:59:00Z"))).toBe("pausar");
   });
 
   it("scheduled window that has already passed in its entirety is expired — does not pause after the end", () => {
-    expect(acaoDaAgenda(window, new Date("2026-10-10T05:00:00Z"))).toBe("expirada");
-    expect(acaoDaAgenda(window, new Date("2026-10-10T09:00:00Z"))).toBe("expirada");
+    expect(scheduleAction(window, new Date("2026-10-10T05:00:00Z"))).toBe("expirada");
+    expect(scheduleAction(window, new Date("2026-10-10T09:00:00Z"))).toBe("expirada");
   });
 
   it("in execution it only resumes at the end; canceled and closed do nothing", () => {
     const running = { ...window, status: "running" as const };
-    expect(acaoDaAgenda(running, new Date("2026-10-10T04:00:00Z"))).toBe("nada");
-    expect(acaoDaAgenda(running, new Date("2026-10-10T05:00:00Z"))).toBe("retomar");
-    expect(acaoDaAgenda({ ...window, status: "cancelled" }, new Date("2026-10-10T04:00:00Z"))).toBe("nada");
-    expect(acaoDaAgenda({ ...window, status: "done" }, new Date("2026-10-10T06:00:00Z"))).toBe("nada");
+    expect(scheduleAction(running, new Date("2026-10-10T04:00:00Z"))).toBe("nada");
+    expect(scheduleAction(running, new Date("2026-10-10T05:00:00Z"))).toBe("retomar");
+    expect(scheduleAction({ ...window, status: "cancelled" }, new Date("2026-10-10T04:00:00Z"))).toBe("nada");
+    expect(scheduleAction({ ...window, status: "done" }, new Date("2026-10-10T06:00:00Z"))).toBe("nada");
   });
 
   it("eligibility: pause only those who are connected; resume only those who THIS agenda paused", () => {
-    expect(canalElegivelParaPausa(null)).toBe(true);
-    expect(canalElegivelParaPausa({ disabled: true, disabled_by: "manual" })).toBe(false);
-    expect(canalElegivelParaRetomada({ disabled: true, disabled_by: "schedule", disabled_schedule_id: CALENDAR }, CALENDAR)).toBe(true);
+    expect(channelEligibleForPause(null)).toBe(true);
+    expect(channelEligibleForPause({ disabled: true, disabled_by: "manual" })).toBe(false);
+    expect(channelEligibleForResume({ disabled: true, disabled_by: "schedule", disabled_schedule_id: CALENDAR }, CALENDAR)).toBe(true);
 
-    expect(canalElegivelParaRetomada({ disabled: true, disabled_by: "manual" }, CALENDAR)).toBe(false);
+    expect(channelEligibleForResume({ disabled: true, disabled_by: "manual" }, CALENDAR)).toBe(false);
 
     expect(
-      canalElegivelParaRetomada(
+      channelEligibleForResume(
         { disabled: true, disabled_by: "schedule", disabled_schedule_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" },
         CALENDAR,
       ),
     ).toBe(false);
 
-    expect(canalElegivelParaRetomada({ disabled: true }, CALENDAR)).toBe(false);
+    expect(channelEligibleForResume({ disabled: true }, CALENDAR)).toBe(false);
   });
 });
 
@@ -263,22 +263,22 @@ describe("channel-pause-scheduler — cron applies the window", () => {
 
     await aplicarAgendas(db as never, start);
 
-    expect(sincronizarAvisoDePausa).toHaveBeenCalledTimes(1);
-    expect(sincronizarAvisoDePausa).toHaveBeenCalledWith(
+    expect(synchronizePauseNotice).toHaveBeenCalledTimes(1);
+    expect(synchronizePauseNotice).toHaveBeenCalledWith(
       db,
       { id: CHANNEL, organization_id: ORG },
       expect.objectContaining({ agora: start, autor: "the scheduled maintenance window" }),
     );
 
-    vi.mocked(sincronizarAvisoDePausa).mockClear();
+    vi.mocked(synchronizePauseNotice).mockClear();
     const dbEnd = ofDb({
       agendas: [calendar({ status: "running", paused_channel_ids: [CHANNEL] })],
       canais: [channel(CHANNEL, { disabled: true, disabled_by: "schedule", disabled_schedule_id: CALENDAR })],
     });
     await aplicarAgendas(dbEnd as never, new Date("2026-10-10T05:00:00Z"));
 
-    expect(sincronizarAvisoDePausa).toHaveBeenCalledTimes(1);
-    expect(sincronizarAvisoDePausa).toHaveBeenCalledWith(
+    expect(synchronizePauseNotice).toHaveBeenCalledTimes(1);
+    expect(synchronizePauseNotice).toHaveBeenCalledWith(
       dbEnd,
       { id: CHANNEL, organization_id: ORG },
       expect.objectContaining({ agora: new Date("2026-10-10T05:00:00Z") }),
@@ -310,7 +310,7 @@ describe("channel-pause-scheduler — cron applies the window", () => {
     expect(summary).toMatchObject({ retomadas: 0, transferidas: 1, encerradas: 1 });
     expect(schedules[0]).toMatchObject({ status: "done" });
 
-    expect(sincronizarAvisoDePausa).not.toHaveBeenCalled();
+    expect(synchronizePauseNotice).not.toHaveBeenCalled();
     expect(audit).not.toHaveBeenCalled();
 
 
@@ -372,7 +372,7 @@ describe("organization spindle in the window (criterion 7)", () => {
       ends_at: end.toISOString(),
       status: "running" as const,
     };
-    expect(acaoDaAgenda(window, new Date(end.getTime() - 60_000))).toBe("nada");
-    expect(acaoDaAgenda(window, end)).toBe("retomar");
+    expect(scheduleAction(window, new Date(end.getTime() - 60_000))).toBe("nada");
+    expect(scheduleAction(window, end)).toBe("retomar");
   });
 });

@@ -4,9 +4,9 @@ import Link from "next/link";
 
 import { FaixaDoTesteGratis } from "@/components/cobranca/FaixaDoTesteGratis";
 import { useT } from "@/hooks/i18n/useT";
-import type { FaixaDaCobranca as Faixa } from "@/lib/cobranca/faixa";
-import { formatadorDeData } from "@/lib/cobranca/fuso";
-import { linkDePagamentoSeguro } from "@/lib/cobranca/link";
+import type { BillingBand as Faixa } from "@/lib/cobranca/faixa";
+import { dateFormatter } from "@/lib/cobranca/fuso";
+import { safePaymentLink } from "@/lib/cobranca/link";
 import { useIdioma } from "@/lib/i18n/IdiomaProvider";
 
 const PANEL = "/app/settings/billing";
@@ -14,7 +14,7 @@ const PANEL = "/app/settings/billing";
 export function FaixaDaCobranca({ faixa: banner, fuso: timezone = null }: { faixa: Exclude<Faixa, null>; fuso?: string | null }) {
   const t = useT();
   const language = useIdioma();
-  const dayLocal = (v: string | null) => (v ? formatadorDeData(language, timezone, { day: "2-digit", month: "2-digit" }).format(new Date(v)) : "");
+  const dayLocal = (v: string | null) => (v ? dateFormatter(language, timezone, { day: "2-digit", month: "2-digit" }).format(new Date(v)) : "");
   if (banner.tipo === "teste") return <FaixaDoTesteGratis dias={banner.dias} />;
 
   const urgent = banner.tipo === "atraso" || banner.tipo === "teste_acabou" || banner.tipo === "avise_o_admin";
@@ -31,7 +31,7 @@ export function FaixaDaCobranca({ faixa: banner, fuso: timezone = null }: { faix
           : banner.tipo === "cancelamento"
             ? t("Your subscription ends on {data}.").replace("{data}", dayLocal(banner.ate))
             : t("Your subscription was canceled.");
-  const linkSafe = banner.tipo === "atraso" ? linkDePagamentoSeguro(banner.link) : null;
+  const linkSafe = banner.tipo === "atraso" ? safePaymentLink(banner.link) : null;
   const action =
     banner.tipo === "avise_o_admin" ? null : linkSafe ? (
       <a href={linkSafe} target="_blank" rel="noopener noreferrer" className="font-semibold underline">

@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 
 import { useT } from "@/hooks/i18n/useT";
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
-import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
 import { filtrarDestinos } from "@/lib/inbox/filtrar-destinos";
 import { Button } from "@/components/ui/button";
 import {
@@ -41,7 +41,7 @@ export function EncaminharDialog({
       .filter((c) => c.id !== conversationIdCurrent)
       .map((c) => ({
         id: c.id,
-        rotulo: rotuloDoContato(c.contacts, t),
+        rotulo: contactLabel(c.contacts, t),
       }));
     return filtrarDestinos(all, search);
   }, [conversations, conversationIdCurrent, search, t]);

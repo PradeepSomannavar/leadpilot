@@ -11,14 +11,14 @@ import {
   skipNuvemshop,
   markNuvemshopConfigured,
 } from "@/app/actions/onboarding/skipWhatsapp";
-import { useMarcaDaInstalacao } from "@/lib/branding/contexto";
+import { useInstallationBranding } from "@/lib/branding/contexto";
 
 export function ConnectNuvemshopClient() {
   const t = useT();
   const [pending, startTransition] = useTransition();
   // Por PROP do servidor, nunca `branding()`: no navegador aquela função lê
   // `window.__PUBLIC_ENV__` (a marca do BANCO) e no SSR lê `process.env` (só o …
-  const marca = useMarcaDaInstalacao();
+  const marca = useInstallationBranding();
 
   return (
     <div className="space-y-4 rounded-lg border bg-background p-6">

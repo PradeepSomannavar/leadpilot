@@ -3,14 +3,14 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { apiClient } from "@/lib/api/client";
-import type { ContagemDaCampanha, TaxasDaCampanha } from "@/lib/campanhas/metricas";
-import type { FonteDaCampanha } from "@/lib/campanhas/modelo";
-import type { StatusDaCampanha } from "@/lib/campanhas/tipos";
+import type { CampaignCount, CampaignRates } from "@/lib/campanhas/metricas";
+import type { CampaignSource } from "@/lib/campanhas/modelo";
+import type { CampaignStatus } from "@/lib/campanhas/tipos";
 
 export interface CampanhaDaLista {
   id: string;
   name: string;
-  status: StatusDaCampanha;
+  status: CampaignStatus;
   channel_session_id: string;
   snapshot_total: number;
   snapshot_eligible: number;
@@ -42,7 +42,7 @@ export interface CampanhaDetalhada extends CampanhaDaLista {
   failure_code: string | null;
   failure_detail?: string | null;
   provider_template_language?: string | null;
-  provider_template_variables?: Record<string, FonteDaCampanha>;
+  provider_template_variables?: Record<string, CampaignSource>;
   intervalo_segundos: number | null;
   janela_inicio_hora: number | null;
   janela_fim_hora: number | null;
@@ -70,8 +70,8 @@ export interface Destinatario {
 }
 
 export interface Metricas {
-  contagem: ContagemDaCampanha;
-  taxas: TaxasDaCampanha;
+  contagem: CampaignCount;
+  taxas: CampaignRates;
   progresso: number;
   parcial: boolean;
 }
@@ -86,7 +86,7 @@ export interface PreviaDaAudiencia {
   legenda: Record<string, string>;
 }
 
-const IN_MOTION: ReadonlySet<StatusDaCampanha> = new Set([
+const IN_MOTION: ReadonlySet<CampaignStatus> = new Set([
   "preparing",
   "running",
   "scheduled",
@@ -122,7 +122,7 @@ export function useCampanha(id: string) {
   });
 }
 
-export function useMetricasDaCampanha(id: string, status?: StatusDaCampanha) {
+export function useMetricasDaCampanha(id: string, status?: CampaignStatus) {
   return useQuery({
     queryKey: ["campanha-metricas", id],
     queryFn: async () =>
@@ -187,7 +187,7 @@ export function usePreviaDaAudiencia() {
         channel_session_id: string;
         name: string;
         language: string;
-        variables: Record<string, FonteDaCampanha>;
+        variables: Record<string, CampaignSource>;
       };
     }) => (await apiClient.post<{ data: PreviaDaAudiencia }>("/api/v1/campaigns/preview", body)).data,
     onError: (err) => showApiError(err),
@@ -221,7 +221,7 @@ export interface VariavelDoModelo {
   chave: string;
   rotulo: string;
   tipo: "texto" | "midia" | "sufixo_de_link" | "cupom" | "nao_suportada";
-  origens: FonteDaCampanha["kind"][];
+  origens: CampaignSource["kind"][];
   contexto_antes: string;
   contexto_depois: string;
 }

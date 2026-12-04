@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 
-import { CANAIS_DE_CONVERSA, ehCanalDeConversa } from "@/lib/channels/canais-de-conversa";
+import { CONVERSATION_CHANNELS, isConversationChannel } from "@/lib/channels/canais-de-conversa";
 import { SOCIAL_NETWORKS } from "@/lib/channels/social/catalog";
 
 const ROOT = path.resolve(__dirname, "../..");
@@ -19,7 +19,7 @@ describe("channel vocabulary is derived, not copied", () => {
   it("every network with `inbox: true` is in CHAT_CHANNELS", () => {
     for (const network of SOCIAL_NETWORKS.filter((r) => r.inbox)) {
       expect(
-        (CANAIS_DE_CONVERSA as readonly string[]).includes(network.id),
+        (CONVERSATION_CHANNELS as readonly string[]).includes(network.id),
         `${network.id} tem inbox no catálogo e não é canal de conversa`,
       ).toBe(true);
     }
@@ -30,14 +30,14 @@ describe("channel vocabulary is derived, not copied", () => {
   it("no SEM inbox network made the list", () => {
     for (const network of SOCIAL_NETWORKS.filter((r) => !r.inbox && !HOMONYM_BOT_NATIVE.has(r.id))) {
       expect(
-        (CANAIS_DE_CONVERSA as readonly string[]).includes(network.id),
+        (CONVERSATION_CHANNELS as readonly string[]).includes(network.id),
         `${network.id} não tem inbox e mesmo assim é canal de conversa`,
       ).toBe(false);
     }
   });
 
   it("`whatsapp` is there — it's the member that doesn't come from the social catalog", () => {
-    expect(CANAIS_DE_CONVERSA).toContain("whatsapp");
+    expect(CONVERSATION_CHANNELS).toContain("whatsapp");
   });
 
   it("the list is DERIVED from the catalogue, not handwritten", () => {
@@ -57,7 +57,7 @@ describe("ingestion refuses network that the bank does not know", () => {
 
   it("the TWO points that record the channel pass through the guard", () => {
     const recordings = ingest.match(/\.update\(\{ channel: input\.socialMessage\.platform \}\)/g) ?? [];
-    const guards = ingest.match(/!ehCanalDeConversa\(input\.socialMessage\.platform\)/g) ?? [];
+    const guards = ingest.match(/!isConversationChannel\(input\.socialMessage\.platform\)/g) ?? [];
     expect(recordings.length).toBeGreaterThan(0);
     expect(guards.length).toBe(recordings.length);
   });
@@ -73,12 +73,12 @@ describe("ingestion refuses network that the bank does not know", () => {
 
 describe("the guard function", () => {
   it("accept what the bank accepts and refuse the rest", () => {
-    expect(ehCanalDeConversa("whatsapp")).toBe(true);
-    expect(ehCanalDeConversa("instagram")).toBe(true);
+    expect(isConversationChannel("whatsapp")).toBe(true);
+    expect(isConversationChannel("instagram")).toBe(true);
 
-    expect(ehCanalDeConversa("linkedin")).toBe(false);
-    expect(ehCanalDeConversa("rede-que-nao-existe")).toBe(false);
-    expect(ehCanalDeConversa(null)).toBe(false);
-    expect(ehCanalDeConversa(undefined)).toBe(false);
+    expect(isConversationChannel("linkedin")).toBe(false);
+    expect(isConversationChannel("rede-que-nao-existe")).toBe(false);
+    expect(isConversationChannel(null)).toBe(false);
+    expect(isConversationChannel(undefined)).toBe(false);
   });
 });

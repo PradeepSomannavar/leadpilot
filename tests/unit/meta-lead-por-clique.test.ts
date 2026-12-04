@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { conversaoDeCliqueMetaHandler } from "@/lib/conversoes/clique-meta.handler";
+import { metaClickConversionHandler } from "@/lib/conversoes/clique-meta.handler";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import { lerCredencial } from "@/lib/plataformas-de-anuncio/credenciais";
 import { transporteDe } from "@/lib/plataformas-de-anuncio/registry";
@@ -118,7 +118,7 @@ describe("LeadSubmitted per inbound click", () => {
     const { rpc } = database([click(1, { status: "legacy_sent" })]);
     const send = vi.fn();
     vi.mocked(transporteDe).mockReturnValue({ plataforma: "meta_ads", enviar: send });
-    expect((await conversaoDeCliqueMetaHandler.handle(event(1))).detail).toBe(
+    expect((await metaClickConversionHandler.handle(event(1))).detail).toBe(
       "lead_submitted_legado_enviado",
     );
     expect(rpc).toHaveBeenCalledWith("fn_claim_meta_ctwa_click", {
@@ -135,7 +135,7 @@ describe("LeadSubmitted per inbound click", () => {
     const send = vi.fn().mockResolvedValue({ tipo: "ok" });
     vi.mocked(transporteDe).mockReturnValue({ plataforma: "meta_ads", enviar: send });
     for (const n of [1, 2, 3])
-      expect((await conversaoDeCliqueMetaHandler.handle(event(n))).status).toBe("ok");
+      expect((await metaClickConversionHandler.handle(event(n))).status).toBe("ok");
     expect(send).toHaveBeenCalledTimes(3);
     expect(send.mock.calls.map((call) => call[1].eventoId)).toEqual(
       clicks.map((c) => c.event_id),
@@ -152,9 +152,9 @@ describe("LeadSubmitted per inbound click", () => {
     database([click(1)]);
     const send = vi.fn().mockResolvedValue({ tipo: "ok" });
     vi.mocked(transporteDe).mockReturnValue({ plataforma: "meta_ads", enviar: send });
-    expect((await conversaoDeCliqueMetaHandler.handle(event(1))).status).toBe("ok");
-    expect((await conversaoDeCliqueMetaHandler.handle(event(1))).detail).toBe("ja_enviada");
-    expect((await conversaoDeCliqueMetaHandler.handle(event(2))).detail).toBe("sem_clique_novo");
+    expect((await metaClickConversionHandler.handle(event(1))).status).toBe("ok");
+    expect((await metaClickConversionHandler.handle(event(1))).detail).toBe("ja_enviada");
+    expect((await metaClickConversionHandler.handle(event(2))).detail).toBe("sem_clique_novo");
     expect(send).toHaveBeenCalledTimes(1);
   });
 
@@ -164,7 +164,7 @@ describe("LeadSubmitted per inbound click", () => {
     vi.mocked(transporteDe).mockReturnValue({ plataforma: "meta_ads", enviar: send });
     expect(
       (
-        await conversaoDeCliqueMetaHandler.handle({
+        await metaClickConversionHandler.handle({
           ...event(1),
           entity_id: id(700),
         })
@@ -172,7 +172,7 @@ describe("LeadSubmitted per inbound click", () => {
     ).toBe("sem_mensagem");
     expect(
       (
-        await conversaoDeCliqueMetaHandler.handle({
+        await metaClickConversionHandler.handle({
           ...event(1),
           event_type: "ad_conversion.click_retry_requested",
           entity_kind: "crm_lead",
@@ -192,10 +192,10 @@ describe("LeadSubmitted per inbound click", () => {
       .mockResolvedValueOnce({ tipo: "transitorio", detalhe: "503 sintético" })
       .mockResolvedValueOnce({ tipo: "ok" });
     vi.mocked(transporteDe).mockReturnValue({ plataforma: "meta_ads", enviar: send });
-    expect((await conversaoDeCliqueMetaHandler.handle(event(1))).status).toBe("retry");
+    expect((await metaClickConversionHandler.handle(event(1))).status).toBe("retry");
     expect(
       (
-        await conversaoDeCliqueMetaHandler.handle({
+        await metaClickConversionHandler.handle({
           ...event(1),
           event_type: "ad_conversion.click_retry_requested",
           entity_kind: "meta_ctwa_click",
@@ -215,10 +215,10 @@ describe("LeadSubmitted per inbound click", () => {
     );
     const send = vi.fn().mockResolvedValue({ tipo: "ok" });
     vi.mocked(transporteDe).mockReturnValue({ plataforma: "meta_ads", enviar: send });
-    expect((await conversaoDeCliqueMetaHandler.handle(event(1))).detail).toBe(
+    expect((await metaClickConversionHandler.handle(event(1))).detail).toBe(
       "lead_submitted_desativado_no_clique",
     );
-    expect((await conversaoDeCliqueMetaHandler.handle(event(2))).detail).toBe(
+    expect((await metaClickConversionHandler.handle(event(2))).detail).toBe(
       "lead_submitted_desativado",
     );
     expect(send).not.toHaveBeenCalled();
@@ -228,7 +228,7 @@ describe("LeadSubmitted per inbound click", () => {
     const { rpc } = database([click(1)], [ACTIVATION, null]);
     const send = vi.fn().mockResolvedValue({ tipo: "ok" });
     vi.mocked(transporteDe).mockReturnValue({ plataforma: "meta_ads", enviar: send });
-    expect((await conversaoDeCliqueMetaHandler.handle(event(1))).detail).toBe(
+    expect((await metaClickConversionHandler.handle(event(1))).detail).toBe(
       "lead_submitted_desativado",
     );
     expect(send).not.toHaveBeenCalled();

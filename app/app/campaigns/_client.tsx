@@ -12,7 +12,7 @@ import { useCampanhas } from "@/hooks/campanhas/useCampanhas";
 import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
 import { Megaphone, Plus } from "@/lib/ui/icons";
-import { STATUS_DA_CAMPANHA } from "@/lib/campanhas/tipos";
+import { CAMPAIGN_STATUSES } from "@/lib/campanhas/tipos";
 
 export function ListaDeCampanhas() {
   const t = useT();
@@ -56,7 +56,7 @@ export function ListaDeCampanhas() {
           onChange={(e) => setStatus(e.target.value)}
         >
           <option value="">{t("All")}</option>
-          {STATUS_DA_CAMPANHA.map((s) => (
+          {CAMPAIGN_STATUSES.map((s) => (
             <option key={s} value={s}>
               {t(label(s))}
             </option>

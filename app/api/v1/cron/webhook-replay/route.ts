@@ -9,11 +9,11 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { authorizeCron } from "@/lib/auth/cron-auth";
 import {
-  reprocessarArquivoDeWebhooks,
-  type ResultadoDoReplay,
+  replayWebhookArchive,
+  type ReplayResult,
 } from "@/lib/channels/reprocessar-arquivo-de-webhook";
-import { reprocessarEntradasAceitas } from "@/lib/channels/reprocessar-entradas-aceitas";
-import { recursoOcioso } from "@/lib/cron/piso-ocioso";
+import { replayAcceptedInbounds } from "@/lib/channels/reprocessar-entradas-aceitas";
+import { idleResource } from "@/lib/cron/piso-ocioso";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -35,9 +35,9 @@ const PASSOS_DEPOIS_DO_PORTAO = [
 ] as const;
 void PASSOS_DEPOIS_DO_PORTAO;
 
-const EMPTY: ResultadoDoReplay = { lidas: 0, processadas: 0, ainda_falhando: 0, desistidas: 0 };
+const EMPTY: ReplayResult = { lidas: 0, processadas: 0, ainda_falhando: 0, desistidas: 0 };
 
-const efeito = (r: ResultadoDoReplay) => r.processadas + r.desistidas;
+const efeito = (r: ReplayResult) => r.processadas + r.desistidas;
 
 async function handle(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
@@ -47,23 +47,23 @@ async function handle(req: NextRequest): Promise<Response> {
 
   // #3694 (credit: @webtecnica): with NO transitional row in the file, the
   // run came out empty in 143 of 144 ticks (measured in the issue).
-  if (await recursoOcioso("webhook_replay")) return ok({ pulado: "recurso_ocioso" }, { requestId });
+  if (await idleResource("webhook_replay")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
   const admin = createAdminClient();
   const agora = new Date();
   let falhou = false;
 
-  let porQr: ResultadoDoReplay = EMPTY;
+  let porQr: ReplayResult = EMPTY;
   try {
-    porQr = await reprocessarArquivoDeWebhooks(admin, agora, requestId);
+    porQr = await replayWebhookArchive(admin, agora, requestId);
   } catch (err) {
     falhou = true;
     logger.error("[webhook-replay] falhou", { error: err instanceof Error ? err.message : String(err), requestId });
   }
 
-  let aceitas: ResultadoDoReplay = EMPTY;
+  let aceitas: ReplayResult = EMPTY;
   try {
-    aceitas = await reprocessarEntradasAceitas(admin, agora);
+    aceitas = await replayAcceptedInbounds(admin, agora);
   } catch (err) {
     falhou = true;
     logger.error("[webhook-replay] entradas aceitas falharam", {

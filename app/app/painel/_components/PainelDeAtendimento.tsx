@@ -8,13 +8,13 @@ import { useT } from "@/hooks/i18n/useT";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { channelLabel, useChannelSessions } from "@/hooks/channels/useChannelSessions";
 import { apiClient } from "@/lib/api/client";
-import { rotuloDoContato, type ContatoNomeavel } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel, type NameableContact } from "@/lib/contacts/rotulo-do-contato";
 import { automaticoNoComando, consultasDoPainel, haQuantoTempo, montarColunas, type ConversaDoPainel } from "@/lib/inbox/painel-de-atendimento";
 import { Robot } from "@/lib/ui/icons";
 
 interface Conversa extends ConversaDoPainel {
   last_message_preview: string | null;
-  contacts?: (ContatoNomeavel & NonNullable<ConversaDoPainel["contacts"]>) | null;
+  contacts?: (NameableContact & NonNullable<ConversaDoPainel["contacts"]>) | null;
 }
 
 interface RespostaDaLista {
@@ -117,7 +117,7 @@ export function PainelDeAtendimento() {
     [abertas.data, fila.data, encerradas.data, fuso],
   );
   const casosAbertos = casos.data?.data?.open_count ?? 0;
-  const rotulo = (c: Conversa) => rotuloDoContato(c.contacts, t);
+  const rotulo = (c: Conversa) => contactLabel(c.contacts, t);
   const rotuloIA = t("Automatic responding");
   const haTempo = (iso: string) => t("{tempo} ago").replace("{tempo}", haQuantoTempo(iso));
   // Cada consulta devolve no máximo 100: se há mais, a coluna não é a lista inteira.

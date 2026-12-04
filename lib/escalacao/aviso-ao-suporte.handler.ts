@@ -119,7 +119,7 @@ export async function criarTransporteDoAviso(
 
       const model = options?.modelo;
       if (model) {
-        const [{ enviarModeloDireto: sendModelDirect }, { umaLinhaParaOModelo: oneRowForOModel }] = await Promise.all([
+        const [{ sendTemplateDirectly: sendModelDirect }, { umaLinhaParaOModelo: oneRowForOModel }] = await Promise.all([
           import("@/lib/channels/modelo-direto"),
           import("@/lib/escalacao/modelo-do-aviso"),
         ]);

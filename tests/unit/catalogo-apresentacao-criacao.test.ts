@@ -20,7 +20,7 @@ vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
 vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 vi.mock("@/lib/i18n/dicionario", () => ({ traduzir: (s: string) => s }));
 vi.mock("@/lib/messaging/media/voice-transcode", () => ({ transcodificarNotaDeVoz: mocks.transcodificar }));
-vi.mock("@/lib/catalogo/apresentacao-ligada", () => ({ apresentacaoDoCatalogoLigada: mocks.ligada }));
+vi.mock("@/lib/catalogo/apresentacao-ligada", () => ({ catalogPresentationEnabled: mocks.ligada }));
 
 import { GET, PATCH } from "@/app/api/v1/products/[id]/ai-presentation/route";
 import { POST, DELETE } from "@/app/api/v1/products/[id]/ai-presentation/audio/route";

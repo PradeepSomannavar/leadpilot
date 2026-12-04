@@ -2,7 +2,7 @@
 
 import { createHash } from "node:crypto";
 
-import { NEUTROS_DE_SAIDA, type MarcaDeSaida } from "@/lib/branding/saida";
+import { OUTPUT_NEUTRALS, type OutputBranding } from "@/lib/branding/saida";
 import { sendEmail } from "@/lib/email/roteador";
 import { citacaoDaLei, PAIS_PADRAO, type PerfilDoPais } from "@/lib/legal/perfil-do-pais";
 
@@ -30,7 +30,7 @@ interface SendArgs {
   signedUrl: string;
   expiresAt: Date;
 
-  marca: MarcaDeSaida;
+  marca: OutputBranding;
 
   perfil: PerfilDoPais;
 
@@ -88,7 +88,7 @@ function brazilMessage(args: SendArgs, shortId: string): Message {
 
   const html = `<!doctype html>
 <html lang="en">
-<body style="font-family:-apple-system,Helvetica,Arial,sans-serif;color:${NEUTROS_DE_SAIDA.texto};line-height:1.5;max-width:560px;margin:0 auto;padding:24px;">
+<body style="font-family:-apple-system,Helvetica,Arial,sans-serif;color:${OUTPUT_NEUTRALS.texto};line-height:1.5;max-width:560px;margin:0 auto;padding:24px;">
   <h2 style="margin:0 0 12px;font-size:18px;">LGPD request #${shortId} processed</h2>
   <p>Hello,</p>
   <p>Your request for access to personal data (LGPD Art. 18, II) was processed by <strong>${orgName}</strong>.</p>
@@ -96,9 +96,9 @@ function brazilMessage(args: SendArgs, shortId: string): Message {
   <p style="margin:24px 0;">
     <a href="${escapeHtml(args.signedUrl)}" style="background:${args.marca.accent};color:${args.marca.accentFg};padding:10px 18px;border-radius:6px;text-decoration:none;display:inline-block;">Download LGPD report</a>
   </p>
-  <p style="font-size:12px;color:${NEUTROS_DE_SAIDA.suave};">The copy of your personal data as a file (data.json), with the same deadline, is at <a href="${escapeHtml(args.signedUrlDados)}" style="color:inherit;">${escapeHtml(args.signedUrlDados)}</a>.</p>
-  <p style="font-size:12px;color:${NEUTROS_DE_SAIDA.suave};">If you didn't request this report, ignore this email — no additional data is shared.</p>
-  <p style="font-size:12px;color:${NEUTROS_DE_SAIDA.suave};">${label}: LGPD Law No. 13,709/2018, Art. 18, II.</p>
+  <p style="font-size:12px;color:${OUTPUT_NEUTRALS.suave};">The copy of your personal data as a file (data.json), with the same deadline, is at <a href="${escapeHtml(args.signedUrlDados)}" style="color:inherit;">${escapeHtml(args.signedUrlDados)}</a>.</p>
+  <p style="font-size:12px;color:${OUTPUT_NEUTRALS.suave};">If you didn't request this report, ignore this email — no additional data is shared.</p>
+  <p style="font-size:12px;color:${OUTPUT_NEUTRALS.suave};">${label}: LGPD Law No. 13,709/2018, Art. 18, II.</p>
 </body>
 </html>`;
 
@@ -131,7 +131,7 @@ function outsideBrazilMessage(args: SendArgs, shortId: string): Message {
 
   const html = `<!doctype html>
 <html lang="en">
-<body style="font-family:-apple-system,Helvetica,Arial,sans-serif;color:${NEUTROS_DE_SAIDA.texto};line-height:1.5;max-width:560px;margin:0 auto;padding:24px;">
+<body style="font-family:-apple-system,Helvetica,Arial,sans-serif;color:${OUTPUT_NEUTRALS.texto};line-height:1.5;max-width:560px;margin:0 auto;padding:24px;">
   <h2 style="margin:0 0 12px;font-size:18px;">Request for access to your personal data #${shortId}</h2>
   <p>Hello,</p>
   <p>Your request for access to personal data was handled by <strong>${orgName}</strong>.</p>
@@ -140,9 +140,9 @@ function outsideBrazilMessage(args: SendArgs, shortId: string): Message {
     <a href="${escapeHtml(args.signedUrl)}" style="background:${args.marca.accent};color:${args.marca.accentFg};padding:10px 18px;border-radius:6px;text-decoration:none;display:inline-block;">Download report</a>
   </p>${args.signedUrlDados
       ? `
-  <p style="font-size:12px;color:${NEUTROS_DE_SAIDA.suave};">The copy of your personal data (data.json) is at <a href="${escapeHtml(args.signedUrlDados)}" style="color:inherit;">${escapeHtml(args.signedUrlDados)}</a>.</p>`
+  <p style="font-size:12px;color:${OUTPUT_NEUTRALS.suave};">The copy of your personal data (data.json) is at <a href="${escapeHtml(args.signedUrlDados)}" style="color:inherit;">${escapeHtml(args.signedUrlDados)}</a>.</p>`
       : ""}
-  <p style="font-size:12px;color:${NEUTROS_DE_SAIDA.suave};">If you didn't make this request, ignore this email.</p>${right ? `\n  <p style="font-size:12px;color:${NEUTROS_DE_SAIDA.suave};">${escapeHtml(right)}</p>` : ""}
+  <p style="font-size:12px;color:${OUTPUT_NEUTRALS.suave};">If you didn't make this request, ignore this email.</p>${right ? `\n  <p style="font-size:12px;color:${OUTPUT_NEUTRALS.suave};">${escapeHtml(right)}</p>` : ""}
 </body>
 </html>`;
 

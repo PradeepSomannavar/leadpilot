@@ -3,10 +3,10 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { getAdapter } from "@/lib/channels";
-import { CHANNEL_PROVIDER_DATAFY, capabilitiesOf, transportaMensagem } from "@/lib/channels/capabilities";
+import { CHANNEL_PROVIDER_DATAFY, capabilitiesOf, carriesMessages } from "@/lib/channels/capabilities";
 import { channelBrand } from "@/lib/channels/presentation";
 import { CHANNEL_SESSION_REF_COLUMNS, resolveSessionRef } from "@/lib/channels/session-ref";
-import { fonteDeTemplates } from "@/lib/channels/templates-fonte";
+import { templateSource } from "@/lib/channels/templates-fonte";
 
 const DATAFY = "datafy" as const;
 const MIGRATION = "supabase/migrations/20260922164700_0387_canal_datafy.sql";
@@ -22,11 +22,11 @@ describe("datafy channel — vocabulary and seam", () => {
 
 
     expect(caps.canManageTemplates).toBe(true);
-    expect(fonteDeTemplates(DATAFY)).toBe("graph");
+    expect(templateSource(DATAFY)).toBe("graph");
   });
 
   it("It is a MESSAGE channel and appears as WhatsApp, never as the supplier's brand", () => {
-    expect(transportaMensagem(DATAFY)).toBe(true);
+    expect(carriesMessages(DATAFY)).toBe(true);
     expect(channelBrand({ provider: DATAFY })).toBe("whatsapp");
   });
 

@@ -1,5 +1,5 @@
 import { ApiErrorCodes } from "@/lib/api/errors";
-import { FRASES_DE_FALHA } from "@/lib/channels/frases-de-falha";
+import { FAILURE_PHRASES } from "@/lib/channels/frases-de-falha";
 import type { ActionResultDetail } from "./types";
 
 
@@ -127,7 +127,7 @@ const CODES_OF_INFRA = new Set([
   "ETIMEDOUT",
   "EAI_AGAIN",
 ]);
-const KNOWN_SENTENCES = new Set(Object.values(FRASES_DE_FALHA));
+const KNOWN_SENTENCES = new Set(Object.values(FAILURE_PHRASES));
 const ERROR_TYPES = new Set([
   "Error",
   "TypeError",
@@ -146,7 +146,7 @@ export function knownTechnicalError(value: unknown): value is string {
     (CODES_OF_ACTIONS.has(value) ||
       CODES_OF_INFRA.has(value) ||
       Object.hasOwn(ApiErrorCodes, value) ||
-      Object.hasOwn(FRASES_DE_FALHA, value) ||
+      Object.hasOwn(FAILURE_PHRASES, value) ||
       KNOWN_SENTENCES.has(value) ||
       /^http_[1-5][0-9]{2}$/.test(value) ||
       /^PGRST[0-9]{3}$/.test(value))

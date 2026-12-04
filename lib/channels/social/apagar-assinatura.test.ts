@@ -5,11 +5,11 @@ vi.mock("@/lib/webhooks/secrets", () => ({
   decryptWebhookSecret: async () => "provider-key",
   encryptWebhookSecret: async () => "enc",
 }));
-vi.mock("@/lib/channels/health", () => ({ resolverSaudeDaConexaoRemovida: vi.fn() }));
+vi.mock("@/lib/channels/health", () => ({ resolveRemovedConnectionHealth: vi.fn() }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: h.warn, info: vi.fn(), error: vi.fn() } }));
 vi.mock("../zernio/credentials", () => ({ zernioBaseUrl: () => "https://zernio.test" }));
 
-import { apagarAssinaturaSocial } from "./store";
+import { deleteSocialSubscription } from "./store";
 
 const ORG = "org-1";
 const CHANNEL = "ch-1";
@@ -67,7 +67,7 @@ beforeEach(() => {
 
 it("Deletes through the stored ID without listing", async () => {
   provider({});
-  const result = await apagarAssinaturaSocial(
+  const result = await deleteSocialSubscription(
     fakeDb({ metadata: { social_webhook_id: "wh-1" } }),
     ORG,
     CHANNEL,
@@ -78,14 +78,14 @@ it("Deletes through the stored ID without listing", async () => {
 
 it("Without a stored ID, reconciles through the still-valid token URL", async () => {
   provider({}, [{ _id: "wh-9", url: `https://app.exemplo/api/v1/webhooks/channel/${TOKEN}` }]);
-  const resultLocal = await apagarAssinaturaSocial(fakeDb({ metadata: {} }), ORG, CHANNEL);
+  const resultLocal = await deleteSocialSubscription(fakeDb({ metadata: {} }), ORG, CHANNEL);
   expect(resultLocal).toBe("apagada");
   expect(deletes()).toEqual(["webhooks/settings?webhookId=wh-9"]);
 });
 
 it("Without an ID or listed subscription, converges without DELETE", async () => {
   provider({}, [{ _id: "wh-9", url: "https://app.exemplo/api/v1/webhooks/channel/outro-token" }]);
-  const resultLocal2 = await apagarAssinaturaSocial(fakeDb({ metadata: {} }), ORG, CHANNEL);
+  const resultLocal2 = await deleteSocialSubscription(fakeDb({ metadata: {} }), ORG, CHANNEL);
   expect(resultLocal2).toBe("apagada");
   expect(deletes()).toEqual([]);
 });
@@ -93,13 +93,13 @@ it("Without an ID or listed subscription, converges without DELETE", async () =>
 it("An unavailable provider throws so the caller decides", async () => {
   provider({ "DELETE webhooks/settings?webhookId=wh-1": 500 });
   await expect(
-    apagarAssinaturaSocial(fakeDb({ metadata: { social_webhook_id: "wh-1" } }), ORG, CHANNEL),
+    deleteSocialSubscription(fakeDb({ metadata: { social_webhook_id: "wh-1" } }), ORG, CHANNEL),
   ).rejects.toThrow("The provider didn't complete the operation (HTTP 500).");
 });
 
 it("Without integration after unlinking, returns sem_integracao without provider calls", async () => {
   provider({});
-  const resultLocal3 = await apagarAssinaturaSocial(
+  const resultLocal3 = await deleteSocialSubscription(
     fakeDb({ integracao: false, metadata: { social_webhook_id: "wh-1" } }),
     ORG,
     CHANNEL,

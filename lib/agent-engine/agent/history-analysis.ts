@@ -2,14 +2,14 @@ import { z } from "zod";
 import type pg from "pg";
 
 import {
-  MAX_MENSAGENS_DA_ANALISE,
-  SYSTEM_DA_ANALISE_DO_HISTORICO,
-  montarTranscricaoDoHistorico,
-  parseResultadoDaAnaliseDoHistorico,
-  pedidoDaAnaliseDoHistorico,
-  qualificationPreenchida,
-  type MensagemDoHistoricoParaAnalise,
-  type MotivoParaPularAnalise,
+  MAX_ANALYSIS_MESSAGES,
+  HISTORY_ANALYSIS_SYSTEM,
+  buildHistoryTranscript,
+  parseHistoryAnalysisResult,
+  historyAnalysisRequest,
+  qualificationFilled,
+  type HistoryMessageForAnalysis,
+  type AnalysisSkipReason,
 } from "@/lib/channels/historico/analise";
 import { resolveActiveLeadForContact, type LeadCandidate } from "@/lib/leads/active-lead";
 import { recalculaScoreDoLead } from "@/lib/leads/score-writer";
@@ -32,8 +32,8 @@ async function reasonForSkip(
   organizationId: string,
   contactId: string,
   importId: string,
-): Promise<MotivoParaPularAnalise | null> {
-  const { rows } = await db.query<{ motivo: MotivoParaPularAnalise | null }>(
+): Promise<AnalysisSkipReason | null> {
+  const { rows } = await db.query<{ motivo: AnalysisSkipReason | null }>(
     `select public.fn_historico_analise_motivo_para_pular($1, $2, $3) as motivo`,
     [organizationId, contactId, importId],
   );
@@ -77,7 +77,7 @@ export function createHistoryAnalysisHandler(deps: InboundTurnDeps) {
       return;
     }
 
-    const { rows } = await pool.query<MensagemDoHistoricoParaAnalise>(
+    const { rows } = await pool.query<HistoryMessageForAnalysis>(
       `select id, direction, sent_at::text, body
          from messages
         where organization_id = $1
@@ -87,9 +87,9 @@ export function createHistoryAnalysisHandler(deps: InboundTurnDeps) {
           and nullif(btrim(coalesce(body, '')), '') is not null
         order by sent_at desc, id desc
         limit $4`,
-      [job.organization_id, job.contact_id, payload.importacao_id, MAX_MENSAGENS_DA_ANALISE],
+      [job.organization_id, job.contact_id, payload.importacao_id, MAX_ANALYSIS_MESSAGES],
     );
-    const tape = montarTranscricaoDoHistorico([...rows].reverse());
+    const tape = buildHistoryTranscript([...rows].reverse());
     if (tape.texto === "") {
       log.info("histórico sem texto analisável — job concluído sem alterar o CRM");
       return;
@@ -103,13 +103,13 @@ export function createHistoryAnalysisHandler(deps: InboundTurnDeps) {
         leadId: job.contact_id,
         jobId: job.id,
         purpose: "checkpoint",
-        system: SYSTEM_DA_ANALISE_DO_HISTORICO,
-        messages: [{ role: "user", content: pedidoDaAnaliseDoHistorico(tape.texto, tape.truncada) }],
+        system: HISTORY_ANALYSIS_SYSTEM,
+        messages: [{ role: "user", content: historyAnalysisRequest(tape.texto, tape.truncada) }],
         maxOutputTokens: 3_000,
       },
       { registry: deps.registry, log },
     );
-    const resultLocal = parseResultadoDaAnaliseDoHistorico(call.result.text, tape.ids);
+    const resultLocal = parseHistoryAnalysisResult(call.result.text, tape.ids);
 
     const client = await pool.connect();
     try {
@@ -134,7 +134,7 @@ export function createHistoryAnalysisHandler(deps: InboundTurnDeps) {
         },
       });
 
-      const qualification = qualificationPreenchida(resultLocal.qualification);
+      const qualification = qualificationFilled(resultLocal.qualification);
       if (Object.keys(qualification).length > 0 || resultLocal.next_action !== null) {
         const update = await applyLeadStateUpdate(
           client,

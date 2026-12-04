@@ -2,7 +2,7 @@
 
 import * as Sentry from "@sentry/nextjs";
 
-import { NEUTROS_DE_SAIDA, type MarcaDeSaida } from "@/lib/branding/saida";
+import { OUTPUT_NEUTRALS, type OutputBranding } from "@/lib/branding/saida";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendEmail } from "@/lib/email/roteador";
 import { audit } from "@/lib/audit";
@@ -22,7 +22,7 @@ export interface TriggerSlaAlarmArgs {
 
   organizationName?: string | null;
 
-  marca: MarcaDeSaida;
+  marca: OutputBranding;
 
   country: string | null;
 }
@@ -172,7 +172,7 @@ export async function triggerSlaAlarm(
 
       const html = `<!doctype html>
 <html lang="${language}">
-<body style="font-family:-apple-system,Helvetica,Arial,sans-serif;color:${NEUTROS_DE_SAIDA.texto};line-height:1.5;max-width:560px;margin:0 auto;padding:24px;">
+<body style="font-family:-apple-system,Helvetica,Arial,sans-serif;color:${OUTPUT_NEUTRALS.texto};line-height:1.5;max-width:560px;margin:0 auto;padding:24px;">
   <h2 style="margin:0 0 12px;font-size:18px;">${tag} ${t("SLA alert — Request {id}").replace("{id}", `#${shortId}`)}</h2>
   <p>${t("Hello,")}</p>
   <p>${phraseHtml}</p>
@@ -181,7 +181,7 @@ export async function triggerSlaAlarm(
   <p style="margin:24px 0;">
     <a href="${requestUrl}" style="background:${brand.accent};color:${brand.accentFg};padding:10px 18px;border-radius:6px;text-decoration:none;display:inline-block;">${t("View request in the dashboard")}</a>
   </p>
-  <p style="font-size:12px;color:${NEUTROS_DE_SAIDA.suave};">${footerHtml}</p>
+  <p style="font-size:12px;color:${OUTPUT_NEUTRALS.suave};">${footerHtml}</p>
 </body>
 </html>`;
 

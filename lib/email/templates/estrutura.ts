@@ -1,4 +1,4 @@
-import { NEUTROS_DE_SAIDA, type MarcaDeSaida } from "@/lib/branding/saida";
+import { OUTPUT_NEUTRALS, type OutputBranding } from "@/lib/branding/saida";
 import { IDIOMA_PADRAO, type Idioma } from "@/lib/i18n/idiomas";
 
 function escapeHtml(value: string): string {
@@ -11,7 +11,7 @@ function escapeHtml(value: string): string {
 }
 
 export function estruturaDeEmail(
-  brand: MarcaDeSaida,
+  brand: OutputBranding,
   content: string,
   language: Idioma = IDIOMA_PADRAO,
 ): string {
@@ -20,7 +20,7 @@ export function estruturaDeEmail(
     : "";
   return `<!doctype html>
 <html lang="${language}">
-<body style="margin:0;padding:0;background:${NEUTROS_DE_SAIDA.fundo};font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:${NEUTROS_DE_SAIDA.texto}">
+<body style="margin:0;padding:0;background:${OUTPUT_NEUTRALS.fundo};font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:${OUTPUT_NEUTRALS.texto}">
   <div style="max-width:560px;margin:0 auto;padding:32px 24px">
     ${logo}
 ${content}

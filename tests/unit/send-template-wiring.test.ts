@@ -72,7 +72,7 @@ describe("send_template — execute cannot become an escape route from guardrail
     expect(body).toMatch(/template_nao_aprovado/);
 
 
-    expect(body).toMatch(/definicaoNaConexao<[\s\S]*?\['components', 'parameter_format', 'status'\]/);
+    expect(body).toMatch(/connectionDefinition<[\s\S]*?\['components', 'parameter_format', 'status'\]/);
 
 
     expect(body).toMatch(/channelSessionId: input\.channelSessionId/);

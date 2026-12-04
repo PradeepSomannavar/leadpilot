@@ -46,7 +46,7 @@ vi.mock("@/app/api/v1/messages/_handler", () => ({
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { aplicarEfeitosPosEntrada, type EntradaDeMensagem } from "@/lib/channels/pos-entrada";
+import { applyPostInboundEffects, type MessageInbound } from "@/lib/channels/pos-entrada";
 import {
   CHAVE_NO_METADATA,
   TETO_DO_RESUMO,
@@ -480,7 +480,7 @@ describe("Ombudsman conversation on WhatsApp", () => {
   });
 });
 
-function entryOfIngestao(over: Partial<EntradaDeMensagem> = {}): EntradaDeMensagem {
+function entryOfIngestao(over: Partial<MessageInbound> = {}): MessageInbound {
   return {
     organizationId: ORG_ID,
     contactId: CONTACT,
@@ -499,8 +499,8 @@ describe("intake deviation (#3611, slice 2)", () => {
   it("⭐ Ombudsman conversation DOES NOT create business in the funnel or wake up the agent", async () => {
     const record = db();
 
-    await aplicarEfeitosPosEntrada(
-      record.client as unknown as Parameters<typeof aplicarEfeitosPosEntrada>[0],
+    await applyPostInboundEffects(
+      record.client as unknown as Parameters<typeof applyPostInboundEffects>[0],
       entryOfIngestao(),
     );
 
@@ -516,8 +516,8 @@ describe("intake deviation (#3611, slice 2)", () => {
   it("⭐ Disconnected ombudsman maintains today's behavior (card in the funnel)", async () => {
     const record = db({ ligado: false });
 
-    await aplicarEfeitosPosEntrada(
-      record.client as unknown as Parameters<typeof aplicarEfeitosPosEntrada>[0],
+    await applyPostInboundEffects(
+      record.client as unknown as Parameters<typeof applyPostInboundEffects>[0],
       entryOfIngestao(),
     );
 
@@ -530,8 +530,8 @@ describe("intake deviation (#3611, slice 2)", () => {
     moduleEnabledWithMemo.mockResolvedValue(false);
     const record = db();
 
-    await aplicarEfeitosPosEntrada(
-      record.client as unknown as Parameters<typeof aplicarEfeitosPosEntrada>[0],
+    await applyPostInboundEffects(
+      record.client as unknown as Parameters<typeof applyPostInboundEffects>[0],
       entryOfIngestao(),
     );
 

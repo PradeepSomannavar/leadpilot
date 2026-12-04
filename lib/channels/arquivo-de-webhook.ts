@@ -6,7 +6,7 @@ import { TELEGRAM_SECRET_HEADER } from "./bot/webhook";
 
 const FORBIDDEN_ITEMS = ["authorization", "cookie", "x-api-key", "asaas-access-token", TELEGRAM_SECRET_HEADER];
 
-export function cabecalhosSeguros(headers: Headers): Record<string, string> {
+export function safeHeaders(headers: Headers): Record<string, string> {
   const out: Record<string, string> = {};
   headers.forEach((value, key) => {
     if (FORBIDDEN_ITEMS.includes(key.toLowerCase())) return;
@@ -15,7 +15,7 @@ export function cabecalhosSeguros(headers: Headers): Record<string, string> {
   return out;
 }
 
-export async function abrirArquivoDoWebhook(
+export async function openWebhookArchive(
   admin: SupabaseClient,
   entry: {
     organizationId: string;
@@ -41,7 +41,7 @@ export async function abrirArquivoDoWebhook(
         channel_session_id: entry.channelSessionId,
         provider: entry.provider,
         http_method: "POST",
-        headers: cabecalhosSeguros(entry.headers),
+        headers: safeHeaders(entry.headers),
         raw_body: entry.rawBody,
         payload_parsed: parsed,
         status: "received",
@@ -65,7 +65,7 @@ export async function abrirArquivoDoWebhook(
   }
 }
 
-export async function fecharArquivoDoWebhook(
+export async function closeWebhookArchive(
   admin: SupabaseClient,
   id: string | null,
   outcome: { status: "processed" | "error"; validSignature: boolean | null; erro?: string | null },
@@ -87,7 +87,7 @@ export async function fecharArquivoDoWebhook(
   }
 }
 
-export async function marcarArquivoDoWebhookComoMorto(
+export async function markWebhookArchiveDead(
   admin: SupabaseClient,
   row: { id: string; organization_id: string | null },
   pending: { status: "received" | "error"; attempts: number },

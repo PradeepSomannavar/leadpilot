@@ -4,14 +4,14 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/channels/graph-parceiro/session", () => ({
-  graphPartnerRefsDaSessao: vi.fn(async () => ({ phoneNumberId: "PN", wabaId: "WABA" })),
+  sessionGraphPartnerRefs: vi.fn(async () => ({ phoneNumberId: "PN", wabaId: "WABA" })),
 }));
 vi.mock("@/lib/channels/meta/ingest", () => ({
   ingestMetaInbound: vi.fn(async () => ({ status: "ingested" })),
 }));
 
 import { CHANNEL_PROVIDER_DATAFY } from "@/lib/channels/capabilities";
-import { canalGraphParceiroLigado } from "@/lib/channels/graph-parceiro/credentials";
+import { graphPartnerChannelEnabled } from "@/lib/channels/graph-parceiro/credentials";
 import {
   acceptsInboundWebhook,
   handleInboundWebhook,
@@ -63,10 +63,10 @@ const session = { id: "sess-1", organization_id: "org-1", provider: CHANNEL_PROV
 describe("the installation switch", () => {
   it("empty, missing or anything other than `true` leaves it OFF", () => {
     for (const v of [undefined, "", " ", "false", "1", "sim", "yes", "TRUE_"]) {
-      expect(canalGraphParceiroLigado(v), String(v)).toBe(false);
+      expect(graphPartnerChannelEnabled(v), String(v)).toBe(false);
     }
-    expect(canalGraphParceiroLigado("true")).toBe(true);
-    expect(canalGraphParceiroLigado(" TRUE ")).toBe(true);
+    expect(graphPartnerChannelEnabled("true")).toBe(true);
+    expect(graphPartnerChannelEnabled(" TRUE ")).toBe(true);
   });
 
   it("the `.env.example` delivers the channel off", () => {

@@ -20,7 +20,7 @@ export function zernioBaseUrl(): string {
   return process.env.ZERNIO_API_BASE_URL?.trim() || "https://zernio.com/api";
 }
 
-export async function chaveDaInstalacao(): Promise<string | null> {
+export async function installationKey(): Promise<string | null> {
   const { valor: value } = await valorDaInstalacao("ZERNIO_PLATFORM_API_KEY");
   return value?.trim() || null;
 }
@@ -60,7 +60,7 @@ export async function zernioCredsForAccountId(
   if (!data) return null;
 
   if (data.zernio_credencial_da_instalacao === true) {
-    const ofInstallation = await chaveDaInstalacao();
+    const ofInstallation = await installationKey();
     if (!ofInstallation) return null;
     return {
       accountId: data.zernio_account_id as string,

@@ -26,8 +26,8 @@ import { PontoDaEtiqueta } from "@/components/tags/PontoDaEtiqueta";
 import { NewContactDialog } from "@/components/contacts/NewContactDialog";
 import { ImportContactsDialog } from "@/components/contacts/ImportContactsDialog";
 import { SyncPhoneContactsDialog } from "@/components/contacts/SyncPhoneContactsDialog";
-import { TAG_DE_CLIENTE } from "@/lib/contacts/cliente";
-import { queryDaExportacao, type FormatoDeExport } from "@/lib/contacts/exportar";
+import { CUSTOMER_TAG } from "@/lib/contacts/cliente";
+import { exportQuery, type ExportFormat } from "@/lib/contacts/exportar";
 import { roleAtLeast } from "@/lib/auth/types";
 import { ORIGEM_AGENDA_DO_CELULAR } from "@/lib/leads/origem-do-contato";
 import { type ModoDeEtiqueta } from "@/lib/inbox/marcador-da-conversa";
@@ -125,7 +125,7 @@ export function ContactsListClient() {
     for (const c of allContacts) for (const tag of c.tags) set.add(tag);
     // Include `cliente` even if no contact on the loaded page has it —
     // WITH THE RULE ENABLED.
-    if (customerRuleEnabled) set.add(TAG_DE_CLIENTE);
+    if (customerRuleEnabled) set.add(CUSTOMER_TAG);
     return Array.from(set).sort();
   }, [allContacts, customerRuleEnabled]);
 
@@ -150,8 +150,8 @@ export function ContactsListClient() {
    * travel in the query (search, AND/OR tags, source, personal), without `cursor` …
    */
   const exportContacts = useCallback(
-    (format: FormatoDeExport) => {
-      const qs = queryDaExportacao(format, {
+    (format: ExportFormat) => {
+      const qs = exportQuery(format, {
         search,
         tags,
         tagMode,

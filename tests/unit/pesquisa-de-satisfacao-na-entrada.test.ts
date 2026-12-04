@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { EntradaDeMensagem } from "@/lib/channels/pos-entrada";
+import type { MessageInbound } from "@/lib/channels/pos-entrada";
 
 const audit = vi.fn<(record: Record<string, unknown>) => Promise<void>>(async () => {});
 const ensureLeadOfConversation = vi.fn(async () => ({ criado: true, leadId: "lead-1" }) as never);
@@ -134,7 +134,7 @@ const admin = {
   },
 } as never;
 
-const ENTRY: EntradaDeMensagem = {
+const ENTRY: MessageInbound = {
   organizationId: "org-1",
   contactId: "contato-1",
   conversationId: "conversa-1",
@@ -147,7 +147,7 @@ const ENTRY: EntradaDeMensagem = {
 };
 
 async function run() {
-  const { aplicarEfeitosPosEntrada: applyEffectsPostEntry } = await import("@/lib/channels/pos-entrada");
+  const { applyPostInboundEffects: applyEffectsPostEntry } = await import("@/lib/channels/pos-entrada");
   await applyEffectsPostEntry(admin, ENTRY);
 }
 

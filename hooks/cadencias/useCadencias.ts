@@ -4,20 +4,20 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useT } from "@/hooks/i18n/useT";
 
-import type { Cadencia, ConfiguracaoDaCadencia, Passo, StatusDaCadencia } from "@/lib/cadencias/tipos";
+import type { Cadence, CadenceConfig, Step, CadenceStatus } from "@/lib/cadencias/tipos";
 
 interface ApiRow {
   id: string;
   name: string;
-  status: StatusDaCadencia;
-  configuracao: ConfiguracaoDaCadencia;
-  passos?: Passo[];
+  status: CadenceStatus;
+  configuracao: CadenceConfig;
+  passos?: Step[];
   versao: number;
   created_at: string;
   updated_at: string;
 }
 
-function rowToCadence(row: ApiRow): Cadencia {
+function rowToCadence(row: ApiRow): Cadence {
   return {
     id: row.id,
     nome: row.name,
@@ -39,7 +39,7 @@ async function extractError(res: Response): Promise<string> {
 }
 
 export function useCadencias() {
-  const [list, setList] = useState<Cadencia[]>([]);
+  const [list, setList] = useState<Cadence[]>([]);
   const [error, setError] = useState(false);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -64,7 +64,7 @@ export function useCadencias() {
     };
   }, [reload]);
 
-  const create = useCallback(async (name: string, tagOfSegment: string): Promise<Cadencia> => {
+  const create = useCallback(async (name: string, tagOfSegment: string): Promise<Cadence> => {
     const res = await fetch("/api/v1/cadencias", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -103,13 +103,13 @@ const DEBOUNCE_WAIT_MS = 700;
 
 export function useCadencia(id: string) {
   const t = useT();
-  const [cadence, setCadence] = useState<Cadencia | null>(null);
+  const [cadence, setCadence] = useState<Cadence | null>(null);
   const [loading, setLoading] = useState(true);
-  const current = useRef<Cadencia | null>(null);
+  const current = useRef<Cadence | null>(null);
   const [changingStatus, setChangingStatus] = useState(false);
   const transition = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pending = useRef<{ name?: string; configuracao?: ConfiguracaoDaCadencia; passos?: Passo[] }>({});
+  const pending = useRef<{ name?: string; configuracao?: CadenceConfig; passos?: Step[] }>({});
   const revisions = useRef<Record<string, number>>({});
   const queue = useRef<Promise<boolean>>(Promise.resolve(true));
   const store = useCallback(async (body: object): Promise<ApiRow | null> => {
@@ -149,7 +149,7 @@ export function useCadencia(id: string) {
     })();
     return () => { live = false; void unload(); };
   }, [id, unload, t]);
-  const save = useCallback(async (newValue: Cadencia): Promise<boolean> => {
+  const save = useCallback(async (newValue: Cadence): Promise<boolean> => {
     const previous = current.current;
     if (!previous) return false;
     if (transition.current) return false;

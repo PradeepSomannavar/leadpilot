@@ -3,9 +3,9 @@ import { execFileSync } from "node:child_process";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import {
-  aplicarDiagnostico,
-  autoriaDoAgente,
-  CHAVES_DO_DIAGNOSTICO,
+  applyDiagnostic,
+  agentAuthorship,
+  DIAGNOSTIC_KEYS,
 } from "@/lib/contacts/diagnostico-do-contato";
 
 const container = process.env.TEST_DB_CONTAINER;
@@ -30,7 +30,7 @@ const NEIGHBOR = "0206cf00-2222-4000-8000-000000000003";
 const WITH_DIAGNOSIS = "0206cf00-2222-4000-8000-000000000004";
 
 
-const DIAGNOSIS = aplicarDiagnostico(
+const DIAGNOSIS = applyDiagnostic(
   { link_site: "exemplo.com.br" },
   { segmento: "", cnpj: "", resumo: "", oferta: "", observacoes: "" },
   {
@@ -40,7 +40,7 @@ const DIAGNOSIS = aplicarDiagnostico(
     oferta: "Lembrete de consulta pelo WhatsApp.",
     observacoes: "A dona atende à tarde.",
   },
-  autoriaDoAgente("0206cf00-3333-4000-8000-000000000001"),
+  agentAuthorship("0206cf00-3333-4000-8000-000000000001"),
 );
 
 
@@ -104,7 +104,7 @@ describe("anonymization reaches contacts.custom_fields", () => {
   it("⭐ company diagnosis (all scheme keys) disappears during anonymization", () => {
 
     const before = JSON.parse(fields(WITH_DIAGNOSIS)) as Record<string, unknown>;
-    for (const key of Object.values(CHAVES_DO_DIAGNOSTICO)) {
+    for (const key of Object.values(DIAGNOSTIC_KEYS)) {
       expect(before, `a fixture não gravou ${key}`).toHaveProperty(key);
     }
     sql(`select public.fn_lgpd_cascade_redact_contact('${ORG}', '${WITH_DIAGNOSIS}', gen_random_uuid());`);

@@ -16,16 +16,16 @@ interface ComponentText {
   cards?: { components?: unknown[] }[];
 }
 
-export interface BlocoDaPrevia {
+export interface PreviewBlock {
   cabecalho: string | null;
   midia: { formato: string; link: string | null } | null;
   corpo: string;
   botoes: { tipo: string; texto: string; url: string | null; telefone: string | null }[];
 }
 
-export interface PreviaDaMensagem extends BlocoDaPrevia {
+export interface MessagePreview extends PreviewBlock {
   rodape: string | null;
-  cards: (BlocoDaPrevia & { indice: number })[];
+  cards: (PreviewBlock & { indice: number })[];
 }
 
 type TargetOfPiece = { kind: "header" } | { kind: "body" } | { kind: "button"; index: number };
@@ -77,8 +77,8 @@ function readBlock(
   slots: ParamSlot[],
   mapLocal2: Map<string, string>,
   cardIndex: number | null,
-): BlocoDaPrevia {
-  const block: BlocoDaPrevia = { cabecalho: null, midia: null, corpo: "", botoes: [] };
+): PreviewBlock {
+  const block: PreviewBlock = { cabecalho: null, midia: null, corpo: "", botoes: [] };
 
   for (const c of list) {
     const typeLocal = String(c.type ?? "").toUpperCase();
@@ -124,7 +124,7 @@ export function renderTemplatePreview(
   components: unknown,
   values: Record<string, string>,
   meta: { name: string; language: string; parameterFormat?: string },
-): PreviaDaMensagem {
+): MessagePreview {
   const contractLocal = deriveTemplateContract({
     name: meta.name,
     language: meta.language,
@@ -137,7 +137,7 @@ export function renderTemplatePreview(
 
   const blockLocal = readBlock(listLocal, contractLocal.slots, mapLocal3, null);
   let footer: string | null = null;
-  const cards: (BlocoDaPrevia & { indice: number })[] = [];
+  const cards: (PreviewBlock & { indice: number })[] = [];
 
   for (const c of listLocal) {
     const typeLocal2 = String(c.type ?? "").toUpperCase();

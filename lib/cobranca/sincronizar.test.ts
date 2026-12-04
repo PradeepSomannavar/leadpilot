@@ -2,22 +2,22 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { argumentos, bancoFalso, filtros, operacao, type BancoFalso, type Cadeia, type Resposta } from "@/tests/helpers/banco-falso-da-cobranca";
 
-import type { AdaptadorDeCobranca, Situacao } from "@/lib/cobranca/provedores/contrato";
+import type { BillingAdapter, Status } from "@/lib/cobranca/provedores/contrato";
 
 const h = vi.hoisted(() => ({ audit: vi.fn(), invalidateOrganization: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
 vi.mock("@/lib/auth/cache-curto", () => ({ invalidateOrganization: h.invalidateOrganization }));
 vi.mock("@/lib/cobranca/provedores", () => ({
-  adaptador: () => {
+  adapter: () => {
     throw new Error("use deps.adaptador no teste");
   },
 }));
-vi.mock("@/lib/cobranca/emails", () => ({ enviarAvisoAosAdmins: vi.fn() }));
-vi.mock("@/lib/cobranca/configuracao", () => ({ toleranciaDias: async () => 7 }));
+vi.mock("@/lib/cobranca/emails", () => ({ sendNoticeToAdmins: vi.fn() }));
+vi.mock("@/lib/cobranca/configuracao", () => ({ gracePeriodDays: async () => 7 }));
 
-import { ErroDoProvedor } from "@/lib/cobranca/provedores/contrato";
+import { ProviderError } from "@/lib/cobranca/provedores/contrato";
 
-import { sincronizar, type DependenciasDaCobranca } from "./sincronizar";
+import { synchronize, type BillingDependencies } from "./sincronizar";
 
 const ORG = "bbbbbbbb-0000-4000-8000-000000000001";
 const NOW = new Date("2026-10-10T12:00:00Z");
@@ -32,7 +32,7 @@ const ROW = {
   checkout_url: null, checkout_expira_em: null, updated_at: has(1),
 };
 
-function statusLocal(p: Partial<Situacao> = {}): Situacao {
+function statusLocal(p: Partial<Status> = {}): Status {
   return {
     assinaturaRef: "sub_1", existe: true, assinaturasVivas: 1, cancelada: false, cancelaNoFim: false, emAtraso: false,
     vencidaDesde: null, proximoVencimento: new Date("2026-11-01T00:00:00Z"), jaPagou: true, emTesteNoProvedorAte: null,
@@ -51,8 +51,8 @@ interface World {
 }
 let m: World;
 let database: BancoFalso;
-const read = vi.fn<AdaptadorDeCobranca["lerSituacao"]>();
-const cancelInEnd = vi.fn<AdaptadorDeCobranca["cancelarNoFim"]>();
+const read = vi.fn<BillingAdapter["lerSituacao"]>();
+const cancelInEnd = vi.fn<BillingAdapter["cancelarNoFim"]>();
 const sendNotice = vi.fn();
 
 function reply(c: Cadeia): Resposta {
@@ -78,13 +78,13 @@ function rpc(name: string): Resposta {
   return { data: { changed: true } };
 }
 
-const deps = (): DependenciasDaCobranca => ({
-  adaptador: () => ({ lerSituacao: read, cancelarNoFim: cancelInEnd } as unknown as AdaptadorDeCobranca),
+const deps = (): BillingDependencies => ({
+  adaptador: () => ({ lerSituacao: read, cancelarNoFim: cancelInEnd } as unknown as BillingAdapter),
   agora: () => NOW,
   tolerancia: async () => 7,
   enviarAviso: sendNotice,
 });
-const run = () => sincronizar(database.cliente as never, ORG, deps());
+const run = () => synchronize(database.cliente as never, ORG, deps());
 const writes = () => database.cadeias.filter((c) => c.tabela === "cobranca_assinaturas" && operacao(c) === "update");
 const rpcs = (nameLocal: string) => database.rpcs.filter((r) => r.nome === nameLocal);
 const actions = () => h.audit.mock.calls.map((c) => (c[0] as { action: string }).action);
@@ -207,14 +207,14 @@ describe("Synchronize", () => {
   });
 
   it("⭐ Provider outage saves only the error and preserves state", async () => {
-    read.mockRejectedValue(new ErroDoProvedor(503, "api_error", true));
+    read.mockRejectedValue(new ProviderError(503, "api_error", true));
     expect(await run()).toEqual({ tipo: "falhou", erro: "provedor_fora", transitorio: true });
     expect(Object.keys(argumentos(writes()[0]!, "update")?.[0] as object).sort()).toEqual(["ultimo_erro", "ultimo_erro_em"]);
     expect(database.rpcs).toEqual([]);
   });
 
   it("⭐ A customer absent from the new key's account becomes leitura_invalida with state intact", async () => {
-    read.mockRejectedValue(new ErroDoProvedor(404, "resource_missing", false));
+    read.mockRejectedValue(new ProviderError(404, "resource_missing", false));
     expect(await run()).toEqual({ tipo: "falhou", erro: "leitura_invalida", transitorio: false });
     expect(argumentos(writes()[0]!, "update")?.[0]).toEqual({ ultimo_erro: "leitura_invalida", ultimo_erro_em: NOW.toISOString() });
   });
@@ -303,14 +303,14 @@ describe("Synchronize", () => {
 });
 
 describe("Synchronization — prorated upgrade", () => {
-  const readPayment = vi.fn<AdaptadorDeCobranca["lerPagamentoProporcional"]>();
-  const switchPlan = vi.fn<AdaptadorDeCobranca["trocarPlano"]>();
-  const expire = vi.fn<AdaptadorDeCobranca["expirarSessao"]>();
-  const depsOfUpgrade = (): DependenciasDaCobranca => ({
+  const readPayment = vi.fn<BillingAdapter["lerPagamentoProporcional"]>();
+  const switchPlan = vi.fn<BillingAdapter["trocarPlano"]>();
+  const expire = vi.fn<BillingAdapter["expirarSessao"]>();
+  const depsOfUpgrade = (): BillingDependencies => ({
     ...deps(),
-    adaptador: () => ({ lerSituacao: read, cancelarNoFim: cancelInEnd, lerPagamentoProporcional: readPayment, trocarPlano: switchPlan, expirarSessao: expire } as unknown as AdaptadorDeCobranca),
+    adaptador: () => ({ lerSituacao: read, cancelarNoFim: cancelInEnd, lerPagamentoProporcional: readPayment, trocarPlano: switchPlan, expirarSessao: expire } as unknown as BillingAdapter),
   });
-  const runUpgrade = () => sincronizar(database.cliente as never, ORG, depsOfUpgrade());
+  const runUpgrade = () => synchronize(database.cliente as never, ORG, depsOfUpgrade());
 
   beforeEach(() => {
     m.linha = {
@@ -359,7 +359,7 @@ describe("Synchronization — prorated upgrade", () => {
   it("Expired without provider expiration confirmation does NOT forget the still-payable charge", async () => {
     m.linha = { ...m.linha!, troca_reserva_ate: has(1) };
     readPayment.mockResolvedValue("pendente");
-    expire.mockRejectedValueOnce(new ErroDoProvedor(503, "api_error", true));
+    expire.mockRejectedValueOnce(new ProviderError(503, "api_error", true));
     await runUpgrade();
     expect(m.linha).toMatchObject({ troca_id: "troca-1", troca_status: "aguardando_pagamento" });
   });
@@ -377,7 +377,7 @@ describe("Synchronization — prorated upgrade", () => {
 
   it("⭐ Paid adjustment with definitive price-change rejection still applies the paid plan and audits rejection", async () => {
     readPayment.mockResolvedValue("pago");
-    switchPlan.mockRejectedValueOnce(new ErroDoProvedor(400, "resource_missing", false));
+    switchPlan.mockRejectedValueOnce(new ProviderError(400, "resource_missing", false));
     await runUpgrade();
     expect(m.linha).toMatchObject({ plano_id: "plano-b", troca_id: null });
     expect(h.audit).toHaveBeenCalledWith(expect.objectContaining({
@@ -387,7 +387,7 @@ describe("Synchronization — prorated upgrade", () => {
 
   it("Paid with provider outage applies nothing now and retries on the next read", async () => {
     readPayment.mockResolvedValue("pago");
-    switchPlan.mockRejectedValueOnce(new ErroDoProvedor(503, "api_error", true));
+    switchPlan.mockRejectedValueOnce(new ProviderError(503, "api_error", true));
     await runUpgrade();
     expect(m.linha).toMatchObject({ plano_id: "plano-a", troca_id: "troca-1", troca_status: "aguardando_pagamento" });
   });

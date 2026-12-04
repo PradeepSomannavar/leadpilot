@@ -7,34 +7,34 @@ import { gravarPelaTela, gravarSeAusente, valorDaInstalacao } from "@/lib/instal
 
 import { CHANNEL_PROVIDER_ZERNIO } from "../capabilities";
 import { socialRequest as pedirAoProvedor } from "../social/client";
-import { EVENTOS_DO_WEBHOOK, apagarWebhook } from "./conexao-pela-instalacao";
+import { WEBHOOK_EVENTS, deleteWebhook } from "./conexao-pela-instalacao";
 
-export const CHAVE_DO_SEGREDO = "ZERNIO_PLATFORM_WEBHOOK_SECRET";
-export const CHAVE_DO_ID = "ZERNIO_PLATFORM_WEBHOOK_ID";
+export const SECRET_KEY = "ZERNIO_PLATFORM_WEBHOOK_SECRET";
+export const ID_KEY = "ZERNIO_PLATFORM_WEBHOOK_ID";
 
-export const MAXIMO_DE_PERFIS_NO_FILTRO = 50;
+export const MAX_FILTER_PROFILES = 50;
 
-export const CAMINHO_DA_ENTRADA_DA_INSTALACAO = "/api/v1/webhooks/canal-da-instalacao";
+export const INSTALLATION_INBOUND_PATH = "/api/v1/webhooks/canal-da-instalacao";
 
-export async function segredoDoWebhookDaInstalacao(): Promise<string | null> {
-  return (await valorDaInstalacao(CHAVE_DO_SEGREDO)).valor;
+export async function installationWebhookSecret(): Promise<string | null> {
+  return (await valorDaInstalacao(SECRET_KEY)).valor;
 }
 
-export async function idDoWebhookDaInstalacao(): Promise<string | null> {
-  return (await valorDaInstalacao(CHAVE_DO_ID)).valor;
+export async function installationWebhookId(): Promise<string | null> {
+  return (await valorDaInstalacao(ID_KEY)).valor;
 }
 
 async function ensureSecret(): Promise<{ segredo: string; novo: boolean }> {
-  const current = await segredoDoWebhookDaInstalacao();
+  const current = await installationWebhookSecret();
   if (current) return { segredo: current, novo: false };
   const generated = randomBytes(32).toString("hex");
-  const stayed = await gravarSeAusente(CHAVE_DO_SEGREDO, generated, { ehSegredo: true });
+  const stayed = await gravarSeAusente(SECRET_KEY, generated, { ehSegredo: true });
   if (!stayed)
     throw new Error("the installation's webhook secret wasn't saved (encryption unavailable?)");
   return { segredo: stayed, novo: true };
 }
 
-export async function perfisDaInstalacao(
+export async function installationProfiles(
   admin: SupabaseClient,
   deleteSession?: string,
 ): Promise<string[]> {
@@ -70,13 +70,13 @@ async function apply(
   profilesLocal: string[],
 ): Promise<string | null> {
   const { webhooks } = webhooksSchema.parse(await pedirAoProvedor(key, "webhooks/settings"));
-  const stored = await idDoWebhookDaInstalacao();
+  const stored = await installationWebhookId();
   let found =
     webhooks.find((w) => w._id === stored) ??
     (target.url ? webhooks.find((w) => w.url === target.url) : undefined);
 
   if (found && secretLocal.novo) {
-    await apagarWebhook(key, found._id);
+    await deleteWebhook(key, found._id);
     found = undefined;
   }
 
@@ -92,11 +92,11 @@ async function apply(
     return found?._id ?? null;
   }
 
-  const filter = profilesLocal.length > MAXIMO_DE_PERFIS_NO_FILTRO ? [] : profilesLocal;
+  const filter = profilesLocal.length > MAX_FILTER_PROFILES ? [] : profilesLocal;
   if (filter.length === 0) {
     logger.warn("[webhook-da-instalacao] mais perfis que o teto do filtro; assinatura sem filtro", {
       perfis: profilesLocal.length,
-      teto: MAXIMO_DE_PERFIS_NO_FILTRO,
+      teto: MAX_FILTER_PROFILES,
     });
   }
 
@@ -121,7 +121,7 @@ async function apply(
         name: target.nome.slice(0, 50),
         url: target.url,
         secret: secretLocal.valor,
-        events: [...EVENTOS_DO_WEBHOOK],
+        events: [...WEBHOOK_EVENTS],
         profileIds: filter,
         isActive: true,
       }),
@@ -129,24 +129,24 @@ async function apply(
     id = created.webhook._id;
   }
   if (id !== stored) {
-    const r = await gravarPelaTela(CHAVE_DO_ID, id, { ehSegredo: false, ator: null });
+    const r = await gravarPelaTela(ID_KEY, id, { ehSegredo: false, ator: null });
     if (!r.ok)
       logger.warn("[webhook-da-instalacao] id da assinatura não gravado", { motivo: r.motivo });
   }
   return id;
 }
 
-export async function sincronizarWebhookDaInstalacao(
+export async function synchronizeInstallationWebhook(
   admin: SupabaseClient,
   keyLocal: string,
   targetLocal: Target & { excluirSessao?: string },
 ): Promise<string | null> {
   const { segredo: secretLocal2, novo: newLocal } = await ensureSecret();
-  let profilesLocal2 = await perfisDaInstalacao(admin, targetLocal.excluirSessao);
+  let profilesLocal2 = await installationProfiles(admin, targetLocal.excluirSessao);
   let id: string | null = null;
   for (let previous = 0; previous < 3; previous++) {
     id = await apply(keyLocal, targetLocal, { valor: secretLocal2, novo: newLocal && previous === 0 }, profilesLocal2);
-    const after = await perfisDaInstalacao(admin, targetLocal.excluirSessao);
+    const after = await installationProfiles(admin, targetLocal.excluirSessao);
     if (after.join() === profilesLocal2.join()) return profilesLocal2.length ? id : null;
     profilesLocal2 = after;
   }

@@ -11,7 +11,7 @@ import { audit } from "@/lib/audit";
 import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
 import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { eventoDaEtapaMeta, VALORES_DE_EVENTO_DA_META } from "@/lib/conversoes/regras-meta";
+import { metaStageEvent, META_EVENT_VALUES } from "@/lib/conversoes/regras-meta";
 
 export type SalvarRegrasMetaResult =
   | { ok: true }
@@ -31,7 +31,7 @@ export type SalvarRegrasMetaResult =
 const ruleSchema = z.object({
   stage_id: z.uuid(),
   enabled: z.boolean(),
-  meta_event: z.enum(VALORES_DE_EVENTO_DA_META),
+  meta_event: z.enum(META_EVENT_VALUES),
 });
 
 const entradaSchema = z
@@ -99,7 +99,7 @@ export async function salvarRegrasDeConversaoMeta(
     .map((r) => ({
       organization_id: orgId,
       stage_id: r.stage_id,
-      event_name: existingByStage.get(r.stage_id)?.event_name ?? eventoDaEtapaMeta(r.stage_id),
+      event_name: existingByStage.get(r.stage_id)?.event_name ?? metaStageEvent(r.stage_id),
       meta_event: r.meta_event,
       enabled: r.enabled,
       updated_by: authUser.id,

@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { descartarSessaoQueNuncaPareou } from "@/lib/channels/descartar-sem-parear";
-import { listarConexoesCaidas } from "@/lib/channels/health";
+import { discardNeverPairedSession } from "@/lib/channels/descartar-sem-parear";
+import { listDisconnectedConnections } from "@/lib/channels/health";
 import { loadOnboardingChannel } from "@/lib/channels/onboarding-session";
-import { lerUsoDaOrganizacao } from "@/lib/cobranca/uso";
+import { readOrganizationUsage } from "@/lib/cobranca/uso";
 import { dispatchWahaEvent } from "@/lib/waha/ingest";
 
 type Row = Record<string, unknown>;
@@ -299,11 +299,11 @@ describe("scenario A — opened the QR, did not read it, expired", () => {
   it("⭐ the plan counter is released — this is what the subscription screen shows", async () => {
     b.semear("channel_sessions", [rowWithoutNumber()]);
 
-    expect((await lerUsoDaOrganizacao(b.admin as never, ORG))?.canais).toBe(1);
+    expect((await readOrganizationUsage(b.admin as never, ORG))?.canais).toBe(1);
 
     await event("FAILED");
 
-    expect(await lerUsoDaOrganizacao(b.admin as never, ORG)).toEqual({ assentos: 0, canais: 0 });
+    expect(await readOrganizationUsage(b.admin as never, ORG)).toEqual({ assentos: 0, canais: 0 });
   });
 
   it("⭐ the red band does not appear after expiration", async () => {
@@ -311,7 +311,7 @@ describe("scenario A — opened the QR, did not read it, expired", () => {
 
     await event("FAILED");
 
-    expect(await listarConexoesCaidas(b.admin as never, ORG)).toEqual([]);
+    expect(await listDisconnectedConnections(b.admin as never, ORG)).toEqual([]);
   });
 
   it("⭐ the reopened assistant returns to NOT_STARTED, with the line waiting for pairing", async () => {
@@ -340,8 +340,8 @@ describe("scenario B — the session that has already paired continues as today"
   it("⭐ continues to COUNT on the plane and appears on the track when it falls", async () => {
     b.semear("channel_sessions", [rowPaired({ status: "FAILED" })]);
 
-    expect(await lerUsoDaOrganizacao(b.admin as never, ORG)).toEqual({ assentos: 0, canais: 1 });
-    expect(await listarConexoesCaidas(b.admin as never, ORG)).toEqual([
+    expect(await readOrganizationUsage(b.admin as never, ORG)).toEqual({ assentos: 0, canais: 1 });
+    expect(await listDisconnectedConnections(b.admin as never, ORG)).toEqual([
       { id: PAIRED, apelido: "Comercial", status: "FAILED" },
     ]);
   });
@@ -383,7 +383,7 @@ describe("the track — session without number is not a dropped connection", () 
       rowPaired({ status: "FAILED" }),
     ]);
 
-    const falls = await listarConexoesCaidas(b.admin as never, ORG);
+    const falls = await listDisconnectedConnections(b.admin as never, ORG);
 
     expect(falls.map((c) => c.id)).toEqual([PAIRED]);
     expect(falls.every((c) => c.apelido !== "no name")).toBe(true);
@@ -398,7 +398,7 @@ describe("the track — session without number is not a dropped connection", () 
       }),
     ]);
 
-    const falls = await listarConexoesCaidas(b.admin as never, ORG);
+    const falls = await listDisconnectedConnections(b.admin as never, ORG);
 
     expect(falls).toEqual([
       {
@@ -497,7 +497,7 @@ describe("pairing concurrent with QR expiration", () => {
     b.semReciboDeArquivamento();
 
 
-    const outcome = await descartarSessaoQueNuncaPareou(b.admin, {
+    const outcome = await discardNeverPairedSession(b.admin, {
       id: SESSION, organization_id: ORG, status: "FAILED", phone_number: null,
     });
     expect(outcome).toBe("preservada");

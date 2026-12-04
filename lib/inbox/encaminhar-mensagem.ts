@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import { ApiError } from "@/lib/api/types";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
-import { canalDesativado } from "@/lib/channels/desativado";
+import { channelDisabled } from "@/lib/channels/desativado";
 import { assumirConversaAposEnvio } from "@/lib/inbox/assumir-conversa-apos-envio";
 import {
   resolverMidiaDoEncaminhamento,
@@ -192,7 +192,7 @@ async function validateDestination(
       t("The destination conversation has no sending channel."),
     );
   }
-  if (canalDesativado((session as { metadata?: unknown }).metadata)) {
+  if (channelDisabled((session as { metadata?: unknown }).metadata)) {
     throw new ApiError(
       422,
       "canal_desativado",

@@ -6,7 +6,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { statusDaPromessaNaFila } from "@/lib/followup/retorno";
 import { createClient } from "@/lib/supabase/server";
-import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
 import { traduzir } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
@@ -51,7 +51,7 @@ interface ContactRow {
 
 function resolveContactName(c: ContactRow | null): string {
   if (!c) return "Contato removido";
-  return rotuloDoContato(c);
+  return contactLabel(c);
 }
 
 function embedded<T>(v: T | T[] | null): T | null {

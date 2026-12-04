@@ -9,7 +9,7 @@ const { audit, proporDadoDoContato: proporDataContact } = vi.hoisted(() => ({
 vi.mock("@/lib/audit", () => ({ audit }));
 vi.mock("@/lib/contacts/proposta-de-dado", async (original) => ({
   ...(await original<typeof PropostaDeDado>()),
-  proporDadoDoContato: proporDataContact,
+  proposeContactData: proporDataContact,
 }));
 
 const { crmProposeContactField } = await import("@/lib/mcp/tools/contacts");

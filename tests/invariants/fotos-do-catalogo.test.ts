@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { MAXIMO_DE_FOTOS, TAMANHO_MAXIMO_DA_FOTO } from "@/lib/catalogo/fotos";
+import { MAX_PHOTOS, MAX_PHOTO_SIZE } from "@/lib/catalogo/fotos";
 
 import { lastLine, sql } from "./gov-helpers";
 
@@ -13,7 +13,7 @@ describe("catalog-photos — the bucket that the product assumes", () => {
                   coalesce(array_to_string(allowed_mime_types, ','), 'NULO')
              from storage.buckets where id = 'catalog-photos';`),
     );
-    expect(row).toBe(`false|${TAMANHO_MAXIMO_DA_FOTO}|image/jpeg,image/png`);
+    expect(row).toBe(`false|${MAX_PHOTO_SIZE}|image/jpeg,image/png`);
   });
 
   it("NO storage.objects policy names the bucket — only the service_role reads and writes", () => {
@@ -28,7 +28,7 @@ describe("catalog-photos — the bucket that the product assumes", () => {
 });
 
 describe("catalog_products.fotos — at most what the screen lets you put", () => {
-  it(`accepts ${MAXIMO_DE_FOTOS} and refuses ${MAXIMO_DE_FOTOS + 1}`, () => {
+  it(`accepts ${MAX_PHOTOS} and refuses ${MAX_PHOTOS + 1}`, () => {
     const paths = (n: number) =>
       `array[${Array.from({ length: n }, (_, i) => `'${ORG}/x/${i}.jpg'`).join(",")}]::text[]`;
     const result = lastLine(
@@ -37,10 +37,10 @@ describe("catalog_products.fotos — at most what the screen lets you put", () =
           values ('${ORG}', 'fotos-0390', 'Fotos 0390', 'Fotos 0390') on conflict (id) do nothing;
         delete from public.catalog_products where organization_id = '${ORG}';
         insert into public.catalog_products (organization_id, codigo, nome, preco_cents, fotos)
-          values ('${ORG}', 'CINCO', 'Cinco fotos', 100, ${paths(MAXIMO_DE_FOTOS)});
+          values ('${ORG}', 'CINCO', 'Cinco fotos', 100, ${paths(MAX_PHOTOS)});
         do $$ begin
           insert into public.catalog_products (organization_id, codigo, nome, preco_cents, fotos)
-            values ('${ORG}', 'SEIS', 'Seis fotos', 100, ${paths(MAXIMO_DE_FOTOS + 1)});
+            values ('${ORG}', 'SEIS', 'Seis fotos', 100, ${paths(MAX_PHOTOS + 1)});
         exception when check_violation then null;
         end $$;
         select string_agg(codigo, ',' order by codigo) from public.catalog_products

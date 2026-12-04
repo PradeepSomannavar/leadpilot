@@ -5,7 +5,7 @@ import { useCallback, useEffect } from "react";
 import { useActiveOrg } from "@/hooks/auth/AuthProvider";
 import { getOpenConversationId } from "@/hooks/notifications/OpenConversationContext";
 import { useRealtimeChannel } from "@/hooks/realtime/useRealtimeChannel";
-import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import { avatarUrlServivel } from "@/lib/notifications/avatar_url";
 import { entregarAviso } from "@/lib/notifications/deliver";
 import { shouldNotifyInbound } from "@/lib/notifications/policy";
@@ -53,7 +53,7 @@ async function contactNotifyBits(contactId: string): Promise<{
 }> {
   const row = await routeContact(contactId);
   const personal = (row as { is_personal?: boolean } | null)?.is_personal === true;
-  const title = nomeDoContato(row as { display_name?: string | null; name?: string | null } | null) ?? "New message";
+  const title = contactName(row as { display_name?: string | null; name?: string | null } | null) ?? "New message";
   let icon: string | undefined;
   try {
     const r = await fetch(`/api/v1/contacts/${contactId}/avatar`, {

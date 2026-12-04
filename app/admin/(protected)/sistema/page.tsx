@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 
 import { LinhaDoRecurso } from "@/components/recursos-opcionais/LinhaDoRecurso";
 import { loadAuthUser } from "@/lib/auth/server";
-import { lerAssinaturaDasEntregas } from "@/lib/channels/assinatura-das-entregas";
+import { readDeliverySignature } from "@/lib/channels/assinatura-das-entregas";
 import { tagDeIdioma } from "@/lib/i18n/datas";
 import { carregarComportamentoDaInstalacao } from "@/lib/instalacao/comportamento-servidor";
 import { empresasParaMolde, lerMoldeDeIa, resumoDoMoldeNoBanco } from "@/lib/instalacao/molde-de-ia-servidor";
@@ -59,7 +59,7 @@ export default async function Page() {
     carregarComportamentoDaInstalacao(),
     modulosLigados(admin),
     detectarServidor(),
-    lerAssinaturaDasEntregas(admin),
+    readDeliverySignature(admin),
     lerMoldeDeIa(admin),
   ]);
   // AI template for new companies (migration 9096). A failed read becomes

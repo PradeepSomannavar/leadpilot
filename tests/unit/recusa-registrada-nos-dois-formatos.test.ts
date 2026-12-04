@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { checkContactGuards } from "@/lib/automation/guarda-do-contato";
-import { recusouMarketing } from "@/lib/campanhas/elegibilidade";
+import { optedOutOfMarketing } from "@/lib/campanhas/elegibilidade";
 import { recusaRegistrada } from "@/lib/lgpd/recusa-registrada";
 import { contactMayBeProspected } from "@/lib/prospecting/guard";
 
@@ -50,8 +50,8 @@ describe("the shipping guards read the refusal form", () => {
   });
 
   it("campaign eligibility", () => {
-    expect(recusouMarketing(OF_RECORD)).toBe(true);
-    expect(recusouMarketing({ marketing: { granted: true } })).toBe(false);
+    expect(optedOutOfMarketing(OF_RECORD)).toBe(true);
+    expect(optedOutOfMarketing({ marketing: { granted: true } })).toBe(false);
   });
 
   it("the guard of prospecting", () => {

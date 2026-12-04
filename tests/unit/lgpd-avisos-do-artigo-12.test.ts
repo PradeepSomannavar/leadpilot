@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { NEUTROS_DE_SAIDA, type MarcaDeSaida } from "@/lib/branding/saida";
+import { OUTPUT_NEUTRALS, type OutputBranding } from "@/lib/branding/saida";
 import {
   MotivoObrigatorio,
   dentroDoPrazoDeUmMes,
@@ -12,7 +12,7 @@ import {
 } from "@/lib/lgpd/avisos-do-artigo-12";
 import { perfilDoPais } from "@/lib/legal/perfil-do-pais";
 
-const BRAND: MarcaDeSaida = {
+const BRAND: OutputBranding = {
   nome: "Silva & Filhos",
   logoUrl: null,
   accent: "#2f6f4e",
@@ -182,6 +182,6 @@ describe("the text is OUT OF Brazil — the Brazilian branch left in one piece",
 
   it("the html is branded in the text tone of the house, not in a loose color", () => {
     const t = montarAvisoArt12(notice());
-    expect(t.html).toContain(NEUTROS_DE_SAIDA.texto);
+    expect(t.html).toContain(OUTPUT_NEUTRALS.texto);
   });
 });

@@ -16,11 +16,11 @@ import { consumirRespostaDoSuporteNoWhatsApp } from "@/lib/escalacao/resposta-wh
 import { logger } from "@/lib/logger";
 
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "../archived";
-import { extrairAtribuicaoMeta } from "../atribuicao-de-anuncio-oficial";
-import { aplicarEfeitosPosEntrada } from "../pos-entrada";
-import { encontrarContatoPorTelefone, encontrarContatoPorTelefoneComAnonimizacao } from "../contato-por-telefone";
-import { marcarConversaComMensagem } from "../marcar-conversa";
-import { gravarReacaoDeMensagem } from "../reacao";
+import { extractMetaAttribution } from "../atribuicao-de-anuncio-oficial";
+import { applyPostInboundEffects } from "../pos-entrada";
+import { findContactByPhone, findContactByPhoneWithAnonymization } from "../contato-por-telefone";
+import { markConversationWithMessage } from "../marcar-conversa";
+import { saveMessageReaction } from "../reacao";
 import { canonicalPhoneBR, phoneLookupVariants } from "../phone-variants";
 import type { ChannelTenantScope } from "../types";
 import { nomeDeArquivoLimpo } from "@/lib/messaging/media/nome-de-arquivo";
@@ -31,7 +31,7 @@ import type {
   OutboundEchoEvent,
   ReactionEvent,
 } from "./webhook";
-import { MOTIVO_CONTATO_ANONIMIZADO, MOTIVO_TITULAR_APAGADO, type ApagadosNoLote } from "./titular-apagado";
+import { ANONYMIZED_CONTACT_REASON, DELETED_DATA_SUBJECT_REASON, type BatchDeleted } from "./titular-apagado";
 
 type Admin = SupabaseClient;
 
@@ -76,7 +76,7 @@ async function findContactByVariants(
   orgId: string,
   waId: string,
 ): Promise<{ id: string; phone_number: string } | null> {
-  return encontrarContatoPorTelefone(admin as never, orgId, waId);
+  return findContactByPhone(admin as never, orgId, waId);
 }
 
 function bodyOfPreview(e: InboundMessageEvent | OutboundEchoEvent): string | null {
@@ -145,7 +145,7 @@ export async function ingestMetaInbound(
     return { status: "failed", reason: `contato: ${errorContact?.message ?? "no id"}` };
   }
 
-  const assignment = extrairAtribuicaoMeta(e.referral);
+  const assignment = extractMetaAttribution(e.referral);
   if (assignment) await estamparAtribuicaoDoContato(admin, orgId, contactId as string, assignment);
 
   const { data: conversationId, error: errorConversation } = await admin.rpc(
@@ -188,7 +188,7 @@ export async function ingestMetaInbound(
     return { status: "failed", reason: `mensagem: ${errorInsert.message}` };
   }
 
-  await marcarConversaComMensagem(admin, {
+  await markConversationWithMessage(admin, {
     organizationId: orgId,
     conversationId: conversationId as string,
     direction: "inbound",
@@ -214,7 +214,7 @@ export async function ingestMetaInbound(
       );
     }
   }
-  await aplicarEfeitosPosEntrada(admin, {
+  await applyPostInboundEffects(admin, {
     organizationId: orgId,
     contactId: contactId as string,
     conversationId: conversationId as string,
@@ -323,7 +323,7 @@ export async function ingestMetaEcho(
     return { status: "failed", reason: `mensagem: ${errorInsertLocal.message}` };
   }
 
-  await marcarConversaComMensagem(admin, {
+  await markConversationWithMessage(admin, {
     organizationId: orgId,
     conversationId: conversationId as string,
     direction: "outbound",
@@ -402,7 +402,7 @@ export async function ingestMetaAppContactSync(
   ownerLocal2: ChannelTenantScope & {
     channelSessionId?: string;
   },
-  deletedItemsInBatch?: ApagadosNoLote,
+  deletedItemsInBatch?: BatchDeleted,
 ): Promise<IngestOutcome> {
   const nameLocal = e.name?.trim() ?? "";
   if (!nameLocal) return { status: "ignored", reason: "sem_nome" };
@@ -429,7 +429,7 @@ export async function ingestMetaAppContactSync(
   const phoneCanonical = canonicalPhoneBR(phoneLocal2);
   if (deletedItemsInBatch) {
     if (deletedItemsInBatch.has(phoneCanonical)) {
-      return { status: "ignored", reason: MOTIVO_TITULAR_APAGADO };
+      return { status: "ignored", reason: DELETED_DATA_SUBJECT_REASON };
     }
   } else {
     const { data: deleted, error: errorDeleted } = await admin.rpc(
@@ -442,11 +442,11 @@ export async function ingestMetaAppContactSync(
         reason: `titular_apagado: ${errorDeleted?.message ?? "response without a boolean"}`,
       };
     }
-    if (deleted) return { status: "ignored", reason: MOTIVO_TITULAR_APAGADO };
+    if (deleted) return { status: "ignored", reason: DELETED_DATA_SUBJECT_REASON };
   }
 
-  const existingLocal2 = await encontrarContatoPorTelefoneComAnonimizacao(admin, orgId, e.phone);
-  if (existingLocal2?.is_anonymized) return { status: "ignored", reason: MOTIVO_CONTATO_ANONIMIZADO };
+  const existingLocal2 = await findContactByPhoneWithAnonymization(admin, orgId, e.phone);
+  if (existingLocal2?.is_anonymized) return { status: "ignored", reason: ANONYMIZED_CONTACT_REASON };
   const phone = existingLocal2?.phone_number
     ? canonicalPhoneBR(existingLocal2.phone_number)
     : canonicalPhoneBR(phoneLocal2);
@@ -510,7 +510,7 @@ export async function ingestMetaReaction(
     return { status: "ignored", reason: "numero_interno_de_aviso" };
   }
 
-  const outcome = await gravarReacaoDeMensagem(admin, {
+  const outcome = await saveMessageReaction(admin, {
     organizationId: orgId,
     channelSessionId: sessionLocal3.id,
     externalId: e.externalId,

@@ -3,7 +3,7 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { issueInvite } from "@/lib/auth/issue-invite";
 import { emitirConvite } from "@/lib/team/convites";
 import { isServiceRoleConfigured } from "@/lib/audit";
-import { lerLimiteDoPlano, mensagemDoLimite } from "@/lib/cobranca/limites";
+import { readPlanLimit, limitMessage } from "@/lib/cobranca/limites";
 import { logger } from "@/lib/logger";
 /** POST /api/v1/team/invite — bulk-invite up to 20 emails. */
 import { randomUUID } from "node:crypto";
@@ -74,7 +74,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     const activeMembers = (members ?? []).filter((m) => !m.provisional_until_handover).length;
     let planLimit: number | null = null;
     try {
-      planLimit = await lerLimiteDoPlano(admin, activeOrg.orgId, "assentos");
+      planLimit = await readPlanLimit(admin, activeOrg.orgId, "assentos");
     } catch (err) {
       logger.warn("team.invite: limite do plano não pôde ser lido — o convite segue", {
         organization_id: activeOrg.orgId,
@@ -83,7 +83,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       });
     }
     if (planLimit !== null && activeMembers >= planLimit) {
-      return fail("plan_limit_reached", mensagemDoLimite("assentos", planLimit, authUser.idioma), 409, {
+      return fail("plan_limit_reached", limitMessage("assentos", planLimit, authUser.idioma), 409, {
         requestId,
         details: { recurso: "assentos", limite: planLimit },
       });

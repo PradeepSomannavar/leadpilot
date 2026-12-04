@@ -2,22 +2,22 @@ import { readFileSync } from "node:fs";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ORIGEM_DO_WHATSAPP, origemDoNegocioPeloCanal } from "@/lib/channels/origem-do-negocio";
+import { WHATSAPP_SOURCE, dealSourceFromChannel } from "@/lib/channels/origem-do-negocio";
 import { SOCIAL_NETWORKS } from "@/lib/channels/social/catalog";
 import type { SocialMessage } from "@/lib/channels/social/parser";
 
 describe("the origin of the business leaves the conversation channel", () => {
   it("without a channel, it's WhatsApp — the way of the QR and the official number", () => {
-    expect(origemDoNegocioPeloCanal(undefined)).toEqual({
+    expect(dealSourceFromChannel(undefined)).toEqual({
       rotulo: "WhatsApp",
       source: "whatsapp",
       motivo: "first message received on WhatsApp",
     });
-    expect(origemDoNegocioPeloCanal("whatsapp").source).toBe("whatsapp");
+    expect(dealSourceFromChannel("whatsapp").source).toBe("whatsapp");
   });
 
   it("Instagram is Instagram", () => {
-    expect(origemDoNegocioPeloCanal("instagram")).toEqual({
+    expect(dealSourceFromChannel("instagram")).toEqual({
       rotulo: "Instagram",
       source: "instagram",
       motivo: "first message received on Instagram",
@@ -29,7 +29,7 @@ describe("the origin of the business leaves the conversation channel", () => {
     const withService = SOCIAL_NETWORKS.filter((r) => r.inbox);
     expect(withService.length).toBeGreaterThan(0);
     for (const network of withService) {
-      const origin = origemDoNegocioPeloCanal(network.id);
+      const origin = dealSourceFromChannel(network.id);
       expect(origin.source, network.id).toBe(network.id);
       expect(origin.motivo, network.id).toContain(network.label);
       expect(origin.motivo, network.id).not.toContain("WhatsApp");
@@ -39,16 +39,16 @@ describe("the origin of the business leaves the conversation channel", () => {
   it("network without service does not invent origin", () => {
 
 
-    expect(origemDoNegocioPeloCanal("linkedin").source).toBe("whatsapp");
-    expect(origemDoNegocioPeloCanal("rede-que-nao-existe").source).toBe("whatsapp");
+    expect(dealSourceFromChannel("linkedin").source).toBe("whatsapp");
+    expect(dealSourceFromChannel("rede-que-nao-existe").source).toBe("whatsapp");
   });
 });
 
 describe("the reason for birth has a translation", () => {
   const en = JSON.parse(readFileSync("lib/i18n/traducoes/en.json", "utf8")) as Record<string, string>;
   const reasons = [
-    ORIGEM_DO_WHATSAPP.motivo,
-    ...SOCIAL_NETWORKS.filter((r) => r.inbox).map((r) => origemDoNegocioPeloCanal(r.id).motivo),
+    WHATSAPP_SOURCE.motivo,
+    ...SOCIAL_NETWORKS.filter((r) => r.inbox).map((r) => dealSourceFromChannel(r.id).motivo),
 
     "first call received",
     "a known customer wrote again",
@@ -56,9 +56,9 @@ describe("the reason for birth has a translation", () => {
 
 
   it("the default source is ONE object — not a second copy of the text", () => {
-    expect(origemDoNegocioPeloCanal(undefined)).toBe(ORIGEM_DO_WHATSAPP);
+    expect(dealSourceFromChannel(undefined)).toBe(WHATSAPP_SOURCE);
     const leadBirth = readFileSync("lib/leads/nascimento-do-lead.ts", "utf8");
-    expect(leadBirth).toMatch(/const ORIGEM_PADRAO: OrigemDoNascimento = ORIGEM_DO_WHATSAPP;/);
+    expect(leadBirth).toMatch(/const ORIGEM_PADRAO: OrigemDoNascimento = WHATSAPP_SOURCE;/);
     expect(leadBirth).not.toMatch(/motivo: "primeira mensagem recebida no WhatsApp"/);
   });
 });
@@ -67,10 +67,10 @@ describe("the reason for birth has a translation", () => {
 
 const applyEffectsPostEntry = vi.fn(async () => {});
 vi.mock("@/lib/channels/pos-entrada", () => ({
-  aplicarEfeitosPosEntrada: (...a: unknown[]) => applyEffectsPostEntry(...(a as [])),
+  applyPostInboundEffects: (...a: unknown[]) => applyEffectsPostEntry(...(a as [])),
 }));
 vi.mock("@/lib/channels/marcar-conversa", () => ({
-  marcarConversaComMensagem: vi.fn(async () => {}),
+  markConversationWithMessage: vi.fn(async () => {}),
 }));
 vi.mock("@/lib/leads/atribuicao-de-anuncio", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/leads/atribuicao-de-anuncio")>()),

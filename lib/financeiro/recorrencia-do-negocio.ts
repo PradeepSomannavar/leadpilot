@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { moedaDaOrganizacao } from "@/lib/catalogo/moeda-da-org";
+import { organizationCurrency } from "@/lib/catalogo/moeda-da-org";
 import { moduloLigado } from "@/lib/instalacao/modulos";
 import { recorrenciaNoGanhoLigada } from "@/lib/schemas/settings";
 
@@ -178,7 +178,7 @@ export async function recorrenciaDoNegocio(
       account_id: (account as { id: string }).id,
       direction: DIRECAO_DA_RECORRENCIA_DO_NEGOCIO,
       amount_cents: value,
-      currency: await moedaDaOrganizacao(supabase, input.organizationId),
+      currency: await organizationCurrency(supabase, input.organizationId),
       day_of_month: dayOfMonthLocal,
       ends_on: end,
       is_active: true,

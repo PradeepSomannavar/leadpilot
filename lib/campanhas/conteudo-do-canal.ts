@@ -3,57 +3,57 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { ApiErrorCode } from "@/lib/api/errors";
 import {
-  CANAL_DE_CAMPANHA_EMAIL,
-  canalTemTransmissao,
-  modoDeCampanhaDoCanal,
+  EMAIL_CAMPAIGN_CHANNEL,
+  channelSupportsBroadcast,
+  channelCampaignMode,
 } from "@/lib/channels/capabilities";
 import { estadoDaContaResend } from "@/lib/email/resend-da-organizacao";
 import { moduloLigado } from "@/lib/instalacao/modulos";
 
-import { conferirConteudoDeEmail } from "./conteudo-de-email";
-import type { VariaveisDaCampanha } from "./modelo";
-import { conferirModeloDaCampanha } from "./modelo-da-conexao";
-import type { ModoDaMensagem, VelocidadeDaCampanha } from "./tipos";
+import { verifyEmailContent } from "./conteudo-de-email";
+import type { CampaignVariables } from "./modelo";
+import { verifyCampaignTemplate } from "./modelo-da-conexao";
+import type { MessageMode, CampaignSpeed } from "./tipos";
 
-export interface PedidoDeConteudo {
-  message_mode?: ModoDaMensagem | undefined;
+export interface ContentRequest {
+  message_mode?: MessageMode | undefined;
   message_body?: string | null | undefined;
 
   email_subject?: string | null | undefined;
   provider_template_name?: string | null | undefined;
   provider_template_language?: string | null | undefined;
-  provider_template_variables?: VariaveisDaCampanha | undefined;
+  provider_template_variables?: CampaignVariables | undefined;
 }
 
-export type ColunasDoConteudo = {
-  message_mode: ModoDaMensagem;
+export type ContentColumns = {
+  message_mode: MessageMode;
   provider_template_name: string | null;
   provider_template_language: string | null;
-  provider_template_variables: VariaveisDaCampanha;
+  provider_template_variables: CampaignVariables;
 
   email_subject: string | null;
 };
 
-export type DecisaoDoConteudo =
+export type ContentDecision =
   | {
       ok: true;
-      colunas: ColunasDoConteudo;
-      modo: ModoDaMensagem;
+      colunas: ContentColumns;
+      modo: MessageMode;
 
       conteudoDeEmail?: { assunto: string; corpo: string };
     }
   | { ok: false; codigo: ApiErrorCode; mensagem: string; status: number };
 
 
-export async function lerModoDoCanal(
+export async function readChannelMode(
   db: SupabaseClient,
   organizationId: string,
   channelSessionId: string | null,
-): Promise<{ existe: false } | { existe: true; modo: ModoDaMensagem | null; transmissao: boolean }> {
+): Promise<{ existe: false } | { existe: true; modo: MessageMode | null; transmissao: boolean }> {
   if (channelSessionId === null) {
     return {
       existe: true,
-      modo: modoDeCampanhaDoCanal(CANAL_DE_CAMPANHA_EMAIL),
+      modo: channelCampaignMode(EMAIL_CAMPAIGN_CHANNEL),
       transmissao: false,
     };
   }
@@ -65,21 +65,21 @@ export async function lerModoDoCanal(
     .maybeSingle();
   if (!data) return { existe: false };
   const provider = (data as { provider?: string | null }).provider;
-  return { existe: true, modo: modoDeCampanhaDoCanal(provider), transmissao: canalTemTransmissao(provider) };
+  return { existe: true, modo: channelCampaignMode(provider), transmissao: channelSupportsBroadcast(provider) };
 }
 
 
-export async function decidirConteudo(
+export async function decideContent(
   db: SupabaseClient,
   entry: {
     organizationId: string;
 
     channelSessionId: string | null;
     extras: readonly string[];
-    modoDoCanal: ModoDaMensagem | null;
-    pedido: PedidoDeConteudo;
+    modoDoCanal: MessageMode | null;
+    pedido: ContentRequest;
   },
-): Promise<DecisaoDoConteudo> {
+): Promise<ContentDecision> {
   const mode = entry.modoDoCanal;
   if (mode === null) {
     return {
@@ -162,7 +162,7 @@ export async function decidirConteudo(
       };
     }
 
-    const conference = conferirConteudoDeEmail({
+    const conference = verifyEmailContent({
       email_subject: subjectRequest,
       message_body: entry.pedido.message_body,
     });
@@ -241,7 +241,7 @@ export async function decidirConteudo(
         status: 422,
       };
     }
-    const conference = await conferirModeloDaCampanha(
+    const conference = await verifyCampaignTemplate(
       db,
       { organizationId: entry.organizationId, channelSessionId: channelOfNumber, name, language },
       variables,
@@ -264,8 +264,8 @@ export async function decidirConteudo(
   };
 }
 
-export type DecisaoDaVelocidade =
-  | { ok: true; velocidade: VelocidadeDaCampanha }
+export type SpeedDecision =
+  | { ok: true; velocidade: CampaignSpeed }
   | {
       ok: false;
       codigo: ApiErrorCode;
@@ -276,10 +276,10 @@ export type DecisaoDaVelocidade =
     };
 
 
-export function camposDeGravacao(
-  decision: Extract<DecisaoDoConteudo, { ok: true }>,
+export function writeFields(
+  decision: Extract<ContentDecision, { ok: true }>,
   messageBodyRequest: string | null | undefined,
-): ColunasDoConteudo & { message_body: string | null } {
+): ContentColumns & { message_body: string | null } {
   return {
     message_body:
       decision.modo === "template"
@@ -290,7 +290,7 @@ export function camposDeGravacao(
 }
 
 
-export function fraseDaRecusa(
+export function rejectionPhrase(
   refusal: { mensagem: string; valores?: Record<string, string> },
   translate: (text: string) => string,
 ): string {
@@ -301,7 +301,7 @@ export function fraseDaRecusa(
 }
 
 
-export function variaveisPorPessoa(variables: VariaveisDaCampanha): string[] {
+export function variablesPerPerson(variables: CampaignVariables): string[] {
   return Object.entries(variables)
     .filter(([, source]) => source.kind !== "fixed")
     .map(([key]) => key)
@@ -309,15 +309,15 @@ export function variaveisPorPessoa(variables: VariaveisDaCampanha): string[] {
 }
 
 
-export function decidirVelocidade(entry: {
-  pedida: VelocidadeDaCampanha | undefined;
-  atual: VelocidadeDaCampanha;
-  modo: ModoDaMensagem;
+export function decideSpeed(entry: {
+  pedida: CampaignSpeed | undefined;
+  atual: CampaignSpeed;
+  modo: MessageMode;
 
   transmissao: boolean;
 
-  variaveis: VariaveisDaCampanha;
-}): DecisaoDaVelocidade {
+  variaveis: CampaignVariables;
+}): SpeedDecision {
   if ((entry.pedida === "rapida" || entry.pedida === "transmissao") && entry.modo !== "template") {
     return {
       ok: false,
@@ -344,7 +344,7 @@ export function decidirVelocidade(entry: {
     return { ok: true, velocidade: "rapida" };
   }
 
-  const byPerson = variaveisPorPessoa(entry.variaveis);
+  const byPerson = variablesPerPerson(entry.variaveis);
   if (byPerson.length > 0) {
     return {
       ok: false,

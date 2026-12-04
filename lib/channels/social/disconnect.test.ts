@@ -4,8 +4,8 @@ vi.mock("@/lib/webhooks/secrets", () => ({
   decryptWebhookSecret: async () => "provider-key",
   encryptWebhookSecret: async () => "enc",
 }));
-vi.mock("@/lib/channels/health", () => ({ resolverSaudeDaConexaoRemovida: h.health }));
-vi.mock("@/lib/channels/central-de-pausa", () => ({ fecharAvisoDePausaDoCanalArquivado: h.pausa }));
+vi.mock("@/lib/channels/health", () => ({ resolveRemovedConnectionHealth: h.health }));
+vi.mock("@/lib/channels/central-de-pausa", () => ({ closeArchivedChannelPauseNotice: h.pausa }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: h.warn, info: vi.fn(), error: vi.fn() } }));
 vi.mock("../zernio/credentials", () => ({ zernioBaseUrl: () => "https://zernio.test" }));
 import { disconnectSocialAccount } from "./store";

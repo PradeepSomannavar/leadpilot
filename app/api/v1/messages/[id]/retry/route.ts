@@ -10,7 +10,7 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { roleAtLeast } from "@/lib/auth/types";
-import { estadoDaJanela } from "@/lib/channels/janela";
+import { windowState } from "@/lib/channels/janela";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { reenvioDaMensagem } from "@/lib/messaging/reenvio";
@@ -82,7 +82,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("id", readRow.conversation_id).eq("organization_id", orgId).maybeSingle();
   if (!conversation) return fail("not_found", t("Conversation not found."), 404, { requestId });
   const session = conversation.channel_sessions as { provider?: string | null } | null;
-  if (estadoDaJanela(session?.provider, conversation.last_inbound_at, new Date()).tipo === "fechada") {
+  if (windowState(session?.provider, conversation.last_inbound_at, new Date()).tipo === "fechada") {
     return fail("janela_fechada", t("The 24-hour window has closed. Send an approved template or wait for the customer to write."), 422, { requestId });
   }
 

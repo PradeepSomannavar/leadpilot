@@ -1,7 +1,7 @@
 import type { ToolSet } from "ai";
 
 
-export function apresentacaoEncerraTurno(result: unknown): boolean {
+export function presentationEndsTurn(result: unknown): boolean {
   return !(
     typeof result === "object" &&
     result !== null &&
@@ -12,7 +12,7 @@ export function apresentacaoEncerraTurno(result: unknown): boolean {
 }
 
 
-export function terminalizarApresentacaoNoTurno(
+export function endTurnWithPresentation(
   tools: ToolSet,
   name: string,
   activated: () => void,

@@ -1,8 +1,8 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-export const PREFIXO_DO_SEGREDO = "whsec_";
+export const SECRET_PREFIX = "whsec_";
 
-export const HEADER_ASSINATURA = "x-datafy-signature-256";
+export const SIGNATURE_HEADER = "x-datafy-signature-256";
 export const HEADER_TIMESTAMP = "x-datafy-timestamp";
 
 export function verifyGraphPartnerSignature(
@@ -11,7 +11,7 @@ export function verifyGraphPartnerSignature(
   timestampHeader: string | null,
   secret: string | null,
 ): boolean {
-  if (!signatureHeader || !timestampHeader || !secret?.startsWith(PREFIXO_DO_SEGREDO)) return false;
+  if (!signatureHeader || !timestampHeader || !secret?.startsWith(SECRET_PREFIX)) return false;
 
   const [something, hex] = signatureHeader.split("=");
   if (something !== "sha256" || !hex) return false;

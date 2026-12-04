@@ -1,7 +1,7 @@
 
 import type { EventHandler, HandlerResult } from "@/lib/event-log/dispatcher";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { canalDoEventoDesativado } from "@/lib/channels/desativado";
+import { eventChannelDisabled } from "@/lib/channels/desativado";
 import { createSupabaseFollowupGateDb } from "@/lib/followup/agent-followup-gate";
 import { avancarFollowupsAtivosDoContato } from "@/lib/followup/aplicar-inbound";
 import {
@@ -21,7 +21,7 @@ export const followupGatilhoRetornoHandler: EventHandler = {
       const admin = createAdminClient();
 
 
-      if (await canalDoEventoDesativado(admin, row.organization_id, row.payload)) {
+      if (await eventChannelDisabled(admin, row.organization_id, row.payload)) {
         return {
           consumer_key: FOLLOWUP_GATILHO_RETORNO_HANDLER_KEY,
           status: "skipped",

@@ -10,11 +10,11 @@ import { ApiError } from "@/lib/api/types";
 import { withRequestId, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import {
-  csvDosContatos,
-  nomeDoArquivo,
-  vcardsDosContatos,
-  type ContatoParaExportar,
-  type FormatoDeExport,
+  contactsCsv,
+  fileName,
+  contactsVcards,
+  type ContactForExport,
+  type ExportFormat,
 } from "@/lib/contacts/exportar";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { contactListQuerySchema } from "@/lib/schemas";
@@ -29,7 +29,7 @@ export const dynamic = "force-dynamic";
 const PAGE_SIZE = 100;
 /** Same cap as the audit export: it fits in the memory of the CRM process. */
 const EXPORT_LIMIT = 10_000;
-const FORMATS: readonly FormatoDeExport[] = ["csv", "vcf"];
+const FORMATS: readonly ExportFormat[] = ["csv", "vcf"];
 
 /** The plaintext CPF for contacts with an encrypted CPF, one per contact. */
 async function decryptCpfById(
@@ -62,7 +62,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   // Return 422 for an unknown format, as in conversation export: refusing a
   // bad request here tells integrators that the URL has changed.
   const rawFormat = (url.searchParams.get("formato") ?? "csv").toLowerCase();
-  if (!FORMATS.includes(rawFormat as FormatoDeExport)) {
+  if (!FORMATS.includes(rawFormat as ExportFormat)) {
     return fail(
       "validation_failed",
       t("Format not supported: use ?formato=csv or ?formato=vcf."),
@@ -70,7 +70,7 @@ export async function GET(req: NextRequest): Promise<Response> {
       { requestId },
     );
   }
-  const format = rawFormat as FormatoDeExport;
+  const format = rawFormat as ExportFormat;
 
   const filters = contactListQuerySchema.safeParse({
     search: url.searchParams.get("search") ?? undefined,
@@ -130,7 +130,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     throw err;
   }
 
-  const contactsToExport: ContatoParaExportar[] = collectedContacts.slice(0, EXPORT_LIMIT).map((c) => ({
+  const contactsToExport: ContactForExport[] = collectedContacts.slice(0, EXPORT_LIMIT).map((c) => ({
     name: c.name,
     display_name: c.display_name,
     email: c.email,
@@ -140,7 +140,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     tags: c.tags,
   }));
 
-  const body = format === "csv" ? csvDosContatos(contactsToExport) : vcardsDosContatos(contactsToExport);
+  const body = format === "csv" ? contactsCsv(contactsToExport) : contactsVcards(contactsToExport);
 
   await audit({
     action: "contacts.exported",
@@ -169,7 +169,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     status: 200,
     headers: {
       "Content-Type": format === "csv" ? "text/csv; charset=utf-8" : "text/vcard; charset=utf-8",
-      "Content-Disposition": `attachment; filename="${nomeDoArquivo(format)}"`,
+      "Content-Disposition": `attachment; filename="${fileName(format)}"`,
       "Cache-Control": "no-store",
       "X-Request-Id": requestId,
       ...(truncated ? { "X-Export-Truncado": "true" } : {}),

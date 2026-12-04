@@ -3,16 +3,16 @@
  * a lead. The minimum role is therefore `agent`, not `manager`:
  */
 import { randomUUID } from "node:crypto";
-import { codificarPagina, lerPagina } from "@/lib/cadencias/paginacao";
-import { cadenciasLigadas } from "@/lib/cadencias/modulo";
+import { encodePage, readPage } from "@/lib/cadencias/paginacao";
+import { cadencesOn } from "@/lib/cadencias/modulo";
 
 import type { NextRequest } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { configuracaoPadrao } from "@/lib/cadencias/exemplos";
-import { criarCadenciaSchema, listarCadenciasSchema } from "@/lib/cadencias/schemas";
+import { defaultConfig } from "@/lib/cadencias/exemplos";
+import { createCadenceSchema, listCadencesSchema } from "@/lib/cadencias/schemas";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -27,11 +27,11 @@ export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "cadencias" });
   if (!authz.ok) return authz.response;
-  if (!(await cadenciasLigadas(createAdminClient(), authz.org.orgId))) return fail("not_found", "Module unavailable.", 404, { requestId });
+  if (!(await cadencesOn(createAdminClient(), authz.org.orgId))) return fail("not_found", "Module unavailable.", 404, { requestId });
   const t = (text: string) => traduzir(text, authz.user.idioma);
 
   const params = Object.fromEntries(new URL(req.url).searchParams.entries());
-  const parsed = listarCadenciasSchema.safeParse(params);
+  const parsed = listCadencesSchema.safeParse(params);
   if (!parsed.success) {
     return fail("validation_failed", t("Invalid query."), 422, { requestId, details: parsed.error.flatten() });
   }
@@ -48,7 +48,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   if (q.status) query = query.eq("status", q.status);
   if (q.cursor) {
-    const c = lerPagina(q.cursor);
+    const c = readPage(q.cursor);
     if (!c) return fail("invalid_cursor", t("Invalid cursor."), 400, { requestId });
     query = query.or(`updated_at.lt.${c.instante},and(updated_at.eq.${c.instante},id.lt.${c.id})`);
   }
@@ -63,7 +63,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   return ok(page, {
     requestId,
-    meta: { cursor: hasMore && lastRow ? codificarPagina(lastRow.updated_at, lastRow.id) : null, has_more: hasMore },
+    meta: { cursor: hasMore && lastRow ? encodePage(lastRow.updated_at, lastRow.id) : null, has_more: hasMore },
   });
 }
 
@@ -74,11 +74,11 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "cadencias" });
   if (!authz.ok) return authz.response;
-  if (!(await cadenciasLigadas(createAdminClient(), authz.org.orgId))) return fail("not_found", "Module unavailable.", 404, { requestId });
+  if (!(await cadencesOn(createAdminClient(), authz.org.orgId))) return fail("not_found", "Module unavailable.", 404, { requestId });
   const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user, org } = authz;
 
-  const parsed = criarCadenciaSchema.safeParse(await req.json().catch(() => null));
+  const parsed = createCadenceSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
@@ -96,7 +96,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       organization_id: org.orgId,
       name: input.name,
       status: "rascunho",
-      configuracao: { ...configuracaoPadrao(), tagDoSegmento: input.tagDoSegmento ?? "" },
+      configuracao: { ...defaultConfig(), tagDoSegmento: input.tagDoSegmento ?? "" },
       passos: [],
       created_by: user.id,
       updated_by: user.id,

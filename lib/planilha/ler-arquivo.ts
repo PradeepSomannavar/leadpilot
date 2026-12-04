@@ -1,7 +1,7 @@
 
 import { strFromU8, unzipSync } from "fflate";
 
-import { decodificarCsv, parseCsvComLinhas } from "@/lib/contacts/csv";
+import { decodeCsv, parseCsvWithRows } from "@/lib/contacts/csv";
 
 export type SheetMatrix = {
   headers: string[];
@@ -66,9 +66,9 @@ function matrixToSpreadsheet(matrix: RowRead[], maxRows: number): Leitura {
 }
 
 function parseCsvBytes(bytes: ArrayBuffer, maxRows: number): Leitura {
-  const decoded = decodificarCsv(bytes);
+  const decoded = decodeCsv(bytes);
   if ("erro" in decoded) return { ok: false, error: decoded.erro };
-  return matrixToSpreadsheet(parseCsvComLinhas(decoded.texto), maxRows);
+  return matrixToSpreadsheet(parseCsvWithRows(decoded.texto), maxRows);
 }
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };

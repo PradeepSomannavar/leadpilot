@@ -1,11 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { linhaDoEspelho } from "./linha-do-espelho";
+import { mirrorRow } from "./linha-do-espelho";
 import { missingSlots } from "./meta/build-components";
 import { bindingState } from "./meta/template-binding";
 import { deriveTemplateContract, type TemplateContract } from "./meta/template-contract";
 
-export interface PedidoDeDefinicao {
+export interface DefinitionRequest {
   organizationId: string;
   channelSessionId: string | null;
   name: string;
@@ -13,15 +13,15 @@ export interface PedidoDeDefinicao {
   values: Record<string, string>;
 }
 
-export async function conferirDefinicao(
+export async function verifyDefinition(
   db: SupabaseClient,
-  request: PedidoDeDefinicao,
+  request: DefinitionRequest,
 ): Promise<TemplateContract | null> {
   if (!request.name || !request.language) {
     throw new Error("template_incompleto: name and language are required in type=template");
   }
 
-  const { data, error } = await linhaDoEspelho(
+  const { data, error } = await mirrorRow(
     db,
     "name, language, status, contract_hash, components, parameter_format",
     request,

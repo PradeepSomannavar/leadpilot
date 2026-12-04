@@ -2,19 +2,19 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
 
-export const JANELA_DAS_ENTREGAS_EM_DIAS = 7;
+export const DELIVERY_WINDOW_DAYS = 7;
 
-export interface AssinaturaDasEntregas {
+export interface DeliverySignature {
   readonly assinadas: boolean | null;
   readonly ultimaAssinadaEm: string | null;
   readonly ultimaSemAssinaturaEm: string | null;
 }
 
-export function responderAssinatura(instants: {
+export function evaluateDeliverySignatures(instants: {
   primeiraAssinadaEm: string | null;
   ultimaAssinadaEm: string | null;
   ultimaSemAssinaturaEm: string | null;
-}): AssinaturaDasEntregas {
+}): DeliverySignature {
   const { primeiraAssinadaEm: firstSignedIn, ultimaAssinadaEm: lastSignedIn, ultimaSemAssinaturaEm: lastWithoutSubscriptionIn } = instants;
   let signedItems: boolean | null;
   if (!lastSignedIn || !firstSignedIn) signedItems = lastWithoutSubscriptionIn ? false : null;
@@ -24,11 +24,11 @@ export function responderAssinatura(instants: {
   return { assinadas: signedItems, ultimaAssinadaEm: lastSignedIn, ultimaSemAssinaturaEm: lastWithoutSubscriptionIn };
 }
 
-export async function lerAssinaturaDasEntregas(
+export async function readDeliverySignature(
   admin: SupabaseClient,
   now: Date = new Date(),
-): Promise<AssinaturaDasEntregas | null> {
-  const since = new Date(now.getTime() - JANELA_DAS_ENTREGAS_EM_DIAS * 86_400_000).toISOString();
+): Promise<DeliverySignature | null> {
+  const since = new Date(now.getTime() - DELIVERY_WINDOW_DAYS * 86_400_000).toISOString();
   const instant = (signed: boolean, moreRecent: boolean) =>
     admin
       .from("webhook_events_log")
@@ -56,7 +56,7 @@ export async function lerAssinaturaDasEntregas(
     }
     const inLocal = (r: { data: unknown }) =>
       ((r.data as { received_at?: string } | null)?.received_at ?? null);
-    return responderAssinatura({
+    return evaluateDeliverySignatures({
       primeiraAssinadaEm: inLocal(first),
       ultimaAssinadaEm: inLocal(last),
       ultimaSemAssinaturaEm: inLocal(withoutSubscription),

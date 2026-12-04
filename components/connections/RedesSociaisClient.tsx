@@ -20,7 +20,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { apiClient } from "@/lib/api/client";
-import { canalDesativado } from "@/lib/channels/desativado";
+import { channelDisabled } from "@/lib/channels/desativado";
 import { useT } from "@/hooks/i18n/useT";
 import { ChannelAiAccess } from "./ChannelAiAccess";
 import { RenomearConexao } from "./RenomearConexao";
@@ -80,7 +80,7 @@ export function RedesSociaisClient() {
   const load = () => query.refetch();
   async function togglePaused(account: Account) {
     if (!account.channel) return;
-    const disable = !canalDesativado(account.channel.metadata);
+    const disable = !channelDisabled(account.channel.metadata);
     setBusy(account.id);
     setError(null);
     try {
@@ -326,7 +326,7 @@ export function RedesSociaisClient() {
                   <Badge variant={account.active ? "secondary" : "outline"}>
                     {account.active ? t("Linked") : t("Reconnect")}
                   </Badge>
-                  {account.channel && canalDesativado(account.channel.metadata) && (
+                  {account.channel && channelDisabled(account.channel.metadata) && (
                     <Badge variant="neutral">{t("Paused")}</Badge>
                   )}
                 </div>
@@ -353,7 +353,7 @@ export function RedesSociaisClient() {
                       disabled={!!busy}
                       onClick={() => void togglePaused(account)}
                     >
-                      {canalDesativado(account.channel.metadata) ? t("Resume") : t("Pause")}
+                      {channelDisabled(account.channel.metadata) ? t("Resume") : t("Pause")}
                     </Button>
                   )}
                   {account.inbox_supported &&

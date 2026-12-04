@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { renderTemplate } from "@/lib/automation/template";
-import { renderizar } from "@/lib/campanhas/renderizador";
+import { render } from "@/lib/campanhas/renderizador";
 import { interpolateTemplate } from "@/lib/inbox/template-vars";
 import { MARCACAO_DE_VARIAVEL, marcacoesNoTexto } from "@/lib/variaveis/resolvedor";
 
@@ -44,7 +44,7 @@ const SCREENS: {
   {
     nome: "campanha",
     arquivo: "lib/campanhas/renderizador.ts",
-    entrada: "renderizar",
+    entrada: "render",
     fonteDoCatalogo: "campanha",
   },
 ];
@@ -101,7 +101,7 @@ describe("the `{{...}}` marking has an owner", () => {
       renderTemplate(phrase, { contact: contact, lead: { custom_fields: {} } }, undefined, now),
     ).toBe("Good afternoon, Ana!");
     expect(
-      renderizar(phrase, { nome: "Ana Souza" }, { agora: now.instante, fuso: now.fuso }).texto,
+      render(phrase, { nome: "Ana Souza" }, { agora: now.instante, fuso: now.fuso }).texto,
     ).toBe("Good afternoon, Ana!");
   });
 });

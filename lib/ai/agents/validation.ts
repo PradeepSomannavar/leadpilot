@@ -3,7 +3,7 @@
  * Spec 10 §3.2 + §4.3 + §4.5.
  */
 import { z } from "zod";
-import { normalizarTags, TAMANHO_MAXIMO_DA_TAG } from "@/lib/contacts/tag-normalizada";
+import { normalizeTags, MAX_TAG_SIZE } from "@/lib/contacts/tag-normalizada";
 import { ehToolIdRemoto } from "@/lib/mcp/servidor-externo/ids";
 import { SEND_CHOICES } from "@/lib/agenda/escolha-no-envio";
 import { VALID_TOOL_IDS } from "@/lib/mcp/tools/catalog";
@@ -289,9 +289,9 @@ export const testRunSchema = z
 
 
     sample_tags: z
-      .array(z.string().max(TAMANHO_MAXIMO_DA_TAG))
+      .array(z.string().max(MAX_TAG_SIZE))
       .max(20)
-      .transform((tags) => normalizarTags(tags))
+      .transform((tags) => normalizeTags(tags))
       .optional(),
   })
   .strict();

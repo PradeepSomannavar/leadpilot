@@ -40,19 +40,19 @@ import {
 import { WahaChannelAdapter } from '../edge/channel/waha-adapter';
 import { applySendOutcome } from '../edge/crm/send-message';
 import { runBeforeSend } from '../guardrails/before-send';
-import { definicaoNaConexao } from '@/lib/channels/linha-do-espelho';
-import { estadoDaJanela } from '@/lib/channels/janela';
+import { connectionDefinition } from '@/lib/channels/linha-do-espelho';
+import { windowState } from '@/lib/channels/janela';
 import { renderTemplateBody } from '@/lib/channels/meta/render-template';
 import { contactContext, renderFollowupText } from '@/lib/automation/texto-do-followup';
 import { classificarMidiaComLegenda, type TipoDeMidiaComLegenda } from '@/lib/messaging/media/midia-com-legenda';
 import { isStatusSendable } from '@/lib/channels/meta/template-binding';
 import { deriveTemplateContract } from '@/lib/channels/meta/template-contract';
 import {
-  resolverVariaveisDoModelo,
-  variaveisDoModeloSchema,
-  type VariaveisDoModelo,
+  resolveTemplateVariables,
+  templateVariablesSchema,
+  type TemplateVariables,
 } from '@/lib/channels/meta/variaveis-do-fluxo';
-import { nomeDoContato } from '@/lib/contacts/rotulo-do-contato';
+import { contactName } from '@/lib/contacts/rotulo-do-contato';
 import { camadaLigada, lerCamadasDaOrg } from '../guardrails/camadas-da-org';
 import { classifyPromise } from '../guardrails/promise/semantic';
 import { scheduleCronJob } from '../cron/scheduler';
@@ -126,7 +126,7 @@ export const followupTurnPayloadSchema = z
 
     template_id: z.string().uuid().optional(),
 
-    template_values: variaveisDoModeloSchema.optional(),
+    template_values: templateVariablesSchema.optional(),
 
     fallback_template_id: z.string().uuid().optional(),
     volta_index: z.number().int().optional(),
@@ -695,7 +695,7 @@ async function runFlowDrivenTurn(
 
     fixedMediaUrl: string | undefined;
     templateId: string | undefined;
-    templateValues: VariaveisDoModelo | undefined;
+    templateValues: TemplateVariables | undefined;
     fallbackTemplateId: string | undefined;
     voltaIndex: number | undefined;
     voltaTotal: number | undefined;
@@ -1091,7 +1091,7 @@ async function resolveFlowSendBody(
 
     fixedMediaUrl: string | undefined;
     templateId: string | undefined;
-    templateValues: VariaveisDoModelo | undefined;
+    templateValues: TemplateVariables | undefined;
     voltaIndex: number | undefined;
     voltaTotal: number | undefined;
   },
@@ -1160,7 +1160,7 @@ async function resolveModelApproved(
   tenantId: string,
   channelSessionId: string,
   metaTemplateId: string,
-  targetOfVariables: { contactId: string; variaveis: VariaveisDoModelo | undefined },
+  targetOfVariables: { contactId: string; variaveis: TemplateVariables | undefined },
 ): Promise<PassoSemIa | null> {
   const { rows } = await pool.query<{ name: string; language: string }>(
     `select name, language from meta_templates where organization_id = $1 and id = $2 limit 1`,
@@ -1168,7 +1168,7 @@ async function resolveModelApproved(
   );
   const targetLocal = rows[0];
   if (targetLocal === undefined) return null;
-  const row = await definicaoNaConexao<{ components: unknown; parameter_format: string; status: string }>(
+  const row = await connectionDefinition<{ components: unknown; parameter_format: string; status: string }>(
     pool,
     ['components', 'parameter_format', 'status'],
     { organizationId: tenantId, name: targetLocal.name, language: targetLocal.language, channelSessionId },
@@ -1192,7 +1192,7 @@ async function resolveModelApproved(
   let values: Record<string, string> = {};
   if (contract.slots.length > 0) {
     const data = await dataForVariables(pool, tenantId, targetOfVariables.contactId);
-    const resolution = resolverVariaveisDoModelo(contract, targetOfVariables.variaveis, data);
+    const resolution = resolveTemplateVariables(contract, targetOfVariables.variaveis, data);
     if (!resolution.ok) {
       return {
         tipo: 'recusado',
@@ -1226,7 +1226,7 @@ async function dataForVariables(
     ),
   ]);
   return {
-    nomeDoContato: nomeDoContato(contacts.rows[0] ?? null),
+    nomeDoContato: contactName(contacts.rows[0] ?? null),
     camposDoNegocio: deals.rows[0]?.custom_fields ?? {},
   };
 }
@@ -1247,7 +1247,7 @@ async function windowClosed(pool: pg.Pool, target: ReentrySendTarget, agora: Dat
   const rowLocal = rows[0];
   if (rowLocal === undefined) return false;
   const last = rowLocal.last_inbound_at === null ? null : new Date(rowLocal.last_inbound_at).toISOString();
-  return estadoDaJanela(rowLocal.provider, last, agora).tipo === 'fechada';
+  return windowState(rowLocal.provider, last, agora).tipo === 'fechada';
 }
 
 /**

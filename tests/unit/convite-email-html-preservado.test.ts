@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import fixture from "@/tests/fixtures/convites-2649-html-main.json";
-import type { MarcaDeSaida } from "@/lib/branding/saida";
+import type { OutputBranding } from "@/lib/branding/saida";
 import { montarTemplateDeAcesso, type ModeloDeAcesso } from "@/lib/email/templates/acesso-gotrue";
 import { buildInviteEmail } from "@/lib/email/templates/invite";
 
@@ -17,7 +17,7 @@ const options = {
 
 describe("Cleaning emails preserves distributed identity", () => {
   it.each(fixture.casos)("$tipo, logo $marca.logoUrl: branded English output", (caseValue) => {
-    const brand = caseValue.marca as MarcaDeSaida;
+    const brand = caseValue.marca as OutputBranding;
     if (caseValue.tipo === "convite") {
       const current = buildInviteEmail({ ...options, marca: brand });
       expect(current.subject).toContain(brand.nome);
@@ -44,7 +44,7 @@ describe("Cleaning emails preserves distributed identity", () => {
     const acceptUrl = 'https://crm.example.test/aceitar?a=1&b="><img src=x onerror=alert(1)>';
     const caseValue = fixture.casos[0];
     if (!caseValue) throw new Error("Falta o caso sintético de convite no fixture da main.");
-    const brand = caseValue.marca as MarcaDeSaida;
+    const brand = caseValue.marca as OutputBranding;
     const { html, text } = buildInviteEmail({ ...options, marca: brand, acceptUrl });
     const doc = new DOMParser().parseFromString(html, "text/html");
     expect(doc.querySelector("a")?.getAttribute("href")).toBe(acceptUrl);

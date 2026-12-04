@@ -6,10 +6,10 @@ import { processarEventoWaha } from "@/lib/waha/desfecho-do-webhook";
 import { conferirContratoWaha, type WahaRoteamento } from "@/lib/waha/envelope";
 import { PREFIXO_TRANSITORIA } from "@/lib/waha/falha-transitoria";
 
-import { marcarArquivoDoWebhookComoMorto } from "./arquivo-de-webhook";
+import { markWebhookArchiveDead } from "./arquivo-de-webhook";
 
-export const ESPERA_MS = 2 * 60 * 1000;
-export const MAX_TENTATIVAS = 20;
+export const WAIT_MS = 2 * 60 * 1000;
+export const MAX_ATTEMPTS = 20;
 const BATCH = 50;
 const FAILURES_CONSECUTIVE_TO_STOP = 3;
 
@@ -24,7 +24,7 @@ interface RowArchived {
   error_message: string | null;
 }
 
-export interface ResultadoDoReplay {
+export interface ReplayResult {
   lidas: number;
   processadas: number;
   ainda_falhando: number;
@@ -34,10 +34,10 @@ export interface ResultadoDoReplay {
 async function giveUp(
   admin: Admin,
   row: RowArchived,
-  r: ResultadoDoReplay,
+  r: ReplayResult,
   outcome: { motivo: string; tentativas: number; avisar: boolean },
 ): Promise<void> {
-  const result = await marcarArquivoDoWebhookComoMorto(
+  const result = await markWebhookArchiveDead(
     admin,
     row,
     { status: "error", attempts: row.attempts },
@@ -88,12 +88,12 @@ async function notifyMessageLost(admin: Admin, rowLocal: RowArchived, attemptsLo
   }
 }
 
-export async function reprocessarArquivoDeWebhooks(
+export async function replayWebhookArchive(
   admin: Admin,
   now: Date,
   requestId: string,
-): Promise<ResultadoDoReplay> {
-  const cutoff = new Date(now.getTime() - ESPERA_MS).toISOString();
+): Promise<ReplayResult> {
+  const cutoff = new Date(now.getTime() - WAIT_MS).toISOString();
   const { data, error } = await admin
     .from("webhook_events_log")
     .select("id, organization_id, channel_session_id, payload_parsed, attempts, error_message")
@@ -106,7 +106,7 @@ export async function reprocessarArquivoDeWebhooks(
   if (error) throw new Error(`query_failed: ${error.message}`);
 
   const rows = (data ?? []) as RowArchived[];
-  const r: ResultadoDoReplay = { lidas: rows.length, processadas: 0, ainda_falhando: 0, desistidas: 0 };
+  const r: ReplayResult = { lidas: rows.length, processadas: 0, ainda_falhando: 0, desistidas: 0 };
   let failuresConsecutive = 0;
 
   for (const rowLocal2 of rows) {
@@ -154,7 +154,7 @@ export async function reprocessarArquivoDeWebhooks(
     if (outcomeLocal === "tentar_de_novo") {
       failuresConsecutive += 1;
       const attemptsLocal2 = rowLocal2.attempts + 1;
-      if (attemptsLocal2 >= MAX_TENTATIVAS) {
+      if (attemptsLocal2 >= MAX_ATTEMPTS) {
         await giveUp(admin, rowLocal2, r, {
           motivo: rowLocal2.error_message ?? "transitoria",
           tentativas: attemptsLocal2,

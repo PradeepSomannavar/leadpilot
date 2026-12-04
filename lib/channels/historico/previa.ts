@@ -1,15 +1,15 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { lerGuardarHistorico } from "@/lib/channels/acervo-do-historico";
+import { readKeepHistory } from "@/lib/channels/acervo-do-historico";
 import {
-  fichaDoCrmParaOChat,
-  telefonesDoChatParaFicha,
-  type EscopoDaImportacao,
+  crmRecordForChat,
+  chatPhonesForRecord,
+  type ImportScope,
 } from "@/lib/channels/historico/fichas-do-crm";
 import { getWahaClient } from "@/lib/waha/client";
 import { ehReacao, parseChatId, resolveMessageType, type WahaPayload } from "@/lib/waha/ingest";
 
-export interface PreviaDoHistorico {
+export interface HistoryPreview {
   conversas: number;
   mensagens: number;
   audios: number;
@@ -18,13 +18,13 @@ export interface PreviaDoHistorico {
   parcial: boolean;
 }
 
-export const TETO_DE_CHAMADAS_DA_PREVIA = 100;
+export const MAX_PREVIEW_CALLS = 100;
 
 const PAGE_OF_CONVERSATIONS = 50;
 const PAGE_OF_MESSAGES = 100;
 const SECONDS_BY_DAY = 86_400;
 
-export interface CanalDaPrevia {
+export interface PreviewChannel {
   paginaDeConversas(
     session: string,
     opts: { limit: number; offset: number },
@@ -37,16 +37,16 @@ export interface CanalDaPrevia {
   resolvePhoneForLid?(session: string, lid: string): Promise<string | null>;
 }
 
-export interface SessaoDoHistorico {
+export interface HistorySession {
   guardarHistorico: boolean;
   nomeNoCanal: string | null;
 }
 
-export async function lerSessaoDoHistorico(
+export async function readHistorySession(
   db: SupabaseClient,
   organizationId: string,
   channelId: string,
-): Promise<SessaoDoHistorico | null> {
+): Promise<HistorySession | null> {
   const { data, error } = await db
     .from("channel_sessions")
     .select("metadata, waha_session_name")
@@ -57,22 +57,22 @@ export async function lerSessaoDoHistorico(
   if (error) throw new Error(`sessao_leitura: ${error.message}`);
   if (!data) return null;
   const row = data as { metadata?: unknown; waha_session_name?: string | null };
-  return { guardarHistorico: lerGuardarHistorico(row.metadata), nomeNoCanal: row.waha_session_name ?? null };
+  return { guardarHistorico: readKeepHistory(row.metadata), nomeNoCanal: row.waha_session_name ?? null };
 }
 
-export async function calcularPrevia(
+export async function calculatePreview(
   admin: SupabaseClient,
   organizationId: string,
-  scope: EscopoDaImportacao,
+  scope: ImportScope,
   nameInChannel: string,
   days: number,
-  opts: { canal?: CanalDaPrevia; agora?: number; tetoDeChamadas?: number } = {},
-): Promise<PreviaDoHistorico> {
+  opts: { canal?: PreviewChannel; agora?: number; tetoDeChamadas?: number } = {},
+): Promise<HistoryPreview> {
   const channel = opts.canal ?? getWahaClient();
   if (!channel) throw new Error("canal_nao_configurado");
-  const limitLocal = opts.tetoDeChamadas ?? TETO_DE_CHAMADAS_DA_PREVIA;
+  const limitLocal = opts.tetoDeChamadas ?? MAX_PREVIEW_CALLS;
   const since = Math.floor((opts.agora ?? Date.now()) / 1000) - days * SECONDS_BY_DAY;
-  const r: PreviaDoHistorico = {
+  const r: HistoryPreview = {
     conversas: 0,
     mensagens: 0,
     audios: 0,
@@ -152,9 +152,9 @@ export async function calcularPrevia(
       offset: 0,
       desde: since,
     });
-    const record = await fichaDoCrmParaOChat(admin, {
+    const record = await crmRecordForChat(admin, {
       organizationId,
-      telefones: telefonesDoChatParaFicha(chatId, phoneOfLid, firstLocal.mensagens),
+      telefones: chatPhonesForRecord(chatId, phoneOfLid, firstLocal.mensagens),
       lid,
     });
     if (!record) continue;

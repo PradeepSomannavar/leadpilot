@@ -1,4 +1,4 @@
-import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
 import type { PipelineVocabulary } from "@/lib/kanban/types";
 import { resolveVocabulary } from "@/lib/kanban/vocabulary";
 import {
@@ -212,7 +212,7 @@ export function montarRelatorio(
     negocioTitulo: i.lead_title,
     contatoId: i.contact_id,
     contatoNome: i.contact_id
-      ? rotuloDoContato({
+      ? contactLabel({
           display_name: i.contact_display_name,
           name: i.contact_name,
           phone_number: i.contact_phone,

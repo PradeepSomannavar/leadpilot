@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { EntradaDeMensagem } from "@/lib/channels/pos-entrada";
+import type { MessageInbound } from "@/lib/channels/pos-entrada";
 import { acelerarFollowupDoInbound, drenarEventosDoInbound } from "@/lib/dev/kick-local-pipeline";
 import { palavraDeSaida } from "@/lib/prospecting/rodape-de-saida";
 
@@ -186,7 +186,7 @@ const admin = {
   },
 } as never;
 
-const ENTRY: EntradaDeMensagem = {
+const ENTRY: MessageInbound = {
   organizationId: "org-1",
   contactId: "contato-1",
   conversationId: "conversa-1",
@@ -198,8 +198,8 @@ const ENTRY: EntradaDeMensagem = {
   origem: "canal_de_teste",
 };
 
-async function run(over: Partial<EntradaDeMensagem> = {}) {
-  const { aplicarEfeitosPosEntrada: applyEffectsPostEntry } = await import("@/lib/channels/pos-entrada");
+async function run(over: Partial<MessageInbound> = {}) {
+  const { applyPostInboundEffects: applyEffectsPostEntry } = await import("@/lib/channels/pos-entrada");
   await applyEffectsPostEntry(admin, { ...ENTRY, ...over });
 }
 
@@ -657,11 +657,11 @@ describe("both channels use the same pitch", () => {
   });
 
   it("the QR channel delegates to the shared instead of reimplementing", () => {
-    expect(WAHA).toMatch(/await aplicarEfeitosPosEntrada\(admin, \{/);
+    expect(WAHA).toMatch(/await applyPostInboundEffects\(admin, \{/);
   });
 
   it("the official channel also agrees the follow-up in the same step", () => {
-    expect(META).toMatch(/await aplicarEfeitosPosEntrada\(admin, \{/);
+    expect(META).toMatch(/await applyPostInboundEffects\(admin, \{/);
   });
 
   it("and no longer keeps a private copy of the opt-out rule", () => {

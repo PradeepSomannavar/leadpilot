@@ -2,13 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { bancoFalso, type Cadeia, type Resposta } from "@/tests/helpers/banco-falso-da-cobranca";
 
-vi.mock("@/lib/cobranca/configuracao", () => ({ provedorDaInstalacao: async () => null }));
-vi.mock("@/lib/cobranca/provedores", () => ({ modoDoProvedor: async () => "teste" }));
-vi.mock("@/lib/cobranca/provedores/base-de-teste", () => ({ baseDeTesteDaCobranca: () => null }));
+vi.mock("@/lib/cobranca/configuracao", () => ({ installationProvider: async () => null }));
+vi.mock("@/lib/cobranca/provedores", () => ({ providerMode: async () => "teste" }));
+vi.mock("@/lib/cobranca/provedores/base-de-teste", () => ({ billingTestBase: () => null }));
 vi.mock("@/lib/instalacao/config", () => ({ estadoParaTela: async () => ({ last4: "4242" }) }));
 vi.mock("@/lib/email/roteador", () => ({ emailConfigurado: async () => false }));
 
-import { lerVisaoGeral } from "./visao-geral";
+import { readOverview } from "./visao-geral";
 
 const TOTAL = 1001;
 const rows = Array.from({ length: TOTAL }, (_, i) => ({
@@ -32,7 +32,7 @@ describe("Overview: latest read beyond 1,000 rows", () => {
       return { data: rows.slice(0, 1000) };
     };
     const database = bancoFalso(reply, replyRpc);
-    const v = await lerVisaoGeral(database.cliente as never);
+    const v = await readOverview(database.cliente as never);
     expect(v.ultimaLeituraEm).toBe(LARGEST);
   });
 });

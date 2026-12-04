@@ -4,12 +4,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
 import { withIdempotency } from "@/lib/api/idempotency";
-import { ehContatoPessoal, type MarcaDePessoal } from "@/lib/contacts/contato-pessoal";
+import { isPersonalContact, type PersonalMarker } from "@/lib/contacts/contato-pessoal";
 import { lotesDeIds } from "@/lib/kanban/selecao";
 
-import { lerGuardarHistorico } from "./acervo-do-historico";
+import { readKeepHistory } from "./acervo-do-historico";
 import { capabilitiesOf } from "./capabilities";
-import { canalDesativado } from "./desativado";
+import { channelDisabled } from "./desativado";
 import { getAdapter } from "./index";
 import { phoneLookupVariants } from "./phone-variants";
 import {
@@ -17,21 +17,21 @@ import {
   resolveSessionRef,
   type ChannelSessionRef,
 } from "./session-ref";
-import type { ChannelProvider, PublicoDoStatus } from "./types";
+import type { ChannelProvider, StatusAudience } from "./types";
 
-export const ENDPOINT_DA_PUBLICACAO_DE_STATUS = "mcp:crm_publish_whatsapp_status";
+export const STATUS_PUBLISH_ENDPOINT = "mcp:crm_publish_whatsapp_status";
 
-export const LEGENDA_MAXIMA = 1000;
+export const MAX_CAPTION = 1000;
 
 const STATUS_UNCERTAIN = 504;
 
 const Phone = z.string().regex(/^\d{8,15}$/);
 
-export function digitosDoTelefone(value: string): string {
+export function phoneDigits(value: string): string {
   return value.replace(/\D/g, "");
 }
 
-export function lerPublico(contactsLocal: readonly string[] | undefined): PublicoDoStatus {
+export function readAudience(contactsLocal: readonly string[] | undefined): StatusAudience {
   if (!contactsLocal || contactsLocal.length === 0) {
     throw new Error(
       "publico_ausente: provide the contact list or `todos: true`. A Status never goes out to everyone by default.",
@@ -39,7 +39,7 @@ export function lerPublico(contactsLocal: readonly string[] | undefined): Public
   }
   const numbers: string[] = [];
   for (const [position, raw] of contactsLocal.entries()) {
-    const read = Phone.safeParse(digitosDoTelefone(raw));
+    const read = Phone.safeParse(phoneDigits(raw));
     if (!read.success) {
       throw new Error(
         `contato_invalido: entry ${position + 1} in the list isn't a phone number in digits (8 to 15, with country code).`,
@@ -50,13 +50,13 @@ export function lerPublico(contactsLocal: readonly string[] | undefined): Public
   return { tipo: "contatos", numeros: numbers };
 }
 
-type RecordOfPublicValue = MarcaDePessoal & {
+type RecordOfPublicValue = PersonalMarker & {
   is_blocked?: boolean | null;
   is_anonymized?: boolean | null;
 };
 
 function recordOutsideOfPublicValue(record: RecordOfPublicValue | null): boolean {
-  return Boolean(record?.is_blocked || record?.is_anonymized || ehContatoPessoal(record));
+  return Boolean(record?.is_blocked || record?.is_anonymized || isPersonalContact(record));
 }
 
 async function wasDeletedARequest(
@@ -115,7 +115,7 @@ async function withoutWhoLeft(
   return numbersLocal.filter((numberLocal4) => !phoneLookupVariants(numberLocal4).some((spellingLocal) => outside.has(spellingLocal)));
 }
 
-export interface PublicacaoDeStatusInput {
+export interface StatusPublicationInput {
   db: SupabaseClient;
   organizationId: string;
   canalId: string;
@@ -127,7 +127,7 @@ export interface PublicacaoDeStatusInput {
   freio?: { segurar(): Promise<void>; registrar(): Promise<void> };
 }
 
-export interface PublicacaoDeStatusFeita {
+export interface PublishedStatus {
   publicado: boolean;
   statusId: string | null;
   publico: string;
@@ -135,13 +135,13 @@ export interface PublicacaoDeStatusFeita {
   deduplicado: boolean;
 }
 
-export async function publicarStatusDoWhatsapp(
-  input: PublicacaoDeStatusInput,
-): Promise<PublicacaoDeStatusFeita> {
+export async function publishWhatsAppStatus(
+  input: StatusPublicationInput,
+): Promise<PublishedStatus> {
   if (input.todos && input.contatos && input.contatos.length > 0) {
     throw new Error("publico_ambiguo: use the contact list OR `todos: true`, not both.");
   }
-  const publicValue: PublicoDoStatus = input.todos ? { tipo: "todos" } : lerPublico(input.contatos);
+  const publicValue: StatusAudience = input.todos ? { tipo: "todos" } : readAudience(input.contatos);
 
   const { data, error } = await input.db
     .from("channel_sessions")
@@ -155,7 +155,7 @@ export async function publicarStatusDoWhatsapp(
     | null;
   if (!session) throw new Error("canal_nao_encontrado");
   if (session.archived_at) throw new Error("canal_arquivado");
-  if (canalDesativado(session.metadata)) {
+  if (channelDisabled(session.metadata)) {
     throw new Error(
       "canal_desativado: this channel is turned off. Turn it back on in the Connections Hub to post.",
     );
@@ -179,7 +179,7 @@ export async function publicarStatusDoWhatsapp(
     );
   }
 
-  if (publicValue.tipo === "todos" && !lerGuardarHistorico(session.metadata)) {
+  if (publicValue.tipo === "todos" && !readKeepHistory(session.metadata)) {
     throw new Error(
       "acervo_desligado: posting to all contacts depends on this number keeping WhatsApp history, and that option is turned off on this connection. Turn on \"Keep history\" in the Connections Hub, or provide the contact list.",
     );
@@ -187,12 +187,12 @@ export async function publicarStatusDoWhatsapp(
 
   const sessionRef = resolveSessionRef(session);
   const caption = input.legenda?.trim() ? input.legenda.trim() : undefined;
-  if (caption && caption.length > LEGENDA_MAXIMA) {
-    throw new Error(`legenda_longa: the caption is over ${LEGENDA_MAXIMA} characters.`);
+  if (caption && caption.length > MAX_CAPTION) {
+    throw new Error(`legenda_longa: the caption is over ${MAX_CAPTION} characters.`);
   }
 
-  const publish = async (): Promise<{ resposta: PublicacaoDeStatusFeita; status: number }> => {
-    const destination: PublicoDoStatus =
+  const publish = async (): Promise<{ resposta: PublishedStatus; status: number }> => {
+    const destination: StatusAudience =
       publicValue.tipo === "todos"
         ? publicValue
         : {
@@ -229,9 +229,9 @@ export async function publicarStatusDoWhatsapp(
   };
 
   const complete = (
-    effect: { resposta: PublicacaoDeStatusFeita; status: number },
+    effect: { resposta: PublishedStatus; status: number },
     deduplicated: boolean,
-  ): PublicacaoDeStatusFeita => {
+  ): PublishedStatus => {
     if (effect.status === STATUS_UNCERTAIN) {
       throw new Error(
         "publicacao_incerta: WhatsApp didn't respond, and the image may have gone out. Check the Status on the number's phone before repeating. If it didn't go out, post with a new key.",
@@ -250,10 +250,10 @@ export async function publicarStatusDoWhatsapp(
     legenda: caption ?? null,
     imagem: createHash("sha256").update(input.imagem.base64).digest("hex"),
   };
-  const outcome = await withIdempotency<PublicacaoDeStatusFeita>({
+  const outcome = await withIdempotency<PublishedStatus>({
     db: input.db,
     organizationId: input.organizationId,
-    endpoint: ENDPOINT_DA_PUBLICACAO_DE_STATUS,
+    endpoint: STATUS_PUBLISH_ENDPOINT,
     chave: input.idempotencyKey,
     corpo: body,
     executar: publish,

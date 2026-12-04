@@ -11,7 +11,7 @@ import { useT } from "@/hooks/i18n/useT";
 import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
-import { resumirErroDaImportacao } from "@/lib/channels/historico/resumo-do-erro";
+import { summarizeImportError } from "@/lib/channels/historico/resumo-do-erro";
 
 interface Preview {
   conversas: number;
@@ -237,7 +237,7 @@ export function ChannelHistorico({ channelId }: { channelId: string }) {
           <p role="alert" className="text-[11px] text-destructive">{t("The import stopped because of an error.")}</p>
           {imp.erro && (
             <p className="text-[11px] text-muted-foreground">
-              {t("Detail: {erro}").replace("{erro}", resumirErroDaImportacao(imp.erro))}
+              {t("Detail: {erro}").replace("{erro}", summarizeImportError(imp.erro))}
             </p>
           )}
           <div className="flex items-center gap-2">

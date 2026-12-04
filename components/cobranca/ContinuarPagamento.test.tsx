@@ -5,7 +5,7 @@ import { ApiError } from "@/lib/api/types";
 
 const h = vi.hoisted(() => ({ post: vi.fn(), abrir: vi.fn(), replace: vi.fn(), refresh: vi.fn() }));
 vi.mock("@/lib/api/client", () => ({ apiClient: { post: h.post } }));
-vi.mock("@/lib/cobranca/navegar", () => ({ abrirNoNavegador: h.abrir }));
+vi.mock("@/lib/cobranca/navegar", () => ({ openInBrowser: h.abrir }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: h.replace, refresh: h.refresh }) }));
 vi.mock("@/lib/i18n/IdiomaProvider", () => ({ useT: () => (s: string) => s }));
 import { ContinuarPagamento } from "./ContinuarPagamento";

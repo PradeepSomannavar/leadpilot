@@ -8,7 +8,7 @@ vi.mock("@/lib/waha/client", () => ({
 
 import { bancoFalso, type Linha } from "@/tests/helpers/banco-falso-do-status";
 
-import { lerPublico, publicarStatusDoWhatsapp } from "./publicacao-de-status";
+import { readAudience, publishWhatsAppStatus } from "./publicacao-de-status";
 import { getAdapter } from "./index";
 import type { PublishStatusInput } from "./types";
 
@@ -28,7 +28,7 @@ const SESSION: Linha = {
   metadata: { guardar_historico: true },
 };
 
-const entry = (over: Partial<Parameters<typeof publicarStatusDoWhatsapp>[0]> = {}) => ({
+const entry = (over: Partial<Parameters<typeof publishWhatsAppStatus>[0]> = {}) => ({
   canalId: CHANNEL,
   organizationId: ORG,
   imagem: { mime: "image/jpeg" as const, base64: IMG },
@@ -44,7 +44,7 @@ describe("Status publication — the path uses the channel adapter", () => {
   it("Sends the Status envelope with audience already in JID for adapter translation", async () => {
     const { db } = bancoFalso({ sessao: SESSION });
 
-    const done = await publicarStatusDoWhatsapp({
+    const done = await publishWhatsAppStatus({
       db,
       ...entry({ contatos: ["+55 (15) 99999-9999", "5515988887777"], legenda: "Promo" }),
     });
@@ -67,7 +67,7 @@ describe("Status publication — the path uses the channel adapter", () => {
   it("`todos` sends WITHOUT a list: provider absence means the whole number audience", async () => {
     const { db } = bancoFalso({ sessao: SESSION });
 
-    const doneLocal = await publicarStatusDoWhatsapp({ db, ...entry({ contatos: undefined, todos: true }) });
+    const doneLocal = await publishWhatsAppStatus({ db, ...entry({ contatos: undefined, todos: true }) });
 
     const envelope = sendStatusImage.mock.calls[0]![1] as Record<string, unknown>;
     expect(envelope).not.toHaveProperty("contacts");
@@ -86,7 +86,7 @@ describe("Status publication — the path uses the channel adapter", () => {
 
     try {
       const { db } = bancoFalso({ sessao: SESSION });
-      await publicarStatusDoWhatsapp({ db, ...entry({ legenda: "Promo" }) });
+      await publishWhatsAppStatus({ db, ...entry({ legenda: "Promo" }) });
     } finally {
       adapter.publishStatus = original;
     }
@@ -101,7 +101,7 @@ describe("Status publication — the path uses the channel adapter", () => {
   it("An operator-disabled channel rejects before publishing", async () => {
     const { db } = bancoFalso({ sessao: { ...SESSION, metadata: { disabled: true, guardar_historico: true } } });
 
-    await expect(publicarStatusDoWhatsapp({ db, ...entry() })).rejects.toThrow(/canal_desativado/);
+    await expect(publishWhatsAppStatus({ db, ...entry() })).rejects.toThrow(/canal_desativado/);
     expect(sendStatusImage).not.toHaveBeenCalled();
   });
 
@@ -110,14 +110,14 @@ describe("Status publication — the path uses the channel adapter", () => {
       sessao: { ...SESSION, provider: "meta_cloud", waha_session_name: null, meta_phone_number_id: "123" },
     });
 
-    await expect(publicarStatusDoWhatsapp({ db, ...entry() })).rejects.toThrow(/canal_sem_status/);
+    await expect(publishWhatsAppStatus({ db, ...entry() })).rejects.toThrow(/canal_sem_status/);
     expect(sendStatusImage).not.toHaveBeenCalled();
   });
 
   it("An offline channel rejects with its state in the message", async () => {
     const { db } = bancoFalso({ sessao: { ...SESSION, status: "SCAN_QR_CODE" } });
 
-    await expect(publicarStatusDoWhatsapp({ db, ...entry() })).rejects.toThrow(/SCAN_QR_CODE/);
+    await expect(publishWhatsAppStatus({ db, ...entry() })).rejects.toThrow(/SCAN_QR_CODE/);
     expect(sendStatusImage).not.toHaveBeenCalled();
   });
 
@@ -125,7 +125,7 @@ describe("Status publication — the path uses the channel adapter", () => {
     const { db, contagem: count } = bancoFalso({ sessao: { ...SESSION, metadata: {} } });
 
     await expect(
-      publicarStatusDoWhatsapp({ db, ...entry({ contatos: undefined, todos: true }) }),
+      publishWhatsAppStatus({ db, ...entry({ contatos: undefined, todos: true }) }),
     ).rejects.toThrow(/acervo_desligado/);
     expect(sendStatusImage).not.toHaveBeenCalled();
     expect(count.escritasEmCanais).toBe(0);
@@ -134,7 +134,7 @@ describe("Status publication — the path uses the channel adapter", () => {
   it("Without archive, LIST remains valid because archive only governs `todos`", async () => {
     const { db } = bancoFalso({ sessao: { ...SESSION, metadata: {} } });
 
-    const doneLocal2 = await publicarStatusDoWhatsapp({ db, ...entry() });
+    const doneLocal2 = await publishWhatsAppStatus({ db, ...entry() });
 
     expect(doneLocal2.publicado).toBe(true);
     expect(sendStatusImage).toHaveBeenCalledTimes(1);
@@ -146,7 +146,7 @@ describe("Status publication — the path uses the channel adapter", () => {
       sendStatusImage.mockRejectedValue(new Error(rejection));
       const { db } = bancoFalso({ sessao: SESSION });
 
-      const errorLocal = await publicarStatusDoWhatsapp({
+      const errorLocal = await publishWhatsAppStatus({
         db,
         ...entry({ contatos: undefined, todos: true }),
       }).catch((e: Error) => e);
@@ -164,7 +164,7 @@ describe("Status publication — the path uses the channel adapter", () => {
     sendStatusImage.mockRejectedValue(new Error(failure));
     const { db } = bancoFalso({ sessao: SESSION });
 
-    await expect(publicarStatusDoWhatsapp({ db, ...entry() })).rejects.toThrow(/publicacao_incerta/);
+    await expect(publishWhatsAppStatus({ db, ...entry() })).rejects.toThrow(/publicacao_incerta/);
   });
 
   it("Uncertain with a key: retry does NOT republish because the first publication may have succeeded", async () => {
@@ -172,8 +172,8 @@ describe("Status publication — the path uses the channel adapter", () => {
     const { db } = bancoFalso({ sessao: SESSION });
     const common = entry({ idempotencyKey: "run-3" });
 
-    await expect(publicarStatusDoWhatsapp({ db, ...common })).rejects.toThrow(/publicacao_incerta/);
-    await expect(publicarStatusDoWhatsapp({ db, ...common })).rejects.toThrow(/publicacao_incerta/);
+    await expect(publishWhatsAppStatus({ db, ...common })).rejects.toThrow(/publicacao_incerta/);
+    await expect(publishWhatsAppStatus({ db, ...common })).rejects.toThrow(/publicacao_incerta/);
 
     expect(sendStatusImage).toHaveBeenCalledTimes(1);
   });
@@ -183,8 +183,8 @@ describe("Status publication — the path uses the channel adapter", () => {
     const { db } = bancoFalso({ sessao: SESSION });
     const commonLocal = entry({ idempotencyKey: "run-4" });
 
-    await expect(publicarStatusDoWhatsapp({ db, ...commonLocal })).rejects.toThrow(/publicacao_recusada/);
-    const doneLocal3 = await publicarStatusDoWhatsapp({ db, ...commonLocal });
+    await expect(publishWhatsAppStatus({ db, ...commonLocal })).rejects.toThrow(/publicacao_recusada/);
+    const doneLocal3 = await publishWhatsAppStatus({ db, ...commonLocal });
 
     expect(doneLocal3.publicado).toBe(true);
     expect(sendStatusImage).toHaveBeenCalledTimes(2);
@@ -194,7 +194,7 @@ describe("Status publication — the path uses the channel adapter", () => {
     sendStatusImage.mockRejectedValue(new Error("waha_status_400"));
     const { db } = bancoFalso({ sessao: SESSION });
 
-    const errorLocal2 = await publicarStatusDoWhatsapp({ db, ...entry() }).catch((e: Error) => e);
+    const errorLocal2 = await publishWhatsAppStatus({ db, ...entry() }).catch((e: Error) => e);
 
     expect(String(errorLocal2)).toMatch(/publicacao_recusada: .*HTTP 400/);
     expect(String(errorLocal2)).not.toMatch(/waha/i);
@@ -203,11 +203,11 @@ describe("Status publication — the path uses the channel adapter", () => {
   it("Audience is an explicit choice: neither omitted nor both", async () => {
     const { db } = bancoFalso({ sessao: SESSION });
 
-    await expect(publicarStatusDoWhatsapp({ db, ...entry({ contatos: undefined }) })).rejects.toThrow(
+    await expect(publishWhatsAppStatus({ db, ...entry({ contatos: undefined }) })).rejects.toThrow(
       /publico_ausente/,
     );
     await expect(
-      publicarStatusDoWhatsapp({ db, ...entry({ contatos: ["5515999999999"], todos: true }) }),
+      publishWhatsAppStatus({ db, ...entry({ contatos: ["5515999999999"], todos: true }) }),
     ).rejects.toThrow(/publico_ambiguo/);
     expect(sendStatusImage).not.toHaveBeenCalled();
   });
@@ -216,8 +216,8 @@ describe("Status publication — the path uses the channel adapter", () => {
     const { db } = bancoFalso({ sessao: SESSION });
     const commonLocal2 = entry({ idempotencyKey: "run-1:step-3", legenda: "Promo" });
 
-    const first = await publicarStatusDoWhatsapp({ db, ...commonLocal2 });
-    const second = await publicarStatusDoWhatsapp({ db, ...commonLocal2 });
+    const first = await publishWhatsAppStatus({ db, ...commonLocal2 });
+    const second = await publishWhatsAppStatus({ db, ...commonLocal2 });
 
     expect(sendStatusImage).toHaveBeenCalledTimes(1);
     expect(first.deduplicado).toBe(false);
@@ -227,9 +227,9 @@ describe("Status publication — the path uses the channel adapter", () => {
   it("The same key with ANOTHER image conflicts rather than replaying", async () => {
     const { db } = bancoFalso({ sessao: SESSION });
 
-    await publicarStatusDoWhatsapp({ db, ...entry({ idempotencyKey: "run-2" }) });
+    await publishWhatsAppStatus({ db, ...entry({ idempotencyKey: "run-2" }) });
     await expect(
-      publicarStatusDoWhatsapp({
+      publishWhatsAppStatus({
         db,
         ...entry({ idempotencyKey: "run-2", imagem: { mime: "image/jpeg", base64: "B".repeat(200) } }),
       }),
@@ -253,7 +253,7 @@ describe("Status publication — opt-outs are excluded from the list", () => {
   it("Removes blocked contacts, publishes to the rest and reports exclusions", async () => {
     const { db } = bancoFalso({ sessao: SESSION, contatos: [BLOCKED] });
 
-    const doneLocal4 = await publicarStatusDoWhatsapp({
+    const doneLocal4 = await publishWhatsAppStatus({
       db,
       ...entry({ contatos: ["5515999999999", "5515988887777"] }),
     });
@@ -266,7 +266,7 @@ describe("Status publication — opt-outs are excluded from the list", () => {
   it("Matches the other number spelling: registration without the ninth digit is also excluded", async () => {
     const { db } = bancoFalso({ sessao: SESSION, contatos: [BLOCKED] });
 
-    const doneLocal5 = await publicarStatusDoWhatsapp({
+    const doneLocal5 = await publishWhatsAppStatus({
       db,
       ...entry({ contatos: ["551599999999", "5515988887777"] }),
     });
@@ -289,7 +289,7 @@ describe("Status publication — opt-outs are excluded from the list", () => {
       ],
     });
 
-    const doneLocal6 = await publicarStatusDoWhatsapp({
+    const doneLocal6 = await publishWhatsAppStatus({
       db,
       ...entry({ contatos: ["5515977776666", "5515988887777"] }),
     });
@@ -307,7 +307,7 @@ describe("Status publication — opt-outs are excluded from the list", () => {
       apagados: ["5515999999999"],
     });
 
-    const doneLocal7 = await publicarStatusDoWhatsapp({
+    const doneLocal7 = await publishWhatsAppStatus({
       db,
       ...entry({ contatos: ["+55 (15) 99999-9999", "5515988887777"] }),
     });
@@ -323,7 +323,7 @@ describe("Status publication — opt-outs are excluded from the list", () => {
   ])("Without the redaction marker (%s), nothing publishes", async (_caseLocal, responseOfBrand) => {
     const { db } = bancoFalso({ sessao: SESSION, respostaDaMarca: responseOfBrand });
 
-    await expect(publicarStatusDoWhatsapp({ db, ...entry() })).rejects.toThrow(/opt_out_ilegivel/);
+    await expect(publishWhatsAppStatus({ db, ...entry() })).rejects.toThrow(/opt_out_ilegivel/);
     expect(sendStatusImage).not.toHaveBeenCalled();
   });
 
@@ -333,7 +333,7 @@ describe("Status publication — opt-outs are excluded from the list", () => {
       contatos: [{ phone_number: "+5515999999999", is_blocked: false, is_anonymized: false, is_personal: true }],
     });
 
-    const doneLocal8 = await publicarStatusDoWhatsapp({
+    const doneLocal8 = await publishWhatsAppStatus({
       db,
       ...entry({ contatos: ["5515999999999", "5515988887777"] }),
     });
@@ -354,7 +354,7 @@ describe("Status publication — opt-outs are excluded from the list", () => {
       ],
     });
 
-    const doneLocal9 = await publicarStatusDoWhatsapp({
+    const doneLocal9 = await publishWhatsAppStatus({
       db,
       ...entry({ contatos: ["5515977776666", "5515988887777"] }),
     });
@@ -370,7 +370,7 @@ describe("Status publication — opt-outs are excluded from the list", () => {
       contatos: [{ phone_number: "+5515999999999", is_blocked: false, is_anonymized: false, is_personal: false }],
     });
 
-    const doneLocal10 = await publicarStatusDoWhatsapp({ db, ...entry() });
+    const doneLocal10 = await publishWhatsAppStatus({ db, ...entry() });
 
     expect(doneLocal10).toMatchObject({ publico: "1 contato(s)", excluidos: 0 });
   });
@@ -378,14 +378,14 @@ describe("Status publication — opt-outs are excluded from the list", () => {
   it("An entirely excluded list does not publish and explains why", async () => {
     const { db } = bancoFalso({ sessao: SESSION, contatos: [BLOCKED] });
 
-    await expect(publicarStatusDoWhatsapp({ db, ...entry() })).rejects.toThrow(/publico_vazio/);
+    await expect(publishWhatsAppStatus({ db, ...entry() })).rejects.toThrow(/publico_vazio/);
     expect(sendStatusImage).not.toHaveBeenCalled();
   });
 
   it("Unable to read opt-outs, publishes nothing", async () => {
     const { db } = bancoFalso({ sessao: SESSION, erroEmContatos: { message: "fora do ar" } });
 
-    await expect(publicarStatusDoWhatsapp({ db, ...entry() })).rejects.toThrow(/opt_out_ilegivel/);
+    await expect(publishWhatsAppStatus({ db, ...entry() })).rejects.toThrow(/opt_out_ilegivel/);
     expect(sendStatusImage).not.toHaveBeenCalled();
   });
 
@@ -394,10 +394,10 @@ describe("Status publication — opt-outs are excluded from the list", () => {
     const { db } = bancoFalso({ sessao: SESSION, contatos: contactsLocal });
     const commonLocal3 = entry({ idempotencyKey: "run-5" });
 
-    await publicarStatusDoWhatsapp({ db, ...commonLocal3 });
+    await publishWhatsAppStatus({ db, ...commonLocal3 });
     contactsLocal.push(BLOCKED);
 
-    await expect(publicarStatusDoWhatsapp({ db, ...commonLocal3 })).resolves.toMatchObject({
+    await expect(publishWhatsAppStatus({ db, ...commonLocal3 })).resolves.toMatchObject({
       deduplicado: true,
       excluidos: 0,
     });
@@ -411,7 +411,7 @@ describe("Status publication — opt-outs are excluded from the list", () => {
       respostaDaMarca: { data: null, error: { message: "não devia perguntar" } },
     });
 
-    const doneLocal11 = await publicarStatusDoWhatsapp({ db, ...entry({ contatos: undefined, todos: true }) });
+    const doneLocal11 = await publishWhatsAppStatus({ db, ...entry({ contatos: undefined, todos: true }) });
 
     expect(doneLocal11).toMatchObject({ publico: "todos", excluidos: 0 });
   });
@@ -419,30 +419,30 @@ describe("Status publication — opt-outs are excluded from the list", () => {
 
 describe("lerPublico — digits, not masks, govern", () => {
   it("Accepts formats people use to write phone numbers", () => {
-    expect(lerPublico(["+55 (15) 99999-9999", "5515 98888-7777"])).toEqual({
+    expect(readAudience(["+55 (15) 99999-9999", "5515 98888-7777"])).toEqual({
       tipo: "contatos",
       numeros: ["5515999999999", "5515988887777"],
     });
   });
 
   it("Rejects nonphones while identifying WHICH entry is invalid", () => {
-    expect(() => lerPublico(["abc"])).toThrow(/contato_invalido: entry 1 /);
-    expect(() => lerPublico(["5515999999999", "1234"])).toThrow(/contato_invalido: entry 2 /);
+    expect(() => readAudience(["abc"])).toThrow(/contato_invalido: entry 1 /);
+    expect(() => readAudience(["5515999999999", "1234"])).toThrow(/contato_invalido: entry 2 /);
   });
 
   it("Rejection states position WITHOUT repeating input because the message enters audit", () => {
-    expect(() => lerPublico(["joao 123"])).toThrow(/^(?!.*joao)(?!.*123)/);
+    expect(() => readAudience(["joao 123"])).toThrow(/^(?!.*joao)(?!.*123)/);
   });
 
   it("Does not repeat numbers — sending twice is noise, not audience", () => {
-    expect(lerPublico(["+55 15 99999-9999", "5515999999999"])).toEqual({
+    expect(readAudience(["+55 15 99999-9999", "5515999999999"])).toEqual({
       tipo: "contatos",
       numeros: ["5515999999999"],
     });
   });
 
   it("An empty list does not mean everyone", () => {
-    expect(() => lerPublico([])).toThrow(/publico_ausente/);
-    expect(() => lerPublico(undefined)).toThrow(/publico_ausente/);
+    expect(() => readAudience([])).toThrow(/publico_ausente/);
+    expect(() => readAudience(undefined)).toThrow(/publico_ausente/);
   });
 });

@@ -1,20 +1,20 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { CHANNEL_PROVIDER_WAHA } from "@/lib/channels/capabilities";
-import { desfazerWebhookDoNumero } from "@/lib/channels/meta/webhook-override";
+import { undoNumberWebhook } from "@/lib/channels/meta/webhook-override";
 import { getWahaClient } from "@/lib/waha/client";
 import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
 
-export type DesfechoDoDesligamento = "ok" | "falhou" | "nao_se_aplica";
+export type DisconnectOutcome = "ok" | "falhou" | "nao_se_aplica";
 
-export interface CanalDesligado {
+export interface DisconnectedChannel {
   id: string;
   provedor: string;
-  desfecho: DesfechoDoDesligamento;
+  desfecho: DisconnectOutcome;
   motivo?: string;
 }
 
-export interface CanalNaLapide {
+export interface TombstonedChannel {
   id: string;
   provider: string;
   waha_session_name: string | null;
@@ -23,25 +23,25 @@ export interface CanalNaLapide {
   archived_at: string | null;
 }
 
-interface RowOfChannel extends CanalNaLapide {
+interface RowOfChannel extends TombstonedChannel {
   meta_token_encrypted: string | null;
 }
 
-function sessionOfVoiceOf(row: CanalNaLapide): string | null {
+function sessionOfVoiceOf(row: TombstonedChannel): string | null {
   return row.provider === "wacalls" && !row.archived_at && row.wacalls_session_id
     ? row.wacalls_session_id
     : null;
 }
 
-export interface CanalInventariado {
+export interface InventoriedChannel {
   id: string;
   provider: string;
   wahaSessionName: string | null;
   meta: { phoneNumberId: string; token: string | null; motivo?: string } | null;
 }
 
-export interface InventarioDeCanais {
-  canais: CanalInventariado[];
+export interface ChannelInventory {
+  canais: InventoriedChannel[];
   sessaoDeVoz: string | null;
 }
 
@@ -49,10 +49,10 @@ function messageOf(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-export async function inventariarCanaisDaOrganizacao(
+export async function inventoryOrganizationChannels(
   admin: SupabaseClient,
   orgId: string,
-): Promise<InventarioDeCanais> {
+): Promise<ChannelInventory> {
   const { data, error } = await admin
     .from("channel_sessions")
     .select(
@@ -61,11 +61,11 @@ export async function inventariarCanaisDaOrganizacao(
     .eq("organization_id", orgId);
   if (error) throw new Error(`inventariar_canais: ${error.message}`);
 
-  const channels: CanalInventariado[] = [];
+  const channels: InventoriedChannel[] = [];
   let sessionOfVoice: string | null = null;
   for (const rowLocal of (data ?? []) as RowOfChannel[]) {
     sessionOfVoice = sessionOfVoiceOf(rowLocal) ?? sessionOfVoice;
-    let meta: CanalInventariado["meta"] = null;
+    let meta: InventoriedChannel["meta"] = null;
     if (rowLocal.provider !== CHANNEL_PROVIDER_WAHA && rowLocal.meta_token_encrypted && rowLocal.meta_phone_number_id) {
       try {
         const token = await decryptWebhookSecret(admin, rowLocal.meta_token_encrypted);
@@ -81,9 +81,9 @@ export async function inventariarCanaisDaOrganizacao(
   return { canais: channels, sessaoDeVoz: sessionOfVoice };
 }
 
-export function inventarioDaLapide(rows: CanalNaLapide[]): InventarioDeCanais {
+export function tombstoneInventory(rows: TombstonedChannel[]): ChannelInventory {
   let sessionOfVoiceLocal: string | null = null;
-  const channelsLocal = rows.map((rowLocal2): CanalInventariado => {
+  const channelsLocal = rows.map((rowLocal2): InventoriedChannel => {
     sessionOfVoiceLocal = sessionOfVoiceOf(rowLocal2) ?? sessionOfVoiceLocal;
     return {
       id: rowLocal2.id,
@@ -98,11 +98,11 @@ export function inventarioDaLapide(rows: CanalNaLapide[]): InventarioDeCanais {
   return { canais: channelsLocal, sessaoDeVoz: sessionOfVoiceLocal };
 }
 
-export async function desligarCanaisInventariados(
-  inventory: InventarioDeCanais,
-): Promise<CanalDesligado[]> {
+export async function disconnectInventoriedChannels(
+  inventory: ChannelInventory,
+): Promise<DisconnectedChannel[]> {
   const waha = getWahaClient();
-  const output: CanalDesligado[] = [];
+  const output: DisconnectedChannel[] = [];
   for (const channel of inventory.canais) {
     try {
       if (channel.provider === CHANNEL_PROVIDER_WAHA) {
@@ -123,7 +123,7 @@ export async function desligarCanaisInventariados(
           });
           continue;
         }
-        const outcome = await desfazerWebhookDoNumero({
+        const outcome = await undoNumberWebhook({
           phoneNumberId: channel.meta.phoneNumberId,
           token: channel.meta.token,
         });

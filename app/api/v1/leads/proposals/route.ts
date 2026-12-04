@@ -8,7 +8,7 @@ import { roteiaProximasAcoes, type EstadoDoContato } from "@/lib/leads/next-acti
 import { createClient } from "@/lib/supabase/server";
 import { requireAuth } from "@/lib/auth/server";
 import { apiActiveOrganization } from "@/lib/auth/require-role";
-import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { nomesDosAtendentes } from "@/lib/users/nome-do-atendente";
 
@@ -101,7 +101,7 @@ export async function GET(req: NextRequest): Promise<Response> {
         lead_id: l.id,
         lead_title: l.title ?? traduzir("(untitled)", user.idioma),
         stage_name: l.crm_stages?.name ?? null,
-        contact_name: nomeDoContato(l.contacts),
+        contact_name: contactName(l.contacts),
         next_action: proposal.label,
         seq: proposal.seq,
         proposed_at: proposal.proposed_at,

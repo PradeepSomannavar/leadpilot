@@ -8,7 +8,7 @@ import { RankingsDeNegociosGanhos } from "@/components/relatorios/rankings-de-ne
 import { useT } from "@/hooks/i18n/useT";
 import { diaDeHojeLocal } from "@/lib/ai/pacing-knobs";
 import { apiClient } from "@/lib/api/client";
-import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
 import { formatCents } from "@/lib/money";
 
 import { ListaDeLancamentos, type Conta, type Lancamento } from "./_lancamentos";
@@ -107,7 +107,7 @@ export function Faturamento({
   });
 
   const contactName = (id: string) =>
-    rotuloDoContato(
+    contactLabel(
       (contacts.data ?? []).find((x) => x.id === id),
       t,
     );

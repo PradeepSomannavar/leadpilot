@@ -10,7 +10,7 @@ vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: async () => h.ligada 
 vi.mock("@/lib/instalacao/config", () => ({ gravarPelaTela: h.gravar }));
 vi.mock("@/lib/cobranca/configuracao", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/cobranca/configuracao")>()),
-  toleranciaDias: async () => 7,
+  gracePeriodDays: async () => 7,
 }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));

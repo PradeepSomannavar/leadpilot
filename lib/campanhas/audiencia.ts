@@ -2,7 +2,7 @@
 import { z } from "zod";
 
 
-export const CAMPANHAS_VIVAS = [
+export const LIVE_CAMPAIGNS = [
   "draft",
   "preparing",
   "ready",
@@ -11,7 +11,7 @@ export const CAMPANHAS_VIVAS = [
   "paused",
 ] as const;
 
-export const filtroDeAudienciaSchema = z
+export const audienceFilterSchema = z
   .strictObject({
 
     com_todas_tags: z.array(z.string().trim().min(1).max(40)).max(10).default([]),
@@ -65,10 +65,10 @@ export const filtroDeAudienciaSchema = z
     { message: "Choose at least one criterion — an audience without a selection can't be checked." },
   );
 
-export type FiltroDeAudiencia = z.infer<typeof filtroDeAudienciaSchema>;
+export type AudienceFilter = z.infer<typeof audienceFilterSchema>;
 
 
-export const FILTRO_VAZIO = {
+export const EMPTY_FILTER = {
   com_todas_tags: [],
   com_alguma_tag: [],
   sem_tags: [],
@@ -84,10 +84,10 @@ export const FILTRO_VAZIO = {
   incluir_contatos: [],
   excluir_contatos: [],
   limite: 500,
-} satisfies FiltroDeAudiencia;
+} satisfies AudienceFilter;
 
 
-export function usaNegocio(filter: FiltroDeAudiencia): boolean {
+export function usesDeal(filter: AudienceFilter): boolean {
   return (
     filter.funis.length > 0 ||
     filter.etapas.length > 0 ||
@@ -97,6 +97,6 @@ export function usaNegocio(filter: FiltroDeAudiencia): boolean {
 }
 
 
-export function limiteDeSilencio(days: number, now: Date): Date {
+export function silenceLimit(days: number, now: Date): Date {
   return new Date(now.getTime() - days * 86_400_000);
 }

@@ -1,7 +1,7 @@
 /** FOTO SÓ PASSA PELA VISÃO QUANDO ALGUÉM DA EMPRESA VAI LER A DESCRIÇÃO. */
 import type pg from "pg";
 
-import { vendaPeloCanalLigada } from "@/lib/conversoes/venda-pelo-canal";
+import { channelSalesEnabled } from "@/lib/conversoes/venda-pelo-canal";
 import { aiDispatchModeSchema } from "@/lib/schemas/settings";
 
 /**
@@ -127,7 +127,7 @@ export async function haLeitorDaDescricao(
   return (
     row.tem_leitor ||
     aiDispatchModeSchema.parse(settings.ai_dispatch_mode) === "external" ||
-    vendaPeloCanalLigada(row.settings)
+    channelSalesEnabled(row.settings)
   );
 }
 

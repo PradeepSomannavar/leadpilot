@@ -17,7 +17,7 @@ import { classificarLeadInicial, type ResultadoClassificacaoInicial } from "@/li
 import type { CreateLeadInput } from "@/lib/schemas";
 import { mapInboundPayload, extrairAtribuicaoDoInbound, verifyInboundSignature, type FieldMap } from "@/lib/webhooks/inbound";
 import { HEADER_ASSINATURA_DE_ENTRADA } from "@/lib/webhooks/assinatura";
-import { encontrarContatoPorTelefoneComNome } from "@/lib/channels/contato-por-telefone";
+import { findContactByPhoneWithName } from "@/lib/channels/contato-por-telefone";
 import {
   buildContactConsentGrant,
   buildContactConsentDenial,
@@ -544,7 +544,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
   // database. This used to be `.in(variants).limit(1)` WITHOUT `order by`:
   const selectActiveByPhone = async (): Promise<FoundContact> => ({
     data: mapped.phone
-      ? await encontrarContatoPorTelefoneComNome(admin, source.organization_id, mapped.phone)
+      ? await findContactByPhoneWithName(admin, source.organization_id, mapped.phone)
       : null,
   });
 

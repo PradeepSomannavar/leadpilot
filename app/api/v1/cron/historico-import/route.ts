@@ -5,15 +5,15 @@ import type { NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { authorizeCron } from "@/lib/auth/cron-auth";
-import { fecharAvisosDeClienteRespondido } from "@/lib/channels/historico/avisos-da-queda";
-import { MARGEM_PARA_CHAMADA_MS, PRAZO_DA_CHAMADA_MS } from "@/lib/channels/historico/prazo";
+import { closeAnsweredCustomerNotices } from "@/lib/channels/historico/avisos-da-queda";
+import { CALL_MARGIN_MS, CALL_DEADLINE_MS } from "@/lib/channels/historico/prazo";
 import {
-  abrirRecuperacoesDasQuedas,
-  organizacoesOperantes,
-  prepararRecuperacoesAguardando,
+  openDisconnectionRecoveries,
+  operatingOrganizations,
+  preparePendingRecoveries,
 } from "@/lib/channels/historico/quedas";
-import { rodarUmaRodada, TETO_PADRAO } from "@/lib/channels/historico/rodada";
-import { recursoOcioso } from "@/lib/cron/piso-ocioso";
+import { runRound, DEFAULT_LIMIT } from "@/lib/channels/historico/rodada";
+import { idleResource } from "@/lib/cron/piso-ocioso";
 import { logger } from "@/lib/logger";
 import { STATUS_OPERANTE, ehOperante, statusDaOrgEmbutida } from "@/lib/organizacao/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -71,7 +71,7 @@ async function handle(req: NextRequest): Promise<Response> {
   const admin = createAdminClient();
   // THE IDLE FLOOR (#3731): the every-minute run read `importacoes_de_historico`
   // only to get an empty list for whoever never imported the history.
-  if (await recursoOcioso("historico")) return ok({ pulado: "recurso_ocioso" }, { requestId });
+  if (await idleResource("historico")) return ok({ pulado: "recurso_ocioso" }, { requestId });
   // The gate signal also covers what the steps below do (number drops
   // and open notices): leaving here without looking at them would silence recovery.
   const agora = new Date();
@@ -90,24 +90,24 @@ async function handle(req: NextRequest): Promise<Response> {
     }
   };
   await passo("open recoveries from the drops", async () => {
-    recuperacoes.criadas = (await abrirRecuperacoesDasQuedas(admin, agora)).criadas;
+    recuperacoes.criadas = (await openDisconnectionRecoveries(admin, agora)).criadas;
   });
   await passo("prepare pending recoveries", async () => {
-    const r = await prepararRecuperacoesAguardando(admin, agora);
+    const r = await preparePendingRecoveries(admin, agora);
     recuperacoes.promovidas = r.promovidas;
     recuperacoes.canceladas = r.canceladas;
   });
   let operantes: string[] = [];
   await passo("list operating organizations", async () => {
-    operantes = await organizacoesOperantes(admin);
+    operantes = await operatingOrganizations(admin);
   });
   for (const organizationId of operantes) {
     await passo("fechar avisos de cliente respondido", async () => {
-      recuperacoes.avisosFechados += await fecharAvisosDeClienteRespondido(admin, organizationId);
+      recuperacoes.avisosFechados += await closeAnsweredCustomerNotices(admin, organizationId);
     });
   }
 
-  const prazo = Date.now() + PRAZO_DA_CHAMADA_MS;
+  const prazo = Date.now() + CALL_DEADLINE_MS;
   const { data, error } = await admin
     .from("importacoes_de_historico")
     .select("id, organization_id, channel_session_id, cursor, updated_at, organizations:organization_id!inner(status)")
@@ -128,7 +128,7 @@ async function handle(req: NextRequest): Promise<Response> {
 
   for (const l of linhas) {
     // With no time left for a channel call, the run wouldn't advance: it doesn't even lock.
-    if (prazo - Date.now() < MARGEM_PARA_CHAMADA_MS) break;
+    if (prazo - Date.now() < CALL_MARGIN_MS) break;
     if (isLocked(l.cursor, Date.now())) {
       puladas++;
       continue;
@@ -152,7 +152,7 @@ async function handle(req: NextRequest): Promise<Response> {
 
     rodadas++;
     try {
-      const r = await rodarUmaRodada(admin, l.id, TETO_PADRAO, { prazo: prazo });
+      const r = await runRound(admin, l.id, DEFAULT_LIMIT, { prazo: prazo });
       status[r.status] = (status[r.status] ?? 0) + 1;
       if (r.status === "concluida" || r.status === "erro") {
         void audit({

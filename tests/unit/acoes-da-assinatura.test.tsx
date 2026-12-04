@@ -5,22 +5,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const h = vi.hoisted(() => ({ post: vi.fn(), refresh: vi.fn(), push: vi.fn(), replace: vi.fn(), abrir: vi.fn(), showApiError: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: h.refresh, push: h.push, replace: h.replace }) }));
 vi.mock("@/lib/api/client", () => ({ apiClient: { post: h.post } }));
-vi.mock("@/lib/cobranca/navegar", () => ({ abrirNoNavegador: h.abrir }));
+vi.mock("@/lib/cobranca/navegar", () => ({ openInBrowser: h.abrir }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: h.showApiError }));
 
 import { ApiError } from "@/lib/api/types";
 import { AcoesDaAssinatura, type PropsDasAcoes } from "@/components/cobranca/AcoesDaAssinatura";
 import { PainelDaAssinatura } from "@/components/cobranca/PainelDaAssinatura";
-import type { DadosDoPainel } from "@/lib/cobranca/painel";
+import type { DashboardData } from "@/lib/cobranca/painel";
 
 const PLAN = { id: "plano-a", nome: "Essencial", preco_cents: 4990, moeda: "BRL", intervalo: "mes", max_assentos: null, max_canais: null, teto_ia_usd_cents: null };
 const PRO = { id: "plano-b", nome: "Professional", preco_cents: 9990, moeda: "BRL", intervalo: "mes", max_assentos: 3, max_canais: 5, teto_ia_usd_cents: 1000 };
-const BASE: NonNullable<DadosDoPainel["assinatura"]> = {
+const BASE: NonNullable<DashboardData["assinatura"]> = {
   estado: "ativa", trial_ate: null, prazo_extra_ate: null, proximo_vencimento: "2026-11-01T12:00:00Z", vencida_desde: null,
   cancela_no_fim: false, modo: "teste", provedor: "stripe", link_de_pagamento: null, assinaturas_vivas: 1, plano_agendado: null,
   periodo_pago_desde: "2026-10-01T12:00:00Z", troca_pagamento_url: null, troca_status: null, pagamento_inicial_pendente: false,
 };
-const panel = (a: Partial<typeof BASE>): DadosDoPainel => ({
+const panel = (a: Partial<typeof BASE>): DashboardData => ({
   assinatura: { ...BASE, ...a }, plano: PLAN, uso: { assentos: 1, canais: 1 }, gastoIaUsdCents: 0, planosParaTroca: [PRO], fuso: null,
   checkout: { provedor: "stripe", documentoDoCadastro: null },
 });

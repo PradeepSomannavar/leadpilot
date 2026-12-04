@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { linhaDoEspelho, modelosDaConexao } from "@/lib/channels/linha-do-espelho";
+import { mirrorRow, connectionTemplates } from "@/lib/channels/linha-do-espelho";
 import { isStatusSendable } from "@/lib/channels/meta/template-binding";
 import { deriveTemplateContract } from "@/lib/channels/meta/template-contract";
 import { logger } from "@/lib/logger";
@@ -131,7 +131,7 @@ export async function carregarModeloDoAviso(
   const target = data as { name: string; language: string } | null;
   if (!target) return { ok: false, motivo: "inexistente" };
 
-  const definition = await linhaDoEspelho<LinhaDoModelo>(db, COLUMNS, {
+  const definition = await mirrorRow<LinhaDoModelo>(db, COLUMNS, {
     organizationId: input.organizationId,
     name: target.name,
     language: target.language,
@@ -170,7 +170,7 @@ export async function modelosDoAvisoDaConexao(
   organizationId: string,
   channelSessionId: string,
 ): Promise<ModeloOferecido[]> {
-  const { data, error } = await modelosDaConexao<LinhaDoModelo>(db, COLUMNS, {
+  const { data, error } = await connectionTemplates<LinhaDoModelo>(db, COLUMNS, {
     organizationId,
     channelSessionId,
   });

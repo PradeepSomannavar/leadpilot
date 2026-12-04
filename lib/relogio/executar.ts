@@ -1,5 +1,5 @@
 import { recoverStuckMessages } from "@/app/api/v1/cron/recover-stuck-messages/route";
-import { idsDoContatoEGemeos } from "@/lib/channels/contato-por-telefone";
+import { contactAndTwinIds } from "@/lib/channels/contato-por-telefone";
 import { drainEventLog } from "@/lib/event-log/drain";
 import { ensureHandlersRegistered } from "@/lib/event-log/register-handlers";
 import { createSupabaseFollowupGateDb } from "@/lib/followup/agent-followup-gate";
@@ -65,7 +65,7 @@ export async function aplicarRespostasQueChegaram(admin: SupabaseClient, deps: T
       .maybeSingle();
     if (contactErr) throw new Error(contactErr.message);
     if ((contact as { is_personal?: boolean } | null)?.is_personal === true) continue;
-    const ids = await idsDoContatoEGemeos(admin, enrollment.organization_id, enrollment.contact_id);
+    const ids = await contactAndTwinIds(admin, enrollment.organization_id, enrollment.contact_id);
     const { data: msg, error: msgErr } = await admin
       .from("messages")
       .select("body, sent_at")

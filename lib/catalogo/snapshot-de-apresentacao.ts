@@ -4,8 +4,8 @@ import { z } from "zod";
 import type { JobClaim } from "@/lib/agent-engine/queue/claim";
 import { assertAgentOperationComImpressaoPg, mesmaOperacao, type AgentOperationContext } from "@/lib/ai/agents/operation";
 import { StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
-import { audioPertenceAoProduto, presentationKindSchema } from "@/lib/catalogo/apresentacao";
-import { fotoPertenceAoProduto } from "@/lib/catalogo/fotos";
+import { audioBelongsToProduct, presentationKindSchema } from "@/lib/catalogo/apresentacao";
+import { photoBelongsToProduct } from "@/lib/catalogo/fotos";
 import { prepareCatalogPresentationPayloads } from "@/lib/catalogo/preparo-de-apresentacao";
 import {
   catalogPresentationSelectionSchema,
@@ -14,7 +14,7 @@ import {
   type ResolvedCatalogPresentation,
 } from "@/lib/catalogo/plano-de-apresentacao";
 
-export const CHAVE_DO_SNAPSHOT_DA_APRESENTACAO = "catalog_presentation_snapshot";
+export const PRESENTATION_SNAPSHOT_KEY = "catalog_presentation_snapshot";
 
 const messageBaseSchema = z.object({
   product_id: z.string().uuid(),
@@ -191,10 +191,10 @@ function snapshotIsCoherent(
   return snapshot.plan.items.every((item) =>
     item.messages.every((message) => {
       if (message.kind === "image") {
-        return fotoPertenceAoProduto(message.storage_path, organizationId, item.product_id);
+        return photoBelongsToProduct(message.storage_path, organizationId, item.product_id);
       }
       if (message.kind === "audio") {
-        return audioPertenceAoProduto(message.storage_path, organizationId, item.product_id);
+        return audioBelongsToProduct(message.storage_path, organizationId, item.product_id);
       }
       return true;
     }),
@@ -237,7 +237,7 @@ function resolvedItem(
   }
 
   const photos = row.photo_storage_paths ?? [];
-  if (photos.some((path) => !fotoPertenceAoProduto(path, organizationId, row.product_id))) {
+  if (photos.some((path) => !photoBelongsToProduct(path, organizationId, row.product_id))) {
     return {
       ok: false,
       error: {
@@ -249,7 +249,7 @@ function resolvedItem(
   }
   if (
     row.presentation_audio_storage_path !== null &&
-    !audioPertenceAoProduto(row.presentation_audio_storage_path, organizationId, row.product_id)
+    !audioBelongsToProduct(row.presentation_audio_storage_path, organizationId, row.product_id)
   ) {
     return {
       ok: false,

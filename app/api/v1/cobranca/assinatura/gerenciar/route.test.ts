@@ -12,11 +12,11 @@ const h = vi.hoisted(() => ({
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: h.papel }));
 vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: async () => true }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: async () => ({ allowed: h.taxaOk }) }));
-vi.mock("@/lib/cobranca/provedores", () => ({ adaptador: () => ({ urlDeGerenciar: h.gerenciar }) }));
+vi.mock("@/lib/cobranca/provedores", () => ({ adapter: () => ({ urlDeGerenciar: h.gerenciar }) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => h.banco.cliente }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
 
-import { ErroDoProvedor } from "@/lib/cobranca/provedores/contrato";
+import { ProviderError } from "@/lib/cobranca/provedores/contrato";
 
 import { POST } from "./route";
 
@@ -44,7 +44,7 @@ describe("gerenciar o pagamento", () => {
   });
 
   it("provedor fora do ar: 503", async () => {
-    h.gerenciar.mockRejectedValue(new ErroDoProvedor(503, "api_error", true));
+    h.gerenciar.mockRejectedValue(new ProviderError(503, "api_error", true));
     expect((await POST()).status).toBe(503);
   });
 

@@ -39,7 +39,7 @@ import {
   type LinksDoContato,
   type TipoDeLink,
 } from "@/lib/leads/links-de-contato";
-import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import type { Contact } from "@/lib/types/contacts";
 
 interface Props {
@@ -195,7 +195,7 @@ function SelectorOfLink({
       )}
       <ul className="space-y-1">
         {contacts.map((contactLocal) => {
-          const name = nomeDoContato(contactLocal) ?? "";
+          const name = contactName(contactLocal) ?? "";
           return (
             <li key={contactLocal.id} className="flex items-center gap-2 text-xs">
               <span className="min-w-0 truncate">{name || "—"}</span>
@@ -565,7 +565,7 @@ function FormOfParticipant({ leadId, onFechar: onCloseLocal }: { leadId: string;
       <ul className="space-y-1">
         {contactsLocal.map((contactLocal3) => (
           <li key={contactLocal3.id} className="flex items-center gap-2 text-xs">
-            <span className="min-w-0 truncate">{nomeDoContato(contactLocal3) ?? "—"}</span>
+            <span className="min-w-0 truncate">{contactName(contactLocal3) ?? "—"}</span>
             <Button
               type="button"
               size="sm"
@@ -594,7 +594,7 @@ function FormOfParticipant({ leadId, onFechar: onCloseLocal }: { leadId: string;
 
 function DataOfContact({ contato: contactLocal4 }: { contato: Contact }) {
   const t = useT();
-  const nameLocal2 = nomeDoContato(contactLocal4);
+  const nameLocal2 = contactName(contactLocal4);
   const digits = (contactLocal4.phone_number ?? "").replace(/\D/g, "");
 
   return (

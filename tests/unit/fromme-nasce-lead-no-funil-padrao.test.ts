@@ -22,10 +22,10 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => {}), isServiceRoleConfi
 vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
-vi.mock("@/lib/channels/health", () => ({ sincronizarSaudeDaConexao: vi.fn(async () => {}) }));
+vi.mock("@/lib/channels/health", () => ({ synchronizeConnectionHealth: vi.fn(async () => {}) }));
 
 import { logger } from "@/lib/logger";
-import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
 import { dispatchWahaEvent } from "@/lib/waha/ingest";
 
 const ORG = "org-1";
@@ -206,7 +206,7 @@ describe("#2448 · the conversation that starts on the cell phone is born in the
       p_pipeline: "funil-padrao",
       p_stage: "etapa-1",
       p_source: "whatsapp_operador",
-      p_title: rotuloDoContato(CONTACT_NEW),
+      p_title: contactLabel(CONTACT_NEW),
       p_tags: [],
     });
     expect(calls[0]!.args.p_title).not.toBe("Loja da Silva");

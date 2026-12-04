@@ -6,28 +6,28 @@ import { decidePacing } from "@/lib/agent-engine/pacing/engine";
 import { loadChannelKnobs, loadPacingState, recordSends } from "@/lib/agent-engine/pacing/store";
 import { buildComponents, slotKey } from "@/lib/channels/meta/build-components";
 import {
-  ESTADOS_FINAIS_DA_TRANSMISSAO,
-  ErroDaTransmissao,
-  digitosDoTelefone,
-  transmissaoDaConexao,
-  type DestinatarioDaTransmissao,
-  type EstadoDaTransmissao,
-  type ModeloDaTransmissao,
-  type OpsDeTransmissao,
+  FINAL_BROADCAST_STATES,
+  BroadcastError,
+  phoneDigits,
+  connectionBroadcast,
+  type BroadcastRecipient,
+  type BroadcastState,
+  type BroadcastTemplate,
+  type BroadcastOps,
 } from "@/lib/channels/transmissao";
 import { logger } from "@/lib/logger";
 
-import { variaveisPorPessoa } from "./conteudo-do-canal";
-import { motivoParaExcluir, recusouMarketing, statusDaSaida } from "./elegibilidade";
-import { estadoDeEnvio } from "./estado-de-envio";
-import { hashDoEndereco } from "./exclusoes";
-import { variaveisDaCampanhaSchema } from "./modelo";
-import { contratoDe, definicaoDaCampanha } from "./modelo-da-conexao";
-import { podeMandarAgora } from "./ritmo";
-import type { MotivoDeExclusao } from "./tipos";
+import { variablesPerPerson } from "./conteudo-do-canal";
+import { exclusionReason, optedOutOfMarketing, exitStatus } from "./elegibilidade";
+import { sendState } from "./estado-de-envio";
+import { addressHash } from "./exclusoes";
+import { campaignVariablesSchema } from "./modelo";
+import { contractFor, campaignDefinition } from "./modelo-da-conexao";
+import { canSendNow } from "./ritmo";
+import type { ExclusionReason } from "./tipos";
 
 
-export interface CampanhaDaTransmissao {
+export interface BroadcastCampaign {
   id: string;
   organization_id: string;
   channel_session_id: string;
@@ -43,7 +43,7 @@ export interface CampanhaDaTransmissao {
   teto_horario?: number | null;
 }
 
-export interface ResultadoDaTransmissao {
+export interface BroadcastResult {
   enviadas: number;
   pulados: number;
   concluidas: number;
@@ -60,12 +60,12 @@ const IDS_BY_FILTER = 200;
 
 const ONLY_COUNTER = { enviadas: 0, pulados: 0, concluidas: 0 } as const;
 
-export async function rodarCampanhaEmTransmissao(
+export async function runCampaignAsBroadcast(
   admin: SupabaseClient,
-  campaign: CampanhaDaTransmissao,
+  campaign: BroadcastCampaign,
   now: Date,
-): Promise<ResultadoDaTransmissao> {
-  const ops = await transmissaoDaConexao(admin, {
+): Promise<BroadcastResult> {
+  const ops = await connectionBroadcast(admin, {
     organizationId: campaign.organization_id,
     channelSessionId: campaign.channel_session_id,
   });
@@ -84,7 +84,7 @@ export async function rodarCampanhaEmTransmissao(
     if (state === "draft") return await deliverOnProvider(admin, campaign, ops, now, id);
     return await monitor(admin, campaign, ops, id, state, now);
   } catch (err) {
-    if (!(err instanceof ErroDaTransmissao)) throw err;
+    if (!(err instanceof BroadcastError)) throw err;
     if (err.ehLimiteDeVelocidade) return { ...ONLY_COUNTER, detalhe: "limite:429" };
     logger.warn("[campanha] transmissão recusada pelo provedor", {
       campanha: campaign.id,
@@ -103,11 +103,11 @@ export async function rodarCampanhaEmTransmissao(
 
 async function deliverOnProvider(
   admin: SupabaseClient,
-  campaign: CampanhaDaTransmissao,
-  ops: OpsDeTransmissao,
+  campaign: BroadcastCampaign,
+  ops: BroadcastOps,
   now: Date,
   existingId: string | null,
-): Promise<ResultadoDaTransmissao> {
+): Promise<BroadcastResult> {
   const window = await windowOpen(admin, campaign, now);
   if (!window.aberta) return { ...ONLY_COUNTER, detalhe: `ritmo:${window.motivo}` };
 
@@ -116,7 +116,7 @@ async function deliverOnProvider(
     if (sending === "outra_rodada") return { ...ONLY_COUNTER, detalhe: "ja_entregue" };
     if (sending === "outra_velocidade") {
       logger.warn("[campanha] broadcast com envio da velocidade anterior em voo — pausada", { campanha: campaign.id });
-      await pause(admin, campaign.id, now, { codigo: "transmissao_envio_em_voo", detalhe: DETALHE_ENVIO_EM_VOO });
+      await pause(admin, campaign.id, now, { codigo: "transmissao_envio_em_voo", detalhe: SEND_IN_FLIGHT_DETAIL });
       return { ...ONLY_COUNTER, detalhe: "pausada:transmissao_envio_em_voo" };
     }
   }
@@ -130,7 +130,7 @@ async function deliverOnProvider(
   const skipped = queue.pulados + waiting.pulados;
 
   if (existingId) {
-    const list = new Set([...ready, ...inFlight].map((d) => digitosDoTelefone(d.telefone)));
+    const list = new Set([...ready, ...inFlight].map((d) => phoneDigits(d.telefone)));
     if (!(await draftOnlyHasList(ops, existingId, list))) {
       return await discardDraft(admin, campaign, ops, existingId, inFlight, skipped, now);
     }
@@ -147,9 +147,9 @@ async function deliverOnProvider(
   const campaignHourlyLimit = campaign.teto_horario ?? null;
   const spend =
     campaignDailyLimit !== null || campaignHourlyLimit !== null
-      ? await estadoDeEnvio(admin, campaign.id, now, window.fuso)
+      ? await sendState(admin, campaign.id, now, window.fuso)
       : null;
-  const limit = tetoDaTransmissao({
+  const limit = broadcastLimit({
     tamanho: size,
     limiteDoNumero: window.limiteDoNumero,
     enviadosHojeNoNumero: window.enviadosHoje,
@@ -167,12 +167,12 @@ async function deliverOnProvider(
     });
     await pause(admin, campaign.id, now, {
       codigo: "transmissao_acima_do_teto",
-      detalhe: limit.de === "numero" ? DETALHE_ACIMA_DO_TETO_DO_NUMERO : DETALHE_ACIMA_DO_TETO_DA_CAMPANHA,
+      detalhe: limit.de === "numero" ? NUMBER_LIMIT_EXCEEDED_DETAIL : CAMPAIGN_LIMIT_EXCEEDED_DETAIL,
     });
     return { ...ONLY_COUNTER, pulados: skipped, detalhe: `pausada:transmissao_acima_do_teto:${size}>${limit.livre}` };
   }
 
-  const template = await modeloDaTransmissao(admin, campaign, [...ready, ...inFlight]);
+  const template = await broadcastTemplate(admin, campaign, [...ready, ...inFlight]);
   if (!template.ok) {
     await pause(admin, campaign.id, now, { codigo: template.codigo, detalhe: template.detalhe });
     return { ...ONLY_COUNTER, pulados: skipped, detalhe: `pausada:${template.codigo}` };
@@ -216,7 +216,7 @@ async function deliverOnProvider(
 
     return await discardDraft(admin, campaign, ops, existingId, list, skipped, now);
   }
-  let state: EstadoDaTransmissao;
+  let state: BroadcastState;
   let skippedInProvider: number;
   try {
     skippedInProvider = (
@@ -244,15 +244,15 @@ async function deliverOnProvider(
       return { ...ONLY_COUNTER, pulados: skipped + reread.pulados, detalhe: `parada_antes_de_mandar:${status}` };
     }
 
-    const stillInList = new Map(reread.prontos.map((d) => [d.id, digitosDoTelefone(d.telefone)]));
-    if (list.some((d) => stillInList.get(d.id) !== digitosDoTelefone(d.telefone))) {
+    const stillInList = new Map(reread.prontos.map((d) => [d.id, phoneDigits(d.telefone)]));
+    if (list.some((d) => stillInList.get(d.id) !== phoneDigits(d.telefone))) {
       return await discardDraft(admin, campaign, ops, id, list, skipped + reread.pulados, now);
     }
     state = (await ops.enviar(id)).estado;
   } catch (err) {
 
 
-    if (err instanceof ErroDaTransmissao && err.status === 400) {
+    if (err instanceof BroadcastError && err.status === 400) {
       const rereadLocal = await ops.ler(id).catch(() => null);
       if (rereadLocal && rereadLocal.estado !== "draft") {
         return await monitor(admin, campaign, ops, id, rereadLocal.estado, now);
@@ -281,7 +281,7 @@ async function deliverOnProvider(
 
 
 async function countInPacingOfNumber(
-  campaign: CampanhaDaTransmissao,
+  campaign: BroadcastCampaign,
   id: string,
   leftAt: Date,
   howMany: number,
@@ -327,9 +327,9 @@ async function whoIsSendingWithoutId(
 }
 
 
-async function draftOnlyHasList(ops: OpsDeTransmissao, id: string, list: ReadonlySet<string>): Promise<boolean> {
+async function draftOnlyHasList(ops: BroadcastOps, id: string, list: ReadonlySet<string>): Promise<boolean> {
   let skip = 0;
-  const limit = paginasDoRelatorio(list.size);
+  const limit = reportPages(list.size);
   for (let page = 0; page < limit; page++) {
     const p = await ops.destinatarios(id, { pular: skip, quantos: PER_PROVIDER_PAGE });
     if (p.itens.length < p.lidos || p.itens.some((i) => !list.has(i.telefone))) return false;
@@ -342,13 +342,13 @@ async function draftOnlyHasList(ops: OpsDeTransmissao, id: string, list: Readonl
 
 async function discardDraft(
   admin: SupabaseClient,
-  campaign: CampanhaDaTransmissao,
-  ops: OpsDeTransmissao,
+  campaign: BroadcastCampaign,
+  ops: BroadcastOps,
   id: string,
   reserved: Ready[],
   skipped: number,
   now: Date,
-): Promise<ResultadoDaTransmissao> {
+): Promise<BroadcastResult> {
   if (!(await ops.descartar(id))) {
 
     const { estado: state } = await ops.ler(id);
@@ -377,11 +377,11 @@ interface Ready {
 
 async function revalidate(
   admin: SupabaseClient,
-  campaign: CampanhaDaTransmissao,
+  campaign: BroadcastCampaign,
   now: Date,
   status: "pending" | "sending",
 ): Promise<{ prontos: Ready[]; pulados: number }> {
-  const candidates: Array<Ready & { motivo: MotivoDeExclusao | null; endereco: string }> = [];
+  const candidates: Array<Ready & { motivo: ExclusionReason | null; endereco: string }> = [];
   for (let page = 0; page < MAX_PAGES; page++) {
     const { data, error } = await admin
       .from("campaign_recipients")
@@ -415,13 +415,13 @@ async function revalidate(
         telefone: (phone ?? "").trim(),
         endereco: (phone ?? "").trim(),
         valores: frozenValues(l.variables),
-        motivo: motivoParaExcluir({
+        motivo: exclusionReason({
           contactId: l.contact_id,
           telefone: phone,
           bloqueado: !!l.contacts?.is_blocked,
           pessoal: !!l.contacts?.is_personal,
           anonimizado: !!l.contacts?.is_anonymized,
-          recusouMarketing: recusouMarketing(l.contacts?.consent),
+          recusouMarketing: optedOutOfMarketing(l.contacts?.consent),
         }),
       });
     }
@@ -432,7 +432,7 @@ async function revalidate(
 
   const withoutVeto = candidates.filter((c) => c.motivo === null && c.endereco !== "");
   const suppressed = new Set<string>();
-  const hashes = [...new Set(withoutVeto.map((c) => hashDoEndereco(c.endereco)))];
+  const hashes = [...new Set(withoutVeto.map((c) => addressHash(c.endereco)))];
   for (let i = 0; i < hashes.length; i += IDS_BY_FILTER) {
     const { data, error } = await admin
       .from("campaign_suppressions")
@@ -448,7 +448,7 @@ async function revalidate(
   const byReason = new Map<string, string[]>();
   const ready: Ready[] = [];
   for (const c of candidates) {
-    const reason = c.motivo ?? (suppressed.has(hashDoEndereco(c.endereco)) ? "suprimido" : null);
+    const reason = c.motivo ?? (suppressed.has(addressHash(c.endereco)) ? "suprimido" : null);
     if (reason === null) {
       ready.push({ id: c.id, telefone: c.telefone, valores: c.valores });
       continue;
@@ -461,7 +461,7 @@ async function revalidate(
       const { data } = await admin
         .from("campaign_recipients")
         .update({
-          status: reason === "suprimido" ? "skipped" : statusDaSaida(reason as MotivoDeExclusao),
+          status: reason === "suprimido" ? "skipped" : exitStatus(reason as ExclusionReason),
           eligibility_status: "excluded",
           exclusion_reason: reason,
           opted_out_at: reason === "opt_out" ? now.toISOString() : null,
@@ -478,7 +478,7 @@ async function revalidate(
 
 async function reserve(
   admin: SupabaseClient,
-  campaign: CampanhaDaTransmissao,
+  campaign: BroadcastCampaign,
   ready: Ready[],
   now: Date,
 ): Promise<Ready[]> {
@@ -523,14 +523,14 @@ async function returnToQueue(admin: SupabaseClient, ids: string[]): Promise<void
 
 async function windowOpen(
   admin: SupabaseClient,
-  campaign: CampanhaDaTransmissao,
+  campaign: BroadcastCampaign,
   now: Date,
 ): Promise<
   { aberta: true; limiteDoNumero: number | null; enviadosHoje: number; fuso: string } | { aberta: false; motivo: string }
 > {
   const pool = getRequestPool();
   const k = await loadChannelKnobs(pool, campaign.organization_id, campaign.channel_session_id);
-  const ofCampaign = podeMandarAgora(
+  const ofCampaign = canSendNow(
     {
       intervaloSegundos: null,
       janelaInicioHora: campaign.janela_inicio_hora,
@@ -575,15 +575,15 @@ async function windowOpen(
   };
 }
 
-export const DETALHE_ACIMA_DO_TETO_DO_NUMERO =
+export const NUMBER_LIMIT_EXCEEDED_DETAIL =
   "The whole list doesn't fit within this number's daily cap (Connections › Sending protection). Broadcast doesn't send in parts: set the cap to the messaging tier the platform gave the number, or change the speed to Fast, and resume the campaign.";
-export const DETALHE_ACIMA_DO_TETO_DA_CAMPANHA =
+export const CAMPAIGN_LIMIT_EXCEEDED_DETAIL =
   "The whole list, added to what this campaign already sent today and in the last hour, exceeds its maximum per day or per hour, and broadcast doesn't send in parts. In «This campaign's pace», save with Broadcast to clear the maximum or change the speed to Fast, and resume the campaign.";
-export const DETALHE_ENVIO_EM_VOO =
+export const SEND_IN_FLIGHT_DETAIL =
   "There are still messages going out at this campaign's previous speed, and the broadcast would send to those people again. Wait a minute and resume the campaign. If the warning comes back, change the speed to Fast and resume.";
 
 
-export function tetoDaTransmissao(entry: {
+export function broadcastLimit(entry: {
   tamanho: number;
   limiteDoNumero: number | null;
   enviadosHojeNoNumero: number;
@@ -625,18 +625,18 @@ function signature(values: Record<string, string> | null): string {
   return JSON.stringify(Object.keys(values).sort().map((k) => [k, values[k]]));
 }
 
-export async function modeloDaTransmissao(
+export async function broadcastTemplate(
   admin: SupabaseClient,
-  campaign: CampanhaDaTransmissao,
+  campaign: BroadcastCampaign,
   recipients: Pick<Ready, "valores">[],
-): Promise<{ ok: true; modelo: ModeloDaTransmissao } | { ok: false; codigo: string; detalhe: string }> {
+): Promise<{ ok: true; modelo: BroadcastTemplate } | { ok: false; codigo: string; detalhe: string }> {
   const name = campaign.provider_template_name?.trim() ?? "";
   const language = campaign.provider_template_language?.trim() ?? "";
   if (!name || !language) {
     return { ok: false, codigo: "modelo_inexistente", detalhe: "Choose the campaign's approved template." };
   }
-  const variablesLocal = variaveisDaCampanhaSchema.safeParse(campaign.provider_template_variables ?? {});
-  const byPerson = variablesLocal.success ? variaveisPorPessoa(variablesLocal.data) : [];
+  const variablesLocal = campaignVariablesSchema.safeParse(campaign.provider_template_variables ?? {});
+  const byPerson = variablesLocal.success ? variablesPerPerson(variablesLocal.data) : [];
   if (!variablesLocal.success || byPerson.length > 0) {
     return {
       ok: false,
@@ -657,7 +657,7 @@ export async function modeloDaTransmissao(
     };
   }
 
-  const definition = await definicaoDaCampanha(admin, {
+  const definition = await campaignDefinition(admin, {
     organizationId: campaign.organization_id,
     channelSessionId: campaign.channel_session_id,
     name,
@@ -666,8 +666,8 @@ export async function modeloDaTransmissao(
   if (!definition) {
     return { ok: false, codigo: "modelo_inexistente", detalhe: "The campaign's template no longer exists on this number." };
   }
-  const contract = contratoDe(definition);
-  let components: ModeloDaTransmissao["components"] = [];
+  const contract = contractFor(definition);
+  let components: BroadcastTemplate["components"] = [];
   try {
     if (contract.slots.length > 0) components = buildComponents(contract, values);
   } catch (err) {
@@ -702,9 +702,9 @@ const STABLE_STATUSES = new Set(["replied", "opted_out", "cancelled", "skipped",
 const ORDER: Record<string, number> = { pending: 0, queued: 0, sending: 0, sent: 1, delivered: 2, read: 3 };
 
 
-export function desfechoDaTransmissao(
+export function broadcastOutcome(
   current: Pick<Ours, "status" | "sent_at" | "delivered_at" | "read_at">,
-  item: DestinatarioDaTransmissao | undefined,
+  item: BroadcastRecipient | undefined,
 ): Record<string, string | null> | null {
   if (!item) return null;
   const patch: Record<string, string | null> = {};
@@ -729,13 +729,13 @@ export function desfechoDaTransmissao(
 
 async function monitor(
   admin: SupabaseClient,
-  campaign: CampanhaDaTransmissao,
-  ops: OpsDeTransmissao,
+  campaign: BroadcastCampaign,
+  ops: BroadcastOps,
   id: string,
-  state: EstadoDaTransmissao,
+  state: BroadcastState,
   now: Date,
-): Promise<ResultadoDaTransmissao> {
-  const { mudancas: changes, pendentesNoProvedor: pendingInProvider, completo: complete, noRelatorio: inReport, primeiroEnvio: firstSend } = await sincronizarTransmissao(
+): Promise<BroadcastResult> {
+  const { mudancas: changes, pendentesNoProvedor: pendingInProvider, completo: complete, noRelatorio: inReport, primeiroEnvio: firstSend } = await synchronizeBroadcast(
     admin,
     campaign,
     ops,
@@ -744,7 +744,7 @@ async function monitor(
 
 
   await countInPacingOfNumber(campaign, id, firstSend ?? now, inReport);
-  if (!ESTADOS_FINAIS_DA_TRANSMISSAO.has(state) || pendingInProvider > 0) {
+  if (!FINAL_BROADCAST_STATES.has(state) || pendingInProvider > 0) {
     return { ...ONLY_COUNTER, detalhe: `transmissao:${state}:${changes}` };
   }
   if (!complete) {
@@ -785,10 +785,10 @@ async function nobodyReceived(admin: SupabaseClient, campaignId: string): Promis
 }
 
 
-export async function sincronizarTransmissao(
+export async function synchronizeBroadcast(
   admin: SupabaseClient,
-  campaign: Pick<CampanhaDaTransmissao, "id" | "organization_id">,
-  ops: OpsDeTransmissao,
+  campaign: Pick<BroadcastCampaign, "id" | "organization_id">,
+  ops: BroadcastOps,
   id: string,
 ): Promise<{
   mudancas: number;
@@ -798,10 +798,10 @@ export async function sincronizarTransmissao(
   primeiroEnvio: Date | null;
 }> {
   const our = await recipientsDelivered(admin, campaign.id);
-  const byPhone = new Map<string, DestinatarioDaTransmissao>();
+  const byPhone = new Map<string, BroadcastRecipient>();
   let skip = 0;
   let complete = false;
-  const limit = paginasDoRelatorio(our.length);
+  const limit = reportPages(our.length);
   for (let page = 0; page < limit; page++) {
     const p = await ops.destinatarios(id, { pular: skip, quantos: PER_PROVIDER_PAGE });
     for (const item of p.itens) byPhone.set(item.telefone, item);
@@ -816,8 +816,8 @@ export async function sincronizarTransmissao(
   let changes = 0;
   const withoutMessage: Array<{ id: string; wamid: string; corpo: string | null }> = [];
   for (const n of our) {
-    const item = byPhone.get(digitosDoTelefone(n.telefone));
-    const patch = desfechoDaTransmissao(n, item);
+    const item = byPhone.get(phoneDigits(n.telefone));
+    const patch = broadcastOutcome(n, item);
     if (patch) {
       const { data } = await admin
         .from("campaign_recipients")
@@ -841,7 +841,7 @@ export async function sincronizarTransmissao(
 }
 
 
-export function paginasDoRelatorio(recipients: number): number {
+export function reportPages(recipients: number): number {
   return Math.ceil(recipients / PER_PROVIDER_PAGE) + 10;
 }
 
@@ -986,13 +986,13 @@ async function pause(
 
 
 
-export const DETALHE_CANCELAMENTO_RECUSADO =
+export const CANCELLATION_REJECTED_DETAIL =
   "Canceled in the CRM, but the provider rejected canceling the broadcast, and sending may continue. Check their broadcast dashboard to see whether sending stopped and delete the draft, if it's still there.";
-export const DETALHE_CANCELAMENTO_SEM_CONEXAO =
+export const CANCELLATION_NO_CONNECTION_DETAIL =
   "Canceled in the CRM, but this number no longer talks to the broadcast provider, and sending may continue. Check their broadcast dashboard to see whether sending stopped and delete the draft, if it's still there.";
-export const DETALHE_ENVIO_PODE_CONTINUAR =
+export const SEND_CAN_CONTINUE_DETAIL =
   "Canceled in the CRM, but the provider didn't confirm that the broadcast stopped, and sending may continue. Check their broadcast dashboard to see whether sending stopped and delete the draft, if it's still there.";
-export const DETALHE_RASCUNHO_NAO_APAGADO =
+export const DRAFT_NOT_DELETED_DETAIL =
   "Canceled in the CRM, but the broadcast draft may have stayed at the provider, with the list. Check their broadcast dashboard and delete it.";
 
 
@@ -1012,7 +1012,7 @@ async function notifyOfCancellation(
 }
 
 
-async function stateRead(ops: OpsDeTransmissao, campaignId: string, id: string): Promise<EstadoDaTransmissao | null> {
+async function stateRead(ops: BroadcastOps, campaignId: string, id: string): Promise<BroadcastState | null> {
   try {
     return (await ops.ler(id)).estado;
   } catch (err) {
@@ -1025,13 +1025,13 @@ async function stateRead(ops: OpsDeTransmissao, campaignId: string, id: string):
   }
 }
 
-const isFinal = (state: EstadoDaTransmissao | null): boolean =>
-  state !== null && ESTADOS_FINAIS_DA_TRANSMISSAO.has(state);
+const isFinal = (state: BroadcastState | null): boolean =>
+  state !== null && FINAL_BROADCAST_STATES.has(state);
 
 
 async function stopInProvider(
   admin: SupabaseClient,
-  ops: OpsDeTransmissao,
+  ops: BroadcastOps,
   campaignId: string,
   id: string,
 ): Promise<{ apagado: boolean }> {
@@ -1043,7 +1043,7 @@ async function stopInProvider(
     } catch (err) {
       await notifyOfCancellation(admin, campaignId, id, {
         codigo: "transmissao_rascunho_nao_apagado",
-        detalhe: DETALHE_RASCUNHO_NAO_APAGADO,
+        detalhe: DRAFT_NOT_DELETED_DETAIL,
         motivo: err instanceof Error ? err.message : String(err),
       });
       return { apagado: false };
@@ -1054,7 +1054,7 @@ async function stopInProvider(
   } catch (err) {
     await notifyOfCancellation(admin, campaignId, id, {
       codigo: "transmissao_cancelamento_recusado",
-      detalhe: DETALHE_CANCELAMENTO_RECUSADO,
+      detalhe: CANCELLATION_REJECTED_DETAIL,
       motivo: err instanceof Error ? err.message : String(err),
     });
     return { apagado: false };
@@ -1063,7 +1063,7 @@ async function stopInProvider(
   if (!isFinal(after)) {
     await notifyOfCancellation(admin, campaignId, id, {
       codigo: "transmissao_envio_pode_continuar",
-      detalhe: DETALHE_ENVIO_PODE_CONTINUAR,
+      detalhe: SEND_CAN_CONTINUE_DETAIL,
       motivo: `state after cancellation: ${after ?? "unread"}`,
     });
   }
@@ -1071,7 +1071,7 @@ async function stopInProvider(
 }
 
 
-export async function encerrarTransmissao(
+export async function endBroadcast(
   admin: SupabaseClient,
   campaign: {
     id: string;
@@ -1088,14 +1088,14 @@ export async function encerrarTransmissao(
   if (!id) return 0;
 
   if (campaign.channel_session_id === null) return 0;
-  const ops = await transmissaoDaConexao(admin, {
+  const ops = await connectionBroadcast(admin, {
     organizationId: campaign.organization_id,
     channelSessionId: campaign.channel_session_id,
   }).catch(() => null);
   if (!ops) {
     await notifyOfCancellation(admin, campaign.id, id, {
       codigo: "transmissao_cancelamento_recusado",
-      detalhe: DETALHE_CANCELAMENTO_SEM_CONEXAO,
+      detalhe: CANCELLATION_NO_CONNECTION_DETAIL,
       motivo: "no connection to the provider",
     });
     return closeWhoRemained(admin, campaign.id, "cancelled", now);
@@ -1104,7 +1104,7 @@ export async function encerrarTransmissao(
 
 
   if (!deleted) {
-    await sincronizarTransmissao(admin, campaign, ops, id).catch((err: unknown) => {
+    await synchronizeBroadcast(admin, campaign, ops, id).catch((err: unknown) => {
       logger.warn("[campanha] relatório da transmissão cancelada não lido", {
         campanha: campaign.id,
         motivo: err instanceof Error ? err.message : String(err),
@@ -1116,7 +1116,7 @@ export async function encerrarTransmissao(
 
 
 
-export interface EcoDaTransmissao {
+export interface BroadcastEcho {
   campanhaId: string;
   destinatarioId: string;
 
@@ -1128,7 +1128,7 @@ export interface EcoDaTransmissao {
 }
 
 
-export async function ecoDaTransmissao(
+export async function broadcastEcho(
   admin: SupabaseClient,
   entry: {
     organizationId: string;
@@ -1137,7 +1137,7 @@ export async function ecoDaTransmissao(
 
     telefone?: string | null;
   },
-): Promise<EcoDaTransmissao | null> {
+): Promise<BroadcastEcho | null> {
   const { data: campaign } = await admin
     .from("campaigns")
     .select("id, content_version, provider_template_name, provider_template_language")
@@ -1187,9 +1187,9 @@ export async function ecoDaTransmissao(
 }
 
 
-export async function ligarEcoAoDestinatario(
+export async function linkEchoToRecipient(
   admin: SupabaseClient,
-  echo: EcoDaTransmissao,
+  echo: BroadcastEcho,
   message: { id: string; conversationId: string; enviadaEm: string | null },
 ): Promise<void> {
   await admin
@@ -1205,7 +1205,7 @@ export async function ligarEcoAoDestinatario(
 }
 
 
-export function metadataDoEco(echo: EcoDaTransmissao): Record<string, unknown> {
+export function echoMetadata(echo: BroadcastEcho): Record<string, unknown> {
   return {
     source: "campaign",
     campaign_id: echo.campanhaId,

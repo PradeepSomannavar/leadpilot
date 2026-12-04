@@ -17,7 +17,7 @@ import {
 } from "@/lib/lgpd/avisos-do-artigo-12";
 import { EmailNotConfigured } from "@/lib/lgpd/email-delivery";
 import { diaDoPrazo } from "@/lib/lgpd/sla";
-import { marcaDaSaida } from "@/lib/branding/saida";
+import { outputBranding } from "@/lib/branding/saida";
 import { perfilDaOrganizacao, PAIS_PADRAO } from "@/lib/legal/perfil-do-pais";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -172,7 +172,7 @@ export async function POST(
   const deadline = prazoDeUmMes(receivedAt);
   // The country guard at the top of this route already read the profile: that
   // SINGLE read determines the notice's language and applicable law.
-  const branding = await marcaDaSaida(orgId, { semMemo: true });
+  const branding = await outputBranding(orgId, { semMemo: true });
 
   try {
     await sendAvisoArt12(

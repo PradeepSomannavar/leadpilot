@@ -1,6 +1,6 @@
 
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
-import { moedaDaOrganizacao } from "@/lib/catalogo/moeda-da-org";
+import { organizationCurrency } from "@/lib/catalogo/moeda-da-org";
 import { audit } from "@/lib/audit";
 import { moduloLigado } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -90,7 +90,7 @@ async function handle(row: EventRow): Promise<HandlerResult> {
     ? currencyOfDeal
     : null;
   if (currencyDeclared) {
-    const currencyFromOrg = await moedaDaOrganizacao(admin, row.organization_id);
+    const currencyFromOrg = await organizationCurrency(admin, row.organization_id);
     if (currencyDeclared !== currencyFromOrg) {
       return result("skipped", `moeda_divergente:${currencyDeclared}!=${currencyFromOrg}`);
     }

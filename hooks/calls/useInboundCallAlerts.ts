@@ -5,7 +5,7 @@ import { useCallback } from "react";
 import { useActiveOrg, usePermission } from "@/hooks/auth/AuthProvider";
 import { useRealtimeChannel } from "@/hooks/realtime/useRealtimeChannel";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
-import { rotuloDoContato, SEM_NOME } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel, NO_NAME } from "@/lib/contacts/rotulo-do-contato";
 import { entregarAviso } from "@/lib/notifications/deliver";
 import { canalLigado } from "@/lib/notifications/prefs";
 import { createClient } from "@/lib/supabase/browser";
@@ -35,8 +35,8 @@ async function callerName(contactId: string | null, fromNumber: string): Promise
     .eq("id", contactId)
     .maybeSingle();
   const row = data as { display_name?: string | null; name?: string | null } | null;
-  const label = rotuloDoContato({ display_name: row?.display_name, name: row?.name, phone_number: fromNumber });
-  if (label === SEM_NOME || label === phoneForDisplay(fromNumber)) return null;
+  const label = contactLabel({ display_name: row?.display_name, name: row?.name, phone_number: fromNumber });
+  if (label === NO_NAME || label === phoneForDisplay(fromNumber)) return null;
   return label;
 }
 

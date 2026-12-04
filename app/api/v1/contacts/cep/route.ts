@@ -4,7 +4,7 @@ import { type NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { createBrasilApiClient } from "@/lib/brasil-api/client";
-import { formatarCep, normalizarCep, type CepConsultado } from "@/lib/contacts/endereco-por-cep";
+import { formatCep, normalizeCep, type CepLookup } from "@/lib/contacts/endereco-por-cep";
 
 import { traduzir } from "@/lib/i18n/dicionario";
 
@@ -17,7 +17,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (!authz.ok) return authz.response;
   const t = (text: string) => traduzir(text, authz.user.idioma ?? "pt-BR");
 
-  const cep = normalizarCep(req.nextUrl.searchParams.get("cep"));
+  const cep = normalizeCep(req.nextUrl.searchParams.get("cep"));
   if (!cep) {
     return fail("validation_failed", t("Postal code must have 8 digits."), 422, {
       details: { cep: [t("Postal code must have 8 digits.")] },
@@ -42,8 +42,8 @@ export async function GET(req: NextRequest): Promise<Response> {
       );
     }
 
-    const address: CepConsultado = {
-      cep: formatarCep(cep),
+    const address: CepLookup = {
+      cep: formatCep(cep),
       street: result.data.street ?? null,
       district: result.data.neighborhood ?? null,
       city: result.data.city ?? null,

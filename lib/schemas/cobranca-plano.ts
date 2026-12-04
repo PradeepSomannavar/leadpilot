@@ -1,26 +1,26 @@
 import { z } from "zod";
 
-import { INTERVALOS, MOEDAS, RECURSOS, RECURSOS_DO_PLANO, type RecursoDoPlano } from "@/lib/cobranca/vocabulario";
+import { INTERVALS, CURRENCIES, RESOURCES, PLAN_RESOURCES, type PlanResource } from "@/lib/cobranca/vocabulario";
 
 const INT4_MAX = 2_147_483_647;
 
-type ColumnOfFeature = (typeof RECURSOS)[RecursoDoPlano]["coluna"];
+type ColumnOfFeature = (typeof RESOURCES)[PlanResource]["coluna"];
 
-const limit = (feature: RecursoDoPlano) =>
-  z.number().int().min(RECURSOS[feature].minimo).max(INT4_MAX).nullable();
+const limit = (feature: PlanResource) =>
+  z.number().int().min(RESOURCES[feature].minimo).max(INT4_MAX).nullable();
 
 const LIMITS = Object.fromEntries(
-  RECURSOS_DO_PLANO.map((featureLocal) => [RECURSOS[featureLocal].coluna, limit(featureLocal)]),
+  PLAN_RESOURCES.map((featureLocal) => [RESOURCES[featureLocal].coluna, limit(featureLocal)]),
 ) as { [C in ColumnOfFeature]: z.ZodNullable<z.ZodNumber> };
 
 const OPTIONAL_LIMITS = Object.fromEntries(
-  RECURSOS_DO_PLANO.map((featureLocal2) => [RECURSOS[featureLocal2].coluna, limit(featureLocal2).optional()]),
+  PLAN_RESOURCES.map((featureLocal2) => [RESOURCES[featureLocal2].coluna, limit(featureLocal2).optional()]),
 ) as { [C in ColumnOfFeature]: z.ZodOptional<z.ZodNullable<z.ZodNumber>> };
 
 const fields = {
   nome: z.string().trim().min(1).max(60),
   preco_cents: z.number().int().min(500, "The minimum price is 5.00 in the plan's currency: below that the bank slip doesn't go out."),
-  intervalo: z.enum(INTERVALOS),
+  intervalo: z.enum(INTERVALS),
   trial_dias: z.number().int().min(0).max(90),
   padrao_no_cadastro: z.boolean(),
   oferecido_ao_cliente: z.boolean(),
@@ -29,7 +29,7 @@ const fields = {
 export const novoPlanoSchema = z.strictObject({
   nome: fields.nome,
   preco_cents: fields.preco_cents,
-  moeda: z.enum(MOEDAS).optional(),
+  moeda: z.enum(CURRENCIES).optional(),
   intervalo: fields.intervalo,
   trial_dias: fields.trial_dias,
   ...OPTIONAL_LIMITS,

@@ -5,7 +5,7 @@ import { NextRequest } from "next/server";
 import { ApiError } from "@/lib/api/types";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { normalizarTag, normalizarTags } from "@/lib/contacts/tag-normalizada";
+import { normalizeTag, normalizeTags } from "@/lib/contacts/tag-normalizada";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { bulkContactActionSchema, validateRequest } from "@/lib/schemas";
@@ -95,11 +95,11 @@ async function runItemAction(
     case "tag": {
       const existing = await readItemContact(id);
       if (!existing.ok) return existing.res;
-      const tag = normalizarTag(input.tag);
+      const tag = normalizeTag(input.tag);
       const updated =
         input.op === "add"
-          ? normalizarTags([...existing.tags, tag])
-          : normalizarTags(existing.tags.filter((t) => t !== tag));
+          ? normalizeTags([...existing.tags, tag])
+          : normalizeTags(existing.tags.filter((t) => t !== tag));
       // The SAME PATCH used to edit the record: it audits `contact.updated` per
       // contact, emits `contact.tag_added` for new tags, and …
       return patchContact(itemRequest(id, "PATCH", "", { tags: updated }), itemContext(id));

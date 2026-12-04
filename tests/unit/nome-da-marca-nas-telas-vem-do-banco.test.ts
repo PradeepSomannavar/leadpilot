@@ -27,7 +27,7 @@ function pagesServerOutOfApp(): string[] {
 }
 
 
-const RESOLVE = "marcaDaSaida";
+const RESOLVE = "outputBranding";
 
 const PAGES = pagesServerOutOfApp();
 
@@ -61,7 +61,7 @@ describe("the text name of public pages comes from the BANK", () => {
     expect(
       infratoras,
       "página server fora de /app voltou a ler o nome de `branding()`, que só lê o\n" +
-        ".env — a marca gravada pela tela não chega a ela. Use `marcaDaSaida(null)`\n" +
+        ".env — a marca gravada pela tela não chega a ela. Use `outputBranding(null)`\n" +
         "(lib/branding/saida): banco acima do .env e nunca lança.",
     ).toEqual([]);
   });
@@ -94,7 +94,7 @@ describe("the text name of public pages comes from the BANK", () => {
       path.join(ROOT, "app/onboarding/connect-nuvemshop/_client.tsx"),
       "utf8",
     );
-    expect(source).toContain("useMarcaDaInstalacao()");
+    expect(source).toContain("useInstallationBranding()");
     expect(withoutComments(source)).not.toContain("branding()");
   });
 

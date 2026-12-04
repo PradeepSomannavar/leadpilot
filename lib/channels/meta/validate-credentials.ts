@@ -2,7 +2,7 @@ import { graphVersion } from "@/lib/graph-version";
 
 import { graphBaseUrl } from "./graph-base";
 
-export type ValidacaoCredencial =
+export type CredentialValidation =
   | { ok: true; displayPhoneNumber: string | null; verifiedName: string | null; qualityRating: string | null }
   | { ok: false; motivo: string };
 
@@ -11,7 +11,7 @@ export async function validateMetaCredentials(input: {
   token: string;
   wabaId?: string;
   graphVersion?: string;
-}): Promise<ValidacaoCredencial> {
+}): Promise<CredentialValidation> {
   const version = input.graphVersion ?? graphVersion();
   try {
     const res = await fetch(

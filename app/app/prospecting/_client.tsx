@@ -31,7 +31,7 @@ import {
   type CampaignConfig,
   type Prospect,
 } from "@/lib/prospecting/schema";
-import { normalizarTags } from "@/lib/contacts/tag-normalizada";
+import { normalizeTags } from "@/lib/contacts/tag-normalizada";
 import { ProspectingAgentBuilder, type CreatedProspectingAgent } from "./_create-agent";
 import { AuditoriaDoCandidato, type PreviaDaAbordagem } from "./_auditoria-site";
 import { BaixarLista } from "./_baixar-lista";
@@ -2163,7 +2163,7 @@ export function ProspectingClient() {
                                   ...atuais,
                                   [campaign.id]: e.target.value,
                                 }));
-                                update("contact_tags", normalizarTags(e.target.value.split(",")));
+                                update("contact_tags", normalizeTags(e.target.value.split(",")));
                               }}
                               className="mt-1"
                               placeholder={t("E.g.: aesthetics, clinics")}

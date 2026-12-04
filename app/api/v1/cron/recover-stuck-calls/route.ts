@@ -5,7 +5,7 @@ import type { NextRequest } from "next/server";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { authorizeCron } from "@/lib/auth/cron-auth";
-import { recursoOcioso } from "@/lib/cron/piso-ocioso";
+import { idleResource } from "@/lib/cron/piso-ocioso";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -111,7 +111,7 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
   // With no old ringing call there is nothing to end.
-  if (await recursoOcioso("ligacao_presa")) return ok({ pulado: "recurso_ocioso" }, { requestId });
+  if (await idleResource("ligacao_presa")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
   let result: RecoverCallsResult;
   try {

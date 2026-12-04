@@ -29,7 +29,7 @@ import { useT } from "@/hooks/i18n/useT";
 import { diaDeHojeLocal } from "@/lib/ai/pacing-knobs";
 import { apiClient } from "@/lib/api/client";
 import type { ApiSuccess } from "@/lib/api/wrappers";
-import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
 import { filtrarNegocios } from "@/lib/propostas/filtrar-negocios";
 
 export interface LeadOption {
@@ -88,7 +88,7 @@ export function NewProposalClient({
   );
 
   function getLeadLabel(lead: LeadOption): string {
-    const nomeContato = rotuloDoContato(lead.contact);
+    const nomeContato = contactLabel(lead.contact);
     const tituloNegocio = lead.title ? `${lead.title} — ` : "";
     return `${tituloNegocio}${nomeContato}`;
   }

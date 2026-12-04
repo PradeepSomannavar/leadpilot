@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const checkDefinition = vi.hoisted(() => vi.fn(async () => ({ name: "aviso", slots: [] })));
-vi.mock("@/lib/channels/conferir-definicao", () => ({ conferirDefinicao: checkDefinition }));
+vi.mock("@/lib/channels/conferir-definicao", () => ({ verifyDefinition: checkDefinition }));
 const getAdapter = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/channels/index", () => ({ getAdapter }));
 const sendTemplateForSession = vi.hoisted(() => vi.fn(async () => "direto-1"));
 vi.mock("@/lib/channels/meta/send-template-for-session", () => ({ sendTemplateForSession }));
 
-import { enviarModeloDireto } from "@/lib/channels/modelo-direto";
+import { sendTemplateDirectly } from "@/lib/channels/modelo-direto";
 
 const SEND = {
   organizationId: "11111111-1111-4111-8111-111111111111",
@@ -27,7 +27,7 @@ beforeEach(() => {
 describe("enviarModeloDireto", () => {
   it("check the definition of THIS connection before sending anything", async () => {
     getAdapter.mockReturnValue({ sendTemplate: vi.fn(async () => ({ externalId: "x" })) });
-    await enviarModeloDireto({} as never, SEND);
+    await sendTemplateDirectly({} as never, SEND);
     expect(checkDefinition).toHaveBeenCalledWith(expect.anything(), {
       organizationId: SEND.organizationId,
       channelSessionId: SEND.channelSessionId,
@@ -40,7 +40,7 @@ describe("enviarModeloDireto", () => {
   it("the adapter that speaks model receives the contract conferred", async () => {
     const sendTemplate = vi.fn(async () => ({ externalId: "parceiro-1" }));
     getAdapter.mockReturnValue({ sendTemplate });
-    const r = await enviarModeloDireto({} as never, SEND);
+    const r = await sendTemplateDirectly({} as never, SEND);
     expect(r).toEqual({ externalId: "parceiro-1" });
     expect(sendTemplate).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -57,7 +57,7 @@ describe("enviarModeloDireto", () => {
 
   it("without `sendTemplate` on the adapter, send the official number directly", async () => {
     getAdapter.mockReturnValue({});
-    const r = await enviarModeloDireto({} as never, SEND);
+    const r = await sendTemplateDirectly({} as never, SEND);
     expect(r).toEqual({ externalId: "direto-1" });
     expect(sendTemplateForSession).toHaveBeenCalledWith(
       expect.anything(),
@@ -69,7 +69,7 @@ describe("enviarModeloDireto", () => {
     checkDefinition.mockRejectedValueOnce(new Error("template_obsoleto"));
     const sendTemplate = vi.fn();
     getAdapter.mockReturnValue({ sendTemplate });
-    await expect(enviarModeloDireto({} as never, SEND)).rejects.toThrow("template_obsoleto");
+    await expect(sendTemplateDirectly({} as never, SEND)).rejects.toThrow("template_obsoleto");
     expect(sendTemplate).not.toHaveBeenCalled();
   });
 });

@@ -3,32 +3,32 @@ import { z } from "zod";
 
 import type { ChannelTemplateOps } from "./types";
 
-export const acaoEditarSchema = z.object({
+export const editActionSchema = z.object({
   acao: z.literal("editar"),
   name: z.string().trim().min(1).max(512),
   language: z.string().trim().min(2).max(15),
   components: z.array(z.record(z.string(), z.unknown())).min(1).max(10),
 });
 
-export const acaoApagarSchema = z.object({
+export const deleteActionSchema = z.object({
   acao: z.literal("apagar"),
   name: z.string().trim().min(1).max(512),
   language: z.string().trim().min(2).max(15),
   confirmado: z.boolean().default(false),
 });
 
-export type AcaoDeGestao = z.infer<typeof acaoEditarSchema> | z.infer<typeof acaoApagarSchema>;
+export type ManagementAction = z.infer<typeof editActionSchema> | z.infer<typeof deleteActionSchema>;
 
-export interface EscopoDaGestao {
+export interface ManagementScope {
   orgId: string;
   sessionId: string;
   sessionRef: string;
   wabaOficial?: string;
 }
 
-export async function linhasDoModeloNaConexao(
+export async function connectionTemplateRows(
   admin: SupabaseClient,
-  scope: EscopoDaGestao,
+  scope: ManagementScope,
   target: { name: string; language: string },
 ): Promise<string[]> {
   const base = admin
@@ -44,7 +44,7 @@ export async function linhasDoModeloNaConexao(
   return ((data ?? []) as { id: string }[]).map((l) => l.id);
 }
 
-export async function usosDoModelo(
+export async function templateUsage(
   admin: SupabaseClient,
   orgId: string,
   targetLocal: { name: string; ids: string[] },
@@ -97,16 +97,16 @@ export async function usosDoModelo(
   return usages;
 }
 
-export type ResultadoDaGestao =
+export type ManagementResult =
   | { ok: true; acao: "editar" | "apagar" }
   | { ok: false; codigo: "em_uso"; usos: { tipo: "fluxo" | "agente"; nome: string }[] };
 
-export async function executarGestao(
+export async function executeManagement(
   ops: ChannelTemplateOps,
   admin: SupabaseClient,
-  scopeLocal: EscopoDaGestao,
-  body: AcaoDeGestao,
-): Promise<ResultadoDaGestao> {
+  scopeLocal: ManagementScope,
+  body: ManagementAction,
+): Promise<ManagementResult> {
   if (body.acao === "editar") {
     await ops.update({
       organizationId: scopeLocal.orgId,
@@ -118,10 +118,10 @@ export async function executarGestao(
     return { ok: true, acao: "editar" };
   }
 
-  const ids = await linhasDoModeloNaConexao(admin, scopeLocal, body);
+  const ids = await connectionTemplateRows(admin, scopeLocal, body);
 
   if (!body.confirmado) {
-    const usagesLocal = await usosDoModelo(admin, scopeLocal.orgId, { name: body.name, ids });
+    const usagesLocal = await templateUsage(admin, scopeLocal.orgId, { name: body.name, ids });
     if (usagesLocal.length > 0) return { ok: false, codigo: "em_uso", usos: usagesLocal };
   }
 

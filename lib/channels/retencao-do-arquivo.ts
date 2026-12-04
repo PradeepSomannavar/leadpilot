@@ -3,18 +3,18 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { logger } from "@/lib/logger";
 import { RETENCAO_TETO_DIAS } from "@/lib/retencao/politica";
 
-export const LOTE_PADRAO = 500;
+export const DEFAULT_BATCH = 500;
 
-export interface ResultadoDaPoda {
+export interface PruneResult {
   esvaziadas: number;
   apagadas: number;
   temMais: boolean;
 }
 
-export class ErroAoApagarLinhasVelhas extends Error {
-  readonly parcial: ResultadoDaPoda;
+export class OldRowDeletionError extends Error {
+  readonly parcial: PruneResult;
 
-  constructor(messageLocal: string, partial: ResultadoDaPoda) {
+  constructor(messageLocal: string, partial: PruneResult) {
     super(messageLocal);
     this.name = "ErroAoApagarLinhasVelhas";
     this.parcial = partial;
@@ -25,11 +25,11 @@ function limitIn(days: number): string {
   return new Date(Date.now() - Math.min(days, RETENCAO_TETO_DIAS) * 86_400_000).toISOString();
 }
 
-export async function podarArquivoDeWebhooks(
+export async function pruneWebhookArchive(
   admin: SupabaseClient,
   options: { diasComCorpo: number; diasParaApagar: number; lote?: number },
-): Promise<ResultadoDaPoda> {
-  const batch = options.lote ?? LOTE_PADRAO;
+): Promise<PruneResult> {
+  const batch = options.lote ?? DEFAULT_BATCH;
 
   const { data: targets, error: errorSearch } = await admin
     .from("webhook_events_log")
@@ -81,7 +81,7 @@ export async function podarArquivoDeWebhooks(
     .limit(batch);
 
   if (errorDelete) {
-    throw new ErroAoApagarLinhasVelhas(`webhook_events_log: ${errorDelete.message}`, {
+    throw new OldRowDeletionError(`webhook_events_log: ${errorDelete.message}`, {
       esvaziadas: cleared,
       apagadas: 0,
       temMais: rows.length >= batch,

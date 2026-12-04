@@ -1,6 +1,6 @@
 
 import { IDS_DE_PROVEDOR } from "@/lib/ai/pontos/provedores";
-import { lerTransporteDeWhatsapp, type TransporteDeWhatsapp } from "@/lib/channels/transporte";
+import { readWhatsAppTransport, type WhatsAppTransport } from "@/lib/channels/transporte";
 
 
 export type FonteDeAmbiente = Record<string, string | undefined>;
@@ -13,7 +13,7 @@ export interface AmbienteDaInstalacao {
 
   email: boolean;
 
-  transporteDeWhatsapp: TransporteDeWhatsapp;
+  transporteDeWhatsapp: WhatsAppTransport;
 }
 
 
@@ -42,7 +42,7 @@ export function lerAmbiente(source: FonteDeAmbiente = process.env): AmbienteDaIn
 
 
     email: filled(source, "RESEND_API_KEY") || filled(source, "SMTP_HOST"),
-    transporteDeWhatsapp: lerTransporteDeWhatsapp(source),
+    transporteDeWhatsapp: readWhatsAppTransport(source),
   };
 }
 

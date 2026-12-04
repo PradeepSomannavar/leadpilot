@@ -280,7 +280,7 @@ const PAIRS: Array<{
     // lib/cobranca/vocabulario.ts. The seven billing pairs are born in the SAME
 
     arquivo: "lib/cobranca/vocabulario.ts",
-    simbolo: "INTERVALOS",
+    simbolo: "INTERVALS",
   },
   {
     tabela: "cobranca_planos",
@@ -288,13 +288,13 @@ const PAIRS: Array<{
 
 
     arquivo: "lib/cobranca/vocabulario.ts",
-    simbolo: "MOEDAS",
+    simbolo: "CURRENCIES",
   },
   {
     tabela: "cobranca_assinaturas",
     coluna: "estado",
     arquivo: "lib/cobranca/vocabulario.ts",
-    simbolo: "ESTADOS_DA_ASSINATURA",
+    simbolo: "SUBSCRIPTION_STATES",
   },
   {
 
@@ -307,25 +307,25 @@ const PAIRS: Array<{
     tabela: "cobranca_assinaturas",
     coluna: "provedor",
     arquivo: "lib/cobranca/vocabulario.ts",
-    simbolo: "PROVEDORES_DE_COBRANCA",
+    simbolo: "BILLING_PROVIDERS",
   },
   {
     tabela: "cobranca_assinaturas",
     coluna: "modo",
     arquivo: "lib/cobranca/vocabulario.ts",
-    simbolo: "MODOS",
+    simbolo: "MODES",
   },
   {
     tabela: "cobranca_assinaturas",
     coluna: "ultimo_aviso",
     arquivo: "lib/cobranca/vocabulario.ts",
-    simbolo: "AVISOS_DA_REGUA",
+    simbolo: "DUNNING_NOTICES",
   },
   {
     tabela: "cobranca_assinaturas",
     coluna: "ultimo_erro",
     arquivo: "lib/cobranca/vocabulario.ts",
-    simbolo: "ERROS_DE_LEITURA",
+    simbolo: "READ_ERRORS",
   },
   {
     tabela: "before_send_traces",
@@ -337,19 +337,19 @@ const PAIRS: Array<{
     tabela: "campaign_recipients",
     coluna: "status",
     arquivo: "lib/campanhas/tipos.ts",
-    simbolo: "STATUS_DO_DESTINATARIO",
+    simbolo: "RECIPIENT_STATUSES",
   },
   {
     tabela: "campaigns",
     coluna: "message_mode",
     arquivo: "lib/campanhas/tipos.ts",
-    simbolo: "MODOS_DA_MENSAGEM",
+    simbolo: "MESSAGE_MODES",
   },
   {
     tabela: "campaigns",
     coluna: "velocidade",
     arquivo: "lib/campanhas/tipos.ts",
-    simbolo: "VELOCIDADES_DA_CAMPANHA",
+    simbolo: "CAMPAIGN_SPEEDS",
   },
   {
     tabela: "external_db_connections",

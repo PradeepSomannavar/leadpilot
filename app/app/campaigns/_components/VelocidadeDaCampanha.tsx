@@ -5,7 +5,7 @@
  * broadcast.
  */
 import { useT } from "@/hooks/i18n/useT";
-import { RAJADA } from "@/lib/campanhas/rajada";
+import { BURST } from "@/lib/campanhas/rajada";
 
 export type Velocidade = "gradual" | "rapida" | "transmissao";
 
@@ -38,7 +38,7 @@ export function variaveisQueImpedemOBroadcast(variables: VariavelParaOBroadcast[
 }
 
 /** Burst messages per second, for the screen's explanatory sentence. */
-export const POR_SEGUNDO_NA_RAPIDA = Math.round(1000 / RAJADA.intervaloEntreIniciosMs);
+export const POR_SEGUNDO_NA_RAPIDA = Math.round(1000 / BURST.intervaloEntreIniciosMs);
 
 /**
  * How long the list takes, in whole minutes (at least 1): in fast mode, what
@@ -50,7 +50,7 @@ export function minutosParaEnviar(people: number, speed: Velocidade): number {
     // The provider receives the list in one call and sends in seconds (2 in 1 to 3 s,
     // measured on 16/10/2026); the cron's first round is the main contributor.
   if (speed === "transmissao") return 1;
-  const perRound = Math.floor(RAJADA.prazoMs / RAJADA.intervaloEntreIniciosMs);
+  const perRound = Math.floor(BURST.prazoMs / BURST.intervaloEntreIniciosMs);
   return Math.max(1, Math.ceil(people / perRound));
 }
 

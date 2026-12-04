@@ -2,7 +2,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Sidebar } from "@/components/shell/Sidebar";
-import { validarCssPersonalizado } from "@/lib/branding/css-personalizado";
+import { validateCustomCss } from "@/lib/branding/css-personalizado";
 import { GRUPO_NO_RODAPE, NAV_GROUPS, NAV_CATALOG } from "@/lib/navigation/catalogo";
 import {
   CLASSES_DE_GRUPO,
@@ -79,7 +79,7 @@ describe("the menu class contract is closed and declared", () => {
   });
 
   it("/admin/brand validator accepts the rule that the contract makes possible", () => {
-    const rule = validarCssPersonalizado(".nav-grupo-crm .rounded-md:hover { color: #52645a; }");
+    const rule = validateCustomCss(".nav-grupo-crm .rounded-md:hover { color: #52645a; }");
     expect(rule.erro).toBeNull();
     expect(rule.css).toContain(":root:root .nav-grupo-crm .rounded-md:hover");
   });

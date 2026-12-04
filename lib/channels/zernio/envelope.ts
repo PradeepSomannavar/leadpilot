@@ -87,6 +87,6 @@ export const zernioEnvelopeSchema = z.looseObject({
 
 export type ZernioEnvelope = z.infer<typeof zernioEnvelopeSchema>;
 
-export function lerEnvelopeZernio(rawBody: string): LeituraDeEnvelope<ZernioEnvelope> {
+export function readZernioEnvelope(rawBody: string): LeituraDeEnvelope<ZernioEnvelope> {
   return lerEnvelope(rawBody, zernioEnvelopeSchema);
 }

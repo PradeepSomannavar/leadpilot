@@ -32,9 +32,9 @@ vi.mock("@/lib/audit", () => ({
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => h.admin }));
 vi.mock("@/lib/email/roteador", () => ({ sendEmail: h.sendEmail }));
 vi.mock("@/lib/cobranca/limites", () => ({
-  lerLimiteDoPlano: h.lerLimite,
-  mensagemDoLimite: (resource: string, limit: number) => `Limite de ${resource} (${limit}) atingido.`,
-  traduzirLimiteDoPlano: h.traduzirLimite,
+  readPlanLimit: h.lerLimite,
+  limitMessage: (resource: string, limit: number) => `Limite de ${resource} (${limit}) atingido.`,
+  translatePlanLimit: h.traduzirLimite,
 }));
 vi.mock("@/lib/auth/cache-curto", () => ({ invalidateUser: vi.fn() }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: h.rate }));

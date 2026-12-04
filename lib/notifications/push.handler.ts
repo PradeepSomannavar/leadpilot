@@ -1,7 +1,7 @@
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
 import { PAPEL_MINIMO_DA_CENTRAL } from "@/lib/ai/inbox-destino";
-import { marcaDaSaida } from "@/lib/branding/saida";
-import { canalDoEventoDesativado } from "@/lib/channels/desativado";
+import { outputBranding } from "@/lib/branding/saida";
+import { eventChannelDisabled } from "@/lib/channels/desativado";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { NOTIFY_KINDS } from "./kinds";
 import { corpoDoAvisoDeMensagem, montarPayloadDeInbound, truncar } from "./push_payload";
@@ -25,7 +25,7 @@ import {
 } from "./push-de-venda";
 import { traduzir } from "@/lib/i18n/dicionario";
 import type { PushPayload } from "./push_payload";
-import { rotuloDoContato, SEM_NOME } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel, NO_NAME } from "@/lib/contacts/rotulo-do-contato";
 
 export const WEB_PUSH_INBOUND_KEY = "web-push-inbound.v1";
 
@@ -39,7 +39,7 @@ function bodyOfEvent(row: EventRow): { body: string; corpoSemPrevia: string } {
 async function handleInbound(row: EventRow): Promise<HandlerResult> {
   // Canal DESATIVADO (#2329): a lei do #2318 vale nos dois sentidos — o canal
   // desligado não acorda a IA e também não enche o bolso de quem está de …
-  if (await canalDoEventoDesativado(createAdminClient(), row.organization_id, row.payload)) {
+  if (await eventChannelDisabled(createAdminClient(), row.organization_id, row.payload)) {
     return { consumer_key: WEB_PUSH_INBOUND_KEY, status: "skipped", detail: "canal_desativado" };
   }
   const conversationId =
@@ -57,7 +57,7 @@ async function handleInbound(row: EventRow): Promise<HandlerResult> {
   }
   const { body, corpoSemPrevia: bodyWithoutPreview } = bodyOfEvent(row);
 
-  const brand = await marcaDaSaida(row.organization_id, { semMemo: true });
+  const brand = await outputBranding(row.organization_id, { semMemo: true });
   let contactName: string | null = null;
   let icon: string | null = null;
   if (contactId) {
@@ -82,8 +82,8 @@ async function handleInbound(row: EventRow): Promise<HandlerResult> {
     }
     // A cadeia CANÔNICA, e não a de dois campos remontada aqui: aquela deixava
     // passar o identificador técnico do WhatsApp — a notificação chegaria à tela …
-    const label = rotuloDoContato(c);
-    contactName = label === SEM_NOME ? null : label;
+    const label = contactLabel(c);
+    contactName = label === NO_NAME ? null : label;
     if (c?.avatar_storage_path && !c.is_anonymized) {
       const { data: signed } = await admin.storage
         .from("whatsapp-media")
@@ -141,7 +141,7 @@ async function recipientsOfInbound(
 async function handleGroupInbound(row: EventRow): Promise<HandlerResult> {
   // Canal DESATIVADO (#2329): a mesma régua de `handleInbound` — a inbox
   // esconde o grupo do canal pausado também, e o payload é o mesmo.
-  if (await canalDoEventoDesativado(createAdminClient(), row.organization_id, row.payload)) {
+  if (await eventChannelDisabled(createAdminClient(), row.organization_id, row.payload)) {
     return { consumer_key: WEB_PUSH_INBOUND_KEY, status: "skipped", detail: "canal_desativado" };
   }
   const conversationId = typeof row.payload.conversation_id === "string" ? row.payload.conversation_id : null;

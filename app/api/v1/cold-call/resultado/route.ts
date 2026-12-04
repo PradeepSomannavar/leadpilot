@@ -9,13 +9,13 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import {
-  comMotivosDoColdCall,
-  configDoFunil,
-  motivoParaNaoLigar,
-  RESULTADOS,
-  resultadoSchema,
+  withColdCallLossReasons,
+  pipelineConfig,
+  doNotCallReason,
+  OUTCOMES,
+  outcomeSchema,
 } from "@/lib/cold-call/regras";
-import { seColdCallDesligado } from "@/lib/cold-call/modulo";
+import { ifColdCallDisabled } from "@/lib/cold-call/modulo";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
 import { encerraDemanda } from "@/lib/leads/encerramento";
@@ -29,7 +29,7 @@ export const dynamic = "force-dynamic";
  * `lost_reason_invalid` (#3941). Add them here once, before closing.
  */
 async function ensureColdCallReasons(orgId: string, pipelineId: string, existingSettings: unknown): Promise<boolean> {
-  if (!comMotivosDoColdCall(existingSettings)) return false;
+  if (!withColdCallLossReasons(existingSettings)) return false;
   const admin = createAdminClient();
   const { data, error } = await admin
     .from("crm_pipelines")
@@ -39,7 +39,7 @@ async function ensureColdCallReasons(orgId: string, pipelineId: string, existing
     .maybeSingle();
   if (error) throw new Error(error.message);
   const settings = (data as { settings?: unknown } | null)?.settings;
-  const newSettings = configDoFunil(settings) ? comMotivosDoColdCall(settings) : null;
+  const newSettings = pipelineConfig(settings) ? withColdCallLossReasons(settings) : null;
   if (!newSettings) return false;
   // Ponytail: read and rewrite `settings`; a simultaneous save from Settings could be
   // overwritten. Use an atomic RPC merge if that becomes an issue.
@@ -59,15 +59,15 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "crm_leads" });
   if (!authz.ok) return authz.response;
-  const disabledResponse = await seColdCallDesligado(requestId);
+  const disabledResponse = await ifColdCallDisabled(requestId);
   if (disabledResponse) return disabledResponse;
   const t = (text: string) => traduzir(text, authz.user.idioma);
   const orgId = authz.org.orgId;
 
-  const parsedResult = resultadoSchema.safeParse(await req.json().catch(() => null));
+  const parsedResult = outcomeSchema.safeParse(await req.json().catch(() => null));
   if (!parsedResult.success) return fail("unprocessable_entity", t("Choose the call outcome."), 422, { requestId });
   const { lead_id: leadId, resultado: outcome, nota: note } = parsedResult.data;
-  const outcomeRule = RESULTADOS[outcome];
+  const outcomeRule = OUTCOMES[outcome];
 
   const supabase = await createClient();
   const { data: lead, error } = await supabase
@@ -80,7 +80,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (!lead) return fail("not_found", t("Lead not found."), 404, { requestId });
 
   const pipeline = lead.crm_pipelines as unknown as { settings: unknown } | null;
-  if (!configDoFunil(pipeline?.settings)) {
+  if (!pipelineConfig(pipeline?.settings)) {
     return fail("unprocessable_entity", t("This lead isn't in the cold call pipeline."), 422, { requestId });
   }
 
@@ -94,7 +94,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       .eq("organization_id", orgId)
       .maybeSingle();
     if (contactError) return fail("internal_error", contactError.message, 500, { requestId });
-    const motivo = motivoParaNaoLigar(contact);
+    const motivo = doNotCallReason(contact);
     if (motivo === "bloqueado") return fail("forbidden", t("Contact blocked support."), 403, { requestId });
     if (motivo === "pessoal") return fail("forbidden", t("Contact marked as personal."), 403, { requestId });
     if (motivo === "anonimizado") {

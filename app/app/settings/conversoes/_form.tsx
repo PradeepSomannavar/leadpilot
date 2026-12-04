@@ -14,7 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { traduzir } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import type { EstadoDaConexao } from "@/lib/conversoes/estado-da-conexao";
+import type { ConnectionState } from "@/lib/conversoes/estado-da-conexao";
 
 /**
  * Cada recusa vira uma frase que diz O QUE FAZER. `cifra_indisponivel` é a que
@@ -35,7 +35,7 @@ export function FormularioDeConversoes({
   estado,
   idioma,
 }: {
-  estado: EstadoDaConexao;
+  estado: ConnectionState;
   idioma: Idioma;
 }) {
   const t = (texto: string) => traduzir(texto, idioma);

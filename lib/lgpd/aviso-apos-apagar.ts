@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { marcaDaSaida } from "@/lib/branding/saida";
+import { outputBranding } from "@/lib/branding/saida";
 import { perfilDaOrganizacao } from "@/lib/legal/perfil-do-pais";
 import { logger } from "@/lib/logger";
 import { EmailNotConfigured } from "@/lib/lgpd/email-delivery";
@@ -35,7 +35,7 @@ export async function avisarTitularAposApagamento(
   try {
     const [profile, brand] = await Promise.all([
       perfilDaOrganizacao(admin, request.organizationId),
-      marcaDaSaida(request.organizationId, { semMemo: true }),
+      outputBranding(request.organizationId, { semMemo: true }),
     ]);
 
     const { messageId } = await sendAvisoArt12(

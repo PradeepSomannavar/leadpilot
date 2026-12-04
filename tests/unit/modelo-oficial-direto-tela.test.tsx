@@ -254,7 +254,7 @@ describe("direct official channel screen — model management", () => {
 
 describe("model initial language", () => {
   it("follows the organization's language and falls within the standard of the off-list product", async () => {
-    const { idiomaInicialDaDefinicao: idiomaInitialOfDefinition } = await import("@/lib/channels/template-conteudo");
+    const { initialDefinitionLanguage: idiomaInitialOfDefinition } = await import("@/lib/channels/template-conteudo");
     expect(idiomaInitialOfDefinition("pt-BR")).toBe("pt_BR");
     expect(idiomaInitialOfDefinition("es")).toBe("es");
     expect(idiomaInitialOfDefinition("es-PY")).toBe("es");

@@ -1,4 +1,4 @@
-import { MENSAGEM_DE_CNPJ_INVALIDO, normalizePersonName } from "../../lib/crm-b2b/normalize";
+import { INVALID_CNPJ_MESSAGE, normalizePersonName } from "../../lib/crm-b2b/normalize";
 import { textoDaDemonstracao as demo } from "../espanhol-demonstracao";
 import { type Contexto, ha, semErro } from "../semear-demonstracao";
 
@@ -123,7 +123,7 @@ const ROWS: Row[] = [
     planilha: { empresa: "Academia Movimento Livre", cnpj: "", nome: "Diego Fontana", cargo: "Sócio", telefone: "(11) 97654-1006", email: "" } },
   { n: 8, lote: 1, status: "conflict", erro: "Telefone já vinculado a outra pessoa.", empresa: 4, pessoa: 7, telefone: 3,
     planilha: { empresa: "Transportes Rota Sul", cnpj: "73.820.564/0001-44", nome: "Paulo Henrique Sales", cargo: "Coordenador de frota", telefone: "(11) 97654-1003", email: "" } },
-  { n: 9, lote: 1, status: "failed", erro: MENSAGEM_DE_CNPJ_INVALIDO,
+  { n: 9, lote: 1, status: "failed", erro: INVALID_CNPJ_MESSAGE,
     planilha: { empresa: "Mercado Bom Preço", cnpj: "52.638.417/0001-00", nome: "Rogério Antunes", cargo: "Comprador", telefone: "(11) 97654-1008", email: "" } },
   { n: 10, lote: 1, status: "failed", erro: "Invalid phone number.",
     planilha: { empresa: "Lavanderia Bolha Azul", cnpj: "", nome: "Tânia Reis", cargo: "Manager", telefone: "9765-41", email: "" } },
@@ -296,7 +296,7 @@ export async function semear(c: Contexto) {
               phone: x.planilha.telefone,
               email: x.planilha.email,
               phone_e164: x.status === "failed" ? null : (tel?.numero ?? null),
-              normalized_cnpj: x.erro === MENSAGEM_DE_CNPJ_INVALIDO || !x.planilha.cnpj ? null : digits(x.planilha.cnpj),
+              normalized_cnpj: x.erro === INVALID_CNPJ_MESSAGE || !x.planilha.cnpj ? null : digits(x.planilha.cnpj),
             },
             status: x.status,
             error: x.erro ?? null,

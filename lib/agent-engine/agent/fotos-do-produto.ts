@@ -1,5 +1,5 @@
 
-import { BUCKET_DAS_FOTOS, fotoPertenceAoProduto, mimeDaFoto } from '@/lib/catalogo/fotos';
+import { PHOTO_BUCKET, photoBelongsToProduct, photoMime } from '@/lib/catalogo/fotos';
 import type { TipoDeMidiaComLegenda } from '@/lib/messaging/media/midia-com-legenda';
 import { createAdminClient } from '@/lib/supabase/admin';
 
@@ -52,7 +52,7 @@ interface Log {
 export function copiarFotoNoStorage(log: Log): CopiarFoto {
   return async (originLocal, destinationLocal) => {
     const { error } = await createAdminClient()
-      .storage.from(BUCKET_DAS_FOTOS)
+      .storage.from(PHOTO_BUCKET)
       .copy(originLocal, destinationLocal, { destinationBucket: BUCKET_FROM_CONVERSATION });
     if (!error) return true;
 
@@ -90,13 +90,13 @@ export async function prepararFotosDoProduto(
   // Só caminho que é DESTE produto: a linha é gravável pelo PostgREST e a cópia
   // é por service role — sem o filtro, sairia foto de outra organização.
   const thisValue = (product.fotos ?? []).filter((c) =>
-    fotoPertenceAoProduto(c, input.tenantId, product.id),
+    photoBelongsToProduct(c, input.tenantId, product.id),
   );
   const photos: FotoParaEnvio[] = [];
   for (const originLocal2 of thisValue) {
     const destinationLocal2 = `${input.tenantId}/${input.conversationId}/catalogo-${originLocal2.split('/').pop()}`;
     if (await copyLocal(originLocal2, destinationLocal2))
-      photos.push({ kind: 'image', storagePath: destinationLocal2, mime: mimeDaFoto(originLocal2) });
+      photos.push({ kind: 'image', storagePath: destinationLocal2, mime: photoMime(originLocal2) });
   }
   return { ok: true, fotos: photos, tinha: thisValue.length };
 }

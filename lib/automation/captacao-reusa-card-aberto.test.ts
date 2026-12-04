@@ -147,7 +147,7 @@ vi.mock("@/lib/dev/kick-local-pipeline", () => ({ kickLocalPipeline: async () =>
 
 
 vi.mock("@/lib/channels/contato-por-telefone", () => ({
-  encontrarContatoPorTelefoneComNome: h.acharContato,
+  findContactByPhoneWithName: h.acharContato,
 }));
 
 import { POST } from "@/app/api/v1/webhooks/in/[token]/route";

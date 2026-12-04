@@ -12,7 +12,7 @@ import { PreviaDaDefinicao } from "./PreviaDaDefinicao";
 import { DialogoDeApagarModelo, type AlvoDoApagamento } from "./DialogoDeApagarModelo";
 import { FormularioDaDefinicao, type CorpoDoModelo, type ModeloEmEdicao } from "./FormularioDaDefinicao";
 import { apiClient } from "@/lib/api/client";
-import { lerConteudo, paraFormulario } from "@/lib/channels/template-conteudo";
+import { readContent, toForm } from "@/lib/channels/template-conteudo";
 import { cn } from "@/lib/utils";
 import { useT } from "@/hooks/i18n/useT";
 
@@ -189,8 +189,8 @@ export function TemplatesParceiroClient({
         <ul className="divide-y divide-border rounded-md border border-border">
           {templates.map((tpl) => {
             const keyLocal = `${tpl.name}|${tpl.language}`;
-            const c = lerConteudo(tpl.components);
-            const f = paraFormulario(c);
+            const c = readContent(tpl.components);
+            const f = toForm(c);
             const expanded = open === keyLocal;
             return (
               <li key={keyLocal} className="px-3 py-2">

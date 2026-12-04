@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { argumentos, bancoFalso, operacao, type BancoFalso, type Cadeia, type Resposta } from "@/tests/helpers/banco-falso-da-cobranca";
 
-import type { Situacao } from "@/lib/cobranca/provedores/contrato";
+import type { Status } from "@/lib/cobranca/provedores/contrato";
 
 const h = vi.hoisted(() => ({
   ler: vi.fn(),
@@ -16,15 +16,15 @@ vi.mock("@/lib/audit", () => ({
   }),
 }));
 vi.mock("@/lib/channels/desligar-da-organizacao", () => ({
-  inventarioDaLapide: vi.fn((rows: Array<{ id: string }>) => ({
+  tombstoneInventory: vi.fn((rows: Array<{ id: string }>) => ({
     canais: rows.map((l) => ({ id: l.id, provider: "p", wahaSessionName: `sessao-${l.id}`, meta: null })),
     sessaoDeVoz: null,
   })),
-  inventariarCanaisDaOrganizacao: vi.fn(async () => {
+  inventoryOrganizationChannels: vi.fn(async () => {
     h.ordem.push("canais.inventario");
     return { canais: [{ id: "canal-1", provider: "qr", wahaSessionName: "s1", meta: null }], sessaoDeVoz: null };
   }),
-  desligarCanaisInventariados: vi.fn(async () => {
+  disconnectInventoriedChannels: vi.fn(async () => {
     h.ordem.push("canais.desligar");
     return [{ id: "canal-1", provedor: "qr", desfecho: "ok" }];
   }),
@@ -35,17 +35,17 @@ vi.mock("@/lib/nuvemshop/api-client", () => ({ NuvemshopApiClient: class {} }));
 vi.mock("@/lib/webhooks/secrets", () => ({ decryptWebhookSecret: vi.fn(async () => "tok") }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() } }));
 vi.mock("@/lib/cobranca/provedores", () => ({
-  adaptador: () => ({
+  adapter: () => ({
     lerSituacao: (p: { clienteRef: string }) => {
       h.ordem.push("releitura");
       return h.ler(p);
     },
   }),
 }));
-vi.mock("@/lib/cobranca/configuracao", () => ({ toleranciaDias: async () => 7 }));
-vi.mock("@/lib/cobranca/emails", () => ({ enviarAvisoAosAdmins: vi.fn() }));
+vi.mock("@/lib/cobranca/configuracao", () => ({ gracePeriodDays: async () => 7 }));
+vi.mock("@/lib/cobranca/emails", () => ({ sendNoticeToAdmins: vi.fn() }));
 
-import { ErroDoProvedor } from "@/lib/cobranca/provedores/contrato";
+import { ProviderError } from "@/lib/cobranca/provedores/contrato";
 import { logger } from "@/lib/logger";
 
 import { excluirOrganizacao } from "./exclusao";
@@ -89,7 +89,7 @@ const COMPANY = {
   timezone: "America/Sao_Paulo",
 };
 
-function statusLocal(p: Partial<Situacao> = {}): Situacao {
+function statusLocal(p: Partial<Status> = {}): Status {
   return {
     assinaturaRef: "sub_1",
     existe: true,
@@ -221,7 +221,7 @@ describe("Dashboard tenant deletion rereads provider before live-subscription lo
     ["sem assinatura viva", 0],
   ])("Provider outage with last saved %s REJECTS deletion with 503 before the lock", async (_n, liveItems) => {
     m.linha = { ...STORED, assinaturas_vivas: liveItems, cancela_no_fim: false };
-    h.ler.mockRejectedValue(new ErroDoProvedor(503, "stripe_5xx", true));
+    h.ler.mockRejectedValue(new ProviderError(503, "stripe_5xx", true));
 
     await expect(excluirOrganizacao(admin() as never, entry)).rejects.toMatchObject({
       codigo: "provedor_indisponivel",

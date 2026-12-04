@@ -17,7 +17,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { normalizarTags } from "@/lib/contacts/tag-normalizada";
+import { normalizeTags } from "@/lib/contacts/tag-normalizada";
 import { contactCreateSchemaDoPais, type ContactCreate } from "@/lib/schemas/contacts";
 import type { Contact } from "@/lib/types/contacts";
 import { useCreateContact } from "@/hooks/contacts/useCreateContact";
@@ -31,9 +31,9 @@ import { CustomFieldsEditor } from "@/components/contacts/CustomFieldsEditor";
 import { EtiquetasDoContato } from "@/components/contacts/EtiquetasDoContato";
 import { CamposDeEndereco } from "@/components/contacts/CamposDeEndereco";
 import {
-  CAMPOS_DO_ENDERECO,
-  ENDERECO_VAZIO,
-  type EnderecoDoContato,
+  ADDRESS_FIELDS,
+  EMPTY_ADDRESS,
+  type ContactAddress,
 } from "@/lib/contacts/endereco-por-cep";
 
 
@@ -81,14 +81,14 @@ export function NewContactDialog({
   const canSetColor = roleAtLeast(org?.role, "manager");
   const [serverError, setServerError] = useState<string | null>(null);
   const [tagPending, setTagPending] = useState<string | null>(null);
-  const [address, setAddress] = useState<EnderecoDoContato>(ENDERECO_VAZIO);
+  const [address, setAddress] = useState<ContactAddress>(EMPTY_ADDRESS);
 
   const [openBefore, setOpenBefore] = useState(open);
   if (open !== openBefore) {
     setOpenBefore(open);
     if (!open) {
       setTagPending(null);
-      setAddress(ENDERECO_VAZIO);
+      setAddress(EMPTY_ADDRESS);
     }
   }
 
@@ -115,7 +115,7 @@ export function NewContactDialog({
 
   async function save(values: FormShape, openLocal: boolean) {
     setServerError(null);
-    const tags = normalizarTags([
+    const tags = normalizeTags([
       ...(values.tags ?? []),
       ...(tagPending ? [tagPending] : []),
     ]);
@@ -127,7 +127,7 @@ export function NewContactDialog({
     if (values.cpf?.trim()) payload.cpf = values.cpf.trim();
     if (tags.length) payload.tags = tags;
     if (Object.keys(values.custom_fields ?? {}).length) payload.custom_fields = values.custom_fields;
-    for (const field of CAMPOS_DO_ENDERECO) {
+    for (const field of ADDRESS_FIELDS) {
       const valueLocal = address[field]?.trim();
       if (valueLocal) payload[field] = valueLocal;
     }
@@ -150,7 +150,7 @@ export function NewContactDialog({
     toast.success(t("Contact created"));
     form.reset();
     setTagPending(null);
-    setAddress(ENDERECO_VAZIO);
+    setAddress(EMPTY_ADDRESS);
     onOpenChange(false);
     if (!contactLocal2) return;
     onCreated?.(contactLocal2);

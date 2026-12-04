@@ -3,29 +3,29 @@ import { Document, Image, Page, StyleSheet, Text, View, renderToBuffer } from "@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import React from "react";
 
-import { rotuloDoContato, type ContatoNomeavel } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel, type NameableContact } from "@/lib/contacts/rotulo-do-contato";
 import { logger } from "@/lib/logger";
 import { lerRemetenteDeGrupo, rotuloDoRemetente } from "@/lib/messaging/remetente-de-grupo";
 import { tagDeIdioma } from "@/lib/i18n/datas";
 import { IDIOMA_PADRAO, type Idioma } from "@/lib/i18n/idiomas";
 import { marcaDaOrganizacaoParaPdf, type MarcaDaOrganizacaoParaPdf } from "@/lib/propostas/marca-da-organizacao-para-pdf";
 
-export const LIMITE_DE_MENSAGENS = 500;
+export const MESSAGE_LIMIT = 500;
 
 const TIMEZONE_DEFAULT = "America/Sao_Paulo";
 
-export const COLUNAS_DA_MENSAGEM =
+export const MESSAGE_COLUMNS =
   "id, direction, type, body, sent_via, sent_by_user_id, sent_on_behalf_of_user_id, media_derived_text, sent_at, created_at, edited_at, revoked_at, metadata";
 
-export interface ConversaParaPdf {
+export interface ConversationForPdf {
   id: string;
   channel: string | null;
   status: string | null;
   created_at: string | null;
-  contato: ContatoNomeavel | null;
+  contato: NameableContact | null;
 }
 
-export interface MensagemParaPdf {
+export interface MessageForPdf {
   id: string;
   direction: "inbound" | "outbound";
   type: string;
@@ -41,7 +41,7 @@ export interface MensagemParaPdf {
   metadata?: Record<string, unknown> | null;
 }
 
-export interface OpcoesDoPdfDaConversa {
+export interface ConversationPdfOptions {
   t: (text: string) => string;
   exportadoPor?: string | null;
   nomesDosUsuarios?: Map<string, string | null>;
@@ -51,7 +51,7 @@ export interface OpcoesDoPdfDaConversa {
   idioma?: Idioma;
 }
 
-export interface LinhaDoHistorico {
+export interface HistoryRow {
   id: string;
   direcao: "inbound" | "outbound";
   autor: string;
@@ -59,7 +59,7 @@ export interface LinhaDoHistorico {
   texto: string;
 }
 
-export type PdfDaConversa =
+export type ConversationPdf =
   | { ok: true; buffer: Buffer; nomeDoArquivo: string }
   | { ok: false; motivo: string };
 
@@ -112,12 +112,12 @@ function formatDataTime(iso: string | null | undefined, timezoneLocal3: string, 
 }
 
 function nameOfFile(
-  conversation: ConversaParaPdf,
+  conversation: ConversationForPdf,
   generatedIn: string,
   timezoneLocal4: string,
   languageLocal3: Idioma,
 ): string {
-  const label = rotuloDoContato(conversation.contato, (textLocal) => textLocal);
+  const label = contactLabel(conversation.contato, (textLocal) => textLocal);
   const slug = label
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -132,15 +132,15 @@ function nameOfFile(
 }
 
 function authorOfMessage(
-  m: MensagemParaPdf,
-  conversationLocal: ConversaParaPdf,
+  m: MessageForPdf,
+  conversationLocal: ConversationForPdf,
   options: { t: (textLocal2: string) => string; nomesDosUsuarios?: Map<string, string | null> },
 ): string {
   const { t } = options;
   if (m.direction !== "outbound") {
     const sender = lerRemetenteDeGrupo(m.metadata);
     if (sender) return rotuloDoRemetente(sender);
-    return rotuloDoContato(conversationLocal.contato, t);
+    return contactLabel(conversationLocal.contato, t);
   }
   const inNameOf = m.sent_on_behalf_of_user_id
     ? ((m.metadata?.sent_on_behalf ?? undefined) as
@@ -158,39 +158,39 @@ function authorOfMessage(
   return (m.sent_by_user_id ? options.nomesDosUsuarios?.get(m.sent_by_user_id) : null) || t("Agent");
 }
 
-function textOfMessage(m: MensagemParaPdf, t: (textLocal3: string) => string): string {
+function textOfMessage(m: MessageForPdf, t: (textLocal3: string) => string): string {
   if (m.revoked_at) return t("Message deleted by the author.");
   const bodyLocal = (m.body ?? "").trim() || (m.media_derived_text ?? "").trim();
   if (bodyLocal === "") return `[${m.type}]`;
   return m.edited_at ? `${bodyLocal} ${t("(edited)")}` : bodyLocal;
 }
 
-function instantOf(m: MensagemParaPdf): number {
+function instantOf(m: MessageForPdf): number {
   const raw = m.sent_at ?? m.created_at;
   const instantLocal2 = Date.parse(raw ?? "");
   return Number.isFinite(instantLocal2) ? instantLocal2 : 0;
 }
 
-export function mensagensEmOrdemCronologica(
-  messages: readonly MensagemParaPdf[],
-): MensagemParaPdf[] {
+export function messagesInChronologicalOrder(
+  messages: readonly MessageForPdf[],
+): MessageForPdf[] {
   return [...messages].sort((a, b) => instantOf(a) - instantOf(b) || a.id.localeCompare(b.id));
 }
 
-export function linhasDoHistorico(
-  conversationLocal2: ConversaParaPdf,
-  messagesLocal: MensagemParaPdf[],
+export function historyRows(
+  conversationLocal2: ConversationForPdf,
+  messagesLocal: MessageForPdf[],
   optionsLocal: {
     t: (textLocal4: string) => string;
     nomesDosUsuarios?: Map<string, string | null>;
     fuso?: string;
     idioma?: Idioma;
   },
-): LinhaDoHistorico[] {
+): HistoryRow[] {
   const { t } = optionsLocal;
   const timezoneLocal5 = optionsLocal.fuso ?? TIMEZONE_DEFAULT;
   const languageLocal4 = optionsLocal.idioma ?? IDIOMA_PADRAO;
-  const sorted = mensagensEmOrdemCronologica(messagesLocal);
+  const sorted = messagesInChronologicalOrder(messagesLocal);
   return sorted.map((m) => ({
     id: m.id,
     direcao: m.direction,
@@ -253,7 +253,7 @@ interface DataOfPdf {
   aviso: string | null;
   tituloDasMensagens: string;
   vazio: string;
-  linhas: LinhaDoHistorico[];
+  linhas: HistoryRow[];
   rotuloDeDirecao: (directionLocal: "inbound" | "outbound") => string;
   rotuloDePagina: string;
   controlador: string | null;
@@ -310,13 +310,13 @@ function mountDocument(d: DataOfPdf): React.ReactElement<React.ComponentProps<ty
   );
 }
 
-export async function montarPdfDaConversa(
+export async function buildConversationPdf(
   db: SupabaseClient,
   orgId: string,
-  conversationLocal3: ConversaParaPdf,
-  messagesLocal2: MensagemParaPdf[],
-  optionsLocal2: OpcoesDoPdfDaConversa,
-): Promise<PdfDaConversa> {
+  conversationLocal3: ConversationForPdf,
+  messagesLocal2: MessageForPdf[],
+  optionsLocal2: ConversationPdfOptions,
+): Promise<ConversationPdf> {
   const t = optionsLocal2.t;
   const [brand, org] = await Promise.all([
     marcaDaOrganizacaoParaPdf(db, orgId),
@@ -324,7 +324,7 @@ export async function montarPdfDaConversa(
   ]);
   const timezoneLocal6 = optionsLocal2.fuso ?? org.timezone ?? TIMEZONE_DEFAULT;
   const languageLocal5 = optionsLocal2.idioma ?? IDIOMA_PADRAO;
-  const rows = linhasDoHistorico(conversationLocal3, messagesLocal2, {
+  const rows = historyRows(conversationLocal3, messagesLocal2, {
     t,
     nomesDosUsuarios: optionsLocal2.nomesDosUsuarios,
     fuso: timezoneLocal6,
@@ -335,7 +335,7 @@ export async function montarPdfDaConversa(
 
   const dataLocal: DataOfPdf = {
     titulo: t("Conversation history"),
-    subtitulo: `${rotuloDoContato(conversationLocal3.contato, t)} · ${conversationLocal3.channel ?? "—"}`,
+    subtitulo: `${contactLabel(conversationLocal3.contato, t)} · ${conversationLocal3.channel ?? "—"}`,
     metadados: [
       `${t("Conversation")}: ${conversationLocal3.id}`,
       `${t("Status")}: ${conversationLocal3.status ?? "—"}`,

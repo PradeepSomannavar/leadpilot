@@ -1,9 +1,9 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { marcarConversaComMensagem } from "@/lib/channels/marcar-conversa";
+import { markConversationWithMessage } from "@/lib/channels/marcar-conversa";
 import { canonicalPhoneBR, phoneLookupVariants } from "@/lib/channels/phone-variants";
-import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import { grupoLiberaIa } from "@/lib/grupos/ia-no-grupo";
 import { logger } from "@/lib/logger";
 import { CHAVE_DAS_MENCOES, textoComMencoesResolvidas } from "@/lib/messaging/mencoes-de-grupo";
@@ -346,7 +346,7 @@ export function criarIngestDeGrupoDb(admin: SupabaseClient): IngestDeGrupoDb {
           phone_number: string | null;
           wa_lid: string | null;
         }>) {
-          const nameLocal2 = nomeDoContato(rowLocal);
+          const nameLocal2 = contactName(rowLocal);
           if (!nameLocal2) continue;
           if (rowLocal.wa_lid) nameByLid.set(rowLocal.wa_lid, nameLocal2);
           if (rowLocal.phone_number) {
@@ -415,7 +415,7 @@ export function criarIngestDeGrupoDb(admin: SupabaseClient): IngestDeGrupoDb {
     },
 
     async marcarConversa(org, conversationId, preview, whenLocal3, direction) {
-      await marcarConversaComMensagem(admin, {
+      await markConversationWithMessage(admin, {
         organizationId: org,
         conversationId,
         direction,

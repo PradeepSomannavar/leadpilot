@@ -3,26 +3,26 @@ import { ImageResponse } from "next/og";
 import { marcaEhADoProduto } from "@/lib/branding";
 import { logger } from "@/lib/logger";
 
-import { CORES_DA_MARCA, SIMBOLO } from "./desenho";
-import { letraDoIcone } from "./icone";
+import { BRAND_COLORS, SYMBOL } from "./desenho";
+import { iconLetter } from "./icone";
 import {
-  baseDoStorage,
-  caminhoBateComPrefixo,
-  PREFIXO_DA_INSTALACAO,
-  TAMANHO_MAXIMO_DO_LOGO,
-  urlPublicaDoLogo,
+  storageBase,
+  pathMatchesPrefix,
+  INSTALLATION_PREFIX,
+  MAX_LOGO_SIZE,
+  publicLogoUrl,
 } from "./logo";
-import { farejarTipo } from "./logo-arquivo";
-import { type MarcaDeSaida, NEUTROS_DE_SAIDA } from "./saida";
+import { sniffType } from "./logo-arquivo";
+import { type OutputBranding, OUTPUT_NEUTRALS } from "./saida";
 
 
-export async function lerArquivoDoIcone(
+export async function readIconFile(
   pathLocal: string | null | undefined,
 ): Promise<string | null> {
-  const base = baseDoStorage();
-  if (!pathLocal || !base || !caminhoBateComPrefixo(pathLocal, PREFIXO_DA_INSTALACAO)) return null;
+  const base = storageBase();
+  if (!pathLocal || !base || !pathMatchesPrefix(pathLocal, INSTALLATION_PREFIX)) return null;
   try {
-    const response = await fetch(urlPublicaDoLogo(pathLocal, base), {
+    const response = await fetch(publicLogoUrl(pathLocal, base), {
       redirect: "error",
       signal: AbortSignal.timeout(3000),
       cache: "no-store",
@@ -35,14 +35,14 @@ export async function lerArquivoDoIcone(
       const { done, value } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > TAMANHO_MAXIMO_DO_LOGO) {
+      if (size > MAX_LOGO_SIZE) {
         await reader.cancel();
         return null;
       }
       parts.push(value);
     }
     const bytes = Buffer.concat(parts);
-    const type = farejarTipo(bytes);
+    const type = sniffType(bytes);
     return type ? `data:${type};base64,${bytes.toString("base64")}` : null;
   } catch {
     logger.warn("marca: arquivo do ícone indisponível; usando o desenho da instalação");
@@ -51,9 +51,9 @@ export async function lerArquivoDoIcone(
 }
 
 
-export async function gerarIconeDoApp(
+export async function generateAppIcon(
   side: 180 | 192 | 512,
-  brand: MarcaDeSaida,
+  brand: OutputBranding,
   file: string | null,
   content = 1,
 ): Promise<ArrayBuffer> {
@@ -68,7 +68,7 @@ export async function gerarIconeDoApp(
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          background: image || product ? NEUTROS_DE_SAIDA.fundo : brand.accent,
+          background: image || product ? OUTPUT_NEUTRALS.fundo : brand.accent,
           color: brand.accentFg,
           fontSize: Math.round(box * 0.62),
         }}
@@ -79,17 +79,17 @@ export async function gerarIconeDoApp(
           <img src={image} alt="" width={box} height={box} style={{ objectFit: "contain" }} />
         ) : product ? (
           <svg
-            viewBox={SIMBOLO.viewBox}
+            viewBox={SYMBOL.viewBox}
             width={Math.round(box * 0.78)}
             height={Math.round(box * 0.78)}
           >
-            <g fill={CORES_DA_MARCA.claro.simbolo} transform={SIMBOLO.transform}>
-              <path d={SIMBOLO.d} />
-              <rect {...SIMBOLO.modulo} />
+            <g fill={BRAND_COLORS.claro.simbolo} transform={SYMBOL.transform}>
+              <path d={SYMBOL.d} />
+              <rect {...SYMBOL.modulo} />
             </g>
           </svg>
         ) : (
-          (letraDoIcone(brand.nome) ?? "")
+          (iconLetter(brand.nome) ?? "")
         )}
       </div>,
       { width: side, height: side },

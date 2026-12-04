@@ -4,7 +4,7 @@ import type pg from 'pg';
 import { canonicalWahaExternalId, chatIdFromWaMessageId, parseWahaMessageId, wahaEchoExternalIds } from '@/lib/waha/message-id';
 import { chatIndividualDaMensagem, chatSegueNaFicha } from '@/lib/waha/ultima-recebida';
 import { lerNumerosDeTeste, numeroPodeTestar, preGoLiveAtivo } from '@/lib/ai/elegibilidade/pre-go-live';
-import { canalDesativado } from '@/lib/channels/desativado';
+import { channelDisabled } from '@/lib/channels/desativado';
 
 import type { Logger } from '../../obs/logger';
 
@@ -368,7 +368,7 @@ export async function redriveQueued(
         continue;
       }
 
-      if (canalDesativado(current.metadata)) {
+      if (channelDisabled(current.metadata)) {
         await pool.query(
           `update messages set status = 'failed', error_code = 'channel_disabled',
              error_message = 'Este canal está desativado. Reative-o na Central de Conexões para voltar a enviar.'

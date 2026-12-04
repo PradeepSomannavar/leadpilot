@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { NOMES_DE_SESSAO_E2E, ehNomeDeSessaoE2E } from "@/lib/channels/sessoes-e2e";
+import { E2E_SESSION_NAMES, isE2ESessionName } from "@/lib/channels/sessoes-e2e";
 
 const ROOT = process.cwd();
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
@@ -14,12 +14,12 @@ const CLEANUP = read("scripts/cleanup-e2e-channel-sessions.ts");
 
 describe("channel sessions created by E2E", () => {
   it("retains the three recognizable legacy names", () => {
-    expect(NOMES_DE_SESSAO_E2E).toEqual([
+    expect(E2E_SESSION_NAMES).toEqual([
       "e2e-queue-session",
       "e2e-radar-session",
       "e2e-numero-conectado",
     ]);
-    expect(ehNomeDeSessaoE2E("canal-real")).toBe(false);
+    expect(isE2ESessionName("canal-real")).toBe(false);
   });
 
   it("Playwright calls cleanup even when a spec fails", () => {

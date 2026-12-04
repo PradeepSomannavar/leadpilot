@@ -1,25 +1,36 @@
-# W3-01 checkpoint — 2026-12-04
+# W3-01 checkpoint — EXP-02 verification
 
 ## Resume here
 
 **Branch:** `en/W3-01-identifiers` in `C:/Users/Asus/lp-wt/W1-INTEGRATION`.
-**HEAD:** `3392a0db1` (`en(W3-01): apply exported identifier map W2-EXP-01`), pushed to
-`PradeepSomannavar/leadpilot`; local and remote are identical and the working tree is clean.
+**Completed map commits:** EXP-01 is `3392a0db1`. EXP-02 and its consumer/mock/guard fixes
+belong in the next map commit. Check `git log -3 --oneline` and `git status --short` before
+resuming; this document intentionally does not predict its own commit hash or push status.
 **Base:** `feat/english-code` at `ac6011341` (PR #55, W1 merged).
 
 **Done: `W2-EXP-01.json` — 938 identifiers, 1,159 files.** Every changed line is a pure
 substitution (`git diff --numstat` reports equal add/delete counts in every file). Typecheck is 0.
-The focused 213-file suite (all files that mock a renamed module plus the guard tests touched by
-hand) was compared file by file against a clean worktree of `ac6011341`: the same 19 files fail on
-both, with the same test count once the last `moldeDoDegrau` assertion was updated. Those 19 are
-pre-existing W1 failures; they are not W3 regressions.
+The initial focused test batches covered 213 requested paths. A separate 27-file failing subset
+was compared against `ac6011341`; its failures matched after the final source assertion fix.
+This was not a complete baseline comparison of all 213 requested paths.
 
-**Not yet run for W3-01:** full `pnpm test:unit`, `pnpm lint`. Both are the ticket gate and must
-run after the last map, with the same base comparison for the unit suite.
+**EXP-02 applied:** 1,524 mapped symbols across 1,148 initial files, plus missed consumers,
+six local collisions, mock export keys, source-reading assertions and script imports.
+Focused comparison: **217 files / 2,795 tests**, both head and base **2,766 passed / 29 failed**,
+0 skipped, 0 load errors, **0 new failures**. The three repaired files were rerun (52/52 passed)
+and their results replace the earlier results in the comparison.
 
-**NOT started: `W2-EXP-02.json`.** A dry run was interrupted at 850/1524 identifiers when the
-session was saved. `--dry` wrote nothing and the apply command never ran, so there is nothing to
-revert. Start it from a clean tree.
+Evidence: `test-results/english-migration/w3-01/exp02-final/comparison-repaired.json`
+and the per-batch JSON/log files alongside it (ignored by git, local evidence).
+Final post-fix typecheck: **exit 0**. Full lint: **exit 0, 0 errors / 1,091 warnings**.
+Logs: `w3-exp02-typecheck-commit.log` and `w3-exp02-lint.log`, copied into the evidence directory.
+Full `pnpm test:unit`, build, DB, E2E and shell checks have **not** run for W3-01.
+
+Production literal audit: 758 production files checked before the three script-import fixes,
+0 changed string/template/regex literal tokens. Mock/barrel/static-import scan after the
+script fixes: 0 stale references. `git diff --check` passed.
+
+**Next map: `W2-EXP-03.json`**, only after EXP-02 is committed and pushed.
 
 ## Remaining maps, in order
 
@@ -28,7 +39,7 @@ revert. Start it from a clean tree.
 | Map | Symbols |
 |---|---:|
 | W2-EXP-01 | 938 — **done** |
-| W2-EXP-02 | 1,524 |
+| W2-EXP-02 | 1,524 — applied; typecheck/lint exit 0; focused comparison 0 regressions |
 | W2-EXP-03 | 778 |
 | W2-EXP-04 | 701 |
 | W2-EXP-05 | 1,979 |
@@ -41,10 +52,10 @@ Per map: dry run, apply, typecheck, fix string-keyed references, repeat typechec
 
 ```powershell
 $env:NODE_OPTIONS='--max-old-space-size=8192'
-node tools/english-migration/rename.mjs symbols docs/english-migration/maps/04-identifiers/W2-EXP-02.json --dry
-node tools/english-migration/rename.mjs symbols docs/english-migration/maps/04-identifiers/W2-EXP-02.json
+node tools/english-migration/rename.mjs symbols docs/english-migration/maps/04-identifiers/W2-EXP-03.json --dry
+node tools/english-migration/rename.mjs symbols docs/english-migration/maps/04-identifiers/W2-EXP-03.json
 pnpm typecheck
-git add -A; git commit -m "en(W3-01): apply exported identifier map W2-EXP-02"
+git add -A; git commit -m "en(W3-01): apply exported identifier map W2-EXP-03"
 git push origin en/W3-01-identifiers
 ```
 
@@ -67,6 +78,16 @@ were hit by EXP-01; expect them again.
 4. **Local collisions.** If a caller already has a local variable named like the new export
    (`const signupMode = await signupMode()`), rename the local, not the export. EXP-01 needed
    three: `signupModeValue`, `companyMfaRequired`, `deliveryKey`, and `owners` in the agenda page.
+
+EXP-02 additionally exposed imports in files outside the typecheck program and dynamic imports
+whose specifier is a local constant. Typecheck alone does not catch these. The EXP-02 scanner
+uses TypeScript syntax trees and module resolution across all tracked TS/TSX files, propagates
+renames through barrels, and reports these references as well as mock keys.
+The old whole-file mock fixer below is historical: **do not reuse it blindly**, because it can
+rewrite module paths, runtime keys or unrelated same-named locals. EXP-02's
+`w3-exp02-mock-keys.cjs` edits only export keys in returned mock objects and preserves local
+mock bindings and module specifiers. Keep its report separate from its affected-test list;
+each scan overwrites that list.
 
 ## Helper scripts used for EXP-01
 

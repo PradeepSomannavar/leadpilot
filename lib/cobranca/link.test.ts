@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { linkDePagamentoSeguro } from "./link";
+import { safePaymentLink } from "./link";
 
 describe("linkDePagamentoSeguro — a database link becomes href only when https", () => {
   it.each([
@@ -16,6 +16,6 @@ describe("linkDePagamentoSeguro — a database link becomes href only when https
     ["http que só PARECE loopback", "http://127.0.0.1.example.com/x", null],
     ["javascript com host loopback no texto", "javascript://127.0.0.1/%0Aalert(1)", null],
   ] as const)("%s", (_case, entry, expected) => {
-    expect(linkDePagamentoSeguro(entry)).toBe(expected);
+    expect(safePaymentLink(entry)).toBe(expected);
   });
 });

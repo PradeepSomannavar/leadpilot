@@ -3,7 +3,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { Sidebar } from "@/components/shell/Sidebar";
-import { MarcaDaInstalacaoProvider } from "@/lib/branding/contexto";
+import { InstallationBrandingProvider } from "@/lib/branding/contexto";
 import { toggleSidebar } from "@/app/actions/shell/toggleSidebar";
 import type { ActiveOrg, AuthUser } from "@/lib/auth/types";
 
@@ -140,11 +140,11 @@ describe("Sidebar — the brand does not compete for the bar with the button (#2
       marca: { nome: "Clínica Odontológica Sorriso Feliz", logoUrl: null },
     };
     render(
-      <MarcaDaInstalacaoProvider
+      <InstallationBrandingProvider
         marca={{ name: "Sistema do Revendedor", logoUrl: null, initial: "S" }}
       >
         <Sidebar collapsed={false} />
-      </MarcaDaInstalacaoProvider>,
+      </InstallationBrandingProvider>,
     );
 
     const name = screen.getByText("Clínica Odontológica Sorriso Feliz");
@@ -165,11 +165,11 @@ describe("Sidebar — the brand does not compete for the bar with the button (#2
       },
     };
     render(
-      <MarcaDaInstalacaoProvider
+      <InstallationBrandingProvider
         marca={{ name: "Sistema do Revendedor", logoUrl: null, initial: "S" }}
       >
         <Sidebar collapsed={false} />
-      </MarcaDaInstalacaoProvider>,
+      </InstallationBrandingProvider>,
     );
     const name = screen.getByText("Clínica Odontológica Sorriso Feliz");
     expect(name.className).toContain("truncate");

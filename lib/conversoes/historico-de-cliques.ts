@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-export interface LinhaDeClique {
+export interface ClickRow {
   id: string;
   firstMessageId: string;
   capturedAt: string;
@@ -10,10 +10,10 @@ export interface LinhaDeClique {
   attemptedAt: string | null;
 }
 
-export async function lerHistoricoDeCliques(
+export async function readClickHistory(
   admin: SupabaseClient,
   organizationId: string,
-): Promise<LinhaDeClique[]> {
+): Promise<ClickRow[]> {
   const { data, error } = await admin
     .from("meta_ctwa_click_dispatches")
     .select("id,first_message_id,captured_at,status,reason,event_id,attempted_at")

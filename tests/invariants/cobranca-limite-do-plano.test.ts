@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { RECURSOS_DO_PLANO } from "@/lib/cobranca/vocabulario";
+import { PLAN_RESOURCES } from "@/lib/cobranca/vocabulario";
 
 import { sql } from "./gov-helpers";
 import {
@@ -52,7 +52,7 @@ describe("fn_cobranca_ligada and fn_limite_do_plano", () => {
   it("⭐ key off or missing: no limit even with subscription", () => {
     for (const state of ["ausente", "desligado"] as const) {
       chaveDeCobranca(state);
-      for (const resource of RECURSOS_DO_PLANO) expect(limit(ORG_WITH_CEILING, resource), `${state}/${resource}`).toBe("sem limite");
+      for (const resource of PLAN_RESOURCES) expect(limit(ORG_WITH_CEILING, resource), `${state}/${resource}`).toBe("sem limite");
     }
   });
 
@@ -65,7 +65,7 @@ describe("fn_cobranca_ligada and fn_limite_do_plano", () => {
 
   it("no-ceiling plan and no-subscription (exempt) org: no limit", () => {
     chaveDeCobranca("ligado");
-    for (const resource of RECURSOS_DO_PLANO) {
+    for (const resource of PLAN_RESOURCES) {
       expect(limit(ORGWITHOUTTETO, resource), resource).toBe("sem limite");
       expect(limit(ORG_EXEMPT, resource), resource).toBe("sem limite");
     }
@@ -97,9 +97,9 @@ describe("fn_cobranca_ligada and fn_limite_do_plano", () => {
     const m = /p_recurso not in \(([^)]*)\)/.exec(def);
     expect(m, "o corpo da função mudou de forma: ensine esta sonda").not.toBeNull();
     const ofDatabase = [...(m?.[1] ?? "").matchAll(/'([^']+)'/g)].map((x) => x[1]!).sort();
-    expect(ofDatabase).toEqual([...RECURSOS_DO_PLANO].sort());
+    expect(ofDatabase).toEqual([...PLAN_RESOURCES].sort());
     chaveDeCobranca("ligado");
-    for (const resource of RECURSOS_DO_PLANO) {
+    for (const resource of PLAN_RESOURCES) {
       expect(erroDe(comoServidor(`select public.fn_limite_do_plano('${ORG_WITH_CEILING}', '${resource}')`)), resource).toBe("");
     }
   });

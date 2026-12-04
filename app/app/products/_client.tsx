@@ -8,8 +8,8 @@ import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { useT } from "@/hooks/i18n/useT";
 import { Button } from "@/components/ui/button";
 import { apiClient } from "@/lib/api/client";
-import { queryDaTela } from "@/lib/catalogo/busca-da-tela";
-import { MAXIMO_DE_FOTOS } from "@/lib/catalogo/fotos";
+import { viewQuery } from "@/lib/catalogo/busca-da-tela";
+import { MAX_PHOTOS } from "@/lib/catalogo/fotos";
 import { formatCents } from "@/lib/money";
 import { precoParaCentavos, type Produto } from "@/lib/schemas/produtos";
 
@@ -201,7 +201,7 @@ function FotosDoProduto({ produto, urls }: { produto: Produto; urls: Record<stri
         <Button
           variant="outline"
           size="sm"
-          disabled={ocupado || fotos.length >= MAXIMO_DE_FOTOS}
+          disabled={ocupado || fotos.length >= MAX_PHOTOS}
           onClick={() => entradaRef.current?.click()}
           data-testid="adicionar-foto"
         >
@@ -269,7 +269,7 @@ export function ProdutosClient({
   // Antes ela filtrava no navegador só os 500 que a página tinha trazido.
   const irPara = React.useCallback(
     (termo: string, novaPagina: number) => {
-      const destino = queryDaTela(termo, novaPagina) || "?";
+      const destino = viewQuery(termo, novaPagina) || "?";
       iniciarNavegacao(() => router.replace(destino, { scroll: false }));
     },
     [router],

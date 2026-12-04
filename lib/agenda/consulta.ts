@@ -3,7 +3,7 @@ import { queryService, readService, type ServiceAvailability } from "./servicos/
 import { readReminderBodies } from "./lembretes";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { nomeDoContato, type ContatoNomeavel } from "@/lib/contacts/rotulo-do-contato";
+import { contactName, type NameableContact } from "@/lib/contacts/rotulo-do-contato";
 
 import { localDayISO, instantFor } from "./fuso";
 import { availableSlots, type DateException, type Slot } from "./horarios-livres";
@@ -358,9 +358,9 @@ export type AppointmentListResult =
     };
 
 function embeddedContactName(
-  c: ContatoNomeavel | ContatoNomeavel[] | null | undefined,
+  c: NameableContact | NameableContact[] | null | undefined,
 ): string | null {
-  return nomeDoContato(Array.isArray(c) ? (c[0] ?? null) : c);
+  return contactName(Array.isArray(c) ? (c[0] ?? null) : c);
 }
 
 export interface AppointmentListCursor {

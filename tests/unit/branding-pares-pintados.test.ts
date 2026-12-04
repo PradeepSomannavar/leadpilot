@@ -3,16 +3,16 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { PISOS, extrairRegua, melhorFrenteSobre, razaoDeContraste } from "@/lib/branding/contraste";
-import type { Fonte, TemaDaRegua } from "@/lib/branding/contraste";
-import { cssDaMarca } from "@/lib/branding/css";
-import { GRAUS, compor, normalizarHex, rgbParaHex } from "@/lib/branding/rampa";
-import { REGUA_DO_PRODUTO } from "@/lib/branding/regua-do-produto";
-import { camadaDoAmbiente, resolverMarca, type CorResolvida } from "@/lib/branding/resolve";
+import { FLOORS, extractScale, bestForegroundOver, contrastRatio } from "@/lib/branding/contraste";
+import type { Source, ScaleTheme } from "@/lib/branding/contraste";
+import { brandingCss } from "@/lib/branding/css";
+import { GRADES, compose, normalizeHex, rgbToHex } from "@/lib/branding/rampa";
+import { PRODUCT_SCALE } from "@/lib/branding/regua-do-produto";
+import { environmentLayer, resolveLayeredBranding, type ResolvedColor } from "@/lib/branding/resolve";
 
 const ROOT = process.cwd();
 const CSS = fs.readFileSync(path.join(ROOT, "app/globals.css"), "utf8");
-const RULE = extrairRegua(CSS);
+const RULE = extractScale(CSS);
 
 
 const SEMENTES = [
@@ -29,8 +29,8 @@ const TOPICS = [
   { nome: "escuro" as const, seletor: ':root:root[data-theme="dark"]' },
 ];
 
-const colorOf = (hex: string): CorResolvida => {
-  const color = resolverMarca([camadaDoAmbiente({ APP_ACCENT_HEX: hex })], REGUA_DO_PRODUTO).cor;
+const colorOf = (hex: string): ResolvedColor => {
+  const color = resolveLayeredBranding([environmentLayer({ APP_ACCENT_HEX: hex })], PRODUCT_SCALE).cor;
   if (!color) throw new Error(`fixture ${hex} não resolveu — o teste mediria nada`);
   return color;
 };
@@ -64,41 +64,41 @@ function readColor(value: string): Color {
   const m = RGBA.exec(value);
   if (m?.[1] && m[2] && m[3]) {
     return {
-      hex: rgbParaHex({ r: Number(m[1]), g: Number(m[2]), b: Number(m[3]) }),
+      hex: rgbToHex({ r: Number(m[1]), g: Number(m[2]), b: Number(m[3]) }),
       alfa: m[4] === undefined ? 1 : Number(m[4]),
     };
   }
 
 
-  return { hex: normalizarHex(value), alfa: 1 };
+  return { hex: normalizeHex(value), alfa: 1 };
 }
 
 
 function rampIssued(block: Block): Map<number, string> {
   const map = new Map<number, string>();
-  for (const [i, degree] of GRAUS.entries()) {
+  for (const [i, degree] of GRADES.entries()) {
     const value = block[`--color-accent-${degree}`];
     if (value !== undefined) map.set(i, readColor(value).hex);
   }
   return map;
 }
 
-function ofRamp(source: Fonte, ramp: ReadonlyMap<number, string>): Color {
+function ofRamp(source: Source, ramp: ReadonlyMap<number, string>): Color {
   if (source.tipo === "grau") {
     const hex = ramp.get(source.indice);
 
     if (hex === undefined) {
-      throw new Error(`o bloco emitido não declara --color-accent-${GRAUS[source.indice]}`);
+      throw new Error(`o bloco emitido não declara --color-accent-${GRADES[source.indice]}`);
     }
     return { hex, alfa: source.alfa };
   }
   if (source.tipo === "literal") return { hex: source.hex, alfa: source.alfa };
-  return { hex: melhorFrenteSobre(ofRamp(source.sobre, ramp).hex), alfa: 1 };
+  return { hex: bestForegroundOver(ofRamp(source.sobre, ramp).hex), alfa: 1 };
 }
 
 function pintado(
   token: string | null,
-  source: Fonte,
+  source: Source,
   block: Block,
   ramp: ReadonlyMap<number, string>,
 ): Color {
@@ -107,7 +107,7 @@ function pintado(
 }
 
 function surfacesPintadas(
-  theme: TemaDaRegua,
+  theme: ScaleTheme,
   block: Block,
   ramp: ReadonlyMap<number, string>,
 ): { chave: string; hex: string }[] {
@@ -123,7 +123,7 @@ function surfacesPintadas(
 
 
     for (const b of theme.base) {
-      output.push({ chave: `${t.chave}@${b.chave}`, hex: compor(color.hex, color.alfa, b.hex) });
+      output.push({ chave: `${t.chave}@${b.chave}`, hex: compose(color.hex, color.alfa, b.hex) });
     }
   }
   return output;
@@ -138,7 +138,7 @@ type PairPintado = {
 };
 
 
-function pairsPintados(theme: TemaDaRegua, block: Block): PairPintado[] {
+function pairsPintados(theme: ScaleTheme, block: Block): PairPintado[] {
   const ramp = rampIssued(block);
   const surfaces = surfacesPintadas(theme, block, ramp);
   const pairs: PairPintado[] = [];
@@ -155,9 +155,9 @@ function pairsPintados(theme: TemaDaRegua, block: Block): PairPintado[] {
             hex: pintado(tokenOfTarget, f, block, ramp).hex,
           }));
     for (const target of alvos) {
-      const color = front.alfa >= 1 ? front.hex : compor(front.hex, front.alfa, target.hex);
-      const floor = PISOS[role.tipo];
-      const reason = razaoDeContraste(color, target.hex);
+      const color = front.alfa >= 1 ? front.hex : compose(front.hex, front.alfa, target.hex);
+      const floor = FLOORS[role.tipo];
+      const reason = contrastRatio(color, target.hex);
       pairs.push({ papel: role.token, superficie: target.chave, razao: reason, piso: floor, passa: reason >= floor });
     }
   }
@@ -166,7 +166,7 @@ function pairsPintados(theme: TemaDaRegua, block: Block): PairPintado[] {
 
 
 function pintadosOfSemente(hex: string): Record<"claro" | "escuro", PairPintado[]> {
-  const { css } = cssDaMarca(colorOf(hex));
+  const { css } = brandingCss(colorOf(hex));
   if (css === null) throw new Error(`${hex}: o emissor recusou — não há tela para medir`);
   const blocks = readBlocks(css);
   const output = {} as Record<"claro" | "escuro", PairPintado[]>;
@@ -220,7 +220,7 @@ describe("what the product paints — every pair, every seed", () => {
   });
 
   it("the waterfall is the waterfall: the issuer does not paint the surface or invent tokens", () => {
-    const { css } = cssDaMarca(colorOf("#2563eb"));
+    const { css } = brandingCss(colorOf("#2563eb"));
     const blocks = readBlocks(css ?? "");
     for (const { seletor: selector } of TOPICS) {
       const block = blocks[selector] ?? {};
@@ -236,20 +236,20 @@ describe("what the product paints — every pair, every seed", () => {
 describe("the emitted block cannot contradict globals.css", () => {
   it("`--color-accent` IS `var(--color-accent-NNN)`, as the sheet states", () => {
     for (const hex of SEMENTES) {
-      const { css } = cssDaMarca(colorOf(hex));
+      const { css } = brandingCss(colorOf(hex));
       const blocks = readBlocks(css ?? "");
       for (const { nome: name, seletor: selector } of TOPICS) {
         const block = blocks[selector] ?? {};
         const { indices: indexes } = RULE[name];
         const label = `${hex}/${name}`;
         expect(block["--color-accent"], `${label}: --color-accent`).toBe(
-          block[`--color-accent-${GRAUS[indexes.accent]}`],
+          block[`--color-accent-${GRADES[indexes.accent]}`],
         );
         expect(block["--color-accent-hover"], `${label}: --color-accent-hover`).toBe(
-          block[`--color-accent-${GRAUS[indexes.hover]}`],
+          block[`--color-accent-${GRADES[indexes.hover]}`],
         );
         const tinta = readColor(block["--color-accent-soft"] ?? "#000000").hex;
-        const ancora = GRAUS[indexes.soft ?? indexes.accent];
+        const ancora = GRADES[indexes.soft ?? indexes.accent];
         expect(tinta, `${label}: --color-accent-soft`).toBe(
           readColor(block[`--color-accent-${ancora}`] ?? "#000000").hex,
         );
@@ -261,7 +261,7 @@ describe("the emitted block cannot contradict globals.css", () => {
     let andaram = 0;
     for (const hex of SEMENTES) {
       const color = colorOf(hex);
-      const { css } = cssDaMarca(color);
+      const { css } = brandingCss(color);
       const blocks = readBlocks(css ?? "");
       for (const { nome: name, seletor: selector } of TOPICS) {
         const d = color.derivada?.[name].deslocamento ?? 0;
@@ -299,7 +299,7 @@ describe("positive control — the unbranded product cannot move", () => {
   it("Without a brand configured, nothing is injected, and the screen remains as it is", () => {
 
 
-    expect(cssDaMarca(null)).toEqual({ css: null, motivos: [] });
+    expect(brandingCss(null)).toEqual({ css: null, motivos: [] });
   });
 });
 
@@ -311,7 +311,7 @@ describe("the navy #0f172a — the defect that the test on screen found", () => 
     expect(focus(p.escuro, "--color-bg")).toBeCloseTo(5.28, 2);
     expect(focus(p.escuro, "--color-surface-elevated")).toBeCloseTo(4.39, 2);
     for (const superficie of ["--color-bg", "--color-surface-elevated"] as const) {
-      expect(focus(p.escuro, superficie), superficie).toBeGreaterThanOrEqual(PISOS.componente);
+      expect(focus(p.escuro, superficie), superficie).toBeGreaterThanOrEqual(FLOORS.componente);
     }
   });
 });

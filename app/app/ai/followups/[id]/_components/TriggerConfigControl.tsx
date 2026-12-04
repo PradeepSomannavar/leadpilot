@@ -31,7 +31,7 @@ import {
   type UnidadeDeLimiar,
 } from "@/lib/followup/gap-de-retorno";
 import { MAX_PAUSA_DE_REENTRADA_MINUTES } from "@/lib/followup/pausa-de-reentrada";
-import { normalizarTag } from "@/lib/contacts/tag-normalizada";
+import { normalizeTag } from "@/lib/contacts/tag-normalizada";
 
 /** `trigger_config` control for the pointer (Task 8.5) — how the flow starts. */
 type TriggerKind =
@@ -203,7 +203,7 @@ function toTriggerConfig(form: TriggerFormState): Record<string, unknown> {
     const tag = form.tagDoNegocio.trim();
     const filter = {
       ...(pipelineId ? { pipeline_id: pipelineId } : {}),
-      ...(tag ? { tag: normalizarTag(tag) } : {}),
+      ...(tag ? { tag: normalizeTag(tag) } : {}),
     };
     return {
       kind: "lead_created",

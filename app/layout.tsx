@@ -2,24 +2,24 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { headers } from "next/headers";
 import { Toaster } from "sonner";
-import { coresDaBarraDoNavegador } from "@/lib/branding/barra-do-navegador";
-import { MarcaDaInstalacaoProvider } from "@/lib/branding/contexto";
-import { cssDaMarca } from "@/lib/branding/css";
-import { iconeDaAba, sufixoDoIcone } from "@/lib/branding/icone";
-import { folhaPersonalizadaDaInstalacao } from "@/lib/branding/folha-personalizada";
-import { CABECALHO_SEM_CSS } from "@/lib/branding/sem-css-personalizado";
+import { browserBarColors } from "@/lib/branding/barra-do-navegador";
+import { InstallationBrandingProvider } from "@/lib/branding/contexto";
+import { brandingCss } from "@/lib/branding/css";
+import { tabIcon, iconSuffix } from "@/lib/branding/icone";
+import { installationCustomStylesheet } from "@/lib/branding/folha-personalizada";
+import { NO_CSS_HEADER } from "@/lib/branding/sem-css-personalizado";
 import {
-  marcaDaInstalacao,
-  motivoDoFallback,
-  registrarEstadoDaMarca,
-  type LinhaDaMarca,
+  installationBranding,
+  fallbackReason,
+  recordBrandingState,
+  type BrandingRow,
 } from "@/lib/branding/instalacao";
-import { REGUA_DO_PRODUTO } from "@/lib/branding/regua-do-produto";
+import { PRODUCT_SCALE } from "@/lib/branding/regua-do-produto";
 import {
-  camadaDaInstalacao,
-  camadaDoAmbiente,
-  resolverMarca,
-  type MarcaResolvida,
+  installationLayer,
+  environmentLayer,
+  resolveLayeredBranding,
+  type ResolvedBranding,
 } from "@/lib/branding/resolve";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
@@ -59,11 +59,11 @@ const plexMono = localFont({
 /** A pilha de camadas da marca da instalação: BANCO acima, `.env` embaixo. */
 async function marcaResolvida(): Promise<{
   /** A linha crua — só `EstiloDaMarca` precisa dela, para gravar o estado. */
-  readonly linha: LinhaDaMarca | null;
-  readonly marca: MarcaResolvida;
+  readonly linha: BrandingRow | null;
+  readonly marca: ResolvedBranding;
 }> {
-  const linha = await marcaDaInstalacao();
-  const marca = resolverMarca([camadaDaInstalacao(linha), camadaDoAmbiente(env)], REGUA_DO_PRODUTO);
+  const linha = await installationBranding();
+  const marca = resolveLayeredBranding([installationLayer(linha), environmentLayer(env)], PRODUCT_SCALE);
   return { linha, marca };
 }
 
@@ -84,8 +84,8 @@ export async function generateMetadata(): Promise<Metadata> {
     robots: { index: false, follow: false },
     // Sem esta linha o navegador pede `/favicon.ico`, que não existe:
     icons: {
-      icon: iconeDaAba(linha?.favicon_path),
-      apple: `/app-icon/180${sufixoDoIcone(linha?.favicon_path)}`,
+      icon: tabIcon(linha?.favicon_path),
+      apple: `/app-icon/180${iconSuffix(linha?.favicon_path)}`,
     },
     appleWebApp: { capable: true, title: name, statusBarStyle: "default" },
   };
@@ -93,7 +93,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** A cor da barra do navegador sai da RÉGUA, não de dois hexes redigitados aqui. */
 export const viewport: Viewport = {
-  themeColor: coresDaBarraDoNavegador(REGUA_DO_PRODUTO),
+  themeColor: browserBarColors(PRODUCT_SCALE),
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -116,11 +116,11 @@ async function EstiloDaMarca() {
   // `<PublicEnvScript/>`:
   await headers();
   const { linha, marca } = await marcaResolvida();
-  const { css, motivos } = cssDaMarca(marca.cor);
+  const { css, motivos } = brandingCss(marca.cor);
 
   // O ESTADO da recusa vai para o banco, não só para o log. Sem isto, o degrade
   // ("o produto ficou com a cor dele") é indistinguível de "a feature nunca foi …
-  void registrarEstadoDaMarca(linha, motivoDoFallback([...marca.motivos, ...motivos]));
+  void recordBrandingState(linha, fallbackReason([...marca.motivos, ...motivos]));
 
   const avisos = [
     ...marca.motivos.map((m) => ({
@@ -158,8 +158,8 @@ async function EstiloDaMarca() {
  * desliga a folha para quem pediu (ver `lib/branding/sem-css-personalizado.ts`).
  */
 async function EstiloCssPersonalizado() {
-  const desligada = (await headers()).get(CABECALHO_SEM_CSS) === "1";
-  const css = await folhaPersonalizadaDaInstalacao(desligada);
+  const desligada = (await headers()).get(NO_CSS_HEADER) === "1";
+  const css = await installationCustomStylesheet(desligada);
   if (!css) return null;
   return <style id="marca-css-personalizado" dangerouslySetInnerHTML={{ __html: css }} />;
 }
@@ -176,7 +176,7 @@ async function MarcaDosClientComponents({ children }: { children: React.ReactNod
   // Só os três campos de `Branding`: `marca` carrega junto `cor`, `origens` e
   // `motivos`, que são diagnóstico do servidor e não têm leitor no navegador …
   return (
-    <MarcaDaInstalacaoProvider
+    <InstallationBrandingProvider
       marca={{
         name: marca.name,
         logoUrl: marca.logoUrl,
@@ -185,7 +185,7 @@ async function MarcaDosClientComponents({ children }: { children: React.ReactNod
       }}
     >
       {children}
-    </MarcaDaInstalacaoProvider>
+    </InstallationBrandingProvider>
   );
 }
 

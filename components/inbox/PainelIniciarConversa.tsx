@@ -29,7 +29,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { apiClient } from "@/lib/api/client";
 import { normalizePhoneBR, phoneForDisplay, samePhone } from "@/lib/channels/phone-variants";
-import { rotuloParaAEquipe } from "@/lib/contacts/rotulo-do-contato";
+import { labelForTeam } from "@/lib/contacts/rotulo-do-contato";
 import { assumirConversaAoAbrir } from "@/lib/inbox/assumir-conversa-ao-abrir";
 import { ChatCircle, UserCircle, Users } from "@/lib/ui/icons";
 import { useAuth, usePermission } from "@/hooks/auth/AuthProvider";
@@ -114,7 +114,7 @@ function BodyOfPanel({
             >
               <UserCircle size={16} weight="regular" aria-hidden className="shrink-0" />
               <span className="min-w-0 flex-1 truncate">
-                {t("Existing contact")}: {rotuloParaAEquipe(targetContact, t)}
+                {t("Existing contact")}: {labelForTeam(targetContact, t)}
               </span>
             </div>
           ) : phone ? (
@@ -139,7 +139,7 @@ function BodyOfPanel({
                   onClick={() => setContactChosen(c)}
                 >
                   <Users size={16} weight="regular" aria-hidden className="shrink-0" />
-                  <span className="min-w-0 flex-1 truncate">{rotuloParaAEquipe(c, t)}</span>
+                  <span className="min-w-0 flex-1 truncate">{labelForTeam(c, t)}</span>
                   {c.phone_number && (
                     <span className="shrink-0 text-xs text-muted-foreground">
                       {phoneForDisplay(c.phone_number)}

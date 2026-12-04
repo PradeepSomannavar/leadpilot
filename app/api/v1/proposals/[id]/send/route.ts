@@ -13,7 +13,7 @@ import { decidirVersao } from "@/lib/propostas/versao";
 import { salvarPdfDaProposta } from "@/lib/propostas/storage";
 import { montarPdfDaProposta } from "@/lib/propostas/pdf-da-proposta";
 import { montarDocumentoDaProposta } from "@/lib/propostas/documento/documento-da-proposta";
-import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
 import { agendaRetornoNoCrm } from "@/lib/followup/retorno-crm";
 import { buscarPadroesDaOrganizacao } from "@/lib/propostas/padroes-da-organizacao";
@@ -188,7 +188,7 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
       .eq("organization_id", authz.org.orgId).eq("id", targetProposal.id);
   }
 
-  const recipientName = rotuloDoContato(contact, t);
+  const recipientName = contactLabel(contact, t);
 
   // M5 — snapshot of the template/document used for this send (spec §5.5).
   const templateSnapshot: unknown = document ? document.modelo : null;

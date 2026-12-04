@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { resolveZernioCreds } from "@/lib/channels/zernio/credentials";
-import { EVENTO_NOVA_BUSCA_DO_PINO } from "@/lib/channels/zernio/localizacao";
+import { PIN_REFETCH_EVENT } from "@/lib/channels/zernio/localizacao";
 import {
-  DESISTE_APOS_MS,
-  ESPERA_INICIAL_MS,
-  INTERVALO_MS,
-  pinoReintentoHandler,
-  tratarNovaBuscaDoPino,
+  GIVE_UP_AFTER_MS,
+  INITIAL_WAIT_MS,
+  INTERVAL_MS,
+  pinRetryHandler,
+  handlePinRefetch,
 } from "@/lib/channels/zernio/pino-reintento.handler";
 import { getRegisteredHandlers, type EventRow } from "@/lib/event-log/dispatcher";
 import { ensureHandlersRegistered } from "@/lib/event-log/register-handlers";
@@ -80,39 +80,39 @@ afterEach(() => vi.restoreAllMocks());
 
 describe("the new pin search", () => {
   it("consumes the event that ingestion emits", () => {
-    expect(pinoReintentoHandler.events).toEqual(["message.location_retry_requested"]);
+    expect(pinRetryHandler.events).toEqual(["message.location_retry_requested"]);
   });
 
 
 
   it("in a suspended company, jump — you can call Google", () => {
-    expect(pinoReintentoHandler.naOrgParada).toBe("pula");
+    expect(pinRetryHandler.naOrgParada).toBe("pula");
   });
 
   it("the bus records the consumer of the order", () => {
     ensureHandlersRegistered();
-    const consumidores = getRegisteredHandlers().filter((h) => h.events.includes(EVENTO_NOVA_BUSCA_DO_PINO));
-    expect(consumidores.map((h) => h.key)).toEqual([pinoReintentoHandler.key]);
+    const consumidores = getRegisteredHandlers().filter((h) => h.events.includes(PIN_REFETCH_EVENT));
+    expect(consumidores.map((h) => h.key)).toEqual([pinRetryHandler.key]);
   });
 
   it("wait a moment before the first attempt — without touching the bank or the API", async () => {
     const admin = adminFalse();
     const f = vi.spyOn(globalThis, "fetch");
-    const r = await tratarNovaBuscaDoPino(event(), { admin: admin as never, agora: () => CREATED + 1_000 });
-    expect(r).toMatchObject({ status: "retry", retry_at: new Date(CREATED + ESPERA_INICIAL_MS).toISOString() });
+    const r = await handlePinRefetch(event(), { admin: admin as never, agora: () => CREATED + 1_000 });
+    expect(r).toMatchObject({ status: "retry", retry_at: new Date(CREATED + INITIAL_WAIT_MS).toISOString() });
     expect(f).not.toHaveBeenCalled();
     expect(admin.updates).toHaveLength(0);
   });
 
   it("⭐ first attempt arrives before agent's turn (default 8s debounce)", () => {
-    expect(ESPERA_INICIAL_MS).toBeGreaterThan(0);
-    expect(ESPERA_INICIAL_MS).toBeLessThan(8_000);
+    expect(INITIAL_WAIT_MS).toBeGreaterThan(0);
+    expect(INITIAL_WAIT_MS).toBeLessThan(8_000);
   });
 
   it("⭐ retrieves the pin: location type, body with the link, old metadata preserved — and only if it is not already location", async () => {
     const admin = adminFalse();
     vi.spyOn(globalThis, "fetch").mockResolvedValue(listingWithPin());
-    const r = await tratarNovaBuscaDoPino(event(), { admin: admin as never, agora: () => CREATED + ESPERA_INICIAL_MS });
+    const r = await handlePinRefetch(event(), { admin: admin as never, agora: () => CREATED + INITIAL_WAIT_MS });
     expect(r.status).toBe("ok");
     expect(admin.updates).toHaveLength(1);
     const [u] = admin.updates;
@@ -146,7 +146,7 @@ describe("the new pin search", () => {
           )
         : listingWithPin(),
     );
-    await tratarNovaBuscaDoPino(event(), { admin: admin as never, agora: () => CREATED + ESPERA_INICIAL_MS });
+    await handlePinRefetch(event(), { admin: admin as never, agora: () => CREATED + INITIAL_WAIT_MS });
     expect(admin.updates[0]!.payload.body).toBe(
       "📍 Avenida Paulista, São Paulo (aprox.) — https://maps.google.com/?q=-23.5613991,-46.6565323",
     );
@@ -155,7 +155,7 @@ describe("the new pin search", () => {
   it("pin that already has coordinates is not rewritten", async () => {
     const admin = adminFalse({ tipo: "location" });
     const f = vi.spyOn(globalThis, "fetch");
-    const r = await tratarNovaBuscaDoPino(event(), { admin: admin as never, agora: () => CREATED + ESPERA_INICIAL_MS });
+    const r = await handlePinRefetch(event(), { admin: admin as never, agora: () => CREATED + INITIAL_WAIT_MS });
     expect(r).toMatchObject({ status: "skipped", detail: "ja_tem_coordenadas" });
     expect(f).not.toHaveBeenCalled();
     expect(admin.updates).toHaveLength(0);
@@ -164,24 +164,24 @@ describe("the new pin search", () => {
   it("API down: try again in 2 minutes; at 15, he gave up without becoming an incident", async () => {
     vi.spyOn(globalThis, "fetch").mockRejectedValue(new DOMException("The operation was aborted due to timeout", "TimeoutError"));
     const now = CREATED + 3 * 60_000;
-    const r = await tratarNovaBuscaDoPino(event(), { admin: adminFalse() as never, agora: () => now });
-    expect(r).toMatchObject({ status: "retry", retry_at: new Date(now + INTERVALO_MS).toISOString() });
+    const r = await handlePinRefetch(event(), { admin: adminFalse() as never, agora: () => now });
+    expect(r).toMatchObject({ status: "retry", retry_at: new Date(now + INTERVAL_MS).toISOString() });
 
-    const afternoon = await tratarNovaBuscaDoPino(event(), { admin: adminFalse() as never, agora: () => CREATED + DESISTE_APOS_MS });
+    const afternoon = await handlePinRefetch(event(), { admin: adminFalse() as never, agora: () => CREATED + GIVE_UP_AFTER_MS });
     expect(afternoon).toMatchObject({ status: "skipped", detail: "desistiu_api_fora" });
   });
 
   it("the API still has no coordinates (or it wasn't a pin): try again, and give up after 15 minutes", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(JSON.stringify({ status: "success", messages: [] }), { status: 200 }));
-    const r = await tratarNovaBuscaDoPino(event(), { admin: adminFalse() as never, agora: () => CREATED + ESPERA_INICIAL_MS });
+    const r = await handlePinRefetch(event(), { admin: adminFalse() as never, agora: () => CREATED + INITIAL_WAIT_MS });
     expect(r.status).toBe("retry");
-    const afternoon = await tratarNovaBuscaDoPino(event(), { admin: adminFalse() as never, agora: () => CREATED + DESISTE_APOS_MS });
+    const afternoon = await handlePinRefetch(event(), { admin: adminFalse() as never, agora: () => CREATED + GIVE_UP_AFTER_MS });
     expect(afternoon).toMatchObject({ status: "skipped", detail: "sem_coordenadas" });
   });
 
   it("incomplete payload doesn't try anything", async () => {
     const f = vi.spyOn(globalThis, "fetch");
-    const r = await tratarNovaBuscaDoPino(event({ external_id: null }), { admin: adminFalse() as never, agora: () => CREATED + ESPERA_INICIAL_MS });
+    const r = await handlePinRefetch(event({ external_id: null }), { admin: adminFalse() as never, agora: () => CREATED + INITIAL_WAIT_MS });
     expect(r).toMatchObject({ status: "skipped", detail: "payload_incompleto" });
     expect(f).not.toHaveBeenCalled();
   });

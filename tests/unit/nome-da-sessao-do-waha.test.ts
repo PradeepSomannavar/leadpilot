@@ -2,8 +2,8 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-  TETO_NOME_DE_SESSAO_WAHA, nomeCurtoDaSessao, nomeDaSessaoCabeNoWaha,
-  nomeDaSessaoNovo, podeRenomearSessaoDoWaha,
+  WAHA_SESSION_NAME_LIMIT, shortSessionName, sessionNameFitsWaha,
+  newSessionName, canRenameWahaSession,
 } from "@/lib/channels/nome-da-sessao";
 
 const ROOT = process.cwd();
@@ -29,37 +29,37 @@ function scan(dir: string, achados: string[] = []): string[] {
 
 describe("WAHA session name fits within the ceiling of 54", () => {
   it("the ceiling is WAHA's `@MaxLength(54)`", () => {
-    expect(TETO_NOME_DE_SESSAO_WAHA).toBe(54);
+    expect(WAHA_SESSION_NAME_LIMIT).toBe(54);
   });
   it("the short shape of the onboard fits comfortably", () => {
-    const name = nomeCurtoDaSessao(ORG);
+    const name = shortSessionName(ORG);
     expect(name).toBe("org_20000000");
     expect(name).toHaveLength(12);
-    expect(nomeDaSessaoCabeNoWaha(name)).toBe(true);
+    expect(sessionNameFitsWaha(name)).toBe(true);
   });
   it("the limit is inclusive: 54 fits, 55 doesn't", () => {
-    expect(nomeDaSessaoCabeNoWaha("x".repeat(54))).toBe(true);
-    expect(nomeDaSessaoCabeNoWaha("x".repeat(55))).toBe(false);
+    expect(sessionNameFitsWaha("x".repeat(54))).toBe(true);
+    expect(sessionNameFitsWaha("x".repeat(55))).toBe(false);
   });
   it("the old shape of the bench (69) extended past the ceiling; today's (45) doesn't", () => {
     const old = `org_${ORG.replaceAll("-", "")}_${ORG.replaceAll("-", "")}`;
     const today = `org_${ORG.replaceAll("-", "").slice(0, 8)}_${ORG.replaceAll("-", "")}`;
     expect(old).toHaveLength(69);
-    expect(nomeDaSessaoCabeNoWaha(old)).toBe(false);
+    expect(sessionNameFitsWaha(old)).toBe(false);
     expect(today).toHaveLength(45);
-    expect(nomeDaSessaoCabeNoWaha(today)).toBe(true);
+    expect(sessionNameFitsWaha(today)).toBe(true);
   });
   it("refuses character that WAHA also refuses", () => {
-    expect(nomeDaSessaoCabeNoWaha("org/slash")).toBe(false);
-    expect(nomeDaSessaoCabeNoWaha("org.ponto")).toBe(false);
-    expect(nomeDaSessaoCabeNoWaha("")).toBe(false);
-    expect(nomeDaSessaoCabeNoWaha("org_1-2")).toBe(true);
+    expect(sessionNameFitsWaha("org/slash")).toBe(false);
+    expect(sessionNameFitsWaha("org.ponto")).toBe(false);
+    expect(sessionNameFitsWaha("")).toBe(false);
+    expect(sessionNameFitsWaha("org_1-2")).toBe(true);
   });
   it("the new name reproduces the same format that 0232 generates in the bank", () => {
-    const name = nomeDaSessaoNovo(ORG, "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
+    const name = newSessionName(ORG, "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
     expect(name).toBe("org_20000000_aaaaaaaabbbbccccddddeeeeeeeeeeee");
     expect(name).toHaveLength(45);
-    expect(nomeDaSessaoCabeNoWaha(name)).toBe(true);
+    expect(sessionNameFitsWaha(name)).toBe(true);
   });
   it("no surface assembles the name by hand — the font is one", () => {
     const files = [...scan(join(ROOT, "app")), ...scan(join(ROOT, "lib"))];
@@ -72,23 +72,23 @@ describe("WAHA session name fits within the ceiling of 54", () => {
   it("both surfaces derive from the helper", () => {
     const screen = readFileSync(join(ROOT, "app", "onboarding", "connect-whatsapp", "page.tsx"), "utf8");
     const session = readFileSync(join(ROOT, "lib", "channels", "onboarding-session.ts"), "utf8");
-    expect(screen).toContain("nomeCurtoDaSessao(activeOrg.orgId)");
-    expect(session).toContain("nomeCurtoDaSessao(organizationId)");
+    expect(screen).toContain("shortSessionName(activeOrg.orgId)");
+    expect(session).toContain("shortSessionName(organizationId)");
   });
 });
 
 describe("rename only what 0232 would rename", () => {
   it("channel that has never been paired and is not up: you can", () => {
-    expect(podeRenomearSessaoDoWaha({ phone_number: null, status: "STARTING" })).toBe(true);
-    expect(podeRenomearSessaoDoWaha({ phone_number: null, status: "FAILED" })).toBe(true);
-    expect(podeRenomearSessaoDoWaha({ status: "STOPPED" })).toBe(true);
+    expect(canRenameWahaSession({ phone_number: null, status: "STARTING" })).toBe(true);
+    expect(canRenameWahaSession({ phone_number: null, status: "FAILED" })).toBe(true);
+    expect(canRenameWahaSession({ status: "STOPPED" })).toBe(true);
   });
   it("PAIRED channel cannot — even stopped, which is the dangerous case", () => {
-    expect(podeRenomearSessaoDoWaha({ phone_number: "5511999990000", status: "STOPPED" })).toBe(false);
-    expect(podeRenomearSessaoDoWaha({ phone_number: "5511999990000", status: "STARTING" })).toBe(false);
+    expect(canRenameWahaSession({ phone_number: "5511999990000", status: "STOPPED" })).toBe(false);
+    expect(canRenameWahaSession({ phone_number: "5511999990000", status: "STARTING" })).toBe(false);
   });
   it("WORKING channel cannot", () => {
-    expect(podeRenomearSessaoDoWaha({ phone_number: null, status: "WORKING" })).toBe(false);
+    expect(canRenameWahaSession({ phone_number: null, status: "WORKING" })).toBe(false);
   });
   it("it is the SAME condition as the backfill of 0232, read from the SQL that the clone applies", () => {
 
@@ -128,7 +128,7 @@ describe("the session name ceiling lives in the bank, not just in the test", () 
     const ceilingInSql = Number(
       body.match(/length\(coalesce\(new\.waha_session_name,''\)\) > (\d+)/)?.[1],
     );
-    expect(ceilingInSql).toBe(TETO_NOME_DE_SESSAO_WAHA);
+    expect(ceilingInSql).toBe(WAHA_SESSION_NAME_LIMIT);
     expect(ceilingInSql).toBe(54);
   });
 
@@ -164,11 +164,11 @@ describe("the session name ceiling lives in the bank, not just in the test", () 
 
   it("the bench test continues to check the ceiling at the SAME constant", () => {
     const invariante = readFileSync(join(ROOT, "tests", "invariants", "pre-go-live-reservation.test.ts"), "utf8");
-    expect(invariante).toContain("toBeLessThanOrEqual(TETO_NOME_DE_SESSAO_WAHA)");
+    expect(invariante).toContain("toBeLessThanOrEqual(WAHA_SESSION_NAME_LIMIT)");
     const newInvariante = readFileSync(
       join(ROOT, "tests", "invariants", "teto-do-nome-de-sessao-no-banco.test.ts"), "utf8",
     );
     expect(newInvariante).toContain("waha_session_name_acima_do_teto");
-    expect(newInvariante).toContain("TETO_NOME_DE_SESSAO_WAHA");
+    expect(newInvariante).toContain("WAHA_SESSION_NAME_LIMIT");
   });
 });

@@ -25,7 +25,7 @@ import {
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 import { instantFor } from "@/lib/agenda/fuso";
-import { nomeDoCanal } from "@/lib/channels/estado";
+import { channelName } from "@/lib/channels/estado";
 import { useT } from "@/hooks/i18n/useT";
 import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
 
@@ -77,7 +77,7 @@ export function AgendaDePausa({ canais: channels }: { canais: ChannelOfList[] })
   const targetOf = (a: CalendarVisible): string => {
     if (a.channel_session_id === null) return t("For all connections");
     const channel = channels.find((c) => c.id === a.channel_session_id);
-    return channel ? nomeDoCanal(channel, t) : t("Unnamed number");
+    return channel ? channelName(channel, t) : t("Unnamed number");
   };
 
   async function schedule(): Promise<void> {
@@ -188,7 +188,7 @@ export function AgendaDePausa({ canais: channels }: { canais: ChannelOfList[] })
                 <SelectItem value={ALL}>{t("For all connections")}</SelectItem>
                 {channels.map((channelLocal) => (
                   <SelectItem key={channelLocal.id} value={channelLocal.id}>
-                    {nomeDoCanal(channelLocal, t)}
+                    {channelName(channelLocal, t)}
                   </SelectItem>
                 ))}
               </SelectContent>

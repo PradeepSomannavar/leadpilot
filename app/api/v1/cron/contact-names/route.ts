@@ -16,7 +16,7 @@ import {
   type ChannelProvider,
   type ChannelSessionRef,
 } from "@/lib/channels";
-import { patchDoNome, REVISITA_NOME_MS } from "@/lib/contacts/nome-da-agenda";
+import { namePatch, NAME_REVISIT_MS } from "@/lib/contacts/nome-da-agenda";
 import { logger } from "@/lib/logger";
 import { STATUS_OPERANTE, ehOperante, statusDaOrgEmbutida } from "@/lib/organizacao/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -59,7 +59,7 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
   const admin = createAdminClient();
-  const cutoff = new Date(Date.now() - REVISITA_NOME_MS).toISOString();
+  const cutoff = new Date(Date.now() - NAME_REVISIT_MS).toISOString();
   const deadline = Date.now() + RUN_DEADLINE_MS;
 
   const { data: contacts, error: queryError } = await admin
@@ -157,7 +157,7 @@ async function handle(req: NextRequest): Promise<Response> {
       });
     }
 
-    const extra = found ? patchDoNome(c, found) : {};
+    const extra = found ? namePatch(c, found) : {};
     const wrote = await carimbar(extra);
     if (Object.keys(extra).length > 0 && wrote) {
       filled++;

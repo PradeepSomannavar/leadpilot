@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
 import type { ActionResultDetail } from "@/lib/automation/types";
-import { fraseDaFalhaDeCanal } from "@/lib/channels/frases-de-falha";
+import { channelFailurePhrase } from "@/lib/channels/frases-de-falha";
 
 
 export interface SentMessage {
@@ -41,7 +41,7 @@ export function sendOutcome(
         ...base,
         reason: reason,
         explicacao:
-          fraseDaFalhaDeCanal(reason) ??
+          channelFailurePhrase(reason) ??
           "The message is queued and will go out as soon as the channel accepts it.",
       },
     };
@@ -54,7 +54,7 @@ export function sendOutcome(
     type: type,
     status: "failed",
     error:
-      fraseDaFalhaDeCanal(message.error_code) ??
+      channelFailurePhrase(message.error_code) ??
       message.error_message ??
       `The message didn't go out (${code}).`,
     detail: { ...base, error_code: message.error_code ?? null, status: message.status },

@@ -4,7 +4,7 @@ import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
 
 import { useState } from "react";
 import { useT } from "@/hooks/i18n/useT";
-import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import { Eye, ChartBar, Warning } from "@/lib/ui/icons";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -92,7 +92,7 @@ export function PreviewPanel({ requestId }: PreviewPanelProps) {
               {preview.contact && (
                 <div className="rounded-md border bg-muted/30 px-3 py-2 text-sm">
                   {/* O telefone aparece logo abaixo, por isso aqui é o NOME e só ele. */}
-                  <p className="font-medium">{nomeDoContato(preview.contact) ?? "—"}</p>
+                  <p className="font-medium">{contactName(preview.contact) ?? "—"}</p>
                   {preview.contact.email && (
                     <p className="text-muted-foreground">{preview.contact.email}</p>
                   )}

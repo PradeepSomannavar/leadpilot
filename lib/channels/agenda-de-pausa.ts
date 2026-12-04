@@ -1,14 +1,14 @@
-import { canalDesativado } from "@/lib/channels/desativado";
+import { channelDisabled } from "@/lib/channels/desativado";
 
-export type StatusDaAgenda = "scheduled" | "running" | "done" | "cancelled";
+export type ScheduleStatus = "scheduled" | "running" | "done" | "cancelled";
 
-export type AgendaDePausa = {
+export type PauseSchedule = {
   starts_at: string;
   ends_at: string;
-  status: StatusDaAgenda | string;
+  status: ScheduleStatus | string;
 };
 
-export type AcaoDaAgenda =
+export type ScheduleAction =
   | "aguardando"
   | "pausar"
   | "retomar"
@@ -18,7 +18,7 @@ export type AcaoDaAgenda =
 const instantOf = (value: string | Date): number =>
   value instanceof Date ? value.getTime() : new Date(value).getTime();
 
-export function acaoDaAgenda(calendar: AgendaDePausa, now: Date): AcaoDaAgenda {
+export function scheduleAction(calendar: PauseSchedule, now: Date): ScheduleAction {
   const start = instantOf(calendar.starts_at);
   const end = instantOf(calendar.ends_at);
   const t = now.getTime();
@@ -34,19 +34,19 @@ export function acaoDaAgenda(calendar: AgendaDePausa, now: Date): AcaoDaAgenda {
   return "expirada";
 }
 
-export function canalElegivelParaPausa(metadata: unknown): boolean {
-  return !canalDesativado(metadata);
+export function channelEligibleForPause(metadata: unknown): boolean {
+  return !channelDisabled(metadata);
 }
 
-export function canalElegivelParaRetomada(metadata: unknown, calendarId: string): boolean {
-  if (!canalDesativado(metadata)) return false;
+export function channelEligibleForResume(metadata: unknown, calendarId: string): boolean {
+  if (!channelDisabled(metadata)) return false;
   const m = (metadata ?? {}) as Record<string, unknown>;
   if (m.disabled_by !== "schedule") return false;
   return m.disabled_schedule_id === calendarId;
 }
 
-export function janelaQueHerdaAPausa<
-  T extends AgendaDePausa & { id: string; organization_id: string; channel_session_id: string | null },
+export function windowInheritingPause<
+  T extends PauseSchedule & { id: string; organization_id: string; channel_session_id: string | null },
 >(calendarLocal: T, channelId: string, liveItems: readonly T[], nowLocal: Date): T | undefined {
   const t = nowLocal.getTime();
   return liveItems.find(

@@ -16,10 +16,10 @@ import { AppShell } from "./_components/AppShell";
 import { EstiloDaMarcaDaOrganizacao } from "./_components/EstiloDaMarcaDaOrganizacao";
 import { EstiloDoTemaDaExtensao } from "./_components/EstiloDoTemaDaExtensao";
 import { MfaEnrollGate } from "@/components/auth/MfaEnrollGate";
-import { cssDaMarca, ESCOPO_DA_ORGANIZACAO } from "@/lib/branding/css";
+import { brandingCss, ORGANIZATION_SCOPE } from "@/lib/branding/css";
 import { cssDaExtensaoDeTema, linhaBrutaDeTema, temaAplicavel } from "@/lib/extensions/tema";
-import { marcaDaInstalacao } from "@/lib/branding/instalacao";
-import { resolverMarcaDaOrganizacao } from "@/lib/branding/organizacao";
+import { installationBranding } from "@/lib/branding/instalacao";
+import { resolveOrganizationBranding } from "@/lib/branding/organizacao";
 import { env } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -33,10 +33,10 @@ import {
 import { ConexaoCaidaBanner } from "@/components/app/ConexaoCaidaBanner";
 import { FaixaDaCobranca } from "@/components/cobranca/FaixaDaCobranca";
 import { FaixasDeCima } from "@/components/shell/FaixasDeCima";
-import { faixaDaCobranca, type FaixaDaCobranca as Faixa } from "@/lib/cobranca/faixa";
+import { billingBand, type BillingBand as Faixa } from "@/lib/cobranca/faixa";
 import { logger } from "@/lib/logger";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
-import { listarConexoesCaidas, type ConexaoCaida } from "@/lib/channels/health";
+import { listDisconnectedConnections, type DisconnectedConnection } from "@/lib/channels/health";
 import { VoiceCallProvider } from "@/components/voice/VoiceCallContext";
 import { ProvedorDaOcupacaoDoRodape } from "@/lib/ui/rodape-ocupado";
 import { wasAccessRevoked } from "@/lib/auth/vinculo-revogado";
@@ -60,7 +60,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   // EPIC-02: gate /app/* on completed onboarding.
   // EPIC-11: gate /app/* on org not being suspended (S-11.08).
-  let conexoesCaidas: ConexaoCaida[] = [];
+  let conexoesCaidas: DisconnectedConnection[] = [];
   let faixa: Faixa = null;
   let orgFuso: string | null = null;
   let enrolled = false;
@@ -85,7 +85,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         .select("onboarded_at, status, settings, timezone")
         .eq("id", activeOrg.orgId)
         .maybeSingle(),
-      listarConexoesCaidas(daSessao, activeOrg.orgId),
+      listDisconnectedConnections(daSessao, activeOrg.orgId),
       isMfaEnrolled(),
       requiresMfa(
         activeOrg.role,
@@ -146,15 +146,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         });
       } else {
         orgFuso = orgRow?.timezone ?? null;
-        faixa = faixaDaCobranca(data, new Date(), roleAtLeast(activeOrg.role, "admin"));
+        faixa = billingBand(data, new Date(), roleAtLeast(activeOrg.role, "admin"));
       }
     }
 
     // `marcaDaInstalacao()` é memoizada por TTL no PROCESSO (`lib/branding/
     // instalacao.ts`), e a derivação da cor é cacheada por régua+semente em …
-    const marca = resolverMarcaDaOrganizacao(
+    const marca = resolveOrganizationBranding(
       orgRow?.settings ?? null,
-      await marcaDaInstalacao(),
+      await installationBranding(),
       env,
     );
 
@@ -162,7 +162,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     // resolução devolve a cor da instalação — e reemiti-la aqui, escopada no …
     if (marca.origens.cor === "organizacao") {
       // Os `motivos` de uma cor recusada NÃO são registrados aqui de propósito:
-      cssDaOrganizacao = cssDaMarca(marca.cor, ESCOPO_DA_ORGANIZACAO).css;
+      cssDaOrganizacao = brandingCss(marca.cor, ORGANIZATION_SCOPE).css;
     }
 
     cssDoTemaDaExtensao = await temaDaExtensao;

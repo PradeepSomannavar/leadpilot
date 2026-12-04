@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-export interface OrigemDeCampanha {
+export interface CampaignOrigin {
   campanhaId: string;
   nome: string;
   pipelineId: string | null;
@@ -9,11 +9,11 @@ export interface OrigemDeCampanha {
 }
 
 
-export async function origemDeCampanhaDaConversa(
+export async function conversationCampaignOrigin(
   db: SupabaseClient,
   organizationId: string,
   conversationId: string | null | undefined,
-): Promise<OrigemDeCampanha | null> {
+): Promise<CampaignOrigin | null> {
   if (!conversationId) return null;
   try {
     const { data, error } = await db
@@ -43,16 +43,16 @@ export async function origemDeCampanhaDaConversa(
 }
 
 
-export function marcaDaOrigem(origin: OrigemDeCampanha): {
+export function originMarker(origin: CampaignOrigin): {
   source: string;
   source_metadata: Record<string, unknown>;
 } {
   return {
 
 
-    source: ORIGEM_CAMPANHA,
+    source: CAMPAIGN_ORIGIN,
     source_metadata: { campaign_id: origin.campanhaId, campaign_name: origin.nome },
   };
 }
 
-export const ORIGEM_CAMPANHA = "campanha";
+export const CAMPAIGN_ORIGIN = "campanha";

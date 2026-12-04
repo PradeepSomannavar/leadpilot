@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
   CHANNEL_SESSION_REF_COLUMNS,
-  PROVIDERS_DE_MENSAGEM,
+  MESSAGE_PROVIDERS,
   getAdapter,
   resolveSessionRef,
   type ChannelAdapter,
@@ -33,7 +33,7 @@ export async function resolverNumeroDiscavel(
     .eq("organization_id", organizationId)
     .eq("status", "WORKING")
     .is("archived_at", null)
-    .in("provider", [...PROVIDERS_DE_MENSAGEM])
+    .in("provider", [...MESSAGE_PROVIDERS])
     .limit(10);
   const sessions = (data ?? []) as ChannelSessionRef[];
   if (sessions.length === 0) return ofRegistration;

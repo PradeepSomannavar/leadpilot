@@ -8,34 +8,34 @@ import {
 } from "@/lib/variaveis/resolvedor";
 
 
-export const VARIAVEIS_DA_CAMPANHA: readonly string[] = variaveisDe("campanha");
+export const CAMPAIGN_VARIABLES: readonly string[] = variaveisDe("campanha");
 
-export type VariavelDaCampanha = string;
-
-
-export const RAIZES_DE_CAMPO = ["lead", "contato"] as const;
+export type CampaignVariable = string;
 
 
-export const DESCRICAO_DA_VARIAVEL: Readonly<Record<string, string>> = Object.fromEntries(
-  VARIAVEIS_DA_CAMPANHA.map((name) => [name, variavelDoCatalogo(name)?.descricao ?? name]),
+export const FIELD_ROOTS = ["lead", "contato"] as const;
+
+
+export const VARIABLE_DESCRIPTION: Readonly<Record<string, string>> = Object.fromEntries(
+  CAMPAIGN_VARIABLES.map((name) => [name, variavelDoCatalogo(name)?.descricao ?? name]),
 );
 
 
-export type CamposPersonalizados = Readonly<Record<string, unknown>>;
+export type CustomFields = Readonly<Record<string, unknown>>;
 
 
-export interface ValoresDoDestinatario {
+export interface RecipientValues {
   nome: string | null;
 
-  lead?: CamposPersonalizados | null;
+  lead?: CustomFields | null;
 
-  contato?: CamposPersonalizados | null;
+  contato?: CustomFields | null;
 }
 
 
 const CAMPAIGN_TOKEN = MARCACAO_DE_VARIAVEL;
 
-export interface TextoRenderizado {
+export interface RenderedText {
   texto: string;
 
   faltando: string[];
@@ -44,11 +44,11 @@ export interface TextoRenderizado {
 }
 
 
-export function renderizar(
+export function render(
   template: string,
-  values: ValoresDoDestinatario,
+  values: RecipientValues,
   when?: { agora: Date; fuso: string },
-): TextoRenderizado {
+): RenderedText {
   const resolved = resolverVariaveis(
     template,
     {
@@ -79,15 +79,15 @@ function rootOfField(raw: string): string | null {
   const point = raw.indexOf(".");
   if (point <= 0) return null;
   const root = raw.slice(0, point).toLowerCase();
-  return (RAIZES_DE_CAMPO as readonly string[]).includes(root) ? root : null;
+  return (FIELD_ROOTS as readonly string[]).includes(root) ? root : null;
 }
 
 
-export function variaveisUsadas(template: string): string[] {
+export function usedVariables(template: string): string[] {
   const found = new Set<string>();
   for (const [, raw] of template.matchAll(CAMPAIGN_TOKEN)) {
     const key = (raw ?? "").toLowerCase();
-    if ((VARIAVEIS_DA_CAMPANHA as readonly string[]).includes(key) || rootOfField(key)) {
+    if ((CAMPAIGN_VARIABLES as readonly string[]).includes(key) || rootOfField(key)) {
       found.add(key);
     }
   }
@@ -95,7 +95,7 @@ export function variaveisUsadas(template: string): string[] {
 }
 
 
-export function camposUsadosNoTexto(template: string): { lead: boolean; contato: boolean } {
+export function fieldsUsedInText(template: string): { lead: boolean; contato: boolean } {
   let lead = false;
   let contact = false;
   for (const [, raw] of template.matchAll(CAMPAIGN_TOKEN)) {

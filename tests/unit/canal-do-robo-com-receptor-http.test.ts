@@ -86,12 +86,12 @@ beforeEach(() => {
   ingeridos.length = 0;
 });
 
-const { conectarRobo: connectRobot } = await import("@/lib/channels/bot/connect");
+const { connectBot: connectRobot } = await import("@/lib/channels/bot/connect");
 const { telegramAdapter } = await import("@/lib/channels/adapters/telegram");
 const { handleInboundWebhook } = await import("@/lib/channels/inbound");
 const { readTelegramUpdate } = await import("@/lib/channels/bot/webhook");
-const { modoDeCampanhaDoCanal: modoOfCampaignOfChannel } = await import("@/lib/channels/capabilities");
-const { decidirConteudo: decideContent, lerModoDoCanal: readModoOfChannel } = await import("@/lib/campanhas/conteudo-do-canal");
+const { channelCampaignMode: modoOfCampaignOfChannel } = await import("@/lib/channels/capabilities");
+const { decideContent: decideContent, readChannelMode: readModoOfChannel } = await import("@/lib/campanhas/conteudo-do-canal");
 
 
 async function connectECapturarSecret(): Promise<string> {

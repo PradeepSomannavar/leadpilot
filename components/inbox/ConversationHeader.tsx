@@ -54,10 +54,10 @@ import { VideoCallButton } from "@/components/inbox/VideoCallButton";
 import { ItemReservarServico, ReservarServicoNaConversa } from "@/components/agenda/ReservarServicoNaConversa";
 import { motivoDoContato } from "@/lib/inbox/motivo-do-envio-bloqueado";
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
-import { rotuloParaAEquipe } from "@/lib/contacts/rotulo-do-contato";
+import { labelForTeam } from "@/lib/contacts/rotulo-do-contato";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
 import { useEnderecoDaResposta } from "@/hooks/inbox/useEnderecoDaResposta";
-import { rotuloDoCanalDaConversa } from "@/lib/channels/estado";
+import { conversationChannelLabel } from "@/lib/channels/estado";
 
 interface Props {
   conversation: ConversationWithContact;
@@ -119,8 +119,8 @@ export function ConversationHeader({
    * que não existe).
    */
   const contactLockedWithTeam = c?.force_human === true;
-  const displayName = rotuloParaAEquipe(c, t);
-  const labelChannel = rotuloDoCanalDaConversa(conversation.channel_sessions, t);
+  const displayName = labelForTeam(c, t);
+  const labelChannel = conversationChannelLabel(conversation.channel_sessions, t);
   const phone = c?.phone_number ? phoneForDisplay(c.phone_number) : null;
   const status = conversation.status;
   const isMineAssigned = conversation.assigned_to_user_id === user.id;

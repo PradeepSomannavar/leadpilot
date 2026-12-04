@@ -14,13 +14,13 @@ const h = vi.hoisted(() => ({
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: h.papel }));
 vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: async () => true }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: async () => ({ allowed: h.taxaOk }) }));
-vi.mock("@/lib/cobranca/provedores", () => ({ adaptador: () => ({ cancelarNoFim: h.cancelar }) }));
-vi.mock("@/lib/cobranca/sincronizar", () => ({ sincronizar: h.sincronizar }));
+vi.mock("@/lib/cobranca/provedores", () => ({ adapter: () => ({ cancelarNoFim: h.cancelar }) }));
+vi.mock("@/lib/cobranca/sincronizar", () => ({ synchronize: h.sincronizar }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => h.banco.cliente }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
 
-import { ErroDoProvedor } from "@/lib/cobranca/provedores/contrato";
+import { ProviderError } from "@/lib/cobranca/provedores/contrato";
 
 import { POST } from "./route";
 
@@ -57,7 +57,7 @@ describe("canceling the subscription", () => {
   });
 
   it("provider down: 503 and nothing audited", async () => {
-    h.cancelar.mockRejectedValue(new ErroDoProvedor(503, "api_error", true));
+    h.cancelar.mockRejectedValue(new ProviderError(503, "api_error", true));
     expect((await POST()).status).toBe(503);
     expect(h.audit).not.toHaveBeenCalled();
   });

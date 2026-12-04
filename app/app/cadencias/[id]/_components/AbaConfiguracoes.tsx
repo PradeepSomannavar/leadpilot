@@ -5,17 +5,17 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/hooks/i18n/useT";
-import type { ConfiguracaoDaCadencia, DiaDaSemana } from "@/lib/cadencias/tipos";
+import type { CadenceConfig, DayOfWeek } from "@/lib/cadencias/tipos";
 import { EnvelopeSimple, Lightning, StopCircle, Clock } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 
 interface Props {
-  configuracao: ConfiguracaoDaCadencia;
+  configuracao: CadenceConfig;
   somenteLeitura: boolean;
-  onMudar: (c: ConfiguracaoDaCadencia) => void;
+  onMudar: (c: CadenceConfig) => void;
 }
 
-const DAYS: DiaDaSemana[] = ["seg", "ter", "qua", "qui", "sex", "sab", "dom"];
+const DAYS: DayOfWeek[] = ["seg", "ter", "qua", "qui", "sex", "sab", "dom"];
 
 export function AbaConfiguracoes({ configuracao: c, somenteLeitura: readOnly, onMudar: onChange }: Props) {
   const t = useT();

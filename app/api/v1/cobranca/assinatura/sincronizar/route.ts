@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { sincronizar } from "@/lib/cobranca/sincronizar";
+import { synchronize } from "@/lib/cobranca/sincronizar";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { moduloLigado } from "@/lib/instalacao/modulos";
 import { ehOperante } from "@/lib/organizacao/operante";
@@ -29,7 +29,7 @@ export async function POST() {
   if (!rate.allowed) {
     return fail("rate_limited", "Wait a few seconds to check again.", 429, { requestId, headers: { "Retry-After": "30" } });
   }
-  const r = await sincronizar(admin, orgId);
+  const r = await synchronize(admin, orgId);
   if (r.tipo === "isenta") return fail("not_found", "Your company has no billing plan.", 404, { requestId });
   if (r.tipo === "falhou" && !r.transitorio) {
     // An invalid key or invalid read belongs to the system owner: waiting does not solve it.

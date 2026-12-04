@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { escolherNumero, poolDaCampanha, type NumeroDisponivel } from "./rodizio";
+import { chooseNumber, campaignPool, type AvailableNumber } from "./rodizio";
 
-function number(over: Partial<NumeroDisponivel> & { sessionId: string }): NumeroDisponivel {
+function number(over: Partial<AvailableNumber> & { sessionId: string }): AvailableNumber {
   return {
     folgaDoDia: "folgaDoDia" in over ? (over.folgaDoDia ?? null) : 100,
     podeAgora: over.podeAgora ?? true,
@@ -15,7 +15,7 @@ describe("number rotation", () => {
   it("history beats spare capacity: contacts already talking to A receive from A", () => {
 
 
-    const choice = escolherNumero(
+    const choice = chooseNumber(
       [number({ sessionId: "a", folgaDoDia: 10 }), number({ sessionId: "b", folgaDoDia: 300 })],
       "a",
     );
@@ -23,7 +23,7 @@ describe("number rotation", () => {
   });
 
   it("history that CANNOT send now does not block the recipient: chooses a send-capable number", () => {
-    const choice = escolherNumero(
+    const choice = chooseNumber(
       [number({ sessionId: "a", podeAgora: false }), number({ sessionId: "b" })],
       "a",
     );
@@ -31,12 +31,12 @@ describe("number rotation", () => {
   });
 
   it("history outside the pool is ignored: campaign uses only declared numbers", () => {
-    const choice = escolherNumero([number({ sessionId: "b" })], "z");
+    const choice = chooseNumber([number({ sessionId: "b" })], "z");
     expect(choice?.sessionId).toBe("b");
   });
 
   it("no history: greatest daily spare capacity wins", () => {
-    const choice = escolherNumero(
+    const choice = chooseNumber(
       [
         number({ sessionId: "a", folgaDoDia: 5 }),
         number({ sessionId: "b", folgaDoDia: 80 }),
@@ -49,7 +49,7 @@ describe("number rotation", () => {
 
   it("capacity tie: longest-idle number wins", () => {
     const now = Date.now();
-    const choice = escolherNumero(
+    const choice = chooseNumber(
       [
         number({ sessionId: "a", folgaDoDia: 50, ultimoEnvio: new Date(now - 60_000) }),
         number({ sessionId: "b", folgaDoDia: 50, ultimoEnvio: new Date(now - 600_000) }),
@@ -60,7 +60,7 @@ describe("number rotation", () => {
   });
 
   it("never-sent numbers win idle ties", () => {
-    const choice = escolherNumero(
+    const choice = chooseNumber(
       [
         number({ sessionId: "a", folgaDoDia: 50, ultimoEnvio: new Date() }),
         number({ sessionId: "b", folgaDoDia: 50, ultimoEnvio: null }),
@@ -73,7 +73,7 @@ describe("number rotation", () => {
   it("unknown limit is NOT infinite: ranks behind declared spare capacity", () => {
 
 
-    const choice = escolherNumero(
+    const choice = chooseNumber(
       [number({ sessionId: "sem-teto", folgaDoDia: null }), number({ sessionId: "com-teto", folgaDoDia: 3 })],
       null,
     );
@@ -81,7 +81,7 @@ describe("number rotation", () => {
   });
 
   it("nobody can send now: null means wait, not failure", () => {
-    const choice = escolherNumero(
+    const choice = chooseNumber(
       [number({ sessionId: "a", podeAgora: false }), number({ sessionId: "b", podeAgora: false })],
       "a",
     );
@@ -89,7 +89,7 @@ describe("number rotation", () => {
   });
 
   it("empty pool selects nobody", () => {
-    expect(escolherNumero([], null)).toBeNull();
+    expect(chooseNumber([], null)).toBeNull();
   });
 
   it("selection is stable: same input, same output", () => {
@@ -97,12 +97,12 @@ describe("number rotation", () => {
       number({ sessionId: "b", folgaDoDia: 10 }),
       number({ sessionId: "a", folgaDoDia: 10 }),
     ];
-    expect(escolherNumero(entry, null)?.sessionId).toBe("a");
-    expect(escolherNumero([...entry].reverse(), null)?.sessionId).toBe("a");
+    expect(chooseNumber(entry, null)?.sessionId).toBe("a");
+    expect(chooseNumber([...entry].reverse(), null)?.sessionId).toBe("a");
   });
 
   it("pool is primary plus linked numbers without duplicates", () => {
-    expect(poolDaCampanha("a", ["b", "a", "c"])).toEqual(["a", "b", "c"]);
-    expect(poolDaCampanha("a", [])).toEqual(["a"]);
+    expect(campaignPool("a", ["b", "a", "c"])).toEqual(["a", "b", "c"]);
+    expect(campaignPool("a", [])).toEqual(["a"]);
   });
 });

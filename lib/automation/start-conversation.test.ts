@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { PROVIDERS_DE_MENSAGEM, PROVIDERS_DE_TELEFONE } from "@/lib/channels/capabilities";
+import { MESSAGE_PROVIDERS, PHONE_PROVIDERS } from "@/lib/channels/capabilities";
 
 import { chooseSessionForSend, isSessionReadyToSend } from "./start-conversation";
 
-const PROVIDERS_THAT_REACH_DEVICE: readonly string[] = PROVIDERS_DE_TELEFONE;
+const PROVIDERS_THAT_REACH_DEVICE: readonly string[] = PHONE_PROVIDERS;
 
 
-const DEVICE_PROVIDER = PROVIDERS_DE_TELEFONE[0] as string;
+const DEVICE_PROVIDER = PHONE_PROVIDERS[0] as string;
 
 
-const PROVIDER_SOCIAL = PROVIDERS_DE_MENSAGEM.find(
+const PROVIDER_SOCIAL = MESSAGE_PROVIDERS.find(
   (p) => !PROVIDERS_THAT_REACH_DEVICE.includes(p),
 ) as string;
 

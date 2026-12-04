@@ -11,7 +11,7 @@ const PRODUCT_DEFAULT: Branding = resolveBranding(undefined, undefined);
 
 const InstallationBrand = createContext<Branding>(PRODUCT_DEFAULT);
 
-export function MarcaDaInstalacaoProvider({
+export function InstallationBrandingProvider({
   marca: brand,
   children,
 }: {
@@ -23,6 +23,6 @@ export function MarcaDaInstalacaoProvider({
 }
 
 
-export function useMarcaDaInstalacao(): Branding {
+export function useInstallationBranding(): Branding {
   return useContext(InstallationBrand);
 }

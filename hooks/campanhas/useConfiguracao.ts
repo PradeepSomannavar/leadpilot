@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { apiClient } from "@/lib/api/client";
-import type { ConfiguracaoDeCampanhas } from "@/lib/campanhas/configuracao";
+import type { CampaignConfig } from "@/lib/campanhas/configuracao";
 
 export interface TextoSalvo {
   id: string;
@@ -26,7 +26,7 @@ export function useConfiguracaoDeCampanhas() {
     queryKey: ["campanhas-configuracao"],
     queryFn: async () =>
       (
-        await apiClient.get<{ data: { configuracao: ConfiguracaoDeCampanhas; padrao: ConfiguracaoDeCampanhas } }>(
+        await apiClient.get<{ data: { configuracao: CampaignConfig; padrao: CampaignConfig } }>(
           "/api/v1/settings/campanhas",
         )
       ).data,
@@ -36,7 +36,7 @@ export function useConfiguracaoDeCampanhas() {
 export function useSalvarConfiguracao() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (body: ConfiguracaoDeCampanhas) =>
+    mutationFn: async (body: CampaignConfig) =>
       await apiClient.patch("/api/v1/settings/campanhas", body),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["campanhas-configuracao"] }),
     onError: (err) => showApiError(err),

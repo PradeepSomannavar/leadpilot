@@ -7,8 +7,8 @@ import { useSectors } from "@/hooks/team/useSectors";
 import { roleAtLeast } from "@/lib/auth/types";
 import { useBulkConversations, type AcaoEmLote } from "@/hooks/inbox/useBulkConversations";
 import { useSelecaoEmLote } from "@/hooks/inbox/useSelecaoEmLote";
-import { estadoDaJanela } from "@/lib/channels/janela";
-import { recusaNotaDeVoz } from "@/lib/channels/capabilities";
+import { windowState } from "@/lib/channels/janela";
+import { rejectsVoiceNote } from "@/lib/channels/capabilities";
 import { motivoDaJanelaFechada, motivoDoContato } from "@/lib/inbox/motivo-do-envio-bloqueado";
 import { composerBloqueadoAteAssumir } from "@/lib/inbox/bloqueio-ate-assumir";
 import { JanelaFechadaAviso } from "@/components/inbox/JanelaFechadaAviso";
@@ -388,7 +388,7 @@ export function InboxLayout({
     return () => clearInterval(t);
   }, []);
 
-  const windowLocal = estadoDaJanela(
+  const windowLocal = windowState(
     selectedConversation?.channel_sessions?.provider ?? null,
     selectedConversation?.last_inbound_at ?? null,
     nowWindow,
@@ -704,7 +704,7 @@ export function InboxLayout({
               currentContactId={selectedConversation.contact_id}
               usuarioId={user.id}
               onAbrirConversa={handleSelect}
-              recusaNotaDeVoz={recusaNotaDeVoz(selectedConversation.channel_sessions?.provider)}
+              recusaNotaDeVoz={rejectsVoiceNote(selectedConversation.channel_sessions?.provider)}
               rascunho={draftLive}
               initialDraft={
                 draftLive?.leitura.estado === "sugerido" ? draftLive.leitura.texto : ""

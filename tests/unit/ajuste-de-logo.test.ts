@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
-  ajustarLogo,
-  LARGURA_MAXIMA_DO_LOGO,
-  LARGURA_MINIMA_DO_LOGO,
-  type Caixa,
+  adjustLogo,
+  MAX_LOGO_WIDTH,
+  MIN_LOGO_WIDTH,
+  type Box,
 } from "@/lib/branding/ajuste-de-logo";
-import { lonaDoNavegador } from "@/lib/branding/lona-do-navegador";
-import { TAMANHO_MAXIMO_DO_LOGO } from "@/lib/branding/logo";
+import { browserCanvas } from "@/lib/branding/lona-do-navegador";
+import { MAX_LOGO_SIZE } from "@/lib/branding/logo";
 import {
   lerPng,
   montarPng,
@@ -16,7 +16,7 @@ import {
   ruidoQuantizado,
 } from "../helpers/png-sintetico";
 
-const LIMIT = TAMANHO_MAXIMO_DO_LOGO;
+const LIMIT = MAX_LOGO_SIZE;
 
 
 
@@ -31,7 +31,7 @@ function opaco(rgba: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuffer> {
 }
 
 
-const BOX_EXPECTED: Caixa = { x: 416, y: 369, largura: 704, altura: 286 };
+const BOX_EXPECTED: Box = { x: 416, y: 369, largura: 704, altura: 286 };
 const ROW_SEMITRANSPARENTE = 12;
 const FURO = { x: 100, y: 60, lado: 24 };
 
@@ -76,7 +76,7 @@ describe("adjustLogo — crop and minify BEFORE letting the 512 KB ceiling decid
     const inside = fileOf("mini.png", montarPng(64, 64, ruidoQuantizado(64, 64, 7)));
     expect(inside.size).toBeLessThan(LIMIT);
 
-    const result = await ajustarLogo(inside, engine);
+    const result = await adjustLogo(inside, engine);
 
     expect(result.arquivo).toBe(inside);
     expect(result.ajustado).toBe(false);
@@ -89,7 +89,7 @@ describe("adjustLogo — crop and minify BEFORE letting the 512 KB ceiling decid
     const original = fileOf("logo-do-designer.png", pngWithMargemTransparent());
     expect(original.size, "o caso da issue: passa do teto ANTES do ajuste").toBeGreaterThan(LIMIT);
 
-    const result = await ajustarLogo(original, motorDePngSintetico);
+    const result = await adjustLogo(original, motorDePngSintetico);
 
     expect(result.recusar).toBe(false);
     expect(result.ajustado).toBe(true);
@@ -116,7 +116,7 @@ describe("adjustLogo — crop and minify BEFORE letting the 512 KB ceiling decid
     );
     expect(original.size).toBeGreaterThan(LIMIT);
 
-    const result = await ajustarLogo(original, motorDePngSintetico);
+    const result = await adjustLogo(original, motorDePngSintetico);
 
     expect(result.recusar).toBe(false);
     expect(result.ajustado).toBe(true);
@@ -127,8 +127,8 @@ describe("adjustLogo — crop and minify BEFORE letting the 512 KB ceiling decid
       largura: 512,
       altura: Math.round((1024 * 512) / 1536),
     });
-    expect(reduzido.largura).toBeLessThanOrEqual(LARGURA_MAXIMA_DO_LOGO);
-    expect(reduzido.largura).toBeGreaterThanOrEqual(LARGURA_MINIMA_DO_LOGO);
+    expect(reduzido.largura).toBeLessThanOrEqual(MAX_LOGO_WIDTH);
+    expect(reduzido.largura).toBeGreaterThanOrEqual(MIN_LOGO_WIDTH);
 
     expect(Math.abs(reduzido.largura / reduzido.altura - 1536 / 1024)).toBeLessThan(0.02);
   });
@@ -140,7 +140,7 @@ describe("adjustLogo — crop and minify BEFORE letting the 512 KB ceiling decid
     );
     expect(original.size).toBeGreaterThan(LIMIT);
 
-    const result = await ajustarLogo(original, motorDePngSintetico);
+    const result = await adjustLogo(original, motorDePngSintetico);
 
     expect(
       result.recusar,
@@ -158,7 +158,7 @@ describe("adjustLogo — crop and minify BEFORE letting the 512 KB ceiling decid
     const original = fileOf("nao-decodificavel.png", ruidoPuro(1536, 1024, 0x1658));
     expect(original.size).toBeGreaterThan(LIMIT);
 
-    const result = await ajustarLogo(original, lonaDoNavegador);
+    const result = await adjustLogo(original, browserCanvas);
 
     expect(result.arquivo).toBe(original);
     expect(result.ajustado).toBe(false);

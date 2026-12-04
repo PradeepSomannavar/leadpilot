@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { NewContactDialog } from "@/components/contacts/NewContactDialog";
 import { useContactList } from "@/hooks/contacts/useContactList";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
-import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
 import { X } from "@/lib/ui/icons";
 import type { Contact } from "@/lib/types/contacts";
 
@@ -49,7 +49,7 @@ export function SeletorDeContato({ escolhido: chosen, onEscolher: onChoose }: Pr
         <Label>{t("Contact")}</Label>
         <div className="flex items-center justify-between rounded-md border px-3 py-2">
           <div className="min-w-0">
-            <p className="truncate text-sm">{rotuloDoContato(chosen, t)}</p>
+            <p className="truncate text-sm">{contactLabel(chosen, t)}</p>
             {chosen.phone_number && (
               <p className="truncate text-xs text-muted-foreground">
                 {phoneForDisplay(chosen.phone_number)}
@@ -88,7 +88,7 @@ export function SeletorDeContato({ escolhido: chosen, onEscolher: onChoose }: Pr
                 className="flex w-full flex-col items-start px-3 py-2 text-left hover:bg-muted"
                 onClick={() => choose(c)}
               >
-                <span className="text-sm">{rotuloDoContato(c, t)}</span>
+                <span className="text-sm">{contactLabel(c, t)}</span>
                 {c.phone_number && (
                   <span className="text-xs text-muted-foreground">
                     {phoneForDisplay(c.phone_number)}

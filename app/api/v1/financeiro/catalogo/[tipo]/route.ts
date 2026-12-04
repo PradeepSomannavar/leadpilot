@@ -6,7 +6,7 @@ import { z } from "zod";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { moedaDaOrganizacao } from "@/lib/catalogo/moeda-da-org";
+import { organizationCurrency } from "@/lib/catalogo/moeda-da-org";
 import {
   COLUNAS_POR_ENTIDADE,
   ENTIDADES_DO_CATALOGO,
@@ -97,7 +97,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     ...parsed.data,
     organization_id: authz.org.orgId,
   };
-  if (temColunaDeMoeda(e.tipo)) row.currency = await moedaDaOrganizacao(supabase, authz.org.orgId);
+  if (temColunaDeMoeda(e.tipo)) row.currency = await organizationCurrency(supabase, authz.org.orgId);
 
   const { data, error } = await supabase
     .from(e.tabela)

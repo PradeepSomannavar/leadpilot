@@ -17,7 +17,7 @@ import {
   useConversationTagVocabulary,
 } from "@/hooks/inbox/useConversationTags";
 import { useDefinirCorDaEtiqueta } from "@/hooks/tags/useDefinirCorDaEtiqueta";
-import { sugestoesDeEtiqueta, etiquetaParaGravar, opcaoDeCriar } from "@/lib/contacts/etiquetas";
+import { tagSuggestions, tagToWrite, createOption } from "@/lib/contacts/etiquetas";
 
 interface Props {
   conversationId: string;
@@ -49,7 +49,7 @@ export function ConversationTagsEditor({ conversationId, orgId, tags }: Props) {
   }
 
   function create(raw: string, chosen: string | null): string | null {
-    const tag = etiquetaParaGravar({ conhecidas: known, selecionadas: tags, digitado: raw });
+    const tag = tagToWrite({ conhecidas: known, selecionadas: tags, digitado: raw });
     if (!tag || tags.length >= 20) return null;
     apply([...tags, tag]);
     if (chosen) void setColorLocal(tag, chosen);
@@ -67,13 +67,13 @@ export function ConversationTagsEditor({ conversationId, orgId, tags }: Props) {
     apply(tags.filter((v) => v !== tag));
   }
 
-  const suggestions = sugestoesDeEtiqueta({
+  const suggestions = tagSuggestions({
     conhecidas: known,
     selecionadas: tags,
     digitado: draft,
   });
 
-  const newLocal = opcaoDeCriar({ conhecidas: known, selecionadas: tags, digitado: draft });
+  const newLocal = createOption({ conhecidas: known, selecionadas: tags, digitado: draft });
 
   return (
     <section>

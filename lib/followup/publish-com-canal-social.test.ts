@@ -2,9 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { algumCanalExigeModeloForaDaJanela, validateFlowForPublish } from './validate-publish';
 import {
   CHANNEL_CAPABILITIES,
-  PROVIDERS_DE_MENSAGEM,
+  MESSAGE_PROVIDERS,
   capabilitiesOf,
-  transportaMensagem,
+  carriesMessages,
   type ChannelProvider,
 } from '../channels/capabilities';
 import type { TriggerConfig } from './api-schemas';
@@ -55,16 +55,16 @@ function flowOfReport(): FlowGraph {
 }
 
 const ruleOldest = (providers: readonly (string | null)[]): boolean =>
-  providers.some((p) => transportaMensagem(p) && !capabilitiesOf(p as ChannelProvider).freeformOutsideWindow);
+  providers.some((p) => carriesMessages(p) && !capabilitiesOf(p as ChannelProvider).freeformOutsideWindow);
 
 
-const CHANNELS_WITHOUT_WINDOW = PROVIDERS_DE_MENSAGEM.filter((p) => CHANNEL_CAPABILITIES[p].freeformOutsideWindow);
+const CHANNELS_WITHOUT_WINDOW = MESSAGE_PROVIDERS.filter((p) => CHANNEL_CAPABILITIES[p].freeformOutsideWindow);
 
-const CHANNELS_THAT_REQUIRE_MODEL = PROVIDERS_DE_MENSAGEM.filter(
+const CHANNELS_THAT_REQUIRE_MODEL = MESSAGE_PROVIDERS.filter(
   (p) => !CHANNEL_CAPABILITIES[p].freeformOutsideWindow && CHANNEL_CAPABILITIES[p].requiresTemplates,
 );
 
-const CHANNELS_WITHOUT_CATALOG = PROVIDERS_DE_MENSAGEM.filter(
+const CHANNELS_WITHOUT_CATALOG = MESSAGE_PROVIDERS.filter(
   (p) => !CHANNEL_CAPABILITIES[p].freeformOutsideWindow && !CHANNEL_CAPABILITIES[p].requiresTemplates,
 );
 

@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
   createClient: vi.fn(),
 }));
 
-vi.mock("@/lib/branding/saida", () => ({ marcaDaSaida: mocks.marcaDaSaida }));
+vi.mock("@/lib/branding/saida", () => ({ outputBranding: mocks.marcaDaSaida }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: mocks.createClient }));
 vi.mock("@/lib/i18n/idiomaAnonimo", () => ({ idiomaDoVisitante: vi.fn(async () => "pt-BR") }));
 vi.mock("@/lib/i18n/dicionario", () => ({ traduzir: (text: string) => text }));

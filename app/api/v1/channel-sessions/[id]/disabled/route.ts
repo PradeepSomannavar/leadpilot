@@ -7,8 +7,8 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { canalDesativado } from "@/lib/channels/desativado";
-import { sincronizarAvisoDePausa } from "@/lib/channels/central-de-pausa";
+import { channelDisabled } from "@/lib/channels/desativado";
+import { synchronizePauseNotice } from "@/lib/channels/central-de-pausa";
 
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ id: string }> };
@@ -27,7 +27,7 @@ export async function GET(_req: NextRequest, { params }: Context): Promise<Respo
     .is("archived_at", null).maybeSingle();
   if (error) return fail("internal_error", "Couldn't load the channel's status.", 500, { requestId });
   if (!data) return fail("not_found", "Channel not found.", 404, { requestId });
-  return ok({ disabled: canalDesativado(data.metadata) }, { requestId });
+  return ok({ disabled: channelDisabled(data.metadata) }, { requestId });
 }
 
 /** Only admins can enable/disable a channel. Archived channels aren't paused; they're deleted. */
@@ -54,7 +54,7 @@ export async function PATCH(req: NextRequest, { params }: Context): Promise<Resp
   });
   // The inbox notice is created and closed in the SAME click cycle (issue #2389):
   // pausing opens an item with the channel, author, and timestamp;
-  await sincronizarAvisoDePausa(
+  await synchronizePauseNotice(
     createAdminClient(),
     { id, organization_id: auth.org.orgId },
     { autor: (auth.user.full_name ?? "").trim() || auth.user.email || auth.user.id, idioma: auth.user.idioma },

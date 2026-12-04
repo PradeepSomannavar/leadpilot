@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { capacidadesDaOrganizacao } from "@/lib/organizacao/capacidades";
 
-import { apresentacaoOferecidaNoTurno } from "./apresentacao-ligada";
+import { presentationOfferedInTurn } from "./apresentacao-ligada";
 
 vi.mock("@/lib/organizacao/capacidades", () => ({ capacidadesDaOrganizacao: vi.fn() }));
 
@@ -11,7 +11,7 @@ const ORG = "11000000-0000-4000-8000-000000000001";
 const admin = {} as SupabaseClient;
 const log = { warn: vi.fn() };
 const query = vi.fn();
-const offered = () => apresentacaoOferecidaNoTurno(admin, { query } as never, ORG, log);
+const offered = () => presentationOfferedInTurn(admin, { query } as never, ORG, log);
 
 beforeEach(() => {
   vi.clearAllMocks();

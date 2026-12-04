@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 
 import { anunciarDestino, credenciaisSupabaseDeTeste, destinoEhLocal } from "./lib/env-de-teste";
-import { NOMES_DE_SESSAO_E2E } from "../lib/channels/sessoes-e2e";
+import { E2E_SESSION_NAMES } from "../lib/channels/sessoes-e2e";
 
 interface CleanupOptions {
   allowRemote?: boolean;
@@ -27,7 +27,7 @@ export async function limparSessoesDeCanalE2E(
   const { data: sessions, error: searchError } = await admin
     .from("channel_sessions")
     .select("id, organization_id, waha_session_name")
-    .in("waha_session_name", [...NOMES_DE_SESSAO_E2E]);
+    .in("waha_session_name", [...E2E_SESSION_NAMES]);
 
   if (searchError) throw new Error(`listar channel_sessions E2E: ${searchError.message}`);
   const ids = (sessions ?? []).map((s) => s.id as string);

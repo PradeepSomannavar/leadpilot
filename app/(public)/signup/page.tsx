@@ -3,15 +3,15 @@ import Link from "next/link";
 import { EntrarComGoogle } from "@/components/auth/EntrarComGoogle";
 import { SignupForm } from "@/components/auth/SignupForm";
 import { Button } from "@/components/ui/button";
-import { marcaDaSaida } from "@/lib/branding/saida";
+import { outputBranding } from "@/lib/branding/saida";
 import { verifyInviteToken } from "@/lib/auth/invite-token";
 import { signupMode } from "@/lib/auth/politica-de-cadastro";
 import { createClient } from "@/lib/supabase/server";
 import { idiomaDoVisitante } from "@/lib/i18n/idiomaAnonimo";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { lerCadastroNaTela, planoInicialDoSeletor, planosNaMoedaDoLink } from "@/lib/cobranca/cadastro";
-import { selecionarPlanoDoLink } from "@/lib/cobranca/selecao-do-link";
+import { readSignupView, initialSelectorPlan, plansInLinkCurrency } from "@/lib/cobranca/cadastro";
+import { selectLinkPlan } from "@/lib/cobranca/selecao-do-link";
 import { tituloDaTelaPublica } from "@/lib/i18n/titulo-da-tela-publica";
 
 // The browser tab uses the visitor's language, just like the page body (`lib/i18n/titulo-da-tela-publica.ts`).
@@ -40,16 +40,16 @@ export default async function SignupPage({
   );
   const t = (text: string) => traduzir(text, locale);
   // The brand name comes from the resolver that READS THE DATABASE (`marcaDaSaida`):
-  const brand = await marcaDaSaida(null);
+  const brand = await outputBranding(null);
   // When a plan is offered, the selector appears. Google does not carry over the selection:
-  const signup = invitation ? null : await lerCadastroNaTela(createAdminClient());
+  const signup = invitation ? null : await readSignupView(createAdminClient());
   // Migration 9332: the link selects the currency (`?moeda=`, or the currency of `?plano=`), and the
   // selector only shows plans in that currency. If none is requested, it shows the full list as before.
-  const plans = planosNaMoedaDoLink(signup?.oferecidos ?? [], { moeda: currency, plano: plan });
-  const selection = selecionarPlanoDoLink(
+  const plans = plansInLinkCurrency(signup?.oferecidos ?? [], { moeda: currency, plano: plan });
+  const selection = selectLinkPlan(
     plan,
     plans,
-    planoInicialDoSeletor(plans, signup?.padraoId ?? null),
+    initialSelectorPlan(plans, signup?.padraoId ?? null),
     Boolean(invite),
   );
   // Google currently creates the account on the default plan; a link that selected an offered plan must not

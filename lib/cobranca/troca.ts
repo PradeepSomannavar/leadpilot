@@ -1,14 +1,14 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
 
-import { adaptador as adaptadorPadrao } from "@/lib/cobranca/provedores";
-import { ErroDoProvedor, type AdaptadorDeCobranca } from "@/lib/cobranca/provedores/contrato";
-import { excedenteDoPlano, lerUsoDaOrganizacao } from "@/lib/cobranca/uso";
-import { calcularAjusteProporcional, SEM_TROCA } from "@/lib/cobranca/prorata";
-import { urlDoPainelDaEmpresa } from "@/lib/cobranca/url";
-import type { EstadoDaAssinatura, Intervalo, Moeda, ProvedorDeCobranca } from "@/lib/cobranca/vocabulario";
+import { adapter as adaptadorPadrao } from "@/lib/cobranca/provedores";
+import { ProviderError, type BillingAdapter } from "@/lib/cobranca/provedores/contrato";
+import { planOverage, readOrganizationUsage } from "@/lib/cobranca/uso";
+import { calculateProration, NO_PLAN_SWITCH } from "@/lib/cobranca/prorata";
+import { companyDashboardUrl } from "@/lib/cobranca/url";
+import type { SubscriptionState, Interval, Currency, BillingProvider } from "@/lib/cobranca/vocabulario";
 
-export type ResultadoDaTroca =
+export type PlanSwitchResult =
   | {
       ok: true;
       changed: boolean;
@@ -24,9 +24,9 @@ export type ResultadoDaTroca =
 interface Current {
   plano_id: string;
   plano_agendado_id: string | null;
-  estado: EstadoDaAssinatura;
+  estado: SubscriptionState;
   trial_ate: string | null;
-  provedor: ProvedorDeCobranca | null;
+  provedor: BillingProvider | null;
   provedor_cliente_id: string | null;
   provedor_assinatura_id: string | null;
   proximo_vencimento: string | null;
@@ -45,17 +45,17 @@ interface Plan {
   id: string;
   nome: string;
   preco_cents: number;
-  moeda: Moeda;
-  intervalo: Intervalo;
+  moeda: Currency;
+  intervalo: Interval;
   max_assentos: number | null;
   max_canais: number | null;
   arquivado_em: string | null;
   oferecido_ao_cliente: boolean;
 }
 
-const IN_DEBT: readonly EstadoDaAssinatura[] = ["em_atraso", "cancelada"];
+const IN_DEBT: readonly SubscriptionState[] = ["em_atraso", "cancelada"];
 
-const rejection = (status: number, code: string, message: string, details?: unknown): ResultadoDaTroca => ({
+const rejection = (status: number, code: string, message: string, details?: unknown): PlanSwitchResult => ({
   ok: false, status, code, message, ...(details === undefined ? {} : { details }),
 });
 
@@ -81,13 +81,13 @@ async function readPlanComplete(admin: SupabaseClient, id: string): Promise<Plan
   return (data as Plan | null) ?? null;
 }
 
-export async function desistirDoAjuste(
+export async function abandonProration(
   admin: SupabaseClient,
   orgId: string,
   current: Pick<Current, "provedor" | "troca_id" | "troca_status" | "troca_pagamento_ref" | "troca_reserva_ate">,
-  adapterOf: (id: ProvedorDeCobranca) => AdaptadorDeCobranca,
+  adapterOf: (id: BillingProvider) => BillingAdapter,
   nowLocal: Date,
-): Promise<ResultadoDaTroca | null> {
+): Promise<PlanSwitchResult | null> {
   if (current.troca_status === "criando" && current.troca_reserva_ate && Date.parse(current.troca_reserva_ate) > nowLocal.getTime()) {
     return rejection(409, "troca_em_preparo", "We're preparing the prorated adjustment. Wait a few seconds and try again.");
   }
@@ -100,26 +100,26 @@ export async function desistirDoAjuste(
       }
       if (payment === "pendente") await ad.expirarSessao(current.troca_pagamento_ref);
     } catch (e) {
-      if (!(e instanceof ErroDoProvedor)) throw e;
+      if (!(e instanceof ProviderError)) throw e;
       return e.transitorio
         ? rejection(503, "provedor_indisponivel", "The payment provider didn't respond. The change wasn't made; try again.")
         : rejection(409, "troca_pendente", "Complete or wait for the prorated charge before requesting another plan change.");
     }
   }
-  const { data, error } = await admin.from("cobranca_assinaturas").update({ ...SEM_TROCA, updated_at: nowLocal.toISOString() })
+  const { data, error } = await admin.from("cobranca_assinaturas").update({ ...NO_PLAN_SWITCH, updated_at: nowLocal.toISOString() })
     .eq("organization_id", orgId).eq("troca_id", current.troca_id).select("organization_id").maybeSingle();
   if (error) return rejection(500, "internal_error", "Couldn't change the plan.");
   if (!data) return rejection(409, "state_conflict", "The subscription changed while you were changing the plan. Reload and try again.");
-  Object.assign(current, SEM_TROCA);
+  Object.assign(current, NO_PLAN_SWITCH);
   return null;
 }
 
-export async function trocarPlanoDaOrg(
+export async function switchOrganizationPlan(
   admin: SupabaseClient,
   orgId: string,
   planId: string,
-  deps: { adaptador?: (id: ProvedorDeCobranca) => AdaptadorDeCobranca; agora?: () => Date; origem?: "empresa" | "dono" } = {},
-): Promise<ResultadoDaTroca> {
+  deps: { adaptador?: (id: BillingProvider) => BillingAdapter; agora?: () => Date; origem?: "empresa" | "dono" } = {},
+): Promise<PlanSwitchResult> {
   const nowLocal2 = (deps.agora ?? (() => new Date()))();
   const { data: read, error } = await admin
     .from("cobranca_assinaturas")
@@ -130,7 +130,7 @@ export async function trocarPlanoDaOrg(
   const currentLocal = read as Current | null;
   if (!currentLocal) return rejection(404, "not_found", "This company has no subscription (it's exempt).");
 
-  const nothing = (when: "nenhum" | "agendado"): ResultadoDaTroca => ({
+  const nothing = (when: "nenhum" | "agendado"): PlanSwitchResult => ({
     ok: true, changed: false, quando: when, planoId: currentLocal.plano_id, planoAgendadoId: currentLocal.plano_agendado_id,
     valeAPartirDe: when === "agendado" ? currentLocal.proximo_vencimento : null, de: currentLocal.plano_id,
   });
@@ -165,16 +165,16 @@ export async function trocarPlanoDaOrg(
     if (source === "empresa" && !newLocal.oferecido_ao_cliente) {
       return rejection(422, "plano_invalido", "This plan isn't available for switching. Talk to whoever administers the system.");
     }
-    const usage = await lerUsoDaOrganizacao(admin, orgId);
+    const usage = await readOrganizationUsage(admin, orgId);
     if (!usage) return rejection(500, "internal_error", "Couldn't measure the company's usage.");
-    const excess = excedenteDoPlano(usage, newLocal);
+    const excess = planOverage(usage, newLocal);
     if (Object.keys(excess).length > 0) {
       return rejection(409, "plan_limit_reached", "The current usage doesn't fit in the chosen plan.", { excedente: excess });
     }
   }
 
   if (currentLocal.troca_id && (planId !== currentLocal.plano_troca_pendente_id || source === "dono")) {
-    const withdrawal = await desistirDoAjuste(admin, orgId, currentLocal, adapterOfLocal, nowLocal2);
+    const withdrawal = await abandonProration(admin, orgId, currentLocal, adapterOfLocal, nowLocal2);
     if (withdrawal) return withdrawal;
   }
 
@@ -199,7 +199,7 @@ export async function trocarPlanoDaOrg(
     try {
       await adapterOfLocal(sessionAExpire.provedor).expirarSessao(sessionAExpire.id);
     } catch (e) {
-      if (!(e instanceof ErroDoProvedor)) throw e;
+      if (!(e instanceof ProviderError)) throw e;
       if (e.transitorio) {
         return rejection(503, "provedor_indisponivel", "The payment provider didn't respond. The change wasn't made; try again.");
       }
@@ -221,15 +221,15 @@ export async function trocarPlanoDaOrg(
       if (stateOfPayment === "pago" || (stateOfPayment === "pendente" && !expired)) {
         return { ok: true, changed: false, quando: "pagamento_pendente", planoId: currentLocal.plano_id, planoAgendadoId: null, valeAPartirDe: null, de: currentLocal.plano_id, urlPagamento: currentLocal.troca_pagamento_url ?? undefined };
       }
-      const withdrawalLocal = await desistirDoAjuste(admin, orgId, currentLocal, adapterOfLocal, nowLocal2);
+      const withdrawalLocal = await abandonProration(admin, orgId, currentLocal, adapterOfLocal, nowLocal2);
       if (withdrawalLocal) return withdrawalLocal;
     }
     if (currentLocal.troca_status === "criando" && currentLocal.troca_reserva_ate && Date.parse(currentLocal.troca_reserva_ate) > nowLocal2.getTime()) return rejection(409, "troca_em_preparo", "We're preparing the prorated adjustment. Wait a few seconds and try again.");
     if (currentLocal.troca_status === "criando" && currentLocal.troca_id) {
-      await admin.from("cobranca_assinaturas").update(SEM_TROCA).eq("organization_id", orgId).eq("troca_id", currentLocal.troca_id);
+      await admin.from("cobranca_assinaturas").update(NO_PLAN_SWITCH).eq("organization_id", orgId).eq("troca_id", currentLocal.troca_id);
     }
     if (!currentLocal.provedor_cliente_id) return rejection(409, "periodo_indisponivel", "Couldn't identify the customer at the provider. Refresh the subscription and try again.");
-    const valueCents = calcularAjusteProporcional({
+    const valueCents = calculateProration({
       precoAtualCents: old.preco_cents,
       precoNovoCents: newLocal.preco_cents,
       periodoPagoDesde: currentLocal.periodo_pago_desde ? new Date(currentLocal.periodo_pago_desde) : null,
@@ -248,7 +248,7 @@ export async function trocarPlanoDaOrg(
       try {
         const paymentLocal = await adapterOfLocal(providerOfChange.provedor).iniciarAjusteProporcional({
           clienteRef: currentLocal.provedor_cliente_id, orgId, plano: { id: newLocal.id, nome: newLocal.nome, precoCents: newLocal.preco_cents, moeda: newLocal.moeda, intervalo: newLocal.intervalo },
-          valorCents: valueCents, chaveIdempotencia: id, urlDeVolta: urlDoPainelDaEmpresa(),
+          valorCents: valueCents, chaveIdempotencia: id, urlDeVolta: companyDashboardUrl(),
         });
         const { data: paymentStored, error: errorOnSavePayment } = await admin
           .from("cobranca_assinaturas")
@@ -258,13 +258,13 @@ export async function trocarPlanoDaOrg(
           .select("organization_id").maybeSingle();
         if (errorOnSavePayment || !paymentStored) {
           try { await adapterOfLocal(providerOfChange.provedor).expirarSessao(paymentLocal.pagamentoRef); } catch { /* melhor esforço */ }
-          await admin.from("cobranca_assinaturas").update(SEM_TROCA).eq("organization_id", orgId).eq("troca_id", id);
+          await admin.from("cobranca_assinaturas").update(NO_PLAN_SWITCH).eq("organization_id", orgId).eq("troca_id", id);
           return rejection(500, "pagamento_nao_registrado", "The charge was started, but we couldn't record the payment. Try again; if there's an open charge, contact support.");
         }
         return { ok: true, changed: false, quando: "pagamento_pendente", planoId: currentLocal.plano_id, planoAgendadoId: null, valeAPartirDe: null, de: currentLocal.plano_id, urlPagamento: paymentLocal.url };
       } catch (e) {
-        await admin.from("cobranca_assinaturas").update(SEM_TROCA).eq("organization_id", orgId).eq("troca_id", id);
-        if (e instanceof ErroDoProvedor) return rejection(e.transitorio ? 503 : 502, e.transitorio ? "provedor_indisponivel" : "provedor_recusou", "Couldn't generate the prorated charge. Try again.");
+        await admin.from("cobranca_assinaturas").update(NO_PLAN_SWITCH).eq("organization_id", orgId).eq("troca_id", id);
+        if (e instanceof ProviderError) return rejection(e.transitorio ? 503 : 502, e.transitorio ? "provedor_indisponivel" : "provedor_recusou", "Couldn't generate the prorated charge. Try again.");
         throw e;
       }
     }
@@ -274,7 +274,7 @@ export async function trocarPlanoDaOrg(
     try {
       await onProvider(newLocal);
     } catch (e) {
-      if (!(e instanceof ErroDoProvedor)) throw e;
+      if (!(e instanceof ProviderError)) throw e;
       if (e.codigo === "pagamento_do_periodo_pendente") {
         return rejection(
           409,

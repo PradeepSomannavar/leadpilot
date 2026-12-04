@@ -28,7 +28,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 vi.mock("@/lib/contacts/proposta-de-dado", () => ({
-  vencePropostasDeDado: async (db: unknown, org: string) => {
+  expireDataProposals: async (db: unknown, org: string) => {
     h.vencidasNoContato.push(org);
     return { vencidas: 0, itensDeCaixa: 0 };
   },

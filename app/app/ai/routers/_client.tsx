@@ -29,7 +29,7 @@ import { Signpost, Plus, Warning } from "@/lib/ui/icons";
 import { usePermission } from "@/hooks/auth/AuthProvider";
 import { useRouters, useCreateRouter, type RouterListItem } from "@/hooks/ai/useRouters";
 import type { ChannelSessionLite } from "../agents/[id]/_components/AgentForm";
-import { rotuloDoEstadoDoCanal } from "@/lib/channels/estado";
+import { channelStateLabel } from "@/lib/channels/estado";
 import { useT } from "@/hooks/i18n/useT";
 import type { NumeroSemRoteador } from "./estado-dos-numeros";
 
@@ -210,7 +210,7 @@ function CreateRouterDialog({
                         state appeared raw. Fixing only one side would leave the other broken. */}
                     {s.display_name}
                     {s.phone_number ? ` · ${s.phone_number}` : ""} ·{" "}
-                    {rotuloDoEstadoDoCanal(s.status, t)}
+                    {channelStateLabel(s.status, t)}
                   </SelectItem>
                 ))}
                 {channelSessions.length === 0 ? (

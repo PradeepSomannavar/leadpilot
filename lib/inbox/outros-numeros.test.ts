@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   CHANNEL_PROVIDER_SOCIAL,
   DEFAULT_CHANNEL_PROVIDER,
-  PROVIDERS_SEM_MENSAGEM,
+  NON_MESSAGING_PROVIDERS,
 } from "@/lib/channels/capabilities";
 
 import { numeroForaDoArComSaida, outrosNumerosDoContato, type SessaoDeNumero } from "./outros-numeros";
@@ -34,7 +34,7 @@ describe("outrosNumerosDoContato", () => {
       [
         session("a"),
         session("social", { phone_number: null, provider: CHANNEL_PROVIDER_SOCIAL }),
-        session("voz", { provider: PROVIDERS_SEM_MENSAGEM[0] }),
+        session("voz", { provider: NON_MESSAGING_PROVIDERS[0] }),
       ],
       "a",
     );

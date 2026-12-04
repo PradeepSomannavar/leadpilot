@@ -1,7 +1,7 @@
 import type { ModoDeEtiqueta } from "@/lib/inbox/marcador-da-conversa";
 import { marcadoresEscolhidos } from "@/lib/inbox/marcador-da-conversa";
 
-export const COLUNAS_DO_CSV = [
+export const CSV_COLUMNS = [
   "name",
   "display_name",
   "email",
@@ -11,9 +11,9 @@ export const COLUNAS_DO_CSV = [
   "tags",
 ] as const;
 
-export type FormatoDeExport = "csv" | "vcf";
+export type ExportFormat = "csv" | "vcf";
 
-export interface ContatoParaExportar {
+export interface ContactForExport {
   name?: string | null;
   display_name?: string | null;
   email?: string | null;
@@ -35,9 +35,9 @@ function csvEscape(value: unknown): string {
   return text;
 }
 
-export const CABECALHO_DO_CSV = COLUNAS_DO_CSV.join(",");
+export const CSV_HEADER = CSV_COLUMNS.join(",");
 
-export function linhaDoCsv(contact: ContatoParaExportar): string {
+export function csvRow(contact: ContactForExport): string {
   const tags = (contact.tags ?? []).filter((tag) => tag !== "").join(";");
   return [
     contact.name,
@@ -52,8 +52,8 @@ export function linhaDoCsv(contact: ContatoParaExportar): string {
     .join(",");
 }
 
-export function csvDosContatos(contacts: readonly ContatoParaExportar[]): string {
-  const rows = [CABECALHO_DO_CSV, ...contacts.map(linhaDoCsv)];
+export function contactsCsv(contacts: readonly ContactForExport[]): string {
+  const rows = [CSV_HEADER, ...contacts.map(csvRow)];
   return `\uFEFF${rows.join("\n")}\n`;
 }
 
@@ -61,7 +61,7 @@ function valueOfCard(valueLocal: string | null | undefined): string {
   return (valueLocal ?? "").replace(/[\r\n]+/g, " ").trim();
 }
 
-export function vcardDoContato(contactLocal: ContatoParaExportar): string | null {
+export function contactVcard(contactLocal: ContactForExport): string | null {
   const nameLocal = valueOfCard(contactLocal.name) || valueOfCard(contactLocal.display_name);
   const phone = valueOfCard(contactLocal.phone_number);
   const email = valueOfCard(contactLocal.email);
@@ -75,18 +75,18 @@ export function vcardDoContato(contactLocal: ContatoParaExportar): string | null
   return `${rowsLocal.join("\n")}\n`;
 }
 
-export function vcardsDosContatos(contactsLocal: readonly ContatoParaExportar[]): string {
+export function contactsVcards(contactsLocal: readonly ContactForExport[]): string {
   return contactsLocal
-    .map(vcardDoContato)
+    .map(contactVcard)
     .filter((card): card is string => card !== null)
     .join("");
 }
 
-export function nomeDoArquivo(format: FormatoDeExport, today: Date = new Date()): string {
+export function fileName(format: ExportFormat, today: Date = new Date()): string {
   return `contatos-${today.toISOString().slice(0, 10)}.${format}`;
 }
 
-export interface FiltrosDaTela {
+export interface ViewFilters {
   search?: string;
   tags?: readonly string[];
   tagMode?: ModoDeEtiqueta;
@@ -96,9 +96,9 @@ export interface FiltrosDaTela {
   order_dir?: "asc" | "desc";
 }
 
-export function queryDaExportacao(
-  formatLocal: FormatoDeExport,
-  filters: FiltrosDaTela,
+export function exportQuery(
+  formatLocal: ExportFormat,
+  filters: ViewFilters,
 ): string {
   const qs = new URLSearchParams();
   qs.set("formato", formatLocal);

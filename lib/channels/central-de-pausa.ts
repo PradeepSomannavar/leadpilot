@@ -1,16 +1,16 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
-  avaliarAvisoDePausa,
-  KIND_CANAL_PAUSADO,
-  TITULO_DO_AVISO_DE_PAUSA,
-  type CanalAvaliado,
-  type ItemDePausaAberto,
+  evaluatePauseNotice,
+  PAUSED_CHANNEL_KIND,
+  PAUSE_NOTICE_TITLE,
+  type EvaluatedChannel,
+  type OpenPauseItem,
 } from "@/lib/channels/canal-pausado";
 import { logger } from "@/lib/logger";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
-export type DesfechoDaSincronizacaoDePausa =
+export type PauseSyncOutcome =
   | "aberto"
   | "atualizado"
   | "resolvido"
@@ -22,11 +22,11 @@ interface ChannelTarget {
   organization_id: string;
 }
 
-export async function sincronizarAvisoDePausa(
+export async function synchronizePauseNotice(
   db: SupabaseClient,
   channel: ChannelTarget,
   context: { autor: string; agora?: Date; idioma?: Idioma },
-): Promise<DesfechoDaSincronizacaoDePausa> {
+): Promise<PauseSyncOutcome> {
   try {
     const now = context.agora ?? new Date();
 
@@ -34,7 +34,7 @@ export async function sincronizarAvisoDePausa(
       .from("agent_inbox_items")
       .select("id, body")
       .eq("organization_id", channel.organization_id)
-      .eq("kind", KIND_CANAL_PAUSADO)
+      .eq("kind", PAUSED_CHANNEL_KIND)
       .eq("status", "open")
       .eq("ref_id", channel.id)
       .limit(1)
@@ -46,7 +46,7 @@ export async function sincronizarAvisoDePausa(
       });
       return "falhou";
     }
-    const item = (itemRaw ?? null) as ItemDePausaAberto | null;
+    const item = (itemRaw ?? null) as OpenPauseItem | null;
 
     const { data: row, error: errorChannel } = await db
       .from("channel_sessions")
@@ -69,7 +69,7 @@ export async function sincronizarAvisoDePausa(
         : "falhou";
     }
 
-    const decision = avaliarAvisoDePausa(row as CanalAvaliado, item, {
+    const decision = evaluatePauseNotice(row as EvaluatedChannel, item, {
       autor: context.autor,
       agora: now,
       idioma: context.idioma,
@@ -98,8 +98,8 @@ export async function sincronizarAvisoDePausa(
     }
 
     const { error } = await db.from("agent_inbox_items").insert({
-      organization_id: (row as CanalAvaliado).organization_id,
-      kind: KIND_CANAL_PAUSADO,
+      organization_id: (row as EvaluatedChannel).organization_id,
+      kind: PAUSED_CHANNEL_KIND,
       severity: "warn",
       title: decision.titulo,
       body: decision.corpo,
@@ -125,7 +125,7 @@ export async function sincronizarAvisoDePausa(
   }
 }
 
-function resolveBody(item: ItemDePausaAberto, reasonReadable: string): string {
+function resolveBody(item: OpenPauseItem, reasonReadable: string): string {
   const previous = (item.body ?? "").trim();
   const rowLocal = `Resolved by the system: ${reasonReadable}.`;
   return previous === "" ? rowLocal : `${previous}\n\n${rowLocal}`;
@@ -133,7 +133,7 @@ function resolveBody(item: ItemDePausaAberto, reasonReadable: string): string {
 
 async function close(
   db: SupabaseClient,
-  item: ItemDePausaAberto,
+  item: OpenPauseItem,
   bodyLocal: string,
 ): Promise<boolean> {
   const { data, error } = await db
@@ -153,11 +153,11 @@ async function close(
   return data !== null;
 }
 
-export const TITULO = TITULO_DO_AVISO_DE_PAUSA;
+export const TITLE = PAUSE_NOTICE_TITLE;
 
-export function fecharAvisoDePausaDoCanalArquivado(
+export function closeArchivedChannelPauseNotice(
   db: SupabaseClient,
   channelLocal: ChannelTarget,
-): Promise<DesfechoDaSincronizacaoDePausa> {
-  return sincronizarAvisoDePausa(db, channelLocal, { autor: "o sistema" });
+): Promise<PauseSyncOutcome> {
+  return synchronizePauseNotice(db, channelLocal, { autor: "o sistema" });
 }

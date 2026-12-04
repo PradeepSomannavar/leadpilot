@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { CampoComVariaveis } from "@/components/variaveis/CampoComVariaveis";
-import type { FonteDeVariavel, VariaveisDoModelo } from "@/lib/channels/meta/variaveis-do-fluxo";
+import type { VariableSource, TemplateVariables } from "@/lib/channels/meta/variaveis-do-fluxo";
 import { actionConfigSchema, MAX_VARIACOES_DO_PASSO } from "@/lib/followup/graph-schema";
 import type { VariavelDoModelo } from "@/lib/followup/modelos-aprovados";
 import { MODOS_DA_ACAO, opcoes, type ModoDaAcao } from "@/lib/followup/vocabulario";
@@ -164,8 +164,8 @@ function VariableMap({
   onChange,
 }: {
   variaveis: VariavelDoModelo[];
-  valor: VariaveisDoModelo;
-  onChange: (next: VariaveisDoModelo) => void;
+  valor: TemplateVariables;
+  onChange: (next: TemplateVariables) => void;
 }) {
   const t = useT();
   const pipelines = usePipelines();
@@ -177,7 +177,7 @@ function VariableMap({
   const uniqueFields = [...new Map(fields.map((c) => [c.key, c])).values()];
   const missing = variables.filter((v) => !value[v.chave]);
 
-  const define = (key: string, source: FonteDeVariavel) => onChange({ ...value, [key]: source });
+  const define = (key: string, source: VariableSource) => onChange({ ...value, [key]: source });
 
   return (
     <div className="space-y-3 rounded-md border border-border p-3">
@@ -292,7 +292,7 @@ export function ActionForm({
     config.mode === "ai_message" ? (config.fallback_template_id ?? "") : "",
   );
   const [templateId, setTemplateId] = useState(config.mode === "template" ? config.template_id : "");
-  const [templateValues, setTemplateValues] = useState<VariaveisDoModelo>(
+  const [templateValues, setTemplateValues] = useState<TemplateVariables>(
     config.mode === "template" ? (config.template_values ?? {}) : {},
   );
   const approved = useModelosAprovadosDoFluxo();
@@ -312,7 +312,7 @@ export function ActionForm({
     promptHint: string;
     fallbackTemplateId: string;
     templateId: string;
-    templateValues: VariaveisDoModelo;
+    templateValues: TemplateVariables;
   }) => {
 // Only variables from the selected model: switching models does not carry over the
     // previous map.

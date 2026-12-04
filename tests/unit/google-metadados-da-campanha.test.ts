@@ -3,12 +3,12 @@ import { normalizarMetadadosGoogle } from "@/lib/plataformas-de-anuncio/google/m
 import { criarClickRef } from "@/lib/plataformas-de-anuncio/google/captura-de-clique";
 import { extrairEEstamparAtribuicaoGoogle } from "@/lib/plataformas-de-anuncio/google/atribuicao";
 import { garantirLeadDaConversa } from "@/lib/leads/nascimento-do-lead";
-import { lerAtribuicao } from "@/lib/conversoes/leitura-da-atribuicao";
+import { readAttribution } from "@/lib/conversoes/leitura-da-atribuicao";
 
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/campanhas/origem-do-lead", () => ({
-  origemDeCampanhaDaConversa: vi.fn(async () => null),
-  marcaDaOrigem: vi.fn(),
+  conversationCampaignOrigin: vi.fn(async () => null),
+  originMarker: vi.fn(),
 }));
 vi.mock("@/lib/leads/reabrir-perdido", () => ({ reabrirPerdidoRecente: vi.fn(async () => null) }));
 vi.mock("@/lib/leads/activity-emitter", () => ({
@@ -359,7 +359,7 @@ describe("Google receipt → contact → native birth", () => {
       fbc: null,
       fbp: null,
     });
-    expect(await lerAtribuicao(admin, ORG, "a")).toEqual({
+    expect(await readAttribution(admin, ORG, "a")).toEqual({
       temAtribuicao: true,
       atribuicao: {
         plataforma: "google_ads",

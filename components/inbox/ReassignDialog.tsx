@@ -27,7 +27,7 @@ import { useContinuarPorOutroNumero } from "@/hooks/inbox/useContinuarPorOutroNu
 import { type ConversaDoContato, useConversasDoContato } from "@/hooks/inbox/useConversasDoContato";
 import { usePreviaDaTransferencia } from "@/hooks/inbox/usePreviaDaTransferencia";
 import { useTransferConversation } from "@/hooks/inbox/useTransferConversation";
-import { nomeDoCanal } from "@/lib/channels/estado";
+import { channelName } from "@/lib/channels/estado";
 import { outrosNumerosDoContato } from "@/lib/inbox/outros-numeros";
 import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
 
@@ -206,7 +206,7 @@ export function ReassignDialog({
               <p className="text-xs text-muted-foreground" role="status" data-testid="aviso-numero-da-transferencia">
                 {t("The conversation will continue on {nome}'s number ({numero}).")
                   .replace("{nome}", rotuloDoMembro(destination, t))
-                  .replace("{numero}", numberNew.phone_number?.trim() || nomeDoCanal(numberNew, t))}
+                  .replace("{numero}", numberNew.phone_number?.trim() || channelName(numberNew, t))}
               </p>
             )}
             {deal && destination && preview.isSuccess && deal.leva && (

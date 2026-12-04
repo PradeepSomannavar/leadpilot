@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { completarLocalizacao } from "@/lib/channels/zernio/localizacao";
+import { completeLocation } from "@/lib/channels/zernio/localizacao";
 import type { ZernioInboundMessage } from "@/lib/channels/zernio/webhook";
 import {
   geocodificarReverso,
@@ -234,7 +234,7 @@ describe("the pin that arrives through the channel", () => {
 
   it("⭐ with the Maps key: the pin enters street, city and state", async () => {
     const f = networkFalse(() => new Response(JSON.stringify(CURITIBA), { status: 200 }));
-    const msg = await completarLocalizacao(adminFalse({ temChave: true }) as never, ORG, PIN);
+    const msg = await completeLocation(adminFalse({ temChave: true }) as never, ORG, PIN);
     expect(msg.location?.aproximado).toEqual({ rua: "Rua XV de Novembro", cidade: "Curitiba", regiao: "Paraná" });
     expect(corpoDaLocalizacao(msg.location!)).toContain("Rua XV de Novembro, Curitiba, Paraná (aprox.)");
     const google = f.mock.calls.find(([u]) => String(u).includes("maps.googleapis.com"));
@@ -244,28 +244,28 @@ describe("the pin that arrives through the channel", () => {
 
   it("⭐ keyless: no calls to Google, and the pin is the same as before", async () => {
     const f = networkFalse(() => new Response("{}", { status: 200 }));
-    const msg = await completarLocalizacao(adminFalse({ temChave: false }) as never, ORG, PIN);
+    const msg = await completeLocation(adminFalse({ temChave: false }) as never, ORG, PIN);
     expect(msg.location).toEqual({ latitude: -25.4284, longitude: -49.2733 });
     expect(f).not.toHaveBeenCalled();
   });
 
   it("Google refusing or offline: the pin enters with the coordinates, without an address", async () => {
     networkFalse(() => new Response(JSON.stringify({ status: "REQUEST_DENIED", error_message: "This API is not activated on your API project." }), { status: 200 }));
-    const refused = await completarLocalizacao(adminFalse({ temChave: true }) as never, ORG, PIN);
+    const refused = await completeLocation(adminFalse({ temChave: true }) as never, ORG, PIN);
     expect(refused.location).toEqual({ latitude: -25.4284, longitude: -49.2733 });
 
     vi.restoreAllMocks();
     vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
       throw new TypeError("fetch failed");
     });
-    const outDoAr = await completarLocalizacao(adminFalse({ temChave: true }) as never, ORG, PIN);
+    const outDoAr = await completeLocation(adminFalse({ temChave: true }) as never, ORG, PIN);
     expect(outDoAr.location).toEqual({ latitude: -25.4284, longitude: -49.2733 });
   });
 
   it("⭐ NO pin coordinates in the webhook: no network calls within the receive", async () => {
     const f = networkFalse(() => new Response(JSON.stringify(CURITIBA), { status: 200 }));
     const withoutCoordinates = { ...PIN, location: undefined } as ZernioInboundMessage;
-    const msg = await completarLocalizacao(adminFalse({ temChave: true }) as never, ORG, withoutCoordinates);
+    const msg = await completeLocation(adminFalse({ temChave: true }) as never, ORG, withoutCoordinates);
     expect(msg).toBe(withoutCoordinates);
     expect(f).not.toHaveBeenCalled();
   });

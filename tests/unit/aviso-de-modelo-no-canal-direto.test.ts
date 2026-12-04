@@ -12,7 +12,7 @@ vi.mock("@/lib/channels/meta/session", () => ({
   metaSessionByWebhookToken: vi.fn(async () => SESSION),
 }));
 vi.mock("@/lib/channels/meta/app", () => ({
-  appDaMeta: vi.fn(async () => ({ appSecret: SECRET, verifyToken: "v" })),
+  metaApp: vi.fn(async () => ({ appSecret: SECRET, verifyToken: "v" })),
 }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => STATE.banco,
@@ -20,10 +20,10 @@ vi.mock("@/lib/supabase/admin", () => ({
 
 import { POST } from "@/app/api/v1/webhooks/meta/[token]/route";
 import {
-  avisarStatusDoModelo,
-  avisoDoStatusDoModelo,
-  desfechoDoAviso,
-  motivoLegivel,
+  notifyTemplateStatus,
+  templateStatusNotice,
+  noticeOutcome,
+  readableReason,
 } from "@/lib/channels/meta/aviso-do-modelo";
 
 interface RowOfNotice {
@@ -144,7 +144,7 @@ beforeEach(() => {
 
 describe("the text of the warning", () => {
   it("approved is INFO and says the model and language — the Center does not speak in Meta code", () => {
-    const a = avisoDoStatusDoModelo({
+    const a = templateStatusNotice({
       templateName: "boas_vindas",
       templateLanguage: "pt_BR",
       event: "APPROVED",
@@ -158,7 +158,7 @@ describe("the text of the warning", () => {
   });
 
   it("failed is CRITICAL — the campaign that depended on it does not come to fruition", () => {
-    const a = avisoDoStatusDoModelo({
+    const a = templateStatusNotice({
       templateName: "promo",
       templateLanguage: "pt_BR",
       event: "REJECTED",
@@ -169,7 +169,7 @@ describe("the text of the warning", () => {
   });
 
   it("the reason arrives in Portuguese and NEVER the raw text of the Meta", () => {
-    const a = avisoDoStatusDoModelo({
+    const a = templateStatusNotice({
       templateName: "promo",
       templateLanguage: "pt_BR",
       event: "REJECTED",
@@ -181,7 +181,7 @@ describe("the text of the warning", () => {
 
   it("unknown reason (or phrase in English) becomes 'did not detail' — never leaks", () => {
     for (const reason of ["Content violated our policy", "ALGO_QUE_A_META_INVENTOU"]) {
-      const a = avisoDoStatusDoModelo({
+      const a = templateStatusNotice({
         templateName: "promo",
         templateLanguage: "pt_BR",
         event: "REJECTED",
@@ -190,17 +190,17 @@ describe("the text of the warning", () => {
       expect(a?.body).toContain("Meta didn't detail the reason.");
       expect(a?.body).not.toContain(reason);
     }
-    expect(motivoLegivel("NONE")).toBeNull();
+    expect(readableReason("NONE")).toBeNull();
   });
 
   it("paused asks for attention (warn) and deactivated is critical", () => {
-    const paused = avisoDoStatusDoModelo({
+    const paused = templateStatusNotice({
       templateName: "x",
       templateLanguage: "pt_BR",
       event: "PAUSED",
       reason: null,
     });
-    const desativado = avisoDoStatusDoModelo({
+    const desativado = templateStatusNotice({
       templateName: "x",
       templateLanguage: "pt_BR",
       event: "DISABLED",
@@ -213,7 +213,7 @@ describe("the text of the warning", () => {
   it("event that Meta invents later DOES NOT become a warning — and does not explode", () => {
 
     expect(
-      avisoDoStatusDoModelo({
+      templateStatusNotice({
         templateName: "x",
         templateLanguage: "pt_BR",
         event: "ARCHIVED_BY_SOMETHING_NEW",
@@ -223,10 +223,10 @@ describe("the text of the warning", () => {
   });
 
   it("outcomes distinguish 'mirror ok, warning no' from 'mirror not updated'", () => {
-    expect(desfechoDoAviso("aviso")).toBe("modelo:aviso");
-    expect(desfechoDoAviso("aviso_repetido")).toBe("modelo:aviso_repetido");
-    expect(desfechoDoAviso("aviso_falhou")).toBe("modelo:aviso_falhou");
-    expect(desfechoDoAviso("sem_aviso")).toBe("modelo");
+    expect(noticeOutcome("aviso")).toBe("modelo:aviso");
+    expect(noticeOutcome("aviso_repetido")).toBe("modelo:aviso_repetido");
+    expect(noticeOutcome("aviso_falhou")).toBe("modelo:aviso_falhou");
+    expect(noticeOutcome("sem_aviso")).toBe("modelo");
   });
 });
 
@@ -395,7 +395,7 @@ describe("direct recording of the warning", () => {
     } as never;
 
     await expect(
-      avisarStatusDoModelo(explode, { organizationId: "org-1", channelSessionId: "sess-direto" }, {
+      notifyTemplateStatus(explode, { organizationId: "org-1", channelSessionId: "sess-direto" }, {
         templateName: "boas_vindas",
         templateLanguage: "pt_BR",
         event: "APPROVED",
@@ -407,7 +407,7 @@ describe("direct recording of the warning", () => {
   it("event with no known outcome does not touch the bank", async () => {
     const database = databaseFalse();
     await expect(
-      avisarStatusDoModelo(database.admin, { organizationId: "org-1", channelSessionId: "sess-direto" }, {
+      notifyTemplateStatus(database.admin, { organizationId: "org-1", channelSessionId: "sess-direto" }, {
         templateName: "x",
         templateLanguage: "pt_BR",
         event: "DESCONHECIDO",

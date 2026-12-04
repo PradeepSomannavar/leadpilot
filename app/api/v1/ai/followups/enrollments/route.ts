@@ -9,7 +9,7 @@ import { z } from "zod";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { conferirPosse, respostaDaPosse } from "@/lib/carteira/posse";
+import { verifyOwnership, ownershipResponse } from "@/lib/carteira/posse";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { createFollowupEnrollmentSchema } from "@/lib/followup/api-schemas";
@@ -66,7 +66,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     try {
       meta = {
         pode_inscrever: (
-          await conferirPosse({
+          await verifyOwnership({
             acao: "follow_up",
             db: createAdminClient(),
             organizationId: activeOrg.orgId,
@@ -115,7 +115,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   // #3746 — OWNERSHIP, server-side. The payload's conversation is the scope:
   const admin = createAdminClient();
-  const ownership = await conferirPosse({
+  const ownership = await verifyOwnership({
     acao: "follow_up",
     db: admin,
     organizationId: activeOrg.orgId,
@@ -124,7 +124,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     contactId: parsed.data.contact_id,
     conversaId: parsed.data.conversation_id ?? null,
   });
-  if (!ownership.pode) return respostaDaPosse(ownership, { traduzir: t, requestId });
+  if (!ownership.pode) return ownershipResponse(ownership, { traduzir: t, requestId });
 
   const result = await enrollFollowupFlow(admin, {
     organizationId: activeOrg.orgId,

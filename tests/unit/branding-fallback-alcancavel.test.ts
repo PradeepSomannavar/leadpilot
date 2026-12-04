@@ -1,15 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { cssDaMarca } from "@/lib/branding/css";
-import { motivoDoFallback, registrarEstadoDaMarca } from "@/lib/branding/instalacao";
-import { REGUA_DO_PRODUTO } from "@/lib/branding/regua-do-produto";
-import { camadaDoAmbiente, resolverMarca } from "@/lib/branding/resolve";
+import { brandingCss } from "@/lib/branding/css";
+import { fallbackReason, recordBrandingState } from "@/lib/branding/instalacao";
+import { PRODUCT_SCALE } from "@/lib/branding/regua-do-produto";
+import { environmentLayer, resolveLayeredBranding } from "@/lib/branding/resolve";
 import { platformBrandingSchema } from "@/lib/schemas/settings";
 
 function fallbackOfEnvironment(APP_ACCENT_HEX: string): string | null {
-  const brand = resolverMarca([camadaDoAmbiente({ APP_ACCENT_HEX })], REGUA_DO_PRODUTO);
-  const { motivos: reasons } = cssDaMarca(brand.cor);
-  return motivoDoFallback([...brand.motivos, ...reasons]);
+  const brand = resolveLayeredBranding([environmentLayer({ APP_ACCENT_HEX })], PRODUCT_SCALE);
+  const { motivos: reasons } = brandingCss(brand.cor);
+  return fallbackReason([...brand.motivos, ...reasons]);
 }
 
 describe("`fallback_at` through `.env` — the path that exists", () => {
@@ -22,9 +22,9 @@ describe("`fallback_at` through `.env` — the path that exists", () => {
   });
 
   it("(b) good color DOES NOT light up — alarm goes off, which is the other half of the loop", () => {
-    const brand = resolverMarca(
-      [camadaDoAmbiente({ APP_ACCENT_HEX: "#0b3d2e" })],
-      REGUA_DO_PRODUTO,
+    const brand = resolveLayeredBranding(
+      [environmentLayer({ APP_ACCENT_HEX: "#0b3d2e" })],
+      PRODUCT_SCALE,
     );
     expect(brand.motivos.length).toBeGreaterThan(0);
     expect(fallbackOfEnvironment("#0b3d2e")).toBeNull();
@@ -35,9 +35,9 @@ describe("`fallback_at` through `.env` — the path that exists", () => {
   });
 
   it("(c) hex without hash paints and does not light — deliberate tolerance", () => {
-    const brand = resolverMarca(
-      [camadaDoAmbiente({ APP_ACCENT_HEX: "0ea5e9" })],
-      REGUA_DO_PRODUTO,
+    const brand = resolveLayeredBranding(
+      [environmentLayer({ APP_ACCENT_HEX: "0ea5e9" })],
+      PRODUCT_SCALE,
     );
     expect(brand.cor?.semente).toBe("#0ea5e9");
     expect(brand.origens.cor).toBe("env");
@@ -96,7 +96,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 
 describe("record state without line", () => {
   it("(e) `registrarEstadoDaMarca(null, motivo)` returns without recording and without releasing", async () => {
-    await expect(registrarEstadoDaMarca(null, "semente_invalida")).resolves.toBeUndefined();
-    await expect(registrarEstadoDaMarca(null, null)).resolves.toBeUndefined();
+    await expect(recordBrandingState(null, "semente_invalida")).resolves.toBeUndefined();
+    await expect(recordBrandingState(null, null)).resolves.toBeUndefined();
   });
 });

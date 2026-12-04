@@ -2,62 +2,62 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
 
-export const ORIGENS_DA_CONEXAO_OFICIAL = ["embedded_signup", "token_manual"] as const;
+export const OFFICIAL_CONNECTION_SOURCES = ["embedded_signup", "token_manual"] as const;
 
-export type OrigemDaConexaoOficial = (typeof ORIGENS_DA_CONEXAO_OFICIAL)[number];
+export type OfficialConnectionSource = (typeof OFFICIAL_CONNECTION_SOURCES)[number];
 
-export const ORIGEM_DO_EMBEDDED_SIGNUP: OrigemDaConexaoOficial = "embedded_signup";
-export const ORIGEM_DO_TOKEN_MANUAL: OrigemDaConexaoOficial = "token_manual";
+export const EMBEDDED_SIGNUP_SOURCE: OfficialConnectionSource = "embedded_signup";
+export const MANUAL_TOKEN_SOURCE: OfficialConnectionSource = "token_manual";
 
-export const ROTULOS_DA_ORIGEM: Record<OrigemDaConexaoOficial, string> = {
+export const SOURCE_LABELS: Record<OfficialConnectionSource, string> = {
   embedded_signup: "Meta Embedded Signup",
   token_manual: "token pasted by hand",
 };
 
-export type LeituraDaOrigem =
+export type SourceRead =
   | {
       ok: true;
-      origem: OrigemDaConexaoOficial;
+      origem: OfficialConnectionSource;
       rotulo: string;
       inferida: boolean;
     }
   | { ok: false; motivo: "origem_desconhecida" | "coluna_ausente" | "falha_de_leitura" };
 
-function isSource(value: unknown): value is OrigemDaConexaoOficial {
+function isSource(value: unknown): value is OfficialConnectionSource {
   return (
     typeof value === "string" &&
-    (ORIGENS_DA_CONEXAO_OFICIAL as readonly string[]).includes(value)
+    (OFFICIAL_CONNECTION_SOURCES as readonly string[]).includes(value)
   );
 }
 
-export function origemGravada(valueLocal: unknown): LeituraDaOrigem {
+export function recordedOrigin(valueLocal: unknown): SourceRead {
   if (valueLocal === null || valueLocal === undefined) {
     return {
       ok: true,
-      origem: ORIGEM_DO_TOKEN_MANUAL,
-      rotulo: ROTULOS_DA_ORIGEM[ORIGEM_DO_TOKEN_MANUAL],
+      origem: MANUAL_TOKEN_SOURCE,
+      rotulo: SOURCE_LABELS[MANUAL_TOKEN_SOURCE],
       inferida: true,
     };
   }
   if (!isSource(valueLocal)) return { ok: false, motivo: "origem_desconhecida" };
-  return { ok: true, origem: valueLocal, rotulo: ROTULOS_DA_ORIGEM[valueLocal], inferida: false };
+  return { ok: true, origem: valueLocal, rotulo: SOURCE_LABELS[valueLocal], inferida: false };
 }
 
-export function patchDaOrigem(
+export function sourcePatch(
   source: unknown,
-): { ok: true; patch: { meta_connection_origin: OrigemDaConexaoOficial } } | { ok: false; motivo: "origem_invalida" } {
+): { ok: true; patch: { meta_connection_origin: OfficialConnectionSource } } | { ok: false; motivo: "origem_invalida" } {
   if (!isSource(source)) return { ok: false, motivo: "origem_invalida" };
   return { ok: true, patch: { meta_connection_origin: source } };
 }
 
-export async function registrarOrigemDaConexao(
+export async function recordConnectionSource(
   admin: SupabaseClient,
   input: { organizationId: string; channelSessionId: string; origem: unknown },
 ): Promise<{ gravada: boolean; motivo?: "origem_invalida" | "coluna_ausente" | "falha" }> {
   const { organizationId, channelSessionId } = input;
   if (!organizationId || !channelSessionId) return { gravada: false, motivo: "falha" };
 
-  const patch = patchDaOrigem(input.origem);
+  const patch = sourcePatch(input.origem);
   if (!patch.ok) return { gravada: false, motivo: patch.motivo };
 
   try {
@@ -83,10 +83,10 @@ export async function registrarOrigemDaConexao(
   }
 }
 
-export async function lerOrigemDaConexao(
+export async function readConnectionSource(
   admin: SupabaseClient,
   input: { organizationId: string; channelSessionId: string },
-): Promise<LeituraDaOrigem> {
+): Promise<SourceRead> {
   const { organizationId, channelSessionId } = input;
   if (!organizationId || !channelSessionId) return { ok: false, motivo: "falha_de_leitura" };
 
@@ -103,7 +103,7 @@ export async function lerOrigemDaConexao(
       }
       return { ok: false, motivo: "falha_de_leitura" };
     }
-    return origemGravada((data as { meta_connection_origin?: unknown } | null)?.meta_connection_origin);
+    return recordedOrigin((data as { meta_connection_origin?: unknown } | null)?.meta_connection_origin);
   } catch {
     return { ok: false, motivo: "falha_de_leitura" };
   }

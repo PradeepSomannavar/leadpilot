@@ -10,7 +10,7 @@ import { useT } from "@/hooks/i18n/useT";
 import {
   capabilitiesOf,
   DEFAULT_CHANNEL_PROVIDER,
-  transportaMensagem,
+  carriesMessages,
   type ChannelProvider,
 } from "@/lib/channels/capabilities";
 import { channelLabel, useChannelSessions } from "@/hooks/channels/useChannelSessions";
@@ -43,7 +43,7 @@ export function SyncPhoneContactsDialog({ open, onOpenChange }: Props) {
 
   const connectedItems = (channels.data ?? []).filter(
     (c) =>
-      transportaMensagem(c.provider) &&
+      carriesMessages(c.provider) &&
       capabilitiesOf((c.provider ?? DEFAULT_CHANNEL_PROVIDER) as ChannelProvider).phonebook &&
       c.status === "WORKING",
   );

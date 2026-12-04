@@ -1,9 +1,9 @@
 import type pg from "pg";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { ligadosPorMotivoForte, parDeContatos } from "./duplicados";
+import { linkedByStrongEvidence, contactPair } from "./duplicados";
 
-export type ResultadoDaDispensa =
+export type DismissalResult =
   | { ok: true; criada: boolean; candidatos: [string, string] }
   | { ok: false; motivo: "nao_encontrado" | "par_forte" };
 
@@ -25,10 +25,10 @@ interface RowOfContact {
   source_metadata: Record<string, unknown> | null;
 }
 
-export async function dispensarParDeContatos(
+export async function dismissContactPair(
   pool: pg.Pool,
   args: { organizationId: string; contactIds: [string, string]; userId: string },
-): Promise<ResultadoDaDispensa> {
+): Promise<DismissalResult> {
   const org = args.organizationId;
   const [a, b] = args.contactIds.map((id) => id.toLowerCase()).sort() as [string, string];
   const candidatesLocal: [string, string] = [a, b];
@@ -58,7 +58,7 @@ export async function dispensarParDeContatos(
       return { ok: false, motivo: "nao_encontrado" };
     }
 
-    if (ligadosPorMotivoForte(ra, rb)) {
+    if (linkedByStrongEvidence(ra, rb)) {
       await db.query("rollback");
       return { ok: false, motivo: "par_forte" };
     }
@@ -93,7 +93,7 @@ export async function dispensarParDeContatos(
   }
 }
 
-export function fichaVivaDe(id: string, mapLocal: ReadonlyMap<string, string | null>): string {
+export function liveRecordFor(id: string, mapLocal: ReadonlyMap<string, string | null>): string {
   let current = id;
   const seenItems = new Set<string>([id]);
   for (let skip = 0; skip < SKIPS_OF_MERGE; skip++) {
@@ -106,7 +106,7 @@ export function fichaVivaDe(id: string, mapLocal: ReadonlyMap<string, string | n
   return current;
 }
 
-export async function lerParesDispensados(
+export async function readDismissedPairs(
   admin: SupabaseClient,
   organizationId: string,
 ): Promise<Set<string>> {
@@ -154,10 +154,10 @@ export async function lerParesDispensados(
   for (const pair of pairs) {
     const [a, b] = pair;
     if (!a || !b) continue;
-    const liveA = fichaVivaDe(a, mapLocal2);
-    const liveB = fichaVivaDe(b, mapLocal2);
+    const liveA = liveRecordFor(a, mapLocal2);
+    const liveB = liveRecordFor(b, mapLocal2);
     if (liveA === liveB) continue;
-    dismissed.add(parDeContatos(liveA, liveB));
+    dismissed.add(contactPair(liveA, liveB));
   }
   return dismissed;
 }

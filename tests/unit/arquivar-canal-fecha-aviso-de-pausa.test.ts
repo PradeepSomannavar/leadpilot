@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 const ARCHIVES = /archived_at:\s*(now|agora|new Date)/;
 const OF_TABLE = /from\("channel_sessions"\)/;
-const CLOSES = /\b(sincronizarAvisoDePausa|fecharAvisoDePausaDoCanalArquivado)\(/;
+const CLOSES = /\b(synchronizePauseNotice|closeArchivedChannelPauseNotice)\(/;
 
 const sources = execFileSync("git", ["ls-files", "app", "lib", "workers"], { encoding: "utf8" })
   .split("\n")

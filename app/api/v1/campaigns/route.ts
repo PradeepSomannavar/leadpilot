@@ -9,20 +9,20 @@ import type { NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { FILTRO_VAZIO } from "@/lib/campanhas/audiencia";
+import { EMPTY_FILTER } from "@/lib/campanhas/audiencia";
 import {
-  camposDeGravacao,
-  decidirConteudo,
-  decidirVelocidade,
-  fraseDaRecusa,
-  lerModoDoCanal,
+  writeFields,
+  decideContent,
+  decideSpeed,
+  rejectionPhrase,
+  readChannelMode,
 } from "@/lib/campanhas/conteudo-do-canal";
-import { gravarPool } from "@/lib/campanhas/pool-de-numeros";
+import { writePool } from "@/lib/campanhas/pool-de-numeros";
 import {
-  codificarCursor,
-  criarCampanhaSchema,
-  decodificarCursor,
-  listarCampanhasSchema,
+  encodeCursor,
+  createCampaignSchema,
+  decodeCursor,
+  listCampaignsSchema,
 } from "@/lib/campanhas/schemas";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
@@ -43,7 +43,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const t = (text: string) => traduzir(text, authz.user.idioma);
 
   const params = Object.fromEntries(new URL(req.url).searchParams.entries());
-  const parsed = listarCampanhasSchema.safeParse(params);
+  const parsed = listCampaignsSchema.safeParse(params);
   if (!parsed.success) {
     return fail("validation_failed", t("Invalid query."), 422, {
       requestId,
@@ -63,7 +63,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   if (q.status) query = query.eq("status", q.status);
   if (q.cursor) {
-    const c = decodificarCursor(q.cursor);
+    const c = decodeCursor(q.cursor);
     if (!c) return fail("invalid_cursor", t("Invalid cursor."), 400, { requestId });
     query = query.or(`created_at.lt.${c.created_at},and(created_at.eq.${c.created_at},id.lt.${c.id})`);
   }
@@ -79,7 +79,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   return ok(page, {
     requestId,
     meta: {
-      cursor: hasMore && last ? codificarCursor(last) : null,
+      cursor: hasMore && last ? encodeCursor(last) : null,
       has_more: hasMore,
     },
   });
@@ -95,7 +95,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user, org } = authz;
 
-  const parsed = criarCampanhaSchema.safeParse(await req.json().catch(() => null));
+  const parsed = createCampaignSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
@@ -109,7 +109,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const supabase = createAdminClient();
   // The connection is checked AGAINST THE ORGANIZATION: the composite FK from 0375 would reject
   // another tenant's number, but the database rejection would arrive as a generic error. …
-  const channel = await lerModoDoCanal(supabase, org.orgId, entrada.channel_session_id ?? null);
+  const channel = await readChannelMode(supabase, org.orgId, entrada.channel_session_id ?? null);
   if (!channel.existe) {
     return fail(
       "campanha_canal_indisponivel",
@@ -120,7 +120,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
   // Content follows what the channel accepts: free text on QR, approved template on the
   // official channel (migration 0710), subject + body in email (9334).
-  const conteudo = await decidirConteudo(supabase, {
+  const conteudo = await decideContent(supabase, {
     organizationId: org.orgId,
     channelSessionId: entrada.channel_session_id ?? null,
     extras: entrada.channel_session_ids ?? [],
@@ -132,7 +132,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
   // Fast and broadcast only with an approved template (migrations 0711 and 0712);
   // broadcast only on a number that supports it, with fixed-text variables.
-  const speed = decidirVelocidade({
+  const speed = decideSpeed({
     pedida: entrada.velocidade,
     atual: "gradual",
     modo: conteudo.modo,
@@ -140,7 +140,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     variaveis: conteudo.colunas.provider_template_variables,
   });
   if (!speed.ok) {
-    return fail(speed.codigo, fraseDaRecusa(speed, t), speed.status, { requestId });
+    return fail(speed.codigo, rejectionPhrase(speed, t), speed.status, { requestId });
   }
 
   const { data, error } = await supabase
@@ -152,10 +152,10 @@ export async function POST(req: NextRequest): Promise<Response> {
       channel_session_id: entrada.channel_session_id ?? null,
       // The SAME decision that validated becomes the row: subject, mode, and body come
       // together from here (`camposDeGravacao`), without the route rewriting the text.
-      ...camposDeGravacao(conteudo, entrada.message_body),
+      ...writeFields(conteudo, entrada.message_body),
       base_legal: entrada.base_legal,
       lia_ref: entrada.lia_ref ?? null,
-      audience_filter: entrada.audience_filter ?? FILTRO_VAZIO,
+      audience_filter: entrada.audience_filter ?? EMPTY_FILTER,
       intervalo_segundos: entrada.intervalo_segundos ?? null,
       janela_inicio_hora: entrada.janela_inicio_hora ?? null,
       janela_fim_hora: entrada.janela_fim_hora ?? null,
@@ -183,7 +183,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     // Pool failure does NOT roll back creation: the campaign exists and sends through the
     // primary channel.
     try {
-      await gravarPool(supabase, {
+      await writePool(supabase, {
         organizationId: org.orgId,
         campanhaId: created.id,
         principal: entrada.channel_session_id,

@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
-import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
 import { useContactList } from "@/hooks/contacts/useContactList";
 import { useMergeContacts } from "@/hooks/contacts/useMergeContacts";
 import type { Contact } from "@/lib/types/contacts";
@@ -64,7 +64,7 @@ function ResultsOfSearch({
       {candidates.map((c) => (
         <li key={c.id} className="flex items-center justify-between gap-3 py-2">
           <span className="min-w-0">
-            <span className="block truncate text-sm font-medium">{rotuloDoContato(c, t)}</span>
+            <span className="block truncate text-sm font-medium">{contactLabel(c, t)}</span>
             <span className="block truncate text-xs text-muted-foreground">
               {c.phone_number ? phoneForDisplay(c.phone_number) : (c.email ?? "—")}
             </span>
@@ -110,11 +110,11 @@ export function JuntarComOutraFicha({ contatoAtual: contactCurrent, open, onOpen
   }
 
   const absorbed = primary === contactCurrent.id ? chosen : contactCurrent;
-  const nameOfWhoStays = rotuloDoContato(
+  const nameOfWhoStays = contactLabel(
     primary === contactCurrent.id ? contactCurrent : chosen,
     t,
   );
-  const nameOfAbsorbed = absorbed ? rotuloDoContato(absorbed, t) : "";
+  const nameOfAbsorbed = absorbed ? contactLabel(absorbed, t) : "";
 
   async function mergeLocal() {
     if (!chosen) return;

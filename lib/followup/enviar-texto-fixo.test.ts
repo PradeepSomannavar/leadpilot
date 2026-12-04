@@ -21,7 +21,7 @@ vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: 
 import { enviarTextoFixoPendente } from "./enviar-texto-fixo";
 import { StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
 import { OrgNaoOperanteError } from "@/lib/organizacao/operante";
-import { CHANNEL_CAPABILITIES, PROVIDERS_DE_MENSAGEM } from "@/lib/channels/capabilities";
+import { CHANNEL_CAPABILITIES, MESSAGE_PROVIDERS } from "@/lib/channels/capabilities";
 
 const boundary = { organization_id: "org-1", contact_id: "contact-1", conversation_id: "conv-1", service_revision: 1, demanda_id: null, demanda_revision: null };
 const JOB = {
@@ -466,7 +466,7 @@ describe("enviarTextoFixoPendente — channel pacing", () => {
 describe("enviarTextoFixoPendente — captioned media (#2734)", () => {
   const TIME = 3_600_000;
 
-  const CHANNEL_WITH_WINDOW = PROVIDERS_DE_MENSAGEM.find((p) => !CHANNEL_CAPABILITIES[p].freeformOutsideWindow)!;
+  const CHANNEL_WITH_WINDOW = MESSAGE_PROVIDERS.find((p) => !CHANNEL_CAPABILITIES[p].freeformOutsideWindow)!;
   const withMedia = (url: string) => {
     (JOB.payload as Record<string, unknown>).fixed_media_url = url;
   };

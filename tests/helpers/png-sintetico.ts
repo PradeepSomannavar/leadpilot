@@ -1,6 +1,6 @@
 import { deflateSync, inflateSync } from "node:zlib";
 
-import type { Caixa, MotorDeAjuste } from "@/lib/branding/ajuste-de-logo";
+import type { Box, AdjustmentEngine } from "@/lib/branding/ajuste-de-logo";
 
 const SIGNATURE = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -204,7 +204,7 @@ export function ruidoPuro(
   return rgba;
 }
 
-export function caixaUtil(png: PngLido): Caixa | null {
+export function caixaUtil(png: PngLido): Box | null {
   let minX = png.largura;
   let minY = png.altura;
   let maxX = -1;
@@ -223,7 +223,7 @@ export function caixaUtil(png: PngLido): Caixa | null {
   return { x: minX, y: minY, largura: maxX - minX + 1, altura: maxY - minY + 1 };
 }
 
-function recortarEReduce(png: PngLido, target: { caixa: Caixa | null; escala: number }): Uint8Array {
+function recortarEReduce(png: PngLido, target: { caixa: Box | null; escala: number }): Uint8Array {
   const origem = target.caixa ?? { x: 0, y: 0, largura: png.largura, altura: png.altura };
   const width = Math.max(1, Math.round(origem.largura * target.escala));
   const height = Math.max(1, Math.round(origem.altura * target.escala));
@@ -240,7 +240,7 @@ function recortarEReduce(png: PngLido, target: { caixa: Caixa | null; escala: nu
   return saida;
 }
 
-export const motorDePngSintetico: MotorDeAjuste = {
+export const motorDePngSintetico: AdjustmentEngine = {
   async inspecionar(file: File) {
     const png = lerPng(new Uint8Array(await file.arrayBuffer()));
     return { largura: png.largura, altura: png.altura, caixa: caixaUtil(png) };

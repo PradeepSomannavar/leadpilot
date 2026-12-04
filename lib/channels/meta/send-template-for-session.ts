@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { graphVersion } from "@/lib/graph-version";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { linhaDoEspelho } from "../linha-do-espelho";
+import { mirrorRow } from "../linha-do-espelho";
 
 import { resolveMetaCreds } from "./credentials";
 import { sendTemplate } from "./send-template";
@@ -50,7 +50,7 @@ export async function sendTemplateForSession(
     );
   }
 
-  const { data: row, error } = await linhaDoEspelho<{
+  const { data: row, error } = await mirrorRow<{
     name: string;
     language: string;
     status: string;

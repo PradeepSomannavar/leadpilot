@@ -1,7 +1,7 @@
 
 import { z } from "zod";
 
-import { publicarStatusDoWhatsapp } from "@/lib/channels/publicacao-de-status";
+import { publishWhatsAppStatus } from "@/lib/channels/publicacao-de-status";
 import {
   depsDoRitmo,
   registrarEnvioPorToken,
@@ -53,7 +53,7 @@ export const crmPublishWhatsappStatus: McpToolDefinition<typeof inputShape> = {
     const pacing = await depsDoRitmo(createAdminClient());
     let reserved: EnvioSegurado = null;
 
-    const publication = await publicarStatusDoWhatsapp({
+    const publication = await publishWhatsAppStatus({
       db: ctx.supabase,
       organizationId: ctx.organizationId,
       canalId: input.channel_session_id,

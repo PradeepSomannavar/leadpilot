@@ -109,7 +109,7 @@ import { logger } from "@/lib/logger";
 import { POST as postGlobal } from "@/app/api/v1/webhooks/waha/route";
 import { POST as postPorToken } from "@/app/api/v1/webhooks/waha/[token]/route";
 import { limparMemoriaDeSessoes } from "@/lib/waha/sessao-do-webhook";
-import { MAX_TENTATIVAS, reprocessarArquivoDeWebhooks } from "@/lib/channels/reprocessar-arquivo-de-webhook";
+import { MAX_ATTEMPTS, replayWebhookArchive } from "@/lib/channels/reprocessar-arquivo-de-webhook";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { MENSAGEM_QUE_NAO_ENTROU } from "@/lib/event-log/aviso-de-evento-morto";
 
@@ -188,7 +188,7 @@ const row = (id: string, attempts: number, payload: unknown = EVENT) => ({
   attempts,
   error_message: "transitoria: messages.insert inbound: 57014 timeout",
 });
-const replay = () => reprocessarArquivoDeWebhooks(createAdminClient(), new Date(), "req-cron");
+const replay = () => replayWebhookArchive(createAdminClient(), new Date(), "req-cron");
 const noticesOpen = () =>
   ops.filter((o) => o.tabela === "agent_inbox_items" && o.op === "insert").map((o) => o.valores);
 
@@ -223,12 +223,12 @@ describe("cron webhook-replay", () => {
   });
 
   it("on the ceiling → `dead` and ONE notice in the Central, with the family title", async () => {
-    filePending = [row("l1", MAX_TENTATIVAS - 1)];
+    filePending = [row("l1", MAX_ATTEMPTS - 1)];
     script = ["transitoria"];
     const r = await replay();
     expect(r.desistidas).toBe(1);
     expect(outcomesRecorded()).toContainEqual(
-      expect.objectContaining({ status: "dead", attempts: MAX_TENTATIVAS }),
+      expect.objectContaining({ status: "dead", attempts: MAX_ATTEMPTS }),
     );
     expect(noticesOpen()).toEqual([
       expect.objectContaining({
@@ -241,7 +241,7 @@ describe("cron webhook-replay", () => {
   });
 
   it("if the dead write fails, the line is dangling and the warning does not open", async () => {
-    filePending = [row("l1", MAX_TENTATIVAS - 1)];
+    filePending = [row("l1", MAX_ATTEMPTS - 1)];
     script = ["transitoria"];
     updateFailure = true;
 
@@ -253,7 +253,7 @@ describe("cron webhook-replay", () => {
   });
 
   it("with notice from the same family already opened, do not open another", async () => {
-    filePending = [row("l1", MAX_TENTATIVAS - 1)];
+    filePending = [row("l1", MAX_ATTEMPTS - 1)];
     script = ["transitoria"];
     noticeOpen = true;
     await replay();
@@ -261,7 +261,7 @@ describe("cron webhook-replay", () => {
   });
 
   it("another round opened the warning in the middle (23505 of the 0491 index) → normal outcome, no error in the log", async () => {
-    filePending = [row("l1", MAX_TENTATIVAS - 1)];
+    filePending = [row("l1", MAX_ATTEMPTS - 1)];
     script = ["transitoria"];
     insertNoticeError = { code: "23505", message: "duplicate key value violates unique constraint" };
     await replay();
@@ -269,7 +269,7 @@ describe("cron webhook-replay", () => {
   });
 
   it("control: another error in the warning insert continues to go to the log", async () => {
-    filePending = [row("l1", MAX_TENTATIVAS - 1)];
+    filePending = [row("l1", MAX_ATTEMPTS - 1)];
     script = ["transitoria"];
     insertNoticeError = { code: "57014", message: "timeout" };
     await replay();

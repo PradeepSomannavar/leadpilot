@@ -2,13 +2,13 @@
 import { useEffect, useState } from "react";
 import { useT } from "@/hooks/i18n/useT";
 
-import { fonteDeTemplates } from "@/lib/channels/templates-fonte";
+import { templateSource } from "@/lib/channels/templates-fonte";
 import { Badge } from "@/components/ui/badge";
 import {
-  estadoDaJanela,
-  formatarDecorrido,
-  formatarRestante,
-  LIMIAR_URGENTE_MS,
+  windowState,
+  formatElapsed,
+  formatRemaining,
+  URGENT_THRESHOLD_MS,
 } from "@/lib/channels/janela";
 import { cn } from "@/lib/utils";
 
@@ -26,15 +26,15 @@ export function JanelaSelo({
     return () => clearInterval(t);
   }, []);
 
-  const usesTemplates = fonteDeTemplates(provider) !== null;
-  const state = estadoDaJanela(provider, lastInboundAt, now);
+  const usesTemplates = templateSource(provider) !== null;
+  const state = windowState(provider, lastInboundAt, now);
   if (state.tipo === "sem_restricao") return null;
 
   if (state.tipo === "fechada") {
     const amount =
       state.fechadaHaMs === null
         ? t("The client never wrote")
-        : `${t("Window closed")} ${formatarDecorrido(state.fechadaHaMs)}`;
+        : `${t("Window closed")} ${formatElapsed(state.fechadaHaMs)}`;
     return (
       <Badge
         variant="outline"
@@ -48,7 +48,7 @@ export function JanelaSelo({
     );
   }
 
-  const urgent = state.restanteMs <= LIMIAR_URGENTE_MS;
+  const urgent = state.restanteMs <= URGENT_THRESHOLD_MS;
   return (
     <Badge
       variant="outline"
@@ -58,7 +58,7 @@ export function JanelaSelo({
       )}
       title={usesTemplates ? t("Time left to write free text. After that, only an approved template.") : t("Time left to reply. A new message from the client reopens the window.")}
     >
-      {t("Window")} {formatarRestante(state.restanteMs)}
+      {t("Window")} {formatRemaining(state.restanteMs)}
     </Badge>
   );
 }

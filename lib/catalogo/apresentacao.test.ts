@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  audioPertenceAoProduto,
+  audioBelongsToProduct,
   catalogProductPresentationPatchSchema,
   catalogProductPresentationPreview,
   isOggOpus,
-  MAXIMO_DE_MENSAGENS_FISICAS_POR_ITEM,
+  MAX_PHYSICAL_MESSAGES_PER_ITEM,
 } from "@/lib/catalogo/apresentacao";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
@@ -60,10 +60,10 @@ describe("Ogg/Opus e posse do path", () => {
   });
 
   it("aceita somente o arquivo deste tenant e produto", () => {
-    expect(audioPertenceAoProduto(`${ORG}/${PRODUCT}/${FILE}`, ORG, PRODUCT)).toBe(true);
-    expect(audioPertenceAoProduto(`99999999-9999-4999-8999-999999999999/${PRODUCT}/${FILE}`, ORG, PRODUCT)).toBe(false);
-    expect(audioPertenceAoProduto(`${ORG}/${PRODUCT}/../${FILE}`, ORG, PRODUCT)).toBe(false);
-    expect(audioPertenceAoProduto(`${ORG}/${PRODUCT}/${FILE}.mp3`, ORG, PRODUCT)).toBe(false);
+    expect(audioBelongsToProduct(`${ORG}/${PRODUCT}/${FILE}`, ORG, PRODUCT)).toBe(true);
+    expect(audioBelongsToProduct(`99999999-9999-4999-8999-999999999999/${PRODUCT}/${FILE}`, ORG, PRODUCT)).toBe(false);
+    expect(audioBelongsToProduct(`${ORG}/${PRODUCT}/../${FILE}`, ORG, PRODUCT)).toBe(false);
+    expect(audioBelongsToProduct(`${ORG}/${PRODUCT}/${FILE}.mp3`, ORG, PRODUCT)).toBe(false);
   });
 });
 
@@ -115,7 +115,7 @@ describe("preview é o contrato visual da ordem futura", () => {
       use_catalog_photos: true,
       show_price: true,
       has_audio: true,
-      photo_count: MAXIMO_DE_MENSAGENS_FISICAS_POR_ITEM,
+      photo_count: MAX_PHYSICAL_MESSAGES_PER_ITEM,
     });
     expect(result.blockers).toContain("physical_limit_exceeded");
   });

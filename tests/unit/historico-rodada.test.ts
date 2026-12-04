@@ -26,14 +26,14 @@ vi.mock("@/lib/waha/ingest", async (orig) => ({
   dispatchWahaEvent: espioes.dispatch,
 }));
 vi.mock("@/lib/channels/pos-entrada", () => ({
-  aplicarEfeitosPosEntrada: espioes.posEntrada,
-  aplicarEfeitosDaRecuperacao: espioes.recuperacao,
+  applyPostInboundEffects: espioes.posEntrada,
+  applyRecoveryEffects: espioes.recuperacao,
 }));
-vi.mock("@/lib/channels/marcar-conversa", () => ({ marcarConversaComMensagem: espioes.marcar }));
+vi.mock("@/lib/channels/marcar-conversa", () => ({ markConversationWithMessage: espioes.marcar }));
 vi.mock("@/lib/channels/historico/avisos-da-queda", () => ({
-  avisarClienteSemResposta: notices.cliente,
-  avisarResumoDaRecuperacao: notices.resumo,
-  fecharResumoDaRecuperacao: notices.fechar,
+  notifyUnansweredCustomer: notices.cliente,
+  notifyRecoverySummary: notices.resumo,
+  closeRecoverySummary: notices.fechar,
 }));
 
 
@@ -83,7 +83,7 @@ vi.mock("@/lib/waha/client", () => ({
   }),
 }));
 
-import { rodarUmaRodada } from "@/lib/channels/historico/rodada";
+import { runRound } from "@/lib/channels/historico/rodada";
 
 const ORG = "org-1";
 const SESSION = "sess-1";
@@ -362,7 +362,7 @@ describe("rodarUmaRodada", () => {
     newImport(db);
 
 
-    const first = await rodarUmaRodada(db.admin as never, IMP, { conversas: 1, mensagens: 300 });
+    const first = await runRound(db.admin as never, IMP, { conversas: 1, mensagens: 300 });
     expect(first).toEqual({ status: "rodando", gravadas: 0, existentes: 0 });
     expect(db.importacoes.get(IMP)).toMatchObject({
       cursor: { indiceConversa: 1, offsetMensagens: 0 },
@@ -371,7 +371,7 @@ describe("rodarUmaRodada", () => {
     });
     expect(db.rpcs.filter((x) => x.fn === "fn_upsert_wa_contact")).toHaveLength(0);
 
-    expect(await rodarUmaRodada(db.admin as never, IMP, WITHOUT_CEILING)).toEqual({ status: "concluida", gravadas: 4, existentes: 0 });
+    expect(await runRound(db.admin as never, IMP, WITHOUT_CEILING)).toEqual({ status: "concluida", gravadas: 4, existentes: 0 });
     expect(db.importacoes.get(IMP)).toMatchObject({ status: "concluida", mensagens_gravadas: 4, mensagens_ignoradas: 3, erro: null });
     expect(db.messages.map((m) => m.external_id).sort()).toEqual([`false_${TEL}_A1`, "A2", `false_${LID}_B1`, "B2"].sort());
     const contacts = db.rpcs.filter((x) => x.fn === "fn_upsert_wa_contact").map((x) => x.args);
@@ -385,7 +385,7 @@ describe("rodarUmaRodada", () => {
   it("records contact, conversation and marked messages as history, and completes", async () => {
     const db = databaseOfLie();
     newImport(db);
-    const r = await rodarUmaRodada(db.admin as never, IMP, WITHOUT_CEILING);
+    const r = await runRound(db.admin as never, IMP, WITHOUT_CEILING);
 
     expect(r).toEqual({ status: "concluida", gravadas: 4, existentes: 0 });
 
@@ -424,29 +424,29 @@ describe("rodarUmaRodada", () => {
   it("stores `desde` at the cursor in the first round and reuses it in the following", async () => {
     const db = databaseOfLie();
     newImport(db);
-    await rodarUmaRodada(db.admin as never, IMP, { conversas: 1, mensagens: 300 });
+    await runRound(db.admin as never, IMP, { conversas: 1, mensagens: 300 });
     const since = (db.importacoes.get(IMP)!.cursor as { desde: number }).desde;
     expect(since).toBeGreaterThanOrEqual(now - 30 * DAY - 5);
     expect(since).toBeLessThanOrEqual(now - 30 * DAY + 5);
-    await rodarUmaRodada(db.admin as never, IMP, { conversas: 1, mensagens: 300 });
+    await runRound(db.admin as never, IMP, { conversas: 1, mensagens: 300 });
     expect((db.importacoes.get(IMP)!.cursor as { desde: number }).desde).toBe(since);
   });
 
   it("resumption: rounds of 1 conversation reach the SAME total as a round without a ceiling, without repeating", async () => {
     const entire = databaseOfLie();
     newImport(entire);
-    await rodarUmaRodada(entire.admin as never, IMP, WITHOUT_CEILING);
+    await runRound(entire.admin as never, IMP, WITHOUT_CEILING);
 
     const fatiada = databaseOfLie();
     newImport(fatiada);
-    const first = await rodarUmaRodada(fatiada.admin as never, IMP, { conversas: 1, mensagens: 300 });
+    const first = await runRound(fatiada.admin as never, IMP, { conversas: 1, mensagens: 300 });
     expect(first.status).toBe("rodando");
     expect(fatiada.messages.map((m) => m.external_id).sort()).toEqual([`false_${TEL}_A1`, "A2"].sort());
     expect(fatiada.importacoes.get(IMP)!.cursor).toMatchObject({ indiceConversa: 1, offsetMensagens: 0 });
 
     let last = first;
     for (let i = 0; i < 5 && last.status === "rodando"; i++) {
-      last = await rodarUmaRodada(fatiada.admin as never, IMP, { conversas: 1, mensagens: 300 });
+      last = await runRound(fatiada.admin as never, IMP, { conversas: 1, mensagens: 300 });
     }
     expect(last.status).toBe("concluida");
     const ids = fatiada.messages.map((m) => m.external_id);
@@ -462,13 +462,13 @@ describe("rodarUmaRodada", () => {
   it("Message ceiling cuts off mid-conversation and next round continues from offset", async () => {
     const db = databaseOfLie();
     newImport(db);
-    const r = await rodarUmaRodada(db.admin as never, IMP, { conversas: 10, mensagens: 1 });
+    const r = await runRound(db.admin as never, IMP, { conversas: 10, mensagens: 1 });
 
     expect(r).toMatchObject({ status: "rodando", gravadas: 0 });
     expect(db.importacoes.get(IMP)!.cursor).toMatchObject({ indiceConversa: 0, offsetMensagens: 1, conferida: false });
     let last = r;
     for (let i = 0; i < 40 && last.status === "rodando"; i++) {
-      last = await rodarUmaRodada(db.admin as never, IMP, { conversas: 10, mensagens: 1 });
+      last = await runRound(db.admin as never, IMP, { conversas: 10, mensagens: 1 });
     }
     expect(last.status).toBe("concluida");
     expect(db.messages).toHaveLength(4);
@@ -479,7 +479,7 @@ describe("rodarUmaRodada", () => {
     newImport(db);
 
     db.messages.push({ organization_id: ORG, external_id: "A2" });
-    const r = await rodarUmaRodada(db.admin as never, IMP, WITHOUT_CEILING);
+    const r = await runRound(db.admin as never, IMP, WITHOUT_CEILING);
     expect(r).toEqual({ status: "concluida", gravadas: 3, existentes: 1 });
     expect(db.messages.filter((m) => m.external_id === "A2")).toHaveLength(1);
     expect(db.importacoes.get(IMP)).toMatchObject({ mensagens_existentes: 1, mensagens_gravadas: 3 });
@@ -489,7 +489,7 @@ describe("rodarUmaRodada", () => {
     const db = databaseOfLie();
     newImport(db);
     db.webhookAntesDoInsert({ organization_id: ORG, external_id: `false_${TEL}_A1` });
-    const r = await rodarUmaRodada(db.admin as never, IMP, WITHOUT_CEILING);
+    const r = await runRound(db.admin as never, IMP, WITHOUT_CEILING);
     expect(r).toEqual({ status: "concluida", gravadas: 3, existentes: 1 });
     expect(db.messages.filter((m) => m.external_id === `false_${TEL}_A1`)).toHaveLength(1);
     expect(db.messages.map((m) => m.external_id)).toEqual(expect.arrayContaining(["A2", `false_${LID}_B1`, "B2"]));
@@ -503,7 +503,7 @@ describe("rodarUmaRodada", () => {
       : l.external_id === "A2" ? { code: "XX000", message: "caiu" }
       : null,
     );
-    const r = await rodarUmaRodada(db.admin as never, IMP, WITHOUT_CEILING);
+    const r = await runRound(db.admin as never, IMP, WITHOUT_CEILING);
     expect(r.status).toBe("erro");
     expect(db.messages.map((m) => m.external_id)).toEqual([`false_${TEL}_A1`]);
     expect(db.importacoes.get(IMP)).toMatchObject({ mensagens_gravadas: 1 });
@@ -526,7 +526,7 @@ describe("rodarUmaRodada", () => {
       unread_count_for_assignee: 3,
     };
     db.conversations.set("cv-aberta", { ...before });
-    await rodarUmaRodada(db.admin as never, IMP, WITHOUT_CEILING);
+    await runRound(db.admin as never, IMP, WITHOUT_CEILING);
     expect(db.conversations.get("cv-aberta")).toEqual(before);
     const ofOpen = db.messages.filter((m) => m.conversation_id === "cv-aberta").map((m) => m.external_id);
     expect(ofOpen.sort()).toEqual([`false_${TEL}_A1`, "A2"].sort());
@@ -538,7 +538,7 @@ describe("rodarUmaRodada", () => {
     const cursor = { indiceConversa: 2, offsetMensagens: 0, desde: now - 30 * DAY };
     newImport(db, { cursor, mensagens_gravadas: 2 });
     channel.falha = "waha_messages_500";
-    const r = await rodarUmaRodada(db.admin as never, IMP, WITHOUT_CEILING);
+    const r = await runRound(db.admin as never, IMP, WITHOUT_CEILING);
     expect(r).toEqual({ status: "erro", gravadas: 0, existentes: 0 });
     const imp = db.importacoes.get(IMP)!;
     expect(imp.status).toBe("erro");
@@ -550,14 +550,14 @@ describe("rodarUmaRodada", () => {
   it("import that is not running does not run", async () => {
     const db = databaseOfLie();
     newImport(db, { status: "cancelada" });
-    await expect(rodarUmaRodada(db.admin as never, IMP, WITHOUT_CEILING)).rejects.toThrow("importacao_nao_esta_rodando");
+    await expect(runRound(db.admin as never, IMP, WITHOUT_CEILING)).rejects.toThrow("importacao_nao_esta_rodando");
     expect(channel.chamadas).toEqual([]);
   });
 
   it("nothing triggers: no dispatch, no post-entry, no conversation stamp, no emit_event", async () => {
     const db = databaseOfLie();
     newImport(db);
-    await rodarUmaRodada(db.admin as never, IMP, WITHOUT_CEILING);
+    await runRound(db.admin as never, IMP, WITHOUT_CEILING);
     expect(espioes.dispatch).not.toHaveBeenCalled();
     expect(espioes.posEntrada).not.toHaveBeenCalled();
     expect(espioes.marcar).not.toHaveBeenCalled();
@@ -575,7 +575,7 @@ describe("rodarUmaRodada", () => {
     const db = databaseOfLie();
     db.apagados.add("+5511900000001");
     newImport(db);
-    const r = await rodarUmaRodada(db.admin as never, IMP, WITHOUT_CEILING);
+    const r = await runRound(db.admin as never, IMP, WITHOUT_CEILING);
 
     expect(r.status).toBe("concluida");
 
@@ -594,7 +594,7 @@ describe("rodarUmaRodada", () => {
     const db = databaseOfLie();
     db.apagados.add("111111111111111");
     newImport(db);
-    await rodarUmaRodada(db.admin as never, IMP, WITHOUT_CEILING);
+    await runRound(db.admin as never, IMP, WITHOUT_CEILING);
     expect(db.rpcs.filter((x) => x.fn === "fn_upsert_wa_contact").map((x) => x.args.p_chat_id)).toEqual([TEL]);
     expect(db.messages.every((m) => !String(m.external_id).includes("B"))).toBe(true);
   });
@@ -611,7 +611,7 @@ describe("rodarUmaRodada", () => {
     const db = databaseOfLie();
     db.apagados.add("+5511900000003");
     newImport(db);
-    await rodarUmaRodada(db.admin as never, IMP, WITHOUT_CEILING);
+    await runRound(db.admin as never, IMP, WITHOUT_CEILING);
     const questions = db.rpcs.filter((x) => x.fn === "fn_titular_apagado_a_pedido").map((x) => x.args.p_telefone);
     expect(questions).toEqual(expect.arrayContaining(["+5511900000002", "+5511900000003"]));
     expect(db.rpcs.filter((x) => x.fn === "fn_upsert_wa_contact").map((x) => x.args.p_chat_id)).toEqual([TEL]);
@@ -634,7 +634,7 @@ describe("rodarUmaRodada", () => {
     const db = databaseOfLie();
     db.apagados.add("+5511900000003");
     newImport(db);
-    const r = await rodarUmaRodada(db.admin as never, IMP, WITHOUT_CEILING);
+    const r = await runRound(db.admin as never, IMP, WITHOUT_CEILING);
     expect(r.status).toBe("concluida");
 
 
@@ -660,10 +660,10 @@ describe("rodarUmaRodada", () => {
     const db = databaseOfLie();
     db.apagados.add("+5511900000003");
     newImport(db);
-    let r = await rodarUmaRodada(db.admin as never, IMP, { conversas: 10, mensagens: 1 });
+    let r = await runRound(db.admin as never, IMP, { conversas: 10, mensagens: 1 });
     expect(db.importacoes.get(IMP)!.cursor).toMatchObject({ indiceConversa: 0, offsetMensagens: 1, conferida: false });
     for (let i = 0; i < 10 && r.status === "rodando"; i++) {
-      r = await rodarUmaRodada(db.admin as never, IMP, { conversas: 10, mensagens: 1 });
+      r = await runRound(db.admin as never, IMP, { conversas: 10, mensagens: 1 });
     }
     expect(r.status).toBe("concluida");
     expect(db.messages).toHaveLength(0);
@@ -675,7 +675,7 @@ describe("rodarUmaRodada", () => {
     channel.falhaNoLid = "fetch failed";
     const db = databaseOfLie();
     newImport(db);
-    const r = await rodarUmaRodada(db.admin as never, IMP, WITHOUT_CEILING);
+    const r = await runRound(db.admin as never, IMP, WITHOUT_CEILING);
     expect(r.status).toBe("erro");
     expect(String(db.importacoes.get(IMP)?.erro)).toContain("fetch failed");
     expect(db.messages).toHaveLength(0);
@@ -690,7 +690,7 @@ describe("rodarUmaRodada", () => {
     const db = databaseOfLie();
     db.apagados.add("+5511900000009");
     newImport(db);
-    await rodarUmaRodada(db.admin as never, IMP, WITHOUT_CEILING);
+    await runRound(db.admin as never, IMP, WITHOUT_CEILING);
     expect(db.rpcs.filter((x) => x.fn === "fn_upsert_wa_contact").map((x) => x.args.p_chat_id)).toEqual([TEL]);
     expect(db.messages.some((m) => String(m.external_id).includes("B"))).toBe(false);
   });
@@ -699,7 +699,7 @@ describe("rodarUmaRodada", () => {
     const db = databaseOfLie();
     db.falharNaMarca("permission denied");
     newImport(db);
-    const r = await rodarUmaRodada(db.admin as never, IMP, WITHOUT_CEILING);
+    const r = await runRound(db.admin as never, IMP, WITHOUT_CEILING);
     expect(r.status).toBe("erro");
     expect(db.rpcs.some((x) => x.fn === "fn_upsert_wa_contact")).toBe(false);
     expect(db.messages).toHaveLength(0);
@@ -710,7 +710,7 @@ describe("rodarUmaRodada", () => {
     channel.maxPorPagina = 1;
     const db = databaseOfLie();
     newImport(db);
-    const r = await rodarUmaRodada(db.admin as never, IMP, WITHOUT_CEILING);
+    const r = await runRound(db.admin as never, IMP, WITHOUT_CEILING);
     expect(r.status).toBe("concluida");
     expect(db.messages.map((m) => m.external_id).sort()).toEqual(
       [`false_${TEL}_A1`, "A2", `false_${LID}_B1`, "B2"].sort(),
@@ -726,7 +726,7 @@ describe("rodarUmaRodada", () => {
     ];
     const db = databaseOfLie();
     newImport(db);
-    await rodarUmaRodada(db.admin as never, IMP, WITHOUT_CEILING);
+    await runRound(db.admin as never, IMP, WITHOUT_CEILING);
     expect(db.messages.map((m) => m.external_id)).toContain(`false_${TEL}_A1`);
   });
 
@@ -737,7 +737,7 @@ describe("rodarUmaRodada", () => {
     }));
     const db = databaseOfLie();
     newImport(db);
-    const r = await rodarUmaRodada(db.admin as never, IMP, { conversas: 3, mensagens: 300, chamadas: 2 });
+    const r = await runRound(db.admin as never, IMP, { conversas: 3, mensagens: 300, chamadas: 2 });
     expect(channel.chamadas.length).toBeLessThanOrEqual(2);
     expect(channel.chamadas.every((c) => c.startsWith("chats:"))).toBe(true);
     expect(r.status).toBe("rodando");
@@ -745,7 +745,7 @@ describe("rodarUmaRodada", () => {
 
     let last = r;
     for (let i = 0; i < 10 && last.status === "rodando"; i++) {
-      last = await rodarUmaRodada(db.admin as never, IMP, { conversas: 3, mensagens: 300, chamadas: 2 });
+      last = await runRound(db.admin as never, IMP, { conversas: 3, mensagens: 300, chamadas: 2 });
     }
     expect(last.status).toBe("concluida");
     expect(db.messages).toHaveLength(0);
@@ -755,7 +755,7 @@ describe("rodarUmaRodada", () => {
     channel.maxPorPagina = 1;
     const db = databaseOfLie();
     newImport(db);
-    await rodarUmaRodada(db.admin as never, IMP, { conversas: 100, mensagens: 10_000 });
+    await runRound(db.admin as never, IMP, { conversas: 100, mensagens: 10_000 });
     expect(channel.chamadas.length).toBeLessThanOrEqual(20);
     channel.chamadas = [];
     channel.mensagens[TEL] = Array.from({ length: 40 }, (_, i) => ({
@@ -763,7 +763,7 @@ describe("rodarUmaRodada", () => {
     }));
     const db2 = databaseOfLie();
     newImport(db2);
-    const r = await rodarUmaRodada(db2.admin as never, IMP);
+    const r = await runRound(db2.admin as never, IMP);
     expect(channel.chamadas).toHaveLength(20);
     expect(r.status).toBe("rodando");
   });
@@ -775,7 +775,7 @@ describe("rodarUmaRodada", () => {
       const l = db.importacoes.get(IMP)!;
       db.importacoes.set(IMP, { ...l, status: "cancelada" });
     };
-    const r = await rodarUmaRodada(db.admin as never, IMP, WITHOUT_CEILING);
+    const r = await runRound(db.admin as never, IMP, WITHOUT_CEILING);
     expect(r.status).toBe("cancelada");
     const imp = db.importacoes.get(IMP)!;
     expect(imp.status).toBe("cancelada");
@@ -800,7 +800,7 @@ describe("runOneRound: scope, window and origin of drop (Spec 32)", () => {
     const db = databaseOfLie();
     db.fichas.push(RECORD_TEL);
     newImport(db, { escopo: "so_crm" });
-    const r = await rodarUmaRodada(db.admin as never, IMP, WITHOUT_CEILING);
+    const r = await runRound(db.admin as never, IMP, WITHOUT_CEILING);
 
     expect(r.status).toBe("concluida");
     expect(new Set(db.messages.map((m) => m.external_id))).toEqual(new Set([`false_${TEL}_A1`, "A2"]));
@@ -816,13 +816,13 @@ describe("runOneRound: scope, window and origin of drop (Spec 32)", () => {
     const db = databaseOfLie();
     db.fichas.push({ id: "ct-lid", organization_id: ORG, phone_number: null, wa_lid: "111111111111111", is_merged_into: null, is_anonymized: false });
     newImport(db, { escopo: "so_crm" });
-    await rodarUmaRodada(db.admin as never, IMP, WITHOUT_CEILING);
+    await runRound(db.admin as never, IMP, WITHOUT_CEILING);
     expect(db.messages.map((m) => m.external_id)).toEqual([`false_${LID}_B1`, "B2"]);
 
     const db2 = databaseOfLie();
     db2.fichas.push({ id: "ct-alt", organization_id: ORG, phone_number: "+5511900000002", wa_lid: null, is_merged_into: null, is_anonymized: false });
     newImport(db2, { escopo: "so_crm" });
-    await rodarUmaRodada(db2.admin as never, IMP, WITHOUT_CEILING);
+    await runRound(db2.admin as never, IMP, WITHOUT_CEILING);
     expect(db2.messages.map((m) => m.external_id)).toEqual([`false_${LID}_B1`, "B2"]);
 
   });
@@ -835,7 +835,7 @@ describe("runOneRound: scope, window and origin of drop (Spec 32)", () => {
       { id: "o", organization_id: "org-2", phone_number: "+5511900000001", wa_lid: null, is_merged_into: null, is_anonymized: false },
     );
     newImport(db, { escopo: "so_crm" });
-    const r = await rodarUmaRodada(db.admin as never, IMP, WITHOUT_CEILING);
+    const r = await runRound(db.admin as never, IMP, WITHOUT_CEILING);
     expect(r.status).toBe("concluida");
     expect(db.messages).toHaveLength(0);
     expect(db.conversations.size).toBe(0);
@@ -852,7 +852,7 @@ describe("runOneRound: scope, window and origin of drop (Spec 32)", () => {
     const db = databaseOfLie();
     db.fichas.push(RECORD_TEL);
     newImport(db, { escopo: "so_crm" });
-    const r = await rodarUmaRodada(db.admin as never, IMP, { conversas: 1, mensagens: 300, chamadas: 1000 });
+    const r = await runRound(db.admin as never, IMP, { conversas: 1, mensagens: 300, chamadas: 1000 });
 
     expect(r.status).toBe("rodando");
     expect(db.messages.map((m) => m.external_id)).toContain(`false_${TEL}_A1`);
@@ -863,7 +863,7 @@ describe("runOneRound: scope, window and origin of drop (Spec 32)", () => {
     const db = databaseOfLie();
     db.falharNasFichas("fichas indisponiveis");
     newImport(db, { escopo: "so_crm" });
-    const r = await rodarUmaRodada(db.admin as never, IMP, WITHOUT_CEILING);
+    const r = await runRound(db.admin as never, IMP, WITHOUT_CEILING);
     expect(r.status).toBe("erro");
     expect(db.importacoes.get(IMP)).toMatchObject({ status: "erro" });
     expect(String(db.importacoes.get(IMP)!.erro)).toContain("fichas_do_crm");
@@ -875,7 +875,7 @@ describe("runOneRound: scope, window and origin of drop (Spec 32)", () => {
   it("window with end: message from `ate` does not save, but the cursor advances through it", async () => {
     const db = databaseOfLie();
     newImport(db, { dias: null, desde: iso(now - 5 * DAY), ate: iso(now - 2 * DAY - 500) });
-    const r = await rodarUmaRodada(db.admin as never, IMP, WITHOUT_CEILING);
+    const r = await runRound(db.admin as never, IMP, WITHOUT_CEILING);
     expect(r.status).toBe("concluida");
     expect(db.messages.map((m) => m.external_id).sort()).toEqual([`false_${TEL}_A1`, `false_${LID}_B1`, "B2"].sort());
     expect(db.importacoes.get(IMP)).toMatchObject({ mensagens_gravadas: 3, status: "concluida" });
@@ -886,7 +886,7 @@ describe("runOneRound: scope, window and origin of drop (Spec 32)", () => {
     const db = databaseOfLie();
     db.webhookAntesDoInsert({ organization_id: ORG, external_id: `false_${TEL}_A1` });
     newImport(db, { origem: "queda", dias: null, desde: iso(now - 5 * DAY), ate: iso(now + DAY) });
-    await rodarUmaRodada(db.admin as never, IMP, WITHOUT_CEILING);
+    await runRound(db.admin as never, IMP, WITHOUT_CEILING);
 
 
     expect(espioes.recuperacao).toHaveBeenCalledTimes(1);
@@ -908,7 +908,7 @@ describe("runOneRound: scope, window and origin of drop (Spec 32)", () => {
   it("manual origin never recalls the effects of the fall, nor does it notify the Center", async () => {
     const db = databaseOfLie();
     newImport(db);
-    await rodarUmaRodada(db.admin as never, IMP, WITHOUT_CEILING);
+    await runRound(db.admin as never, IMP, WITHOUT_CEILING);
     expect(espioes.recuperacao).not.toHaveBeenCalled();
     expect(notices.cliente).not.toHaveBeenCalled();
     expect(notices.resumo).not.toHaveBeenCalled();
@@ -929,7 +929,7 @@ describe("runOneRound: scope, window and origin of drop (Spec 32)", () => {
     };
     const db = databaseOfLie();
     newImport(db, { origem: "queda", dias: null, desde: iso(now - 5 * DAY), ate: iso(now + DAY) });
-    const r = await rodarUmaRodada(db.admin as never, IMP, WITHOUT_CEILING);
+    const r = await runRound(db.admin as never, IMP, WITHOUT_CEILING);
     expect(r.status).toBe("concluida");
 
 
@@ -948,7 +948,7 @@ describe("runOneRound: scope, window and origin of drop (Spec 32)", () => {
     channel.mensagens = {};
     const db = databaseOfLie();
     newImport(db, { origem: "queda", dias: null, desde: iso(now - 5 * DAY), ate: iso(now + DAY) });
-    const r = await rodarUmaRodada(db.admin as never, IMP, WITHOUT_CEILING);
+    const r = await runRound(db.admin as never, IMP, WITHOUT_CEILING);
     expect(r).toEqual({ status: "concluida", gravadas: 0, existentes: 0 });
     expect(notices.fechar).toHaveBeenCalledTimes(1);
     expect(notices.resumo).not.toHaveBeenCalled();
@@ -960,7 +960,7 @@ describe("runOneRound: scope, window and origin of drop (Spec 32)", () => {
     channel.falha = "waha caiu no meio";
     const db = databaseOfLie();
     newImport(db, { origem: "queda", dias: null, desde: iso(now - 5 * DAY), ate: iso(now + DAY) });
-    const r = await rodarUmaRodada(db.admin as never, IMP, WITHOUT_CEILING);
+    const r = await runRound(db.admin as never, IMP, WITHOUT_CEILING);
     expect(r.status).toBe("erro");
     expect(notices.resumo).toHaveBeenCalledWith(
       expect.anything(),

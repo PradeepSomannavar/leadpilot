@@ -2,7 +2,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { assertSafeOutboundUrl } from "@/lib/automation/outbound-url";
-import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
 import {
   montarDocumentoDaProposta,
   type PropostaParaDocumento,
@@ -130,7 +130,7 @@ export async function montarPdfDaProposta(
     numero: options.numero,
     ano: options.ano,
     versao: proposal.versao,
-    destinatario: { nome: rotuloDoContato(contact, t) },
+    destinatario: { nome: contactLabel(contact, t) },
     secoes: document.secoes,
     itens: itemsOfPdf,
     totalCents: proposal.total_cents,

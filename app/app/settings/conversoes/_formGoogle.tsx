@@ -16,14 +16,14 @@ import { traduzir } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import type { EstadoDaConexaoGoogle } from "@/lib/plataformas-de-anuncio/google/estado-da-conexao";
 import {
-  CATEGORIAS_DE_CONVERSAO,
-  type CategoriaDeConversao,
-  type ModoDeValorDaVenda,
+  CONVERSION_CATEGORIES,
+  type ConversionCategory,
+  type SaleValueMode,
 } from "@/lib/conversoes/regras-google";
 
 import { CriarAcaoNoGoogle } from "./_criarAcaoGoogle";
 
-const MODOS_DE_VALOR: Array<{ valor: ModoDeValorDaVenda; rotulo: string }> = [
+const MODOS_DE_VALOR: Array<{ valor: SaleValueMode; rotulo: string }> = [
   { valor: "quando_houver", rotulo: "Send the sale; the value is sent when it's filled in" },
   { valor: "obrigatorio", rotulo: "Only send sales with a value filled in" },
   { valor: "nunca", rotulo: "Always send the sale without a value" },
@@ -64,13 +64,13 @@ export function FormularioDeConversoesGoogle({
   const [loginCustomerId, setLoginCustomerId] = useState(estado.loginCustomerId ?? "");
   const [conversionActionId, setConversionActionId] = useState(estado.conversionActionId ?? "");
   const [habilitada, setHabilitada] = useState(estado.habilitada);
-  const [modoDeValor, setModoDeValor] = useState<ModoDeValorDaVenda>(
+  const [modoDeValor, setModoDeValor] = useState<SaleValueMode>(
     estado.modoDeValorDaVenda ?? "obrigatorio",
   );
-  const [categoriaDaVenda, setCategoriaDaVenda] = useState<CategoriaDeConversao>(
-    (CATEGORIAS_DE_CONVERSAO.some((c) => c.valor === estado.categoriaDaVenda)
+  const [categoriaDaVenda, setCategoriaDaVenda] = useState<ConversionCategory>(
+    (CONVERSION_CATEGORIES.some((c) => c.valor === estado.categoriaDaVenda)
       ? estado.categoriaDaVenda
-      : "PURCHASE") as CategoriaDeConversao,
+      : "PURCHASE") as ConversionCategory,
   );
   const [enviarTelefone, setEnviarTelefone] = useState(estado.enviarTelefone ?? false);
 
@@ -252,9 +252,9 @@ export function FormularioDeConversoesGoogle({
               id="google_purchase_category"
               className="rounded-md border bg-background p-2 text-sm"
               value={categoriaDaVenda}
-              onChange={(e) => setCategoriaDaVenda(e.target.value as CategoriaDeConversao)}
+              onChange={(e) => setCategoriaDaVenda(e.target.value as ConversionCategory)}
             >
-              {CATEGORIAS_DE_CONVERSAO.map((c) => (
+              {CONVERSION_CATEGORIES.map((c) => (
                 <option key={c.valor} value={c.valor}>
                   {t(c.rotulo)}
                 </option>
@@ -267,7 +267,7 @@ export function FormularioDeConversoesGoogle({
               id="google_purchase_value_mode"
               className="rounded-md border bg-background p-2 text-sm"
               value={modoDeValor}
-              onChange={(e) => setModoDeValor(e.target.value as ModoDeValorDaVenda)}
+              onChange={(e) => setModoDeValor(e.target.value as SaleValueMode)}
             >
               {MODOS_DE_VALOR.map((m) => (
                 <option key={m.valor} value={m.valor}>

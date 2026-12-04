@@ -12,14 +12,14 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
 import { requireRole } from "@/lib/auth/require-role";
 import {
-  BUCKET_DAS_FOTOS,
-  conferirNovaOrdem,
-  extensaoDe,
-  farejarTipo,
-  MAXIMO_DE_FOTOS,
-  TAMANHO_MAXIMO_DA_FOTO,
+  PHOTO_BUCKET,
+  verifyNewOrder,
+  extensionOf,
+  sniffType,
+  MAX_PHOTOS,
+  MAX_PHOTO_SIZE,
 } from "@/lib/catalogo/fotos";
-import { apagarDoBucket } from "@/lib/catalogo/fotos-no-bucket";
+import { deleteFromBucket } from "@/lib/catalogo/fotos-no-bucket";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -27,7 +27,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-const photoOrderSchema = z.object({ fotos: z.array(z.string().min(1).max(300)).max(MAXIMO_DE_FOTOS) });
+const photoOrderSchema = z.object({ fotos: z.array(z.string().min(1).max(300)).max(MAX_PHOTOS) });
 
 /** Currently stored photos, read in the user's session (RLS + organization from the cookie). */
 async function readCurrentPhotos(orgId: string, id: string): Promise<string[] | null> {
@@ -69,13 +69,13 @@ export async function POST(
 
   const currentPhotos = await readCurrentPhotos(orgId, id);
   if (currentPhotos === null) return fail("not_found", t("Product not found."), 404, { requestId });
-  if (currentPhotos.length >= MAXIMO_DE_FOTOS) {
+  if (currentPhotos.length >= MAX_PHOTOS) {
     return fail("validation_failed", t("Each product can have up to 5 photos."), 422, { requestId });
   }
 
   // The limit also applies when the upload declares no size; file.size below
   // is still the authoritative check for the photo.
-  const body = await readSizeLimitedBody(req, TAMANHO_MAXIMO_DA_FOTO + 1_048_576, {
+  const body = await readSizeLimitedBody(req, MAX_PHOTO_SIZE + 1_048_576, {
     requestId,
     idioma: authz.user.idioma,
     acimaDoTeto: t("The photo must be up to 5 MB."),
@@ -86,11 +86,11 @@ export async function POST(
   if (!(file instanceof File)) {
     return fail("validation_failed", t("'file' field (multipart) is required."), 422, { requestId });
   }
-  if (file.size > TAMANHO_MAXIMO_DA_FOTO) {
+  if (file.size > MAX_PHOTO_SIZE) {
     return fail("payload_too_large", t("The photo must be up to 5 MB."), 413, { requestId });
   }
   const bytes = new Uint8Array(await file.arrayBuffer());
-  const mimeType = farejarTipo(bytes);
+  const mimeType = sniffType(bytes);
   if (!mimeType) {
     return fail("unsupported_media_type", t("The photo must be JPG or PNG."), 415, {
       requestId,
@@ -98,9 +98,9 @@ export async function POST(
     });
   }
 
-  const path = `${orgId}/${id}/${randomUUID()}.${extensaoDe(mimeType)}`;
+  const path = `${orgId}/${id}/${randomUUID()}.${extensionOf(mimeType)}`;
   const { error: uploadError } = await createAdminClient()
-    .storage.from(BUCKET_DAS_FOTOS)
+    .storage.from(PHOTO_BUCKET)
     .upload(path, bytes, { contentType: mimeType, upsert: false });
   if (uploadError) {
     logger.error("[produtos/fotos] upload falhou", { detalhe: uploadError.message, requestId });
@@ -111,7 +111,7 @@ export async function POST(
   // SAME product can lose one path and leave its file orphaned in the bucket.
   const photos = [...currentPhotos, path];
   if (!(await savePhotos(orgId, id, photos))) {
-    await apagarDoBucket(orgId, id, [path], requestId);
+    await deleteFromBucket(orgId, id, [path], requestId);
     return fail("internal_error", "Error saving the photo.", 500, { requestId });
   }
 
@@ -152,7 +152,7 @@ export async function PUT(
   const currentPhotos = await readCurrentPhotos(orgId, id);
   if (currentPhotos === null) return fail("not_found", t("Product not found."), 404, { requestId });
 
-  const orderCheck = conferirNovaOrdem(currentPhotos, parsed.data.fotos);
+  const orderCheck = verifyNewOrder(currentPhotos, parsed.data.fotos);
   if (!orderCheck.ok) {
     // The UI is stale (another tab made changes), or the body was forged.
     return fail("conflict", t("The photos changed. Reload the page."), 409, { requestId });
@@ -161,7 +161,7 @@ export async function PUT(
   if (!(await savePhotos(orgId, id, parsed.data.fotos))) {
     return fail("internal_error", "Error saving the photos.", 500, { requestId });
   }
-  await apagarDoBucket(orgId, id, orderCheck.removidas, requestId);
+  await deleteFromBucket(orgId, id, orderCheck.removidas, requestId);
 
   await audit({
     organizationId: orgId,

@@ -43,7 +43,7 @@ import { useContactTagVocabulary } from "@/hooks/contacts/useContactTagVocabular
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { useDefaultPipeline } from "@/hooks/pipelines/useDefaultPipeline";
 import { camposDoFunil, camposPorEscopo } from "@/lib/leads/campos-do-funil";
-import { canonicalTagsDoFunil } from "@/lib/contacts/etiquetas";
+import { canonicalPipelineTags } from "@/lib/contacts/etiquetas";
 import { ROLE_RANK, roleAtLeast } from "@/lib/auth/types";
 import { TimelineView } from "@/components/contacts/TimelineView";
 import { EditContactDialog } from "@/components/contacts/EditContactDialog";
@@ -55,7 +55,7 @@ import { PropostasDeDado } from "@/components/contacts/PropostasDeDado";
 import { RoteirosDoContato } from "@/components/contacts/RoteirosDoContato";
 import { UltimasComprasDoContato } from "@/components/contacts/UltimasCompras";
 import { ConversaNoDossie } from "@/components/kanban/ConversaNoDossie";
-import { nomeDoContato, rotuloParaAEquipe } from "@/lib/contacts/rotulo-do-contato";
+import { contactName, labelForTeam } from "@/lib/contacts/rotulo-do-contato";
 import { ORIGEM_AGENDA_DO_CELULAR, origemDoContato } from "@/lib/leads/origem-do-contato";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
 import { TelefonesDaFicha } from "@/components/contacts/TelefonesDaFicha";
@@ -65,7 +65,7 @@ import { AcessosMcpDoContato } from "@/components/contacts/AcessosMcpDoContato";
 import { PessoaDoContato } from "@/components/crm-b2b/PessoaDoContato";
 import { linksParaExibir } from "@/lib/leads/links-de-contato";
 import { DiagnosticoDoContato } from "@/components/contacts/DiagnosticoDoContato";
-import { podeEditarDiagnostico } from "@/lib/contacts/diagnostico-do-contato";
+import { canEditDiagnostic } from "@/lib/contacts/diagnostico-do-contato";
 
 interface Props {
   contactId: string;
@@ -95,7 +95,7 @@ export function ContactDetailClient({
   // Both tag-autocomplete sources (issue #2732). Both hooks
   // come BEFORE early returns for the same reason as `unblock` below …
   const tagVocabulary = useContactTagVocabulary(activeOrg?.orgId ?? null);
-  const canonicalTags = canonicalTagsDoFunil(pipelineQuery.data?.pipeline.settings ?? null);
+  const canonicalTags = canonicalPipelineTags(pipelineQuery.data?.pipeline.settings ?? null);
   const [editOpen, setEditOpen] = useState(false);
   const [anonOpen, setAnonOpen] = useState(false);
   // Merge with another record (spec 31, PR A): manager, same gate as merging. Placed
@@ -154,7 +154,7 @@ export function ContactDetailClient({
 
   // One decision, one place (lib/contacts/rotulo-do-contato.ts). This screen was
   // one of TWO that ignored the phone number:
-  const displayName = rotuloParaAEquipe(contact, t);
+  const displayName = labelForTeam(contact, t);
 
   // Offer refusal, read from `consent` using the SAME rule as the sending guards
   // (`recusaRegistrada`). The button disappears for an existing refusal from any source:
@@ -556,7 +556,7 @@ export function ContactDetailClient({
                   (user.is_platform_admin && !user.support) ||
                     (activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.agent),
                 )}
-                nomeSugerido={nomeDoContato(contact) ?? ""}
+                nomeSugerido={contactName(contact) ?? ""}
               />
             </div>
           )}
@@ -611,7 +611,7 @@ export function ContactDetailClient({
             key={contact.updated_at}
             contato={contact}
             usuarioId={user.id}
-            podeEditar={podeEditarDiagnostico(contact, user, activeOrg?.role)}
+            podeEditar={canEditDiagnostic(contact, user, activeOrg?.role)}
           />
         </TabsContent>
 

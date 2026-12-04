@@ -3,9 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { bancoFalso, valorDoFiltro, type Cadeia, type Resposta } from "@/tests/helpers/banco-falso-da-cobranca";
 
 const h = vi.hoisted(() => ({ provedor: "stripe" as string | null, lidas: [] as string[] }));
-vi.mock("@/lib/cobranca/configuracao", () => ({ provedorDaInstalacao: async () => h.provedor }));
-vi.mock("@/lib/cobranca/provedores", () => ({ modoDoProvedor: async () => "teste" }));
-vi.mock("@/lib/cobranca/provedores/base-de-teste", () => ({ baseDeTesteDaCobranca: () => null }));
+vi.mock("@/lib/cobranca/configuracao", () => ({ installationProvider: async () => h.provedor }));
+vi.mock("@/lib/cobranca/provedores", () => ({ providerMode: async () => "teste" }));
+vi.mock("@/lib/cobranca/provedores/base-de-teste", () => ({ billingTestBase: () => null }));
 vi.mock("@/lib/instalacao/config", () => ({
   estadoParaTela: async (key: string) => {
     h.lidas.push(key);
@@ -14,14 +14,14 @@ vi.mock("@/lib/instalacao/config", () => ({
 }));
 vi.mock("@/lib/email/roteador", () => ({ emailConfigurado: async () => false }));
 
-import { leituraAtrasada, lerVisaoGeral, montarChecklist, type DadosDaVisaoGeral } from "./visao-geral";
+import { delayedReading, readOverview, buildChecklist, type OverviewData } from "./visao-geral";
 
-const EMPTY: DadosDaVisaoGeral = {
+const EMPTY: OverviewData = {
   provedor: null, modo: null, chaveLast4: null, urlDoWebhook: "https://crm.exemplo.com/api/v1/webhooks/cobranca/stripe",
   ultimoAvisoEm: null, ultimaLeituraEm: null, compraConcluida: false, emailPronto: false, planoDoCadastro: false,
   problemas: { credencialInvalida: 0, cobrancaDupla: 0, pagouCancelada: 0, avisosComErro: 0, avisosRecusados: 0 },
 };
-const step = (d: DadosDaVisaoGeral, id: string) => montarChecklist(d).find((p) => p.id === id);
+const step = (d: OverviewData, id: string) => buildChecklist(d).find((p) => p.id === id);
 
 beforeEach(() => {
   h.provedor = "stripe";
@@ -30,7 +30,7 @@ beforeEach(() => {
 
 describe("Build checklist", () => {
   it("A new installation starts incomplete in the order leading to real billing, beginning with key connection", () => {
-    const steps = montarChecklist(EMPTY);
+    const steps = buildChecklist(EMPTY);
     expect(steps.map((p) => [p.id, p.feito])).toEqual([
       ["chave", false], ["plano", false], ["aviso", false], ["compra", false], ["email", false], ["publicar", false],
     ]);
@@ -68,7 +68,7 @@ describe("Stale reading", () => {
     ["2026-10-10T06:00:00Z", false],
     [null, false],
   ] as const)("Last read %s → stale? %s with a 7 h limit", (last, overdue) => {
-    expect(leituraAtrasada(last, NOW, 7)).toBe(overdue);
+    expect(delayedReading(last, NOW, 7)).toBe(overdue);
   });
 });
 
@@ -95,7 +95,7 @@ describe("Read overview", () => {
         { organization_id: "c", relida_em: "2026-10-10T11:00:00Z", precisa_reler: false },
       ],
     });
-    const v = await lerVisaoGeral(bancoFalso(reply, rpc).cliente as never);
+    const v = await readOverview(bancoFalso(reply, rpc).cliente as never);
     expect(v).toMatchObject({
       provedor: "stripe", modo: "teste", chaveLast4: "4242", ultimoAvisoEm: "2026-10-09T12:00:00Z",
       ultimaLeituraEm: "2026-10-10T11:00:00Z", compraConcluida: true, emailPronto: false, planoDoCadastro: true,
@@ -104,25 +104,25 @@ describe("Read overview", () => {
   });
 
   it("⭐ Completed checkout during free trial counts as purchase because the first charge waits until trial end", async () => {
-    const v = await lerVisaoGeral(bancoFalso(reader([{ estado: "trial", ultimo_erro: null, assinaturas_vivas: 1 }]), () => ({ data: [] })).cliente as never);
+    const v = await readOverview(bancoFalso(reader([{ estado: "trial", ultimo_erro: null, assinaturas_vivas: 1 }]), () => ({ data: [] })).cliente as never);
     expect(v.compraConcluida).toBe(true);
-    const without = await lerVisaoGeral(bancoFalso(reader([{ estado: "trial", ultimo_erro: null, assinaturas_vivas: 0 }]), () => ({ data: [] })).cliente as never);
+    const without = await readOverview(bancoFalso(reader([{ estado: "trial", ultimo_erro: null, assinaturas_vivas: 0 }]), () => ({ data: [] })).cliente as never);
     expect(without.compraConcluida).toBe(false);
   });
 
   it("⭐ With Asaas connected, key last-four comes from Asaas so the key step can complete", async () => {
     h.provedor = "asaas";
-    const v = await lerVisaoGeral(bancoFalso(reader([]), () => ({ data: [] })).cliente as never);
+    const v = await readOverview(bancoFalso(reader([]), () => ({ data: [] })).cliente as never);
     expect(h.lidas).toEqual(["ASAAS_API_KEY"]);
     expect(v.chaveLast4).toBe("4242");
   });
 
   it("⭐ Asaas trial with a subscription but NOTHING paid is not a completed purchase", async () => {
-    const clicked = await lerVisaoGeral(
+    const clicked = await readOverview(
       bancoFalso(reader([{ estado: "trial", ultimo_erro: null, assinaturas_vivas: 1, provedor: "asaas" }]), () => ({ data: [] })).cliente as never,
     );
     expect(clicked.compraConcluida).toBe(false);
-    const paid = await lerVisaoGeral(
+    const paid = await readOverview(
       bancoFalso(reader([{ estado: "ativa", ultimo_erro: null, assinaturas_vivas: 1, provedor: "asaas" }]), () => ({ data: [] })).cliente as never,
     );
     expect(paid.compraConcluida).toBe(true);

@@ -14,7 +14,7 @@ vi.mock("./_handler", () => ({ sendMessageHandler: vi.fn() }));
 
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { resolveAuthDual } from "@/lib/api/auth-dual";
-import { PROVIDERS_DE_TELEFONE } from "@/lib/channels/capabilities";
+import { PHONE_PROVIDERS } from "@/lib/channels/capabilities";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { sendMessageHandler } from "./_handler";
@@ -123,7 +123,7 @@ function resolverDatabase(rows: {
       {
         id: SESSION,
         organization_id: ORG,
-        provider: PROVIDERS_DE_TELEFONE[0],
+        provider: PHONE_PROVIDERS[0],
         status: "WORKING",
         metadata: null,
         archived_at: null,

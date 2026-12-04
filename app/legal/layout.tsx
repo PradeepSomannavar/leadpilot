@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { marcaDaSaida } from "@/lib/branding/saida";
+import { outputBranding } from "@/lib/branding/saida";
 import { createClient } from "@/lib/supabase/server";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 import { idiomaDoVisitante } from "@/lib/i18n/idiomaAnonimo";
@@ -10,7 +10,7 @@ import { traduzir } from "@/lib/i18n/dicionario";
 export default async function LegalLayout({ children }: { children: React.ReactNode }) {
   // O nome da marca vem do resolvedor de SAÍDA (`marcaDaSaida`: banco acima do
   // `.env`, e nunca lança) — nunca de `branding()`, que só lê o `.env`.
-  const marca = await marcaDaSaida(null);
+  const marca = await outputBranding(null);
   // Fora da árvore de `app/app/layout.tsx` — sem o `IdiomaProvider` de lá, então
   // resolve o idioma direto, como as páginas filhas (`privacy`/`terms`).
   const supabase = await createClient();

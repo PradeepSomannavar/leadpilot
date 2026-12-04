@@ -8,7 +8,7 @@ import { CHANNEL_PROVIDER_TELEGRAM } from "../capabilities";
 import { reactivateChannelSession } from "../reactivate";
 import { telegramGetMe, telegramRequest, type TelegramBotInfo } from "./credentials";
 
-export const ROTULO_DO_CANAL = "Telegram";
+export const CHANNEL_LABEL = "Telegram";
 
 export const TELEGRAM_CHANNEL_PROVIDER = CHANNEL_PROVIDER_TELEGRAM;
 
@@ -42,7 +42,7 @@ function toSession(row: Record<string, unknown> | null): TelegramSession | null 
   };
 }
 
-export async function acharSessaoDoRobo(
+export async function findBotSession(
   admin: SupabaseClient,
   organizationId: string,
 ): Promise<TelegramSession | null> {
@@ -58,15 +58,15 @@ export async function acharSessaoDoRobo(
   return toSession((data as Record<string, unknown>[] | null)?.[0] ?? null);
 }
 
-export function novoSegredoDoWebhook(): string {
+export function newWebhookSecret(): string {
   return randomBytes(32).toString("hex");
 }
 
-export function novoTokenDeCaminho(): string {
+export function newPathToken(): string {
   return randomBytes(24).toString("hex");
 }
 
-export async function registrarWebhookDoBot(
+export async function registerBotWebhook(
   token: string,
   url: string,
   secretToken: string,
@@ -79,7 +79,7 @@ export async function registrarWebhookDoBot(
   });
 }
 
-export async function roboLigadoEmOutraConexao(
+export async function botConnectedElsewhere(
   admin: SupabaseClient,
   botId: string,
   sessionOwn: string | null,
@@ -96,7 +96,7 @@ export async function roboLigadoEmOutraConexao(
   return ((data as unknown[] | null) ?? []).length > 0;
 }
 
-export async function salvarSessaoDoRobo(
+export async function saveBotSession(
   admin: SupabaseClient,
   input: {
     organizationId: string;
@@ -150,18 +150,18 @@ export async function salvarSessaoDoRobo(
   };
 }
 
-export interface ResultadoDaConexao {
+export interface ConnectionResult {
   ok: true;
   bot: TelegramBotInfo;
   channelSessionId: string;
   webhookUrl: string;
 }
 
-export type DesfechoDaConexao =
-  | ResultadoDaConexao
+export type ConnectionOutcome =
+  | ConnectionResult
   | { ok: false; reason: string; status: number };
 
-export async function conectarRobo(
+export async function connectBot(
   admin: SupabaseClient,
   input: {
     organizationId: string;
@@ -171,7 +171,7 @@ export async function conectarRobo(
     userId: string;
     requestId: string;
   },
-): Promise<DesfechoDaConexao> {
+): Promise<ConnectionOutcome> {
   const token = input.token.trim();
   if (!token) return { ok: false, reason: "Enter the bot token.", status: 422 };
 
@@ -188,7 +188,7 @@ export async function conectarRobo(
 
   let inUsage: boolean;
   try {
-    inUsage = await roboLigadoEmOutraConexao(admin, bot.id, input.existente?.id ?? null);
+    inUsage = await botConnectedElsewhere(admin, bot.id, input.existente?.id ?? null);
   } catch {
     return { ok: false, reason: "Couldn't check the bot right now. Try again.", status: 503 };
   }
@@ -201,17 +201,17 @@ export async function conectarRobo(
   }
 
   const tokenEncrypted = await encryptWebhookSecret(admin, token);
-  const secretToken = novoSegredoDoWebhook();
+  const secretToken = newWebhookSecret();
   const secretEncrypted = await encryptWebhookSecret(admin, secretToken);
   if (!tokenEncrypted || !secretEncrypted) {
     return { ok: false, reason: "Encryption unavailable on this installation — the key wasn't saved.", status: 422 };
   }
 
-  const webhookPathToken = input.existente?.webhookPathToken ?? novoTokenDeCaminho();
+  const webhookPathToken = input.existente?.webhookPathToken ?? newPathToken();
   const webhookUrl = `${input.webhookUrlBase}/api/v1/webhooks/channel/${webhookPathToken}`;
 
   try {
-    await registrarWebhookDoBot(token, webhookUrl, secretToken);
+    await registerBotWebhook(token, webhookUrl, secretToken);
   } catch (err) {
     const detailLocal = err instanceof Error ? err.message : "";
     return { ok: false, reason: `Telegram refused the webhook URL. ${detailLocal}`.trim(), status: 502 };
@@ -220,9 +220,9 @@ export async function conectarRobo(
   const displayName =
     input.existente?.displayName ||
     bot.firstName ||
-    (bot.username ? `@${bot.username}` : ROTULO_DO_CANAL);
+    (bot.username ? `@${bot.username}` : CHANNEL_LABEL);
 
-  const { error, channelSessionId } = await salvarSessaoDoRobo(admin, {
+  const { error, channelSessionId } = await saveBotSession(admin, {
     organizationId: input.organizationId,
     existente: input.existente,
     botId: bot.id,
@@ -240,7 +240,7 @@ export async function conectarRobo(
   return { ok: true, bot, channelSessionId, webhookUrl };
 }
 
-export async function desligarRoboNoFornecedor(
+export async function disconnectBotAtProvider(
   admin: SupabaseClient,
   organizationId: string,
   channelSessionId: string,

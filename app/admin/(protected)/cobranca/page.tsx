@@ -3,10 +3,10 @@ import { notFound } from "next/navigation";
 
 import { CopiarLinkDePagamento } from "@/components/admin/cobranca/CopiarLinkDePagamento";
 import { requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
-import { toleranciaDias } from "@/lib/cobranca/configuracao";
-import { ROTULO_DO_ERRO, ROTULO_DO_ESTADO } from "@/lib/cobranca/rotulos";
-import { leituraAtrasada, lerVisaoGeral, montarChecklist } from "@/lib/cobranca/visao-geral";
-import type { ErroDeLeitura, EstadoDaAssinatura } from "@/lib/cobranca/vocabulario";
+import { gracePeriodDays } from "@/lib/cobranca/configuracao";
+import { ERROR_LABEL, STATE_LABEL } from "@/lib/cobranca/rotulos";
+import { delayedReading, readOverview, buildChecklist } from "@/lib/cobranca/visao-geral";
+import type { ReadError, SubscriptionState } from "@/lib/cobranca/vocabulario";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { normalizarIdioma } from "@/lib/i18n/idiomas";
 import { moduloLigado } from "@/lib/instalacao/modulos";
@@ -29,12 +29,12 @@ interface ScreenClient {
   cobranca_assinaturas: {
     plano_id: string;
     plano_agendado_id: string | null;
-    estado: EstadoDaAssinatura;
+    estado: SubscriptionState;
     trial_ate: string | null;
     prazo_extra_ate: string | null;
     proximo_vencimento: string | null;
     relida_em: string | null;
-    ultimo_erro: ErroDeLeitura | null;
+    ultimo_erro: ReadError | null;
     provedor: string | null;
     vencida_desde: string | null;
     link_de_pagamento: string | null;
@@ -62,8 +62,8 @@ export default async function CobrancaPage({ searchParams }: { searchParams: Pro
         "id, display_name, cobranca_assinaturas!inner(plano_id, plano_agendado_id, estado, trial_ate, prazo_extra_ate, proximo_vencimento, relida_em, ultimo_erro, provedor, vencida_desde, link_de_pagamento)",
       )
       .order("display_name"),
-    lerVisaoGeral(admin),
-    toleranciaDias(),
+    readOverview(admin),
+    gracePeriodDays(),
   ]);
   if (plansResult.error || clientsResult.error) {
     throw new Error(`billing: read failed (${plansResult.error?.code ?? clientsResult.error?.code})`);
@@ -96,7 +96,7 @@ export default async function CobrancaPage({ searchParams }: { searchParams: Pro
           <tbody>
             {pagantes.map((c) => {
               const a = c.cobranca_assinaturas;
-              const isStale = a.provedor !== null && leituraAtrasada(a.relida_em, now, 26);
+              const isStale = a.provedor !== null && delayedReading(a.relida_em, now, 26);
               return (
                 <tr key={c.id} className="border-t">
                   <td className="py-2 pr-4">{c.display_name}</td>
@@ -104,11 +104,11 @@ export default async function CobrancaPage({ searchParams }: { searchParams: Pro
                     {planNameById.get(a.plano_id) ?? "—"}
                     {a.plano_agendado_id && ` → ${planNameById.get(a.plano_agendado_id) ?? "—"}`}
                   </td>
-                  <td className="pr-4">{t(ROTULO_DO_ESTADO[a.estado])}</td>
+                  <td className="pr-4">{t(STATE_LABEL[a.estado])}</td>
                   <td className="pr-4">{formatDate(a.estado === "trial" ? a.trial_ate : a.proximo_vencimento)}</td>
                   <td className={a.estado === "em_atraso" ? "pr-4 text-error-fg" : "pr-4"}>{a.estado === "em_atraso" ? formatDate(a.vencida_desde) : "—"}</td>
                   <td className={isStale ? "pr-4 text-error-fg" : "pr-4"}>{a.provedor ? formatDate(a.relida_em) : "—"}</td>
-                  <td className="pr-4">{a.ultimo_erro ? t(ROTULO_DO_ERRO[a.ultimo_erro]) : "—"}</td>
+                  <td className="pr-4">{a.ultimo_erro ? t(ERROR_LABEL[a.ultimo_erro]) : "—"}</td>
                   <td className="py-1">
                     <div className="flex flex-wrap items-center gap-2">
                       {a.link_de_pagamento && <CopiarLinkDePagamento link={a.link_de_pagamento} />}
@@ -135,7 +135,7 @@ export default async function CobrancaPage({ searchParams }: { searchParams: Pro
       <AbasDaCobranca
         inicial={initialTab}
         paineis={{
-          "visao-geral": <VisaoGeral dados={overview} checklist={montarChecklist(overview)} idioma={idioma} agora={now} />,
+          "visao-geral": <VisaoGeral dados={overview} checklist={buildChecklist(overview)} idioma={idioma} agora={now} />,
           conexao: <ConexaoDaCobranca provedor={overview.provedor} modo={overview.modo} last4={overview.chaveLast4} urlDoWebhook={overview.urlDoWebhook} />,
           regua: <ReguaDaCobranca tolerancia={graceDays} />,
           planos: <PlanosDaInstalacao planos={plans} />,

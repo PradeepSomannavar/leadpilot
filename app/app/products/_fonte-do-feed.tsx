@@ -8,7 +8,7 @@ import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
-import type { FonteDoFeedNaTela } from "@/lib/catalogo/fonte-do-feed";
+import type { FeedSourceView } from "@/lib/catalogo/fonte-do-feed";
 
 interface PlanoConferido {
   criar: number;
@@ -24,7 +24,7 @@ interface PlanoConferido {
  * CATÁLOGO POR FEED — a seção que o módulo `catalogo_por_feed` acende na tela de
  * Produtos (#3587, PR #4179 de @webtecnica; doc 322, A).
  */
-export function FonteDoFeed({ fonte, podeEditar }: { fonte: FonteDoFeedNaTela | null; podeEditar: boolean }) {
+export function FonteDoFeed({ fonte, podeEditar }: { fonte: FeedSourceView | null; podeEditar: boolean }) {
   const t = useT();
   const router = useRouter();
   const [url, setUrl] = React.useState(fonte?.url ?? "");

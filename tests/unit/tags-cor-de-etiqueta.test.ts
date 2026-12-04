@@ -4,11 +4,11 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
-  DICROMACIAS,
-  PISO_DE_SEPARACAO_SIMULADA,
-  deltaESimulado,
-  melhorFrenteSobre,
-  razaoDeContraste,
+  DICHROMACIES,
+  MIN_SIMULATED_SEPARATION,
+  simulatedDeltaE,
+  bestForegroundOver,
+  contrastRatio,
 } from "@/lib/branding/contraste";
 import { deltaEOklab } from "@/lib/branding/rampa";
 import {
@@ -46,17 +46,17 @@ describe("the label palette", () => {
         worseNormal = Math.min(worseNormal, deltaEOklab(a, b));
         worseDichromacy = Math.min(
           worseDichromacy,
-          ...DICROMACIAS.map((d) => deltaESimulado(a, b)),
+          ...DICHROMACIES.map((d) => simulatedDeltaE(a, b)),
         );
       }
     }
     expect(worseNormal).toBeGreaterThanOrEqual(NAKED_EYE_FLOOR);
-    expect(worseDichromacy).toBeGreaterThanOrEqual(PISO_DE_SEPARACAO_SIMULADA);
+    expect(worseDichromacy).toBeGreaterThanOrEqual(MIN_SIMULATED_SEPARATION);
   });
 
   it("every tone accepts the text that `melhorFrenteSobre` chooses (WCAG AA)", () => {
     for (const tone of PALETA_DE_ETIQUETAS) {
-      expect(razaoDeContraste(melhorFrenteSobre(tone), tone), tone).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(bestForegroundOver(tone), tone), tone).toBeGreaterThanOrEqual(4.5);
     }
   });
 
@@ -133,7 +133,7 @@ describe("estiloDoChip", () => {
     expect(estiloDoChip("#ffe629")).toEqual({
       backgroundColor: "#ffe629",
       borderColor: "#ffe629",
-      color: melhorFrenteSobre("#ffe629"),
+      color: bestForegroundOver("#ffe629"),
     });
 
 

@@ -4,7 +4,7 @@ import type { CrmEdgeConfig } from './mcp-client';
 import { deriveLgpdFromContact, type LgpdInput } from '../../guardrails/lgpd/legal-basis';
 import { isoLocalComOffset } from '@/lib/tempo/agora';
 import { logger } from '@/lib/logger';
-import { nomeDoContato } from '@/lib/contacts/rotulo-do-contato';
+import { contactName } from '@/lib/contacts/rotulo-do-contato';
 import { lerRemetenteDeGrupo } from '@/lib/messaging/remetente-de-grupo';
 
 
@@ -373,7 +373,7 @@ export async function getLeadContext(
       lead_id: input.leadId,
       contact_id: input.leadId,
       contact: {
-        name: nomeDoContato(contact),
+        name: contactName(contact),
         phone: contact.phone_number,
         email: contact.email,
         tags: contact.tags ?? [],

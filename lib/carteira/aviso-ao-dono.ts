@@ -3,16 +3,16 @@ import { portaDaAplicacao } from "@/lib/db";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { normalizarIdioma, type Idioma } from "@/lib/i18n/idiomas";
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
-import { donoQualificado } from "@/lib/carteira/dono";
+import { qualifiedOwner } from "@/lib/carteira/dono";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { criarTarefaInterna } from "@/lib/tarefas/criar-tarefa";
 
-export const CARTEIRA_AVISO_KEY = "carteira.aviso-ao-dono";
+export const PORTFOLIO_NOTICE_KEY = "carteira.aviso-ao-dono";
 
 
-export const TITULO_DO_AVISO = "A client from your portfolio spoke with another rep: {{contact.name}}";
+export const NOTICE_TITLE = "A client from your portfolio spoke with another rep: {{contact.name}}";
 
-export type DecisaoDoAviso =
+export type NoticeDecision =
   | "cria_tarefa"
   | "sem_carteira"
   | "sem_atendente"
@@ -20,11 +20,11 @@ export type DecisaoDoAviso =
   | "tarefa_ja_aberta";
 
 
-export function decidirAvisoDeCarteira(entry: {
+export function decidePortfolioNotice(entry: {
   donoId: string | null;
   atendenteId: string | null;
   tarefaAberta: boolean;
-}): DecisaoDoAviso {
+}): NoticeDecision {
   if (!entry.donoId) return "sem_carteira";
   if (!entry.atendenteId) return "sem_atendente";
   if (entry.atendenteId === entry.donoId) return "dono_quem_atende";
@@ -37,14 +37,14 @@ function text(value: unknown): string | null {
 }
 
 const result = (status: HandlerResult["status"], detail?: string): HandlerResult => ({
-  consumer_key: CARTEIRA_AVISO_KEY,
+  consumer_key: PORTFOLIO_NOTICE_KEY,
   status,
   detail,
 });
 
 
 const failed = (detail: string): HandlerResult => ({
-  consumer_key: CARTEIRA_AVISO_KEY,
+  consumer_key: PORTFOLIO_NOTICE_KEY,
   status: "error",
   detail,
 });
@@ -86,10 +86,10 @@ async function handle(row: EventRow): Promise<HandlerResult> {
 
   const ownerStored = text(customer.carteira_user_id);
   const ownerId =
-    ownerStored && (await donoQualificado(admin, row.organization_id, ownerStored)) ? ownerStored : null;
+    ownerStored && (await qualifiedOwner(admin, row.organization_id, ownerStored)) ? ownerStored : null;
   const attendantId = text((conversation as { assigned_to_user_id?: string | null } | null)?.assigned_to_user_id);
 
-  let decision = decidirAvisoDeCarteira({ donoId: ownerId, atendenteId: attendantId, tarefaAberta: false });
+  let decision = decidePortfolioNotice({ donoId: ownerId, atendenteId: attendantId, tarefaAberta: false });
   if (decision !== "cria_tarefa") return result("skipped", decision);
 
 
@@ -103,7 +103,7 @@ async function handle(row: EventRow): Promise<HandlerResult> {
     .limit(1);
   if (errorOfTasks) return failed(`looking up the open task failed: ${errorOfTasks.message}`);
 
-  decision = decidirAvisoDeCarteira({
+  decision = decidePortfolioNotice({
     donoId: ownerId,
     atendenteId: attendantId,
     tarefaAberta: (open ?? []).length > 0,
@@ -121,7 +121,7 @@ async function handle(row: EventRow): Promise<HandlerResult> {
 
   const created = await criarTarefaInterna(portaDaAplicacao(), {
     organizationId: row.organization_id,
-    titulo: traduzir(TITULO_DO_AVISO, language),
+    titulo: traduzir(NOTICE_TITLE, language),
     venceEmDias: 0,
     atribuirA: { usuario_id: ownerId! },
     prioridade: "high",
@@ -136,8 +136,8 @@ async function handle(row: EventRow): Promise<HandlerResult> {
   return result("ok", `tarefa_criada:${created.tarefa_id}`);
 }
 
-export const avisoAoDonoDaCarteira: EventHandler = {
-  key: CARTEIRA_AVISO_KEY,
+export const notifyPortfolioOwner: EventHandler = {
+  key: PORTFOLIO_NOTICE_KEY,
 
 
   naOrgParada: "roda",

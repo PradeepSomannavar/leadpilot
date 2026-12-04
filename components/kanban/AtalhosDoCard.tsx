@@ -5,7 +5,7 @@ import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 
 import { useContact } from "@/hooks/contacts/useContact";
 import { useT } from "@/hooks/i18n/useT";
-import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import {
   atalhosParaExibir,
   type DadosDoAtalho,
@@ -55,7 +55,7 @@ function WithContact({ atalhos: shortcutsLocal, lead, contactId }: Props) {
     () => ({
       telefone: contact?.phone_number ?? null,
       nome:
-        nomeDoContato({ name: contact?.name, display_name: contact?.display_name }) ?? null,
+        contactName({ name: contact?.name, display_name: contact?.display_name }) ?? null,
       email: contact?.email ?? null,
       lead: { id: lead?.id ?? null, campos: lead?.custom_fields ?? null },
       contato: { id: contact?.id ?? null, campos: contact?.custom_fields ?? null },

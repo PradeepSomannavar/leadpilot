@@ -8,7 +8,7 @@ import { ROLE_RANK } from "@/lib/auth/types";
 import { createClient } from "@/lib/supabase/server";
 import { clientePelaAgendaLigado, colegasPodemMexerNaAgendaLigado, meetAbertoLigado } from "@/lib/schemas/settings";
 import { listSelectableChannels } from "@/lib/channels/selectable";
-import { rotuloDoEstadoDoCanal } from "@/lib/channels/estado";
+import { channelStateLabel } from "@/lib/channels/estado";
 import { calendarOwnerLabels } from "@/lib/agenda/rotulos-dos-responsaveis";
 import { ownerLabel } from "@/lib/agenda/identidade-do-responsavel";
 import { reminderSendTemplates } from "@/lib/agenda/lembrete-por-modelo";
@@ -87,7 +87,7 @@ export default async function TiposDeAgendamentoPage() {
         erroCanais={erroCanais ? erroCanais.message : null}
         canais={canais.map((c) => ({
           id: c.id,
-          nome: `${t(c.display_name)}${c.phone_number && c.display_name !== c.phone_number ? ` · ${c.phone_number}` : ""}${c.status === "WORKING" ? "" : ` · ${rotuloDoEstadoDoCanal(c.status, t)}`}`,
+          nome: `${t(c.display_name)}${c.phone_number && c.display_name !== c.phone_number ? ` · ${c.phone_number}` : ""}${c.status === "WORKING" ? "" : ` · ${channelStateLabel(c.status, t)}`}`,
         }))}
         erroModelos={erroModelos ? erroModelos.message : null}
         // O rótulo leva o número dono: o modelo só sai por ele. Modelo de número

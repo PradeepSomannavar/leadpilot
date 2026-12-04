@@ -2,16 +2,16 @@ import { capabilitiesOf } from "./capabilities";
 import { WINDOW_MS, windowRemainingMs } from "@/lib/agent-engine/guardrails/messaging-window";
 import type { ChannelProvider } from "./types";
 
-export type EstadoDaJanela =
+export type WindowState =
   | { tipo: "sem_restricao" }
   | { tipo: "aberta"; restanteMs: number }
   | { tipo: "fechada"; fechadaHaMs: number | null };
 
-export function estadoDaJanela(
+export function windowState(
   provider: string | null | undefined,
   lastInboundAt: string | null,
   now: Date,
-): EstadoDaJanela {
+): WindowState {
   if (!provider) return { tipo: "sem_restricao" };
 
   const caps = capabilitiesOf(provider as ChannelProvider);
@@ -27,14 +27,14 @@ export function estadoDaJanela(
   return { tipo: "fechada", fechadaHaMs: closedHasMs };
 }
 
-export function canalAceitaTextoLivreAgora(
+export function channelAcceptsFreeTextNow(
   provider: string | null | undefined,
   lastInboundAt: string | null,
   nowLocal: Date,
 ): boolean {
-  let state: EstadoDaJanela;
+  let state: WindowState;
   try {
-    state = estadoDaJanela(provider, lastInboundAt, nowLocal);
+    state = windowState(provider, lastInboundAt, nowLocal);
   } catch {
     return true;
   }
@@ -42,7 +42,7 @@ export function canalAceitaTextoLivreAgora(
 }
 
 /** "23h 40m", "40m", "3m". */
-export function formatarRestante(ms: number): string {
+export function formatRemaining(ms: number): string {
   const totalMin = Math.floor(ms / 60_000);
   if (totalMin < 1) return "menos de 1m";
   const h = Math.floor(totalMin / 60);
@@ -50,7 +50,7 @@ export function formatarRestante(ms: number): string {
   return h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
 
-export function formatarDecorrido(ms: number): string {
+export function formatElapsed(ms: number): string {
   const min = Math.floor(ms / 60_000);
   if (min < 1) return "just now";
   if (min < 60) return `${min}m`;
@@ -59,6 +59,6 @@ export function formatarDecorrido(ms: number): string {
   return `${Math.floor(h / 24)}d`;
 }
 
-export const LIMIAR_URGENTE_MS = 2 * 60 * 60 * 1000;
+export const URGENT_THRESHOLD_MS = 2 * 60 * 60 * 1000;
 
 export { WINDOW_MS };

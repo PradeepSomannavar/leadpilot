@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { moedaDaOrganizacao } from "@/lib/catalogo/moeda-da-org";
+import { organizationCurrency } from "@/lib/catalogo/moeda-da-org";
 
 import { percentualDoItem } from "./comissao-do-item";
 
@@ -144,7 +144,7 @@ export async function comandaDoGanho(
 
 
 
-  const currencyLocal = await moedaDaOrganizacao(supabase, input.organizationId);
+  const currencyLocal = await organizationCurrency(supabase, input.organizationId);
 
   const { data: order, error: errorOrder } = await supabase
     .from("sales")

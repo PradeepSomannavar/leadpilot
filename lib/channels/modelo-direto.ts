@@ -1,10 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { conferirDefinicao } from "./conferir-definicao";
+import { verifyDefinition } from "./conferir-definicao";
 import { getAdapter } from "./index";
 import { sendTemplateForSession } from "./meta/send-template-for-session";
 
-export interface EnvioDeModeloDireto {
+export interface DirectTemplateSend {
   organizationId: string;
   channelSessionId: string;
   provider: string;
@@ -15,11 +15,11 @@ export interface EnvioDeModeloDireto {
   values: Record<string, string>;
 }
 
-export async function enviarModeloDireto(
+export async function sendTemplateDirectly(
   db: SupabaseClient,
-  sending: EnvioDeModeloDireto,
+  sending: DirectTemplateSend,
 ): Promise<{ externalId: string | null }> {
-  const contract = await conferirDefinicao(db, {
+  const contract = await verifyDefinition(db, {
     organizationId: sending.organizationId,
     channelSessionId: sending.channelSessionId,
     name: sending.name,

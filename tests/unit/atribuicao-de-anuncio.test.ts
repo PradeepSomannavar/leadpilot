@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { extrairAtribuicaoMeta } from "@/lib/channels/atribuicao-de-anuncio-oficial";
+import { extractMetaAttribution } from "@/lib/channels/atribuicao-de-anuncio-oficial";
 import { estamparAtribuicaoDoContato } from "@/lib/leads/atribuicao-de-anuncio";
 import { extrairAtribuicaoWaha } from "@/lib/waha/atribuicao-de-anuncio";
 import { extrairAtribuicaoDoInbound, mapInboundPayload } from "@/lib/webhooks/inbound";
 
 describe("extractAtribuicaoMeta — official webhook referral", () => {
   it("extracts an ad referral in documented form (snake_case)", () => {
-    const r = extrairAtribuicaoMeta({
+    const r = extractMetaAttribution({
       source_type: "ad",
       source_id: "120210000000000",
       source_url: "https://fb.me/anuncio123",
@@ -29,7 +29,7 @@ describe("extractAtribuicaoMeta — official webhook referral", () => {
   });
 
   it("accepts camelCase (if the aggregator normalizes)", () => {
-    const r = extrairAtribuicaoMeta({
+    const r = extractMetaAttribution({
       sourceType: "ad",
       ctwaClid: "clid-123",
       sourceUrl: "https://fb.me/x",
@@ -42,13 +42,13 @@ describe("extractAtribuicaoMeta — official webhook referral", () => {
   });
 
   it("leaves sourceId null when there is no ctwa_clid, preserving adId", () => {
-    const r = extrairAtribuicaoMeta({ source_type: "ad", source_id: "abc" });
+    const r = extractMetaAttribution({ source_type: "ad", source_id: "abc" });
     expect(r?.sourceId).toBeNull();
     expect(r?.adId).toBe("abc");
   });
 
   it("the click AND ad payload holds BOTH", () => {
-    const r = extrairAtribuicaoMeta({
+    const r = extractMetaAttribution({
       source_type: "ad",
       source_id: "120210000000000",
       ctwa_clid: "AfE...clid",
@@ -58,18 +58,18 @@ describe("extractAtribuicaoMeta — official webhook referral", () => {
   });
 
   it("reject source_type 'post' — organic, not paid ad", () => {
-    expect(extrairAtribuicaoMeta({ source_type: "post", source_id: "abc" })).toBeNull();
+    expect(extractMetaAttribution({ source_type: "post", source_id: "abc" })).toBeNull();
   });
 
   it("null when there is no field that identifies the ad", () => {
-    expect(extrairAtribuicaoMeta({ body: "só um corpo, sem id nem título nem url" })).toBeNull();
+    expect(extractMetaAttribution({ body: "só um corpo, sem id nem título nem url" })).toBeNull();
   });
 
   it("null for missing/empty/wrong type payload", () => {
-    expect(extrairAtribuicaoMeta(null)).toBeNull();
-    expect(extrairAtribuicaoMeta(undefined)).toBeNull();
-    expect(extrairAtribuicaoMeta("string crua")).toBeNull();
-    expect(extrairAtribuicaoMeta([])).toBeNull();
+    expect(extractMetaAttribution(null)).toBeNull();
+    expect(extractMetaAttribution(undefined)).toBeNull();
+    expect(extractMetaAttribution("string crua")).toBeNull();
+    expect(extractMetaAttribution([])).toBeNull();
   });
 });
 

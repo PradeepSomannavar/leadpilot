@@ -3,7 +3,7 @@ import { buscaEmLotes } from "@/lib/supabase/em-lotes";
 import type { Role } from "@/lib/auth/types";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { nomeDoContato, type ContatoNomeavel } from "@/lib/contacts/rotulo-do-contato";
+import { contactName, type NameableContact } from "@/lib/contacts/rotulo-do-contato";
 
 import {
   classifyRisk,
@@ -225,7 +225,7 @@ export async function carregaRadarDeRisco(
       }
     }
     for (const p of contacts.data) {
-      nameByContact.set(p.id, nomeDoContato(p));
+      nameByContact.set(p.id, contactName(p));
     }
   }
 
@@ -360,12 +360,12 @@ export async function carregaRadarDeRisco(
 
   const withoutNextStep: DemandaSemProximoPasso[] = requestsVisibleItems.map((d) => {
 
-    const rel = d.contacts as unknown as ContatoNomeavel[] | ContatoNomeavel | null;
+    const rel = d.contacts as unknown as NameableContact[] | NameableContact | null;
     const contact = Array.isArray(rel) ? (rel[0] ?? null) : rel;
     return {
       id: d.id as string,
       contact_id: d.contact_id as string,
-      contact_name: nomeDoContato(contact),
+      contact_name: contactName(contact),
       aberta_em: d.aberta_em as string,
       horas_aberta: Math.floor(
         (now.getTime() - new Date(d.aberta_em as string).getTime()) / 3_600_000,
@@ -459,7 +459,7 @@ export async function carregaRadarDeRisco(
       .in("id", contactsMissing);
     if (contactsExtrasErr) throw new Error(`radar_proposta_contatos_failed: ${contactsExtrasErr.message}`);
     for (const c of (contactsExtras ?? []) as Array<{ id: string; name: string | null; display_name: string | null }>) {
-      nameByContactLocal.set(c.id, nomeDoContato(c));
+      nameByContactLocal.set(c.id, contactName(c));
     }
   }
   const proposalsWaitingRevision: PropostaEsperandoRevisao[] = draftsWaiting.map((p) => ({

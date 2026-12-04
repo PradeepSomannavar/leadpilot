@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { conversaoDeVendaHandler } from "@/lib/conversoes/envio.handler";
-import { conversaoDeEtapaMetaHandler } from "@/lib/conversoes/etapa-meta.handler";
-import { vendaPeloCanalLigada } from "@/lib/conversoes/venda-pelo-canal";
-import { MOTIVO_LEGIVEL } from "@/lib/conversoes/estado-da-conexao";
-import { EVENTOS_DE_ETAPA_NO_CANAL, rotuloDoEventoDaMeta } from "@/lib/conversoes/regras-meta";
+import { saleConversionHandler } from "@/lib/conversoes/envio.handler";
+import { metaStageConversionHandler } from "@/lib/conversoes/etapa-meta.handler";
+import { channelSalesEnabled } from "@/lib/conversoes/venda-pelo-canal";
+import { READABLE_REASON } from "@/lib/conversoes/estado-da-conexao";
+import { CHANNEL_STAGE_EVENTS, metaEventLabel } from "@/lib/conversoes/regras-meta";
 import { zernioReportConversion } from "@/lib/channels/zernio/conversoes";
 import { resolveZernioCreds } from "@/lib/channels/zernio/credentials";
 import type { EventRow } from "@/lib/event-log/dispatcher";
@@ -234,7 +234,7 @@ describe("the handler chooses ONE path", () => {
     );
     const f = vi.spyOn(globalThis, "fetch");
 
-    const r = await conversaoDeVendaHandler.handle(event);
+    const r = await saleConversionHandler.handle(event);
 
     expect(r).toMatchObject({ status: "skipped", detail: "sem_conexao" });
     expect(f).not.toHaveBeenCalled();
@@ -245,10 +245,10 @@ describe("the handler chooses ONE path", () => {
   });
 
   it("organization without the recorded key counts as disconnected", async () => {
-    expect(vendaPeloCanalLigada({})).toBe(false);
-    expect(vendaPeloCanalLigada(null)).toBe(false);
-    expect(vendaPeloCanalLigada({ conversions: { report_via_channel: "true" } })).toBe(false);
-    expect(vendaPeloCanalLigada({ conversions: { report_via_channel: true } })).toBe(true);
+    expect(channelSalesEnabled({})).toBe(false);
+    expect(channelSalesEnabled(null)).toBe(false);
+    expect(channelSalesEnabled({ conversions: { report_via_channel: "true" } })).toBe(false);
+    expect(channelSalesEnabled({ conversions: { report_via_channel: true } })).toBe(true);
   });
 
   it("key ON, without direct connection and conversation on a channel with the capacity: goes through the channel", async () => {
@@ -257,7 +257,7 @@ describe("the handler chooses ONE path", () => {
     );
     const f = vi.spyOn(globalThis, "fetch").mockResolvedValue(answer({ eventsReceived: 1, eventsFailed: 0 }));
 
-    const r = await conversaoDeVendaHandler.handle(event);
+    const r = await saleConversionHandler.handle(event);
 
     expect(r.status).toBe("ok");
     expect(f).toHaveBeenCalledOnce();
@@ -279,7 +279,7 @@ describe("the handler chooses ONE path", () => {
     );
     const f = vi.spyOn(globalThis, "fetch").mockResolvedValue(answer({ events_received: 1 }));
 
-    const r = await conversaoDeVendaHandler.handle(event);
+    const r = await saleConversionHandler.handle(event);
 
     expect(r.status).toBe("ok");
     expect(f).toHaveBeenCalledOnce();
@@ -293,7 +293,7 @@ describe("the handler chooses ONE path", () => {
     );
     const f = vi.spyOn(globalThis, "fetch");
 
-    const r = await conversaoDeVendaHandler.handle(event);
+    const r = await saleConversionHandler.handle(event);
 
     expect(r).toMatchObject({ status: "skipped", detail: "conexao_desabilitada" });
     expect(f).not.toHaveBeenCalled();
@@ -305,7 +305,7 @@ describe("the handler chooses ONE path", () => {
     );
     const f = vi.spyOn(globalThis, "fetch");
 
-    expect(await conversaoDeVendaHandler.handle(event)).toMatchObject({
+    expect(await saleConversionHandler.handle(event)).toMatchObject({
       status: "skipped",
       detail: "sem_conexao",
     });
@@ -315,13 +315,13 @@ describe("the handler chooses ONE path", () => {
     vi.mocked(createAdminClient).mockReturnValue(
       fakeAdmin({ sessao: { provider: "zernio_social", zernio_account_id: "ACC" } }) as never,
     );
-    expect(await conversaoDeVendaHandler.handle(event)).toMatchObject({
+    expect(await saleConversionHandler.handle(event)).toMatchObject({
       status: "skipped",
       detail: "sem_conexao",
     });
 
     vi.mocked(createAdminClient).mockReturnValue(fakeAdmin({ sessao: null }) as never);
-    expect(await conversaoDeVendaHandler.handle(event)).toMatchObject({
+    expect(await saleConversionHandler.handle(event)).toMatchObject({
       status: "skipped",
       detail: "sem_conexao",
     });
@@ -335,7 +335,7 @@ describe("the handler chooses ONE path", () => {
     );
     const f = vi.spyOn(globalThis, "fetch");
 
-    const r = await conversaoDeVendaHandler.handle(event);
+    const r = await saleConversionHandler.handle(event);
 
     expect(r.status).toBe("retry");
     expect(r.detail).toContain("reading the channel failed:");
@@ -349,7 +349,7 @@ describe("the handler chooses ONE path", () => {
       answer({ eventsReceived: 0, eventsFailed: 1, failures: [{ message: "no dataset" }] }),
     );
 
-    const r = await conversaoDeVendaHandler.handle(event);
+    const r = await saleConversionHandler.handle(event);
 
     expect(r).toMatchObject({ status: "skipped", detail: "recusado_pela_plataforma" });
     expect(recorded.at(-1)).toMatchObject({
@@ -399,7 +399,7 @@ describe("the Meta ETAPA event also comes out on the channel", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(answer({ eventsReceived: 1, eventsFailed: 0 }));
 
-    const r = await conversaoDeEtapaMetaHandler.handle(enteredInStage);
+    const r = await metaStageConversionHandler.handle(enteredInStage);
 
     expect(r.status).toBe("ok");
     expect(f).toHaveBeenCalledOnce();
@@ -430,7 +430,7 @@ describe("the Meta ETAPA event also comes out on the channel", () => {
     );
     const f = vi.spyOn(globalThis, "fetch");
 
-    const r = await conversaoDeEtapaMetaHandler.handle(enteredInStage);
+    const r = await metaStageConversionHandler.handle(enteredInStage);
 
     expect(r).toMatchObject({ status: "skipped", detail: "sem_conexao" });
     expect(f).not.toHaveBeenCalled();
@@ -443,7 +443,7 @@ describe("the Meta ETAPA event also comes out on the channel", () => {
     );
     const f = vi.spyOn(globalThis, "fetch").mockResolvedValue(answer({ events_received: 1 }));
 
-    const r = await conversaoDeEtapaMetaHandler.handle(enteredInStage);
+    const r = await metaStageConversionHandler.handle(enteredInStage);
 
     expect(r.status).toBe("ok");
     expect(f).toHaveBeenCalledOnce();
@@ -473,7 +473,7 @@ describe("the Meta ETAPA event also comes out on the channel", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(answer({ eventsReceived: 1, eventsFailed: 0 }));
 
-    const r = await conversaoDeEtapaMetaHandler.handle({
+    const r = await metaStageConversionHandler.handle({
       ...event,
       event_type: "ad_conversion.retry_requested",
       payload: { event_name: KEY_OF_STAGE },
@@ -496,7 +496,7 @@ describe("the Meta ETAPA event also comes out on the channel", () => {
         .spyOn(globalThis, "fetch")
         .mockResolvedValue(answer({ eventsReceived: 1, eventsFailed: 0 }));
 
-      const r = await conversaoDeEtapaMetaHandler.handle(enteredInStage);
+      const r = await metaStageConversionHandler.handle(enteredInStage);
 
       expect(r.status).toBe("ok");
       expect(f).toHaveBeenCalledOnce();
@@ -532,7 +532,7 @@ describe("the Meta ETAPA event also comes out on the channel", () => {
     );
     const f = vi.spyOn(globalThis, "fetch");
 
-    const r = await conversaoDeEtapaMetaHandler.handle({
+    const r = await metaStageConversionHandler.handle({
       ...event,
       event_type: "ad_conversion.retry_requested",
       payload: { event_name: KEY_OF_STAGE },
@@ -550,8 +550,8 @@ describe("the Meta ETAPA event also comes out on the channel", () => {
 
 describe("the text of `evento_fora_do_canal` comes out of the same list that the send uses", () => {
   it("names each event that the channel passes through the screen label, and does not offer purchase", () => {
-    const text = MOTIVO_LEGIVEL.evento_fora_do_canal;
-    for (const e of EVENTOS_DE_ETAPA_NO_CANAL) expect(text).toContain(rotuloDoEventoDaMeta(e));
+    const text = READABLE_REASON.evento_fora_do_canal;
+    for (const e of CHANNEL_STAGE_EVENTS) expect(text).toContain(metaEventLabel(e));
     expect(text).not.toContain("Purchase");
   });
 });

@@ -10,7 +10,7 @@ import { revalidatePath } from "next/cache";
 import { audit } from "@/lib/audit";
 import { loadAuthUser, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { marcaDaSaida } from "@/lib/branding/saida";
+import { outputBranding } from "@/lib/branding/saida";
 import type { Tables } from "@/lib/database.types";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { moduloLigado } from "@/lib/instalacao/modulos";
@@ -226,7 +226,7 @@ export async function salvarServidorMcpDoAgente(
           redirectUri: urlDoCallbackMcp(resolvedServerId),
           // OUTBOUND branding (white-label): the name the end customer sees on
           // the third party's consent screen is the installation or organization name.
-          nomeDoCliente: `${(await marcaDaSaida(g.orgId)).nome} — ${g.orgNome}`.trim(),
+          nomeDoCliente: `${(await outputBranding(g.orgId)).nome} — ${g.orgNome}`.trim(),
           escopos: input.escoposPedidos,
         });
         metadata = { ...metadata, cliente_dinamico: true };

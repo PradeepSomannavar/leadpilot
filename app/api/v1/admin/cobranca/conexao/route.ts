@@ -15,14 +15,14 @@ import {
   requirePlatformAdminWrite,
   type PlatformAdminContext,
 } from "@/lib/auth/requirePlatformAdmin";
-import { chaveDoProvedor, provedorDaInstalacao, segredoDoWebhook } from "@/lib/cobranca/configuracao";
-import { avisarTrocaDeChave } from "@/lib/cobranca/emails";
-import { adaptador, modoDoProvedor } from "@/lib/cobranca/provedores";
-import { baseDeTesteDaCobranca } from "@/lib/cobranca/provedores/base-de-teste";
-import { ErroDoProvedor } from "@/lib/cobranca/provedores/contrato";
-import { aplicarRegua } from "@/lib/cobranca/sincronizar";
-import { urlDoWebhookDaCobranca } from "@/lib/cobranca/url";
-import { PROVEDORES_DE_COBRANCA, type ProvedorDeCobranca } from "@/lib/cobranca/vocabulario";
+import { providerKey, installationProvider, webhookSecret } from "@/lib/cobranca/configuracao";
+import { notifyKeyChange } from "@/lib/cobranca/emails";
+import { adapter, providerMode } from "@/lib/cobranca/provedores";
+import { billingTestBase } from "@/lib/cobranca/provedores/base-de-teste";
+import { ProviderError } from "@/lib/cobranca/provedores/contrato";
+import { applyDunning } from "@/lib/cobranca/sincronizar";
+import { billingWebhookUrl } from "@/lib/cobranca/url";
+import { BILLING_PROVIDERS, type BillingProvider } from "@/lib/cobranca/vocabulario";
 import { encryptKey } from "@/lib/crypto/aes_gcm";
 import { env } from "@/lib/env";
 import { requireSupportWrite } from "@/lib/impersonate/support";
@@ -34,19 +34,19 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export const dynamic = "force-dynamic";
 
 const bodySchema = z.strictObject({
-  provedor: z.enum(PROVEDORES_DE_COBRANCA),
+  provedor: z.enum(BILLING_PROVIDERS),
   chave: z.string().trim().min(10).max(300),
   confirmar_publicacao: z.boolean().optional(),
 });
 
 /** Where each provider credential is stored (encrypted; the screen sees only the last 4). */
-const CREDENTIALS: Record<ProvedorDeCobranca, { chave: string; segredo: string }> = {
+const CREDENTIALS: Record<BillingProvider, { chave: string; segredo: string }> = {
   stripe: { chave: "STRIPE_SECRET_KEY", segredo: "STRIPE_WEBHOOK_SECRET" },
   asaas: { chave: "ASAAS_API_KEY", segredo: "ASAAS_WEBHOOK_TOKEN" },
 };
 
 type MotivoDaRecusa = "chave_invalida" | "sem_permissao" | "provedor_fora" | "modo_divergente";
-const MOTIVO_DA_RECUSA: Record<ProvedorDeCobranca, Record<MotivoDaRecusa, string>> = {
+const MOTIVO_DA_RECUSA: Record<BillingProvider, Record<MotivoDaRecusa, string>> = {
   stripe: {
     chave_invalida: "The provider didn't accept this key. Check that you copied the whole secret key.",
     sem_permissao:
@@ -94,7 +94,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const url = urlDoWebhookDaCobranca(env.NEXT_PUBLIC_APP_URL ?? "", provider, baseDeTesteDaCobranca() !== null);
+  const url = billingWebhookUrl(env.NEXT_PUBLIC_APP_URL ?? "", provider, billingTestBase() !== null);
   if (!url) {
     return fail("url_publica_invalida", "Your system must be at a public https address to receive payment notifications.", 422, { requestId });
   }
@@ -112,7 +112,7 @@ export async function POST(req: NextRequest) {
   const readResults = await countProviderSubscriptions(admin);
   if (readResults === "erro") return fail("internal_error", "Couldn't check the subscriptions.", 500, { requestId });
   const { contagem: count, umCliente: sampleCustomer } = readResults;
-  const current = await provedorDaInstalacao();
+  const current = await installationProvider();
   const payingOnCurrentProvider = current === null ? 0 : (count.get(`${current}:producao`) ?? 0);
   if (current !== null && current !== provider && payingOnCurrentProvider > 0) {
     return fail(
@@ -123,7 +123,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const ad = adaptador(provider, { chave: async () => key });
+  const ad = adapter(provider, { chave: async () => key });
   let keyTest: Awaited<ReturnType<typeof ad.testarChave>>;
   try {
     keyTest = await ad.testarChave();
@@ -189,13 +189,13 @@ export async function POST(req: NextRequest) {
 
   const previousLast4 = (await estadoParaTela(names.chave, true)).last4;
   // Read BEFORE saving: on publish, the old test key deletes the test-mode webhook.
-  const previousMode = await modoDoProvedor(provider);
-  const oldKey = await chaveDoProvedor(provider);
+  const previousMode = await providerMode(provider);
+  const oldKey = await providerKey(provider);
   const previousKey = previousMode === "teste" && keyTest.modo === "producao" ? oldKey : null;
   // Read BEFORE saving: if a write fails, completed writes are restored.
   const gravacoes = [
     [names.chave, key, true, oldKey],
-    [names.segredo, newSecret, true, await segredoDoWebhook(provider)],
+    [names.segredo, newSecret, true, await webhookSecret(provider)],
     ["COBRANCA_PROVEDOR", provider, false, current],
   ] as const;
   const completedWrites: Array<(typeof gravacoes)[number]> = [];
@@ -218,11 +218,11 @@ export async function POST(req: NextRequest) {
         void audit({ actorUserId: ctx.user.id, actingAsPlatformAdmin: true, bypassedRls: true, resourceType: "platform_config", requestId,
           action: "cobranca.provedor_conectado",
           metadata: { provedor: provider, modo: keyTest.modo, resultado: "gravacao_incompleta", last4_antigo: previousLast4, last4_novo: key.slice(-4) } });
-        await avisarTrocaDeChave(admin, { antigo: previousLast4, novo: key.slice(-4) });
+        await notifyKeyChange(admin, { antigo: previousLast4, novo: key.slice(-4) });
       }
       // With everything restored, the old credential and restored secret remain active: remove only the new one.
       await automatic?.desfazer().catch((e: unknown) =>
-        logger.warn("cobranca.webhook_novo_nao_desfeito", { codigo: e instanceof ErroDoProvedor ? e.codigo : "desconhecido" }),
+        logger.warn("cobranca.webhook_novo_nao_desfeito", { codigo: e instanceof ProviderError ? e.codigo : "desconhecido" }),
       );
       return fail(
         "internal_error",
@@ -239,20 +239,20 @@ export async function POST(req: NextRequest) {
   // in Overview) until the next connection removes them.
   if (automatic) {
     await automatic.confirmar().catch((e: unknown) =>
-      logger.warn("cobranca.webhook_antigo_nao_apagado", { codigo: e instanceof ErroDoProvedor ? e.codigo : "desconhecido" }),
+      logger.warn("cobranca.webhook_antigo_nao_apagado", { codigo: e instanceof ProviderError ? e.codigo : "desconhecido" }),
     );
   } else {
     // Manual: an existing Asaas webhook at this URL (previously automatic or
     // manually registered) uses the OLD token and would loop on 401 until …
     await ad.removerWebhooks(url).catch((e: unknown) =>
-      logger.warn("cobranca.webhook_manual_antigo_nao_apagado", { codigo: e instanceof ErroDoProvedor ? e.codigo : "desconhecido" }),
+      logger.warn("cobranca.webhook_manual_antigo_nao_apagado", { codigo: e instanceof ProviderError ? e.codigo : "desconhecido" }),
     );
   }
   if (previousKey !== null) {
-    await adaptador(provider, { chave: async () => previousKey })
+    await adapter(provider, { chave: async () => previousKey })
       .removerWebhooks(url)
       .catch((e: unknown) =>
-        logger.warn("cobranca.webhook_de_teste_nao_apagado", { codigo: e instanceof ErroDoProvedor ? e.codigo : "desconhecido" }),
+        logger.warn("cobranca.webhook_de_teste_nao_apagado", { codigo: e instanceof ProviderError ? e.codigo : "desconhecido" }),
       );
   }
 
@@ -263,7 +263,7 @@ export async function POST(req: NextRequest) {
     action: "cobranca.provedor_conectado",
     metadata: { provedor: provider, modo: keyTest.modo, last4_antigo: previousLast4, last4_novo: key.slice(-4), webhook: automatic ? "automatico" : "manual" },
   });
-  await avisarTrocaDeChave(admin, { antigo: previousLast4, novo: key.slice(-4) });
+  await notifyKeyChange(admin, { antigo: previousLast4, novo: key.slice(-4) });
 
   const publication = { convertidas: 0 };
   if (keyTest.modo === "producao" && testSubscriptions > 0) {
@@ -285,7 +285,7 @@ export async function POST(req: NextRequest) {
 
 function providerFailure(e: unknown, requestId: string) {
   // The adapter may throw ZodError/TypeError (invalid response shape or URL): never return a raw 500.
-  if (!(e instanceof ErroDoProvedor)) {
+  if (!(e instanceof ProviderError)) {
     logger.error("cobranca.provedor_resposta_inesperada", { erro: e instanceof Error ? e.name : "desconhecido" });
     return fail("provedor_recusou", "The payment provider responded with something unexpected. Check the key and try again.", 502, { requestId });
   }
@@ -323,7 +323,7 @@ async function countProviderSubscriptions(
  * D-7: test subscribers return to the free trial for the plan's duration; the dunning schedule reactivates suspended companies.
  * Increment `completed` on each conversion so a partial failure still reports how many changed.
  */
-async function publish(admin: SupabaseClient, provider: ProvedorDeCobranca, completed: { convertidas: number }): Promise<void> {
+async function publish(admin: SupabaseClient, provider: BillingProvider, completed: { convertidas: number }): Promise<void> {
   const { data, error } = await admin
     .from("cobranca_assinaturas")
     .select("organization_id, plano_id")
@@ -358,6 +358,6 @@ async function publish(admin: SupabaseClient, provider: ProvedorDeCobranca, comp
     if (conversionError) throw new Error(`conversion failed (${conversionError.code ?? "sem_codigo"})`);
     if (!converted) continue;
     completed.convertidas += 1;
-    await aplicarRegua(admin, l.organization_id);
+    await applyDunning(admin, l.organization_id);
   }
 }

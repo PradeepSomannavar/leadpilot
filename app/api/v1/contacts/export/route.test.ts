@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import type { AuthUser } from "@/lib/auth/types";
-import { mapHeader, mapLinha, parseCsv } from "@/lib/contacts/csv";
+import { mapHeader, mapRow, parseCsv } from "@/lib/contacts/csv";
 import { createClient } from "@/lib/supabase/server";
 import type { Contact } from "@/lib/types/contacts";
 
@@ -110,11 +110,11 @@ describe("contact CSV export", () => {
     const { indices } = mapHeader(rows[0]!);
 
     expect(res.status).toBe(200);
-    expect(mapLinha(rows[1]!, indices)).toMatchObject({
+    expect(mapRow(rows[1]!, indices)).toMatchObject({
       contato: { birthdate: "1990-05-23" },
       motivo: null,
     });
-    const withoutBirthdate = mapLinha(rows[2]!, indices);
+    const withoutBirthdate = mapRow(rows[2]!, indices);
     expect(withoutBirthdate.motivo).toBeNull();
     expect(withoutBirthdate.contato.birthdate).toBeUndefined();
   });

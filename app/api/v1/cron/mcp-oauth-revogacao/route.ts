@@ -4,7 +4,7 @@ import type { NextRequest } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { authorizeCron } from "@/lib/auth/cron-auth";
-import { recursoOcioso } from "@/lib/cron/piso-ocioso";
+import { idleResource } from "@/lib/cron/piso-ocioso";
 import { logger } from "@/lib/logger";
 import { revogarVencidas } from "@/lib/mcp/servidor-externo/do-agente/revogacao";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -23,7 +23,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
   // THE IDLE FLOOR (#3731): with no expired credential there is no revocation to do on the third party.
-  if (await recursoOcioso("mcp_a_revogar")) return ok({ pulado: "recurso_ocioso" }, { requestId });
+  if (await idleResource("mcp_a_revogar")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
   try {
     const result = await revogarVencidas(createAdminClient());

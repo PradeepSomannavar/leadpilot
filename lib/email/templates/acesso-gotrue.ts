@@ -1,4 +1,4 @@
-import { NEUTROS_DE_SAIDA, type MarcaDeSaida } from "@/lib/branding/saida";
+import { OUTPUT_NEUTRALS, type OutputBranding } from "@/lib/branding/saida";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { IDIOMA_PADRAO, type Idioma } from "@/lib/i18n/idiomas";
 
@@ -18,7 +18,7 @@ interface CopyOfTemplate {
   rodape: string;
 }
 
-function copyOfTemplate(template: ModeloDeAcesso, brand: MarcaDeSaida, language: Idioma): CopyOfTemplate {
+function copyOfTemplate(template: ModeloDeAcesso, brand: OutputBranding, language: Idioma): CopyOfTemplate {
   const t = (text: string) => preencher(traduzir(text, language), { marca: brand.nome });
 
   if (template === "confirmation") {
@@ -46,7 +46,7 @@ function copyOfTemplate(template: ModeloDeAcesso, brand: MarcaDeSaida, language:
 
 export function assuntoDoModelo(
   templateLocal: ModeloDeAcesso,
-  brandLocal: MarcaDeSaida,
+  brandLocal: OutputBranding,
   languageLocal: Idioma = IDIOMA_PADRAO,
 ): string {
   return copyOfTemplate(templateLocal, brandLocal, languageLocal).assunto;
@@ -54,7 +54,7 @@ export function assuntoDoModelo(
 
 export function montarTemplateDeAcesso(
   templateLocal2: ModeloDeAcesso,
-  brandLocal2: MarcaDeSaida,
+  brandLocal2: OutputBranding,
   languageLocal2: Idioma = IDIOMA_PADRAO,
 ): string {
   const t = copyOfTemplate(templateLocal2, brandLocal2, languageLocal2);
@@ -63,7 +63,7 @@ export function montarTemplateDeAcesso(
 
   return estruturaDeEmail(
     brandLocal2,
-    `    <h1 style="font-size:22px;line-height:1.3;margin:0 0 16px;color:${NEUTROS_DE_SAIDA.texto}">
+    `    <h1 style="font-size:22px;line-height:1.3;margin:0 0 16px;color:${OUTPUT_NEUTRALS.texto}">
       ${escapeHtml(t.titulo)}
     </h1>
     <p style="margin:0 0 16px;font-size:15px;line-height:1.5">
@@ -74,11 +74,11 @@ export function montarTemplateDeAcesso(
         ${escapeHtml(t.botao)}
       </a>
     </p>
-    <p style="margin:0 0 8px;font-size:13px;color:${NEUTROS_DE_SAIDA.suave}">
+    <p style="margin:0 0 8px;font-size:13px;color:${OUTPUT_NEUTRALS.suave}">
       ${escapeHtml(traduzir("Or copy and paste this link into your browser:", languageLocal2))}<br>
       <span style="word-break:break-all;color:${brandLocal2.accent}">${destination}</span>
     </p>
-    <p style="margin:24px 0 0;font-size:13px;color:${NEUTROS_DE_SAIDA.suave}">
+    <p style="margin:24px 0 0;font-size:13px;color:${OUTPUT_NEUTRALS.suave}">
       ${escapeHtml(t.rodape)}
     </p>`,
     languageLocal2,

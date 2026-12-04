@@ -5,7 +5,7 @@ import type { NextRequest } from "next/server";
 import { ok, fail } from "@/lib/api/wrappers";
 import { drainStorageRedactionQueue } from "@/lib/lgpd/storage-redaction-queue";
 import { authorizeCron } from "@/lib/auth/cron-auth";
-import { recursoOcioso } from "@/lib/cron/piso-ocioso";
+import { idleResource } from "@/lib/cron/piso-ocioso";
 
 export const dynamic = "force-dynamic";
 
@@ -30,7 +30,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   }
 
   // THE IDLE FLOOR (#3731): the object redaction queue is the only input of the run.
-  if (await recursoOcioso("redacao_de_storage")) return ok({ pulado: "recurso_ocioso" }, { requestId });
+  if (await idleResource("redacao_de_storage")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
   const url = new URL(req.url);
   const limitParam = Number.parseInt(url.searchParams.get("limit") ?? "", 10);

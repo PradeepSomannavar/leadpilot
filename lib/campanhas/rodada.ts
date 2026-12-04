@@ -8,30 +8,30 @@ import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { decidePacing } from "@/lib/agent-engine/pacing/engine";
 import { loadChannelKnobs, loadPacingState, recordSend } from "@/lib/agent-engine/pacing/store";
 import { beginServiceAtOrigin } from "@/lib/atendimento/origem";
-import { canalTemRiscoDeBanimento } from "@/lib/channels/capabilities";
+import { channelHasBanRisk } from "@/lib/channels/capabilities";
 import {
-  codigoDaPlataforma,
-  ehLimiteDeVelocidade,
-  falhaDoEnvioInteiro,
-  fraseDaFalha,
+  platformCode,
+  isRateLimit,
+  wholeSendFailure,
+  failurePhrase,
 } from "@/lib/channels/erro-da-plataforma";
 import { logger } from "@/lib/logger";
 import { OrgNaoOperanteError, STATUS_OPERANTE, ehOperante, statusDaOrgEmbutida } from "@/lib/organizacao/operante";
 
-import { baloesDaCampanha, enviarEmBaloes, pausaEntreBaloes } from "./baloes";
-import { motivoParaExcluir, recusouMarketing, statusDaSaida } from "./elegibilidade";
-import { estadoDeEnvio } from "./estado-de-envio";
-import { hashDoEndereco } from "./exclusoes";
-import type { ConteudoDoEnvio } from "./modelo";
-import { renderizar } from "./renderizador";
-import { RAJADA, rodarEmRajada } from "./rajada";
-import { rodarCampanhaEmTransmissao } from "./transmissao";
-import { escolherNumero, poolDaCampanha, type NumeroDisponivel } from "./rodizio";
-import { podeMandarAgora, proximaTentativa, type RitmoDaCampanha } from "./ritmo";
-import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
-import { TEXTO_DA_EXCLUSAO } from "./tipos";
+import { campaignBubbles, sendInBubbles, pauseBetweenBubbles } from "./baloes";
+import { exclusionReason, optedOutOfMarketing, exitStatus } from "./elegibilidade";
+import { sendState } from "./estado-de-envio";
+import { addressHash } from "./exclusoes";
+import type { SendContent } from "./modelo";
+import { render } from "./renderizador";
+import { BURST, runInBurst } from "./rajada";
+import { runCampaignAsBroadcast } from "./transmissao";
+import { chooseNumber, campaignPool, type AvailableNumber } from "./rodizio";
+import { canSendNow, nextAttempt, type CampaignPacing } from "./ritmo";
+import { contactName } from "@/lib/contacts/rotulo-do-contato";
+import { EXCLUSION_TEXT } from "./tipos";
 
-export interface ResultadoDaRodada {
+export interface RoundResult {
 
   enviadas: number;
 
@@ -43,7 +43,7 @@ export interface ResultadoDaRodada {
   detalhe: string;
 }
 
-const EMPTY: ResultadoDaRodada = {
+const EMPTY: RoundResult = {
   enviadas: 0,
   pulados: 0,
   concluidas: 0,
@@ -52,13 +52,13 @@ const EMPTY: ResultadoDaRodada = {
 };
 
 
-export const NUMEROS_POR_RODADA = 10;
+export const NUMBERS_PER_ROUND = 10;
 
 
-export const CAMPANHAS_POR_PAGINA = NUMEROS_POR_RODADA * 3;
+export const CAMPAIGNS_PER_PAGE = NUMBERS_PER_ROUND * 3;
 
 
-export const PAGINAS_POR_RODADA = 10;
+export const PAGES_PER_ROUND = 10;
 
 
 const CURSOR_CONSUMER = "campanha:rodada";
@@ -153,10 +153,10 @@ async function storeCursorOfScan(
   }
 }
 
-export async function rodarUmaRodadaDeCampanha(
+export async function runCampaignRound(
   admin: SupabaseClient,
   now: Date = new Date(),
-): Promise<ResultadoDaRodada> {
+): Promise<RoundResult> {
 
 
   const promoted = await promoteScheduled(admin, now);
@@ -165,7 +165,7 @@ export async function rodarUmaRodadaDeCampanha(
 
   const busyPrimaries = new Set<string>();
   const numbersThatSpoke = new Set<string>();
-  const total: ResultadoDaRodada = { ...EMPTY, promovidas: promoted, detalhe: "" };
+  const total: RoundResult = { ...EMPTY, promovidas: promoted, detalhe: "" };
   const details: string[] = [];
 
   const cursorRead = await readCursorOfScan(admin);
@@ -173,7 +173,7 @@ export async function rodarUmaRodadaDeCampanha(
   let pages = 0;
   let lastFullPage = false;
 
-  while (pages < PAGINAS_POR_RODADA) {
+  while (pages < PAGES_PER_ROUND) {
     let query = admin
       .from("campaigns")
       .select(CAMPAIGN_COLUMNS_WITH_EMBED)
@@ -181,7 +181,7 @@ export async function rodarUmaRodadaDeCampanha(
       .eq("organizations.status", STATUS_OPERANTE)
       .order("started_at", { ascending: true })
       .order("id", { ascending: true })
-      .limit(CAMPANHAS_POR_PAGINA);
+      .limit(CAMPAIGNS_PER_PAGE);
     if (cursor) {
       query = query.or(
         `started_at.gt.${cursor.startedAt},and(started_at.eq.${cursor.startedAt},id.gt.${cursor.id})`,
@@ -205,7 +205,7 @@ export async function rodarUmaRodadaDeCampanha(
       break;
     }
     pages += 1;
-    lastFullPage = rows.length === CAMPANHAS_POR_PAGINA;
+    lastFullPage = rows.length === CAMPAIGNS_PER_PAGE;
     const lastOfRow = rows[rows.length - 1];
     cursor = lastOfRow?.started_at ? { startedAt: lastOfRow.started_at, id: lastOfRow.id } : null;
 
@@ -218,11 +218,11 @@ export async function rodarUmaRodadaDeCampanha(
 
       if (busyPrimaries.has(campaign.channel_session_id)) continue;
 
-      if (busyPrimaries.size >= NUMEROS_POR_RODADA) break;
+      if (busyPrimaries.size >= NUMBERS_PER_ROUND) break;
 
       try {
         const r = broadcasting(campaign)
-          ? await rodarCampanhaEmTransmissao(admin, campaign, now)
+          ? await runCampaignAsBroadcast(admin, campaign, now)
           : burstMode(campaign)
             ? await runCampaignAtBurst(admin, campaign, numbersThatSpoke)
             : await runOneCampaign(admin, campaign, now, numbersThatSpoke);
@@ -230,7 +230,7 @@ export async function rodarUmaRodadaDeCampanha(
         total.pulados += r.pulados;
         total.concluidas += r.concluidas;
         details.push(`${campaign.id.slice(0, 8)}:${r.detalhe}`);
-        if (ocupaONumero(r)) busyPrimaries.add(campaign.channel_session_id);
+        if (occupiesNumber(r)) busyPrimaries.add(campaign.channel_session_id);
 
 
         for (const number of numbersUsedInSpeech(r)) numbersThatSpoke.add(number);
@@ -242,14 +242,14 @@ export async function rodarUmaRodadaDeCampanha(
       }
     }
 
-    if (busyPrimaries.size >= NUMEROS_POR_RODADA) break;
+    if (busyPrimaries.size >= NUMBERS_PER_ROUND) break;
 
 
     if (!cursor) break;
   }
 
   const stoppedInBudget =
-    pages >= PAGINAS_POR_RODADA && lastFullPage && busyPrimaries.size < NUMEROS_POR_RODADA;
+    pages >= PAGES_PER_ROUND && lastFullPage && busyPrimaries.size < NUMBERS_PER_ROUND;
 
   if (stoppedInBudget) {
 
@@ -321,7 +321,7 @@ interface RecipientRow {
 }
 
 
-export function ocupaONumero(r: { concluidas: number; detalhe: string }): boolean {
+export function occupiesNumber(r: { concluidas: number; detalhe: string }): boolean {
   if (r.concluidas > 0) return false;
   if (r.detalhe.startsWith("ritmo:")) return false;
   if (r.detalhe === "aguardando" || r.detalhe === "ja_concluida") return false;
@@ -370,7 +370,7 @@ async function runCampaignAtBurst(
   campaign: CampaignRow,
   numbersAlreadyUsed: ReadonlySet<string>,
 ): Promise<{ enviadas: number; pulados: number; concluidas: number; detalhe: string; numeros: string[] }> {
-  return rodarEmRajada<RecipientRow>(
+  return runInBurst<RecipientRow>(
     {
       buscarLote: (howMany) => pendingOfCampaign(admin, campaign.id, new Date(), howMany),
       enviarUm: (target) => runOneCampaign(admin, campaign, new Date(), numbersAlreadyUsed, target),
@@ -382,7 +382,7 @@ async function runCampaignAtBurst(
       agora: () => Date.now(),
       esperar: (ms) => new Promise((ok) => setTimeout(ok, ms)),
     },
-    RAJADA,
+    BURST,
   );
 }
 
@@ -397,7 +397,7 @@ async function runOneCampaign(
 
 
   if (campaign.message_mode === "template") {
-    const stop = await falhaQueParaACampanha(admin, campaign);
+    const stop = await failureStopsCampaign(admin, campaign);
     if (stop) {
       await pauseByFailure(admin, campaign.id, stop, now);
       return { enviadas: 0, pulados: 0, concluidas: 0, detalhe: `pausada:${stop.codigo}` };
@@ -433,19 +433,19 @@ async function runOneCampaign(
 
 
   const contact = target.contacts;
-  const reason = motivoParaExcluir({
+  const reason = exclusionReason({
     contactId: target.contact_id,
     telefone: contact?.phone_number ?? target.recipient_address,
     bloqueado: !!contact?.is_blocked,
     pessoal: !!contact?.is_personal,
     anonimizado: !!contact?.is_anonymized,
-    recusouMarketing: recusouMarketing(contact?.consent),
+    recusouMarketing: optedOutOfMarketing(contact?.consent),
   });
   if (reason) {
     await admin
       .from("campaign_recipients")
       .update({
-        status: statusDaSaida(reason),
+        status: exitStatus(reason),
         eligibility_status: "excluded",
         exclusion_reason: reason,
         opted_out_at: reason === "opt_out" ? now.toISOString() : null,
@@ -463,7 +463,7 @@ async function runOneCampaign(
       .from("campaign_suppressions")
       .select("id")
       .eq("organization_id", campaign.organization_id)
-      .eq("recipient_address_hash", hashDoEndereco(addressCurrent))
+      .eq("recipient_address_hash", addressHash(addressCurrent))
       .maybeSingle();
     if (suppressed) {
       await admin
@@ -482,7 +482,7 @@ async function runOneCampaign(
 
 
   const pool = getRequestPool();
-  const pacing: RitmoDaCampanha = {
+  const pacing: CampaignPacing = {
 
 
     intervaloSegundos: burstMode(campaign) ? null : campaign.intervalo_segundos,
@@ -499,13 +499,13 @@ async function runOneCampaign(
 
   const usesState = pacing.intervaloSegundos !== null || pacing.tetoDiario !== null || pacing.tetoHorario !== null;
   const state = usesState
-    ? await estadoDeEnvio(admin, campaign.id, now, knobsOfPrimary.knobs.timezone)
+    ? await sendState(admin, campaign.id, now, knobsOfPrimary.knobs.timezone)
     : { ultimoEnvio: null, enviadasHoje: 0, enviadasNaUltimaHora: 0 };
-  const ofPacing = podeMandarAgora(pacing, state, now, knobsOfPrimary.knobs.timezone);
+  const ofPacing = canSendNow(pacing, state, now, knobsOfPrimary.knobs.timezone);
   if (!ofPacing.pode) {
 
 
-    const next = proximaTentativa(ofPacing, now);
+    const next = nextAttempt(ofPacing, now);
     if (next) {
       await admin
         .from("campaign_recipients")
@@ -521,10 +521,10 @@ async function runOneCampaign(
   const withTemplate = campaign.message_mode === "template";
   const divide = !withTemplate && campaign.split_messages === true;
   const frozen = target.rendered_body ?? campaign.message_body ?? "";
-  const bubblesExpected = baloesDaCampanha(frozen, divide).length;
+  const bubblesExpected = campaignBubbles(frozen, divide).length;
 
 
-  const available: NumeroDisponivel[] = [];
+  const available: AvailableNumber[] = [];
   const knobsByNumber = new Map<string, Awaited<ReturnType<typeof loadChannelKnobs>>>();
   for (const sessionId of numbers) {
     const k =
@@ -558,7 +558,7 @@ async function runOneCampaign(
       crmDailyLimit: row.daily_message_limit ?? null,
 
 
-      banRisk: canalTemRiscoDeBanimento(row.provider),
+      banRisk: channelHasBanRisk(row.provider),
     });
     available.push({
       sessionId,
@@ -572,7 +572,7 @@ async function runOneCampaign(
     });
   }
 
-  const choice = escolherNumero(available, await numberOfHistory(admin, campaign, target.contact_id));
+  const choice = chooseNumber(available, await numberOfHistory(admin, campaign, target.contact_id));
   if (!choice) {
 
 
@@ -584,7 +584,7 @@ async function runOneCampaign(
 
 
   const messageId = randomUUID();
-  const reservation = await reservarDestinatario(admin, target.id, now);
+  const reservation = await reserveRecipient(admin, target.id, now);
   if (!reservation.reservado) {
     return {
       enviadas: 0,
@@ -607,8 +607,8 @@ async function runOneCampaign(
   }
   const body = withTemplate
     ? frozen
-    : renderizar(frozen, { nome: nomeDoContato(contact) }, { agora: now, fuso: knobs.timezone }).texto;
-  const content: ConteudoDoEnvio = withTemplate
+    : render(frozen, { nome: contactName(contact) }, { agora: now, fuso: knobs.timezone }).texto;
+  const content: SendContent = withTemplate
     ? {
         type: "template",
         template_name: campaign.provider_template_name ?? "",
@@ -632,9 +632,9 @@ async function runOneCampaign(
 
 
 
-    const bubbles = withTemplate ? [body] : baloesDaCampanha(body, divide, bubblesExpected);
+    const bubbles = withTemplate ? [body] : campaignBubbles(body, divide, bubblesExpected);
     const bubbleClock = Date.now();
-    const { primeira: first, desfecho: message, indiceDoDesfecho: indexOfOutcome } = await enviarEmBaloes(bubbles, {
+    const { primeira: first, desfecho: message, indiceDoDesfecho: indexOfOutcome } = await sendInBubbles(bubbles, {
       enviar: (text, i) =>
         sendMessageHandler(
           admin,
@@ -670,7 +670,7 @@ async function runOneCampaign(
         ),
 
 
-      esperar: () => new Promise((ok) => setTimeout(ok, pausaEntreBaloes(knobs))),
+      esperar: () => new Promise((ok) => setTimeout(ok, pauseBetweenBubbles(knobs))),
     });
 
 
@@ -678,11 +678,11 @@ async function runOneCampaign(
     const status = message.status;
     const failed = status === "failed";
     const errorLocal = message;
-    const codeOfFailure = failed ? codigoDaPlataforma(errorLocal.error_code, errorLocal.error_message) : null;
+    const codeOfFailure = failed ? platformCode(errorLocal.error_code, errorLocal.error_message) : null;
 
 
 
-    if (failed && indexOfOutcome === 0 && ehLimiteDeVelocidade(codeOfFailure, errorLocal.error_message)) {
+    if (failed && indexOfOutcome === 0 && isRateLimit(codeOfFailure, errorLocal.error_message)) {
       await admin
         .from("campaign_recipients")
         .update({
@@ -713,11 +713,11 @@ async function runOneCampaign(
       .eq("id", target.id)
       .eq("status", "sending");
 
-    if (failed && falhaDoEnvioInteiro(codeOfFailure)) {
+    if (failed && wholeSendFailure(codeOfFailure)) {
       await pauseByFailure(
         admin,
         campaign.id,
-        { codigo: codeOfFailure!, detalhe: fraseDaFalha(codeOfFailure, errorLocal.error_message) },
+        { codigo: codeOfFailure!, detalhe: failurePhrase(codeOfFailure, errorLocal.error_message) },
         now,
       );
       return { enviadas: 0, pulados: 0, concluidas: 0, detalhe: `pausada:${codeOfFailure}` };
@@ -737,14 +737,14 @@ async function runOneCampaign(
       enviadas: 0,
       pulados: 0,
       concluidas: 0,
-      detalhe: await registrarExcecaoDoEnvio(admin, target.id, err),
+      detalhe: await recordSendException(admin, target.id, err),
       numero: chosenSession,
     };
   }
 }
 
 
-export async function registrarExcecaoDoEnvio(
+export async function recordSendException(
   admin: SupabaseClient,
   recipientId: string,
   err: unknown,
@@ -771,7 +771,7 @@ export async function registrarExcecaoDoEnvio(
 }
 
 
-export async function reservarDestinatario(
+export async function reserveRecipient(
   admin: SupabaseClient,
   recipientId: string,
   now: Date,
@@ -811,7 +811,7 @@ async function numbersOfCampaign(admin: SupabaseClient, campaign: CampaignRow): 
     });
     return [campaign.channel_session_id];
   }
-  return poolDaCampanha(
+  return campaignPool(
     campaign.channel_session_id,
     (data ?? []).map((l) => (l as { channel_session_id: string }).channel_session_id),
   );
@@ -835,7 +835,7 @@ async function numberOfHistory(
 }
 
 
-export { TEXTO_DA_EXCLUSAO };
+export { EXCLUSION_TEXT };
 
 
 
@@ -851,7 +851,7 @@ function frozenValues(variables: unknown): Record<string, string> | null {
 }
 
 
-export async function falhaQueParaACampanha(
+export async function failureStopsCampaign(
   admin: SupabaseClient,
   campaign: Pick<CampaignRow, "id" | "started_at" | "paused_at">,
 ): Promise<{ codigo: string; detalhe: string | null } | null> {
@@ -869,9 +869,9 @@ export async function falhaQueParaACampanha(
   if (since) query = query.gt("updated_at", since);
   const { data } = await query;
   for (const row of (data ?? []) as Array<{ last_error_code: string | null; last_error_detail: string | null }>) {
-    const code = codigoDaPlataforma(row.last_error_code, row.last_error_detail);
-    if (falhaDoEnvioInteiro(code)) {
-      return { codigo: code!, detalhe: fraseDaFalha(code, row.last_error_detail) };
+    const code = platformCode(row.last_error_code, row.last_error_detail);
+    if (wholeSendFailure(code)) {
+      return { codigo: code!, detalhe: failurePhrase(code, row.last_error_detail) };
     }
   }
   return null;

@@ -4,7 +4,7 @@ const log = vi.hoisted(() => ({ warn: vi.fn() }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: log.warn, info: vi.fn(), error: vi.fn() } }));
 
 import { savePartnerSession } from "@/lib/channels/connect";
-import { AVISO_MODELOS_FICARAM, AVISO_MODELOS_SAIRAM } from "@/lib/channels/modelos-de-outra-conta";
+import { TEMPLATES_RETAINED_NOTICE, TEMPLATES_REMOVED_NOTICE } from "@/lib/channels/modelos-de-outra-conta";
 
 interface Call {
   tabela: string;
@@ -163,7 +163,7 @@ describe("connect: models follow the account, not the connection line", () => {
       organization_id: "org-1",
       kind: "channel_template_review",
       severity: "warn",
-      title: AVISO_MODELOS_SAIRAM,
+      title: TEMPLATES_REMOVED_NOTICE,
     });
     expect(notices[0]?.body).toContain("3 templates from the previous account left");
     expect(notices[0]?.body).toContain("Sync the current account's templates and choose again in the team notification, the Calendar reminder and the follow-up steps.");
@@ -191,7 +191,7 @@ describe("connect: models follow the account, not the connection line", () => {
     expect(r.error).toBeNull();
     const notices = noticesInserted();
     expect(notices).toHaveLength(1);
-    expect(notices[0]).toMatchObject({ title: AVISO_MODELOS_FICARAM, severity: "warn" });
+    expect(notices[0]).toMatchObject({ title: TEMPLATES_RETAINED_NOTICE, severity: "warn" });
     expect(notices[0]?.body).toContain("If there's an active Calendar service without hours or without a valid professional, fix it first:");
   });
 
@@ -203,7 +203,7 @@ describe("connect: models follow the account, not the connection line", () => {
     expect(closing?.filtros).toEqual([
       ["eq", "organization_id", "org-1"],
       ["eq", "kind", "channel_template_review"],
-      ["eq", "title", AVISO_MODELOS_FICARAM],
+      ["eq", "title", TEMPLATES_RETAINED_NOTICE],
       ["eq", "status", "open"],
     ]);
   });
@@ -220,7 +220,7 @@ describe("connect: models follow the account, not the connection line", () => {
     const r = await savePartnerSession(adminDouble(), { ...BASE, existingId: "sessao-1" });
 
     expect(r).toEqual({ error: null, id: "sessao-1" });
-    expect(noticesInserted().filter((a) => a?.title === AVISO_MODELOS_FICARAM)).toEqual([]);
+    expect(noticesInserted().filter((a) => a?.title === TEMPLATES_RETAINED_NOTICE)).toEqual([]);
     expect(log.warn).toHaveBeenCalled();
   });
 });

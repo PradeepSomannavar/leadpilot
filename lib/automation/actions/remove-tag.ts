@@ -1,6 +1,6 @@
 
 import { registerAction } from "@/lib/automation/actions";
-import { normalizarTags } from "@/lib/contacts/tag-normalizada";
+import { normalizeTags } from "@/lib/contacts/tag-normalizada";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
 
 type Destination = "card" | "contato";
@@ -48,7 +48,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
 
   const parameters =
     target.table === "contacts"
-      ? { p_org: ctx.organizationId, p_contato: target.id, p_etiquetas: [...tags, ...normalizarTags(tags)] }
+      ? { p_org: ctx.organizationId, p_contato: target.id, p_etiquetas: [...tags, ...normalizeTags(tags)] }
       : { p_org: ctx.organizationId, p_lead: target.id, p_etiquetas: tags };
 
   const { data, error } = await ctx.admin.rpc(target.rpc, parameters);

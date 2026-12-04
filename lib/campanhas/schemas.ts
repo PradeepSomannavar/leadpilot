@@ -1,27 +1,27 @@
 
 import { z } from "zod";
 
-import { filtroDeAudienciaSchema } from "./audiencia";
-import { LIMITE_DO_ASSUNTO_DO_EMAIL, LIMITE_DO_CORPO_DO_EMAIL } from "./conteudo-de-email";
-import { variaveisDaCampanhaSchema } from "./modelo";
-import { MODOS_DA_MENSAGEM, VELOCIDADES_DA_CAMPANHA } from "./tipos";
+import { audienceFilterSchema } from "./audiencia";
+import { EMAIL_SUBJECT_LIMIT, EMAIL_BODY_LIMIT } from "./conteudo-de-email";
+import { campaignVariablesSchema } from "./modelo";
+import { MESSAGE_MODES, CAMPAIGN_SPEEDS } from "./tipos";
 
 
-export const LIMITE_DO_TEXTO_DO_WHATSAPP = 4096;
+export const WHATSAPP_TEXT_LIMIT = 4096;
 
 
-export const CANAIS_DA_CAMPANHA = ["whatsapp", "email"] as const;
-export type CanalDaCampanha = (typeof CANAIS_DA_CAMPANHA)[number];
+export const CAMPAIGN_CHANNELS = ["whatsapp", "email"] as const;
+export type CampaignChannel = (typeof CAMPAIGN_CHANNELS)[number];
 
 
-export const ritmoSchema = z.object({
+export const pacingSchema = z.object({
   intervalo_segundos: z.number().int().min(1).max(86_400).nullable().optional(),
   janela_inicio_hora: z.number().int().min(0).max(23).nullable().optional(),
   janela_fim_hora: z.number().int().min(1).max(24).nullable().optional(),
   teto_diario: z.number().int().min(1).max(10_000).nullable().optional(),
   teto_horario: z.number().int().min(1).max(10_000).nullable().optional(),
 
-  velocidade: z.enum(VELOCIDADES_DA_CAMPANHA).optional(),
+  velocidade: z.enum(CAMPAIGN_SPEEDS).optional(),
 
   split_messages: z.boolean().optional(),
 });
@@ -30,21 +30,21 @@ const baseOfCampaign = {
   name: z.string().trim().min(1).max(160),
   description: z.string().trim().max(4000).nullable().optional(),
 
-  canal: z.enum(CANAIS_DA_CAMPANHA).optional(),
+  canal: z.enum(CAMPAIGN_CHANNELS).optional(),
 
   channel_session_id: z.string().uuid().optional(),
 
-  message_body: z.string().trim().max(LIMITE_DO_CORPO_DO_EMAIL).nullable().optional(),
+  message_body: z.string().trim().max(EMAIL_BODY_LIMIT).nullable().optional(),
 
-  email_subject: z.string().trim().max(LIMITE_DO_ASSUNTO_DO_EMAIL).nullable().optional(),
+  email_subject: z.string().trim().max(EMAIL_SUBJECT_LIMIT).nullable().optional(),
 
-  message_mode: z.enum(MODOS_DA_MENSAGEM).optional(),
+  message_mode: z.enum(MESSAGE_MODES).optional(),
   provider_template_name: z.string().trim().min(1).max(512).nullable().optional(),
   provider_template_language: z.string().trim().min(2).max(15).nullable().optional(),
-  provider_template_variables: variaveisDaCampanhaSchema.optional(),
+  provider_template_variables: campaignVariablesSchema.optional(),
   base_legal: z.enum(["consent", "legitimate_interest"]),
   lia_ref: z.string().trim().max(120).nullable().optional(),
-  audience_filter: filtroDeAudienciaSchema.optional(),
+  audience_filter: audienceFilterSchema.optional(),
 
   channel_session_ids: z.array(z.string().uuid()).max(10).optional(),
 
@@ -54,23 +54,23 @@ const baseOfCampaign = {
 };
 
 
-function isEmailCampaign(c: { canal?: CanalDaCampanha; message_mode?: string }): boolean {
+function isEmailCampaign(c: { canal?: CampaignChannel; message_mode?: string }): boolean {
   return c.canal === "email" || c.message_mode === "email";
 }
 
 
 function bodyOfWhatsappFits(c: {
-  canal?: CanalDaCampanha;
+  canal?: CampaignChannel;
   message_mode?: string;
   message_body?: string | null;
 }): boolean {
   if (isEmailCampaign(c)) return true;
-  return (c.message_body ?? "").length <= LIMITE_DO_TEXTO_DO_WHATSAPP;
+  return (c.message_body ?? "").length <= WHATSAPP_TEXT_LIMIT;
 }
 
-export const criarCampanhaSchema = z
+export const createCampaignSchema = z
   .object({ ...baseOfCampaign })
-  .merge(ritmoSchema)
+  .merge(pacingSchema)
   .refine((c) => isEmailCampaign(c) || c.channel_session_id !== undefined, {
     message: "Choose the number that sends the WhatsApp campaign.",
     path: ["channel_session_id"],
@@ -84,7 +84,7 @@ export const criarCampanhaSchema = z
     path: ["channel_session_ids"],
   })
   .refine(bodyOfWhatsappFits, {
-    message: `The WhatsApp text is over ${LIMITE_DO_TEXTO_DO_WHATSAPP} characters.`,
+    message: `The WhatsApp text is over ${WHATSAPP_TEXT_LIMIT} characters.`,
     path: ["message_body"],
   })
   .refine(
@@ -108,7 +108,7 @@ export const criarCampanhaSchema = z
   );
 
 
-export const editarCampanhaSchema = z
+export const editCampaignSchema = z
   .object({
     name: baseOfCampaign.name.optional(),
     description: baseOfCampaign.description,
@@ -121,20 +121,20 @@ export const editarCampanhaSchema = z
     provider_template_variables: baseOfCampaign.provider_template_variables,
     base_legal: baseOfCampaign.base_legal.optional(),
     lia_ref: baseOfCampaign.lia_ref,
-    audience_filter: filtroDeAudienciaSchema.optional(),
+    audience_filter: audienceFilterSchema.optional(),
     channel_session_ids: baseOfCampaign.channel_session_ids,
     pipeline_id: baseOfCampaign.pipeline_id,
     stage_id: baseOfCampaign.stage_id,
     agent_id: baseOfCampaign.agent_id,
   })
-  .merge(ritmoSchema);
+  .merge(pacingSchema);
 
-export const previaSchema = z.object({
-  audience_filter: filtroDeAudienciaSchema,
+export const previewSchema = z.object({
+  audience_filter: audienceFilterSchema,
 
-  message_body: z.string().max(LIMITE_DO_CORPO_DO_EMAIL).default(""),
+  message_body: z.string().max(EMAIL_BODY_LIMIT).default(""),
 
-  canal: z.enum(CANAIS_DA_CAMPANHA).optional(),
+  canal: z.enum(CAMPAIGN_CHANNELS).optional(),
   campaign_id: z.string().uuid().optional(),
 
   modelo: z
@@ -142,49 +142,49 @@ export const previaSchema = z.object({
       channel_session_id: z.string().uuid(),
       name: z.string().trim().min(1).max(512),
       language: z.string().trim().min(2).max(15),
-      variables: variaveisDaCampanhaSchema.default({}),
+      variables: campaignVariablesSchema.default({}),
     })
     .optional(),
 });
 
-export const criarTemplateSchema = z.object({
+export const createTemplateSchema = z.object({
   name: z.string().trim().min(1).max(120),
   body: z.string().trim().min(1).max(4096),
 });
 
-export const editarTemplateSchema = z.object({
+export const editTemplateSchema = z.object({
   name: z.string().trim().min(1).max(120).optional(),
   body: z.string().trim().min(1).max(4096).optional(),
 });
 
 
-export const criarExclusaoSchema = z.object({
+export const createExclusionSchema = z.object({
   address: z.string().trim().min(8).max(32),
   reason: z.string().trim().max(240).nullable().optional(),
   contact_id: z.string().uuid().nullable().optional(),
 });
 
-export const agendarSchema = z.object({ scheduled_at: z.string().datetime() });
-export const testarSchema = z.object({ contact_id: z.string().uuid() });
+export const scheduleSchema = z.object({ scheduled_at: z.string().datetime() });
+export const testSchema = z.object({ contact_id: z.string().uuid() });
 
-export const listarCampanhasSchema = z.object({
+export const listCampaignsSchema = z.object({
   status: z.string().trim().max(20).optional(),
   cursor: z.string().min(1).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(30),
 });
 
-export const listarDestinatariosSchema = z.object({
+export const listRecipientsSchema = z.object({
   status: z.string().trim().max(20).optional(),
   cursor: z.string().min(1).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
 });
 
 
-export function codificarCursor(c: { created_at: string; id: string }): string {
+export function encodeCursor(c: { created_at: string; id: string }): string {
   return Buffer.from(`${c.created_at}|${c.id}`, "utf8").toString("base64url");
 }
 
-export function decodificarCursor(raw: string): { created_at: string; id: string } | null {
+export function decodeCursor(raw: string): { created_at: string; id: string } | null {
   try {
     const [created_at, id] = Buffer.from(raw, "base64url").toString("utf8").split("|");
     if (!created_at || !id) return null;

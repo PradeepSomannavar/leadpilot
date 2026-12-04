@@ -8,7 +8,7 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { traduzir } from "@/lib/i18n/dicionario";
-import { PROVIDERS_DE_MENSAGEM } from "@/lib/channels/capabilities";
+import { MESSAGE_PROVIDERS } from "@/lib/channels/capabilities";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { soltarAdiadosDaSessao } from "@/lib/agent-engine/pacing/adiados-da-janela";
 import { logger } from "@/lib/logger";
@@ -57,7 +57,7 @@ export async function GET(): Promise<Response> {
       .is("archived_at", null)
       // Sending pace is a MESSAGE channel rule. The voice call row
       // (spec 18) doesn't fire anything and has no interval to calibrate.
-      .in("provider", [...PROVIDERS_DE_MENSAGEM])
+      .in("provider", [...MESSAGE_PROVIDERS])
       .order("created_at", { ascending: true }),
     admin
       .from("channel_knobs")

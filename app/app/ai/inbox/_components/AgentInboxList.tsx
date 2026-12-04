@@ -17,7 +17,7 @@ import {
   type AgentInboxItem,
 } from "@/hooks/ai/useAgentInbox";
 import { kindLabel, SEVERITY_LABEL, type AgentInboxSeverity } from "@/lib/ai/agent-inbox-copy";
-import { linkDePagamentoSeguro } from "@/lib/cobranca/link";
+import { safePaymentLink } from "@/lib/cobranca/link";
 // TYPE only: the module is server-side (logger); the literal below is checked against it.
 import type { REF_DO_AVISO_DE_PARADA } from "@/lib/automation/parada-no-assistido";
 import { Bell, Check } from "@/lib/ui/icons";
@@ -196,9 +196,9 @@ function InboxRow({
             {t("Send now")}
           </Button>
         ) : null}
-        {linkDePagamentoSeguro(item.link_de_pagamento) ? (
+        {safePaymentLink(item.link_de_pagamento) ? (
           <Button asChild size="sm" className="ml-3 mt-1">
-            <a href={linkDePagamentoSeguro(item.link_de_pagamento) ?? undefined} target="_blank" rel="noopener noreferrer">
+            <a href={safePaymentLink(item.link_de_pagamento) ?? undefined} target="_blank" rel="noopener noreferrer">
               {t("Pay now")}
             </a>
           </Button>

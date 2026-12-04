@@ -19,7 +19,7 @@ import { Label } from "@/components/ui/label";
 import { useContactList } from "@/hooks/contacts/useContactList";
 import { parseDialablePhone, phoneToWhatsappId } from "@/lib/messaging/contact-card";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
-import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
 import { MagnifyingGlass, UserCircle } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 import type { Contact } from "@/lib/types/contacts";
@@ -39,7 +39,7 @@ interface Props {
 }
 
 function displayName(c: Contact, t: (text: string) => string = (textLocal) => textLocal): string {
-  return rotuloDoContato(c, t);
+  return contactLabel(c, t);
 }
 
 export function ContactPickerDialog({

@@ -3,7 +3,7 @@ import { slotKey } from "@/lib/channels/meta/build-components";
 import { renderTemplateBody } from "@/lib/channels/meta/render-template";
 import { isStatusSendable } from "@/lib/channels/meta/template-binding";
 import { deriveTemplateContract } from "@/lib/channels/meta/template-contract";
-import { variavelPreenchivelPeloFluxo } from "@/lib/channels/meta/variaveis-do-fluxo";
+import { variableFillableByFlow } from "@/lib/channels/meta/variaveis-do-fluxo";
 
 export interface LinhaDeModeloDoCanal {
   id: string;
@@ -46,7 +46,7 @@ export function modelosQueOFluxoEnvia(rows: LinhaDeModeloDoCanal[]): ModeloAprov
       ...(l.parameter_format ? { parameter_format: l.parameter_format } : {}),
       components: l.components as never,
     });
-    if (contract.slots.some((slot) => !variavelPreenchivelPeloFluxo(slot))) continue;
+    if (contract.slots.some((slot) => !variableFillableByFlow(slot))) continue;
     output.push({
       id: l.id,
       name: l.name,

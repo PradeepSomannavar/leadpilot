@@ -1,5 +1,5 @@
 import { audit } from "@/lib/audit";
-import { idsDosCanaisDesativados } from "@/lib/channels/desativado";
+import { disabledChannelIds } from "@/lib/channels/desativado";
 import { encerraDemanda } from "@/lib/leads/encerramento";
 import { garantirLeadDaConversa } from "@/lib/leads/nascimento-do-lead";
 import type { AtribuicaoDeAnuncio } from "@/lib/leads/atribuicao-de-anuncio";
@@ -28,22 +28,22 @@ import { portaDaAplicacao } from "@/lib/db";
 import { encerrarFollowupsDaProspeccao } from "@/lib/followup/encerrar-pela-recusa";
 import { ehContatoDoNumeroInterno } from "@/lib/escalacao/numero-interno-de-aviso";
 import { acelerarFollowupDoInbound, drenarEventosDoInbound } from "@/lib/dev/kick-local-pipeline";
-import { origemDoNegocioPeloCanal } from "@/lib/channels/origem-do-negocio";
+import { dealSourceFromChannel } from "@/lib/channels/origem-do-negocio";
 import { autorizarContatoParaIA } from "@/lib/ai/elegibilidade/autorizacao";
 import { casarCampanha, lerCampanhas } from "@/lib/ai/elegibilidade/campanha";
-import { lerPessoalDoContato } from "@/lib/contacts/contato-pessoal";
+import { readContactPersonalStatus } from "@/lib/contacts/contato-pessoal";
 import { moduloQueAssumeAEntrada } from "@/lib/modulos/desvios-da-entrada";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import { applyReactivityEvent, createSupabaseReactivityClient } from "@/lib/followup/reactivity";
-import { aplicarRespostaNaCampanha } from "@/lib/campanhas/resposta";
-import { marcarConversaComMensagem } from "@/lib/channels/marcar-conversa";
+import { applyReplyToCampaign } from "@/lib/campanhas/resposta";
+import { markConversationWithMessage } from "@/lib/channels/marcar-conversa";
 import { captureSatisfactionReply } from "@/lib/atendimento/satisfacao";
 
 type Admin = ReturnType<typeof createAdminClient>;
 
 
-export interface EntradaDeMensagem {
+export interface MessageInbound {
   organizationId: string;
   contactId: string;
   conversationId: string;
@@ -56,9 +56,9 @@ export interface EntradaDeMensagem {
   canal?: string;
 }
 
-export async function aplicarEfeitosPosEntrada(
+export async function applyPostInboundEffects(
   admin: Admin,
-  entry: EntradaDeMensagem,
+  entry: MessageInbound,
 ): Promise<void> {
   if (await ehContatoDoNumeroInterno(admin, entry.organizationId, entry.contactId)) {
     logger.info("[pos-entrada] efeitos pulados: mensagem do número interno de avisos", {
@@ -128,7 +128,7 @@ export async function aplicarEfeitosPosEntrada(
 
 async function releaseOnClosureAfterOfNote(
   admin: Admin,
-  entryLocal: EntradaDeMensagem,
+  entryLocal: MessageInbound,
 ): Promise<boolean> {
   if (!entryLocal.messageId) return false;
   try {
@@ -183,7 +183,7 @@ async function releaseOnClosureAfterOfNote(
 
 async function closeRequestOpenByNote(
   admin: Admin,
-  entryLocal2: EntradaDeMensagem,
+  entryLocal2: MessageInbound,
   requestIdLocal: string,
 ): Promise<void> {
   const { data: request } = await admin
@@ -226,7 +226,7 @@ async function closeRequestOpenByNote(
   });
 }
 
-async function divertedByModule(admin: Admin, entryLocal3: EntradaDeMensagem): Promise<boolean> {
+async function divertedByModule(admin: Admin, entryLocal3: MessageInbound): Promise<boolean> {
   try {
     const deviation = await moduloQueAssumeAEntrada(admin, {
       organizationId: entryLocal3.organizationId,
@@ -255,21 +255,21 @@ async function divertedByModule(admin: Admin, entryLocal3: EntradaDeMensagem): P
   }
 }
 
-export type EntradaDaRecuperacao = EntradaDeMensagem & {
+export type RecoveryInbound = MessageInbound & {
   enviadaEm: string;
   previa: string;
   optOutJaTratado?: boolean;
 };
 
-export async function aplicarEfeitosDaRecuperacao(
+export async function applyRecoveryEffects(
   admin: Admin,
-  entryLocal4: EntradaDaRecuperacao,
+  entryLocal4: RecoveryInbound,
 ): Promise<void> {
   try {
     if (await ehContatoDoNumeroInterno(admin as unknown as SupabaseClient, entryLocal4.organizationId, entryLocal4.contactId)) {
       return;
     }
-    const deactivatedItems = await idsDosCanaisDesativados(admin as unknown as SupabaseClient, entryLocal4.organizationId);
+    const deactivatedItems = await disabledChannelIds(admin as unknown as SupabaseClient, entryLocal4.organizationId);
     if (deactivatedItems.includes(entryLocal4.channelSessionId)) {
       logger.info("pos-entrada: recuperação pulada — canal desativado", {
         organization_id: entryLocal4.organizationId,
@@ -330,7 +330,7 @@ export async function aplicarEfeitosDaRecuperacao(
     await stepOfRecovery(
       "resposta-de-campanha",
       () =>
-        aplicarRespostaNaCampanha(admin as unknown as SupabaseClient, {
+        applyReplyToCampaign(admin as unknown as SupabaseClient, {
           organizationId: entryLocal4.organizationId,
           contactId: entryLocal4.contactId,
           recebidoEm: new Date(entryLocal4.enviadaEm),
@@ -348,7 +348,7 @@ export async function aplicarEfeitosDaRecuperacao(
           .maybeSingle();
         const last = (data as { last_message_at?: string | null } | null)?.last_message_at;
         if (last && Date.parse(last) >= Date.parse(entryLocal4.enviadaEm)) return;
-        await marcarConversaComMensagem(admin as unknown as SupabaseClient, {
+        await markConversationWithMessage(admin as unknown as SupabaseClient, {
           organizationId: entryLocal4.organizationId,
           conversationId: entryLocal4.conversationId,
           direction: "inbound",
@@ -371,7 +371,7 @@ export async function aplicarEfeitosDaRecuperacao(
 async function stepOfRecovery(
   name: string,
   effect: () => Promise<unknown>,
-  entryLocal5: EntradaDeMensagem,
+  entryLocal5: MessageInbound,
 ): Promise<void> {
   try {
     await effect();
@@ -384,7 +384,7 @@ async function stepOfRecovery(
   }
 }
 
-async function evaluateCampaign(admin: Admin, entryLocal6: EntradaDeMensagem): Promise<void> {
+async function evaluateCampaign(admin: Admin, entryLocal6: MessageInbound): Promise<void> {
   if (!entryLocal6.texto || entryLocal6.texto.trim() === "") return;
   try {
     const { data: sess } = await admin
@@ -433,9 +433,9 @@ async function evaluateCampaign(admin: Admin, entryLocal6: EntradaDeMensagem): P
   }
 }
 
-async function isContactPersonal(admin: Admin, entryLocal7: EntradaDeMensagem): Promise<boolean> {
+async function isContactPersonal(admin: Admin, entryLocal7: MessageInbound): Promise<boolean> {
   try {
-    const { pessoal: personal, erro: errorLocal } = await lerPessoalDoContato(admin, {
+    const { pessoal: personal, erro: errorLocal } = await readContactPersonalStatus(admin, {
       organizationId: entryLocal7.organizationId,
       contactId: entryLocal7.contactId,
     });
@@ -457,7 +457,7 @@ async function isContactPersonal(admin: Admin, entryLocal7: EntradaDeMensagem): 
   }
 }
 
-async function applyWithoutInterestOfProspecting(admin: Admin, entryLocal8: EntradaDeMensagem): Promise<void> {
+async function applyWithoutInterestOfProspecting(admin: Admin, entryLocal8: MessageInbound): Promise<void> {
   if (ehPedidoDeOptOut(entryLocal8.texto)) return;
   const response = classificarSemInteresse(entryLocal8.texto);
   if (!response) return;
@@ -555,11 +555,11 @@ async function applyWithoutInterestOfProspecting(admin: Admin, entryLocal8: Entr
   }
 }
 
-type RequestOfOutput = Pick<EntradaDeMensagem, "organizationId" | "contactId" | "texto" | "requestId" | "origem"> & {
+type RequestOfOutput = Pick<MessageInbound, "organizationId" | "contactId" | "texto" | "requestId" | "origem"> & {
   conversationId: string | null;
 };
 
-export async function aplicarOptOutPendente(admin: Admin, requestLocal: RequestOfOutput): Promise<void> {
+export async function applyPendingOptOut(admin: Admin, requestLocal: RequestOfOutput): Promise<void> {
   if (!ehPedidoDeOptOut(requestLocal.texto)) return;
   if (await ehContatoDoNumeroInterno(admin, requestLocal.organizationId, requestLocal.contactId)) return;
   const { data, error } = await admin
@@ -746,7 +746,7 @@ async function closeRequestsOpenOfWhoRequestedStop(
 
 async function abrirDemanda(
   admin: Admin,
-  entryLocal12: EntradaDeMensagem,
+  entryLocal12: MessageInbound,
   assignmentOfMessageLocal?: AtribuicaoDeAnuncio | void,
 ): Promise<void> {
   // Sem ID retornado pelo INSERT, ainda tentamos abrir a demanda pelo caminho
@@ -758,7 +758,7 @@ async function abrirDemanda(
       conversationId: entryLocal12.conversationId,
       messageId: entryLocal12.messageId,
       nomeDoContato: entryLocal12.nomeDoContato,
-      origem: origemDoNegocioPeloCanal(entryLocal12.canal),
+      origem: dealSourceFromChannel(entryLocal12.canal),
       ...(assignmentOfMessageLocal ? { atribuicaoDaMensagem: assignmentOfMessageLocal } : {}),
     });
 
@@ -778,11 +778,11 @@ async function abrirDemanda(
   }
 }
 
-async function requestDispatchOfAgent(admin: Admin, entryLocal13: EntradaDeMensagem): Promise<void> {
+async function requestDispatchOfAgent(admin: Admin, entryLocal13: MessageInbound): Promise<void> {
   if (!entryLocal13.messageId) return;
 
   try {
-    const idsOff = await idsDosCanaisDesativados(admin, entryLocal13.organizationId);
+    const idsOff = await disabledChannelIds(admin, entryLocal13.organizationId);
     if (idsOff.includes(entryLocal13.channelSessionId)) {
       logger.info("pos-entrada: canal desativado — despacho pulado", {
         organization_id: entryLocal13.organizationId,
@@ -825,7 +825,7 @@ async function requestDispatchOfAgent(admin: Admin, entryLocal13: EntradaDeMensa
 
 async function storeSourceOfPage(
   admin: Admin,
-  entryLocal14: EntradaDeMensagem,
+  entryLocal14: MessageInbound,
 ): Promise<AtribuicaoDeAnuncio | void> {
   if ((!entryLocal14.canal || entryLocal14.canal === "whatsapp") && PADRAO_DO_REF.test(entryLocal14.texto ?? "")) {
     try {

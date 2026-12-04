@@ -2,7 +2,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
-import { FAIXA_ALEM_DO_FIM, intervaloDaPagina, paginaDaUrl } from "@/lib/catalogo/busca-da-tela";
+import { RANGE_PAST_END, pageRange, pageFromUrl } from "@/lib/catalogo/busca-da-tela";
 import { logger } from "@/lib/logger";
 
 import { CANAIS_DA_OUVIDORIA, STATUS_DA_OUVIDORIA, type CanalDaOuvidoria, type StatusDaOuvidoria } from "./registro";
@@ -72,9 +72,9 @@ export async function listarManifestacoes(
   deps: DepsDaLista,
   request: PedidoDaLista = {},
 ): Promise<ResultadoDaLista> {
-  const page = paginaDaUrl(request.pagina ?? null);
+  const page = pageFromUrl(request.pagina ?? null);
   const status = statusPedido(request.status);
-  const [from, until] = intervaloDaPagina(page, MANIFESTACOES_POR_PAGINA);
+  const [from, until] = pageRange(page, MANIFESTACOES_POR_PAGINA);
 
   let query = deps.supabase
     .from("ouvidoria_manifestacoes")
@@ -96,7 +96,7 @@ export async function listarManifestacoes(
 
   if (error) {
     // Página além da última: lista vazia, não erro (ver cabeçalho).
-    if (error.code === FAIXA_ALEM_DO_FIM) {
+    if (error.code === RANGE_PAST_END) {
       return {
         ok: true,
         pagina: {
