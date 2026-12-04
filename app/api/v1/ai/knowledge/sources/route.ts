@@ -10,7 +10,7 @@ import { z } from "zod";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { loadAuthUser } from "@/lib/auth/server";
-import { orgAtivaDaApi, requireRole } from "@/lib/auth/require-role";
+import { apiActiveOrganization, requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseFaqMarkdown } from "@/lib/ai/rag/ingest/faq";
@@ -60,7 +60,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
   if (!authUser) {
     return fail("unauthenticated", "Auth required.", 401, { requestId });
   }
-  const active = await orgAtivaDaApi(authUser, requestId);
+  const active = await apiActiveOrganization(authUser, requestId);
   if (!active.ok) return active.response;
   const activeOrg = active.org;
   if (!activeOrg) {

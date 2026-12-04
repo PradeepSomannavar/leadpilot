@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { audit } from "@/lib/audit";
-import { escritaDeAdminOuRecusa } from "@/lib/auth/escritaDeAdminOuRecusa";
+import { requireAdminWriteOrReject } from "@/lib/auth/escritaDeAdminOuRecusa";
 import {
   MODULOS_AINDA_NAO_LIGAVEIS,
   MODULOS_OPCIONAIS_POR_FLAG,
@@ -32,7 +32,7 @@ const entradaSchema = z.object({
 export async function updateModuloDaInstalacao(
   input: z.infer<typeof entradaSchema>,
 ): Promise<UpdateModuloResult> {
-  const writeCheck = await escritaDeAdminOuRecusa();
+  const writeCheck = await requireAdminWriteOrReject();
   if (!writeCheck.ok) return writeCheck;
   const { user } = writeCheck.ctx;
 

@@ -17,7 +17,7 @@ vi.mock("@/lib/auth/server", () => ({
   resolveActiveOrg: async () => ({ orgId: "o1", role: state.role }),
   sessionAal: async () => "aal2",
   isMfaEnrolled: async () => true,
-  mfaEmDivida: async () => state.emDivida,
+  isMfaOutstanding: async () => state.emDivida,
 }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({

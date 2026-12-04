@@ -5,7 +5,7 @@ import { createOpenAI } from "@ai-sdk/openai";
 import type { LanguageModel } from "ai";
 
 import { DEEPSEEK_ENDPOINT, REQUESTY_ENDPOINT } from "@/lib/agent-engine/edge/llm/providers";
-import { fetchParaDestinoDaOrganizacao } from "@/lib/automation/destinos-internos-autorizados";
+import { fetchOrganizationDestination } from "@/lib/automation/destinos-internos-autorizados";
 import { decryptKey, byteaToBuffer } from "@/lib/crypto/aes_gcm";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -600,7 +600,7 @@ function instantiate(
         ? createOpenAI({
             apiKey,
             baseURL: baseUrl,
-            fetch: fetchParaDestinoDaOrganizacao(),
+            fetch: fetchOrganizationDestination(),
             headers: { Accept: "application/json" }, // ver o provedor `custom` de providers.ts
           }).chat(modelId)
         : null;

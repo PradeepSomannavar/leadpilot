@@ -5,8 +5,8 @@ import { type NextRequest } from "next/server";
 import { z } from "zod";
 
 import { alterarAgendamentoHandler } from "@/app/api/v1/agenda/agendamentos/_handler";
-import { aceitarEncaixe, recusarEncaixe } from "@/lib/agenda/encaixe";
-import { portaSupabase } from "@/lib/agenda/encaixe-supabase";
+import { acceptWaitlistOffer, declineWaitlistOffer } from "@/lib/agenda/encaixe";
+import { supabasePort } from "@/lib/agenda/encaixe-supabase";
 import { ApiError } from "@/lib/api/types";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
@@ -43,14 +43,14 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
   }
 
   const organizationId = authz.org.orgId;
-  const porta = portaSupabase(admin);
+  const porta = supabasePort(admin);
   const entrada = { organizationId, esperaId: id, agora: new Date() };
   const { acao: action } = body.data;
 
   try {
     if (action === "aceitar") {
       const supabase = await createClient();
-      const result = await aceitarEncaixe(porta, entrada, async (appointmentId) => {
+      const result = await acceptWaitlistOffer(porta, entrada, async (appointmentId) => {
         try {
           await alterarAgendamentoHandler(
             supabase,
@@ -68,9 +68,9 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
         return fail("conflict", FRASE_DA_RECUSA[result.motivo] ?? "Offer unavailable.", 409, { requestId });
       }
     } else if (action === "recusar") {
-      await recusarEncaixe(porta, { ...entrada, definitivo: false });
+      await declineWaitlistOffer(porta, { ...entrada, definitivo: false });
     } else {
-      await recusarEncaixe(porta, { ...entrada, definitivo: true });
+      await declineWaitlistOffer(porta, { ...entrada, definitivo: true });
     }
   } catch (operationError) {
     if (operationError instanceof ApiError) return fail(operationError.code, operationError.message, operationError.status, { requestId });

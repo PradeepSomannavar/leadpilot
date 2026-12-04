@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { audit } from "@/lib/audit";
 import { fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { mfaEmDivida } from "@/lib/auth/server";
+import { isMfaOutstanding } from "@/lib/auth/server";
 import { ROLE_RANK, type AuthUser, type Role } from "@/lib/auth/types";
 import { lerEstadoDaTelaDeAviso } from "@/lib/escalacao/tela-do-aviso";
 import { requireSupportWrite } from "@/lib/impersonate/support";
@@ -12,7 +12,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
-vi.mock("@/lib/auth/server", () => ({ mfaEmDivida: vi.fn(async () => false) }));
+vi.mock("@/lib/auth/server", () => ({ isMfaOutstanding: vi.fn(async () => false) }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
@@ -176,7 +176,7 @@ beforeEach(() => {
   ];
   session();
   vi.mocked(requireSupportWrite).mockResolvedValue(null);
-  vi.mocked(mfaEmDivida).mockResolvedValue(false);
+  vi.mocked(isMfaOutstanding).mockResolvedValue(false);
   vi.mocked(lerEstadoDaTelaDeAviso).mockResolvedValue(STATE_WITHOUT_CONFIG as never);
   vi.mocked(createClient).mockResolvedValue(databaseFalse() as never);
   vi.mocked(createAdminClient).mockReturnValue(databaseFalse() as never);
@@ -202,7 +202,7 @@ describe("DELETE — the guards before the effect", () => {
   });
 
   it("charges the MFA according to the SAME rule as the RPC — and without proof there is no removal", async () => {
-    vi.mocked(mfaEmDivida).mockResolvedValue(true);
+    vi.mocked(isMfaOutstanding).mockResolvedValue(true);
     const r = await DELETE(order());
     expect(r.status).toBe(403);
     expect(((await r.json()) as { error: { code: string } }).error.code).toBe("mfa_required");

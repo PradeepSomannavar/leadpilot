@@ -1,4 +1,4 @@
-import { protecaoAgendaSupabase } from "@/lib/agenda/protecao-followup";
+import { calendarProtectionSupabase } from "@/lib/agenda/protecao-followup";
 import { assertServiceBoundarySupabase } from "@/lib/atendimento/origem";
 import { StaleServiceBoundaryError, parseServiceBoundary, assertCurrentServiceBoundary, type ServiceBoundary } from "@/lib/atendimento/fronteira";
 
@@ -649,7 +649,7 @@ export function createSupabaseSilenceSweepDb(admin: SupabaseClient): SilenceSwee
       try { await assertServiceBoundarySupabase(admin, boundary); } catch (error) {
         if (error instanceof StaleServiceBoundaryError) return { inserted: false }; throw error;
       }
-      const protection=(await protecaoAgendaSupabase(admin,input.organization_id,[input.contact_id])).get(input.contact_id);
+      const protection=(await calendarProtectionSupabase(admin,input.organization_id,[input.contact_id])).get(input.contact_id);
       if(protection?.motivo==="leitura_indisponivel") throw new Error("agenda_read_failed");
       if(protection?.adiar) return {inserted:false};
       const { error } = await admin.from("followup_enrollments").insert({ ...input, conversation_id: boundary.conversation_id, service_boundary: boundary });

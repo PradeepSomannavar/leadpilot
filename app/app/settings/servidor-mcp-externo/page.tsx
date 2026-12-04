@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
-import { exigirProvaDeMfa, mfaEmDividaEstrita, requireAuth, resolveActiveOrg } from "@/lib/auth/server";
+import { requireMfaProof, isMfaOutstandingStrict, requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { traduzir } from "@/lib/i18n/dicionario";
 import {
   CONEXAO_COMPARTILHADA,
@@ -19,7 +19,7 @@ export default async function ServidorMcpExternoPage() {
   const user = await requireAuth();
   if (!user.is_platform_admin || user.support) redirect("/403");
   // A action que grava exige o código provado nesta sessão: vai a ele antes.
-  await exigirProvaDeMfa(mfaEmDividaEstrita);
+  await requireMfaProof(isMfaOutstandingStrict);
 
   // A organização sai da SESSÃO, como na action que grava — nunca da URL.
   const org = await resolveActiveOrg(user);

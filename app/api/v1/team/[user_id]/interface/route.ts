@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { NextRequest } from "next/server";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { invalidarUsuario } from "@/lib/auth/cache-curto";
+import { invalidateUser } from "@/lib/auth/cache-curto";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { interfaceSettingsSchema, interfaceTemDestino } from "@/lib/navigation/interface";
@@ -40,7 +40,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ user_id: 
     });
   // #3696: dropping the snapshot BEFORE the write closes the window in which a screen
   // that updates "live" (event → `router.refresh`) asks for the old value in …
-  invalidarUsuario(user_id);
+  invalidateUser(user_id);
 
   const { data, error } = await db
     .from("user_organizations")
@@ -59,7 +59,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ user_id: 
 
   // #3696: `interface_settings` travels INSIDE the permissions snapshot (the whole
   // screen depends on it), so the write here also drops the cache.
-  invalidarUsuario(user_id);
+  invalidateUser(user_id);
   void audit({
     action: "team.interface_changed",
     organizationId: authz.org.orgId,

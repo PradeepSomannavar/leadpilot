@@ -3,7 +3,7 @@
 import { useTransition } from "react";
 import { toast } from "sonner";
 import { useT } from "@/hooks/i18n/useT";
-import { irAoDesafioDeMfa } from "@/lib/auth/ir-ao-desafio-de-mfa";
+import { goToMfaChallenge } from "@/lib/auth/ir-ao-desafio-de-mfa";
 
 import { Button } from "@/components/ui/button";
 import { connectNuvemshop } from "@/app/actions/integrations/connectNuvemshop";
@@ -36,7 +36,7 @@ export function ConnectNuvemshopClient() {
               const res = await connectNuvemshop();
               if (res && !res.ok) {
                 if (res.error === "mfa_required") {
-                  irAoDesafioDeMfa();
+                  goToMfaChallenge();
                 } else if (res.error === "not_configured") {
                   toast.message(t("Nuvemshop isn't set up in this environment yet."), {
                     description: t("Skip for now and set it up later in Integrations."),

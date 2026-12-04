@@ -10,7 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";
-import { irAoDesafioDeMfa } from "@/lib/auth/ir-ao-desafio-de-mfa";
+import { goToMfaChallenge } from "@/lib/auth/ir-ao-desafio-de-mfa";
 
 const INTERVALS_IN_HOURS = [1, 2, 4, 8, 12, 24, 48, 72];
 const CAPS = [1, 2, 3, 4, 5, 10];
@@ -44,7 +44,7 @@ export function LembreteDeCasoParado({ inicial: initialValue }: { inicial: Lembr
         toast.success(t("Stalled case reminder saved."));
         return;
       }
-      if (result.error === "mfa_required") return irAoDesafioDeMfa();
+      if (result.error === "mfa_required") return goToMfaChallenge();
       toast.error(t("We couldn't save the stalled case reminder."));
     });
   }

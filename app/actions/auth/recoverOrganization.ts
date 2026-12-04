@@ -4,14 +4,14 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
-import { invalidarUsuario } from "@/lib/auth/cache-curto";
+import { invalidateUser } from "@/lib/auth/cache-curto";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { createClient } from "@/lib/supabase/server";
 import { ensureTenantForUser } from "@/lib/auth/provision";
-import { decidirConviteDoSignup } from "@/lib/auth/convite-no-signup";
-import { modoDeCadastro } from "@/lib/auth/politica-de-cadastro";
-import { createRegistrationRequest, estadoDoPedido } from "@/lib/auth/registration-requests";
-import { acessoFoiRevogado } from "@/lib/auth/vinculo-revogado";
+import { decideSignupInvitation } from "@/lib/auth/convite-no-signup";
+import { signupMode } from "@/lib/auth/politica-de-cadastro";
+import { createRegistrationRequest, requestState } from "@/lib/auth/registration-requests";
+import { wasAccessRevoked } from "@/lib/auth/vinculo-revogado";
 import { organizationNameSchema } from "@/lib/auth/schemas";
 import { audit } from "@/lib/audit";
 import { authRateLimited, AUTH_LIMITS } from "@/lib/auth/rate-limit";
@@ -55,7 +55,7 @@ export async function recoverOrganization(name: string, planoId?: string): Promi
 
   // SOMEONE WHO LOST ACCESS IS NOT A NEW VISITOR. This action is for a
   // person whose provisioning FAILED on first access — not someone whose …
-  if (await acessoFoiRevogado(authUser.id)) {
+  if (await wasAccessRevoked(authUser.id)) {
     void audit({
       action: "auth.signup_provision_recusado",
       actorUserId: authUser.id,
@@ -64,7 +64,7 @@ export async function recoverOrganization(name: string, planoId?: string): Promi
     return { ok: false, error: "access_revoked" };
   }
 
-  const decisao = decidirConviteDoSignup(authUser);
+  const decisao = decideSignupInvitation(authUser);
   if (decisao.tipo !== "provisionar") {
     void audit({
       action: "auth.signup_provision_recusado",
@@ -75,7 +75,7 @@ export async function recoverOrganization(name: string, planoId?: string): Promi
   }
 
   // THE FOURTH ENTRY POINT was not in the original design; testing revealed it.
-  const modo = await modoDeCadastro();
+  const modo = await signupMode();
   if (modo === "so_convite") {
     void audit({
       action: "auth.signup_provision_recusado",
@@ -94,7 +94,7 @@ export async function recoverOrganization(name: string, planoId?: string): Promi
   if (modo === "com_aprovacao") {
     // Rejection is final. Without this guard, rejection would be cosmetic: users
     // could resubmit, since the index only prevents TWO pending requests.
-    if ((await estadoDoPedido(authUser.id)) === "rejected") {
+    if ((await requestState(authUser.id)) === "rejected") {
       return { ok: false, error: "pedido_recusado" };
     }
     try {
@@ -102,7 +102,7 @@ export async function recoverOrganization(name: string, planoId?: string): Promi
       // account (`decide.ts`): the user's own session saves the choice there.
       if (plano.data) {
         const { error: planError } = await supabase.auth.updateUser({ data: withPlan });
-        invalidarUsuario(authUser.id); // #3696: session metadata goes into the short-lived cache
+        invalidateUser(authUser.id); // #3696: session metadata goes into the short-lived cache
         if (planError) throw new Error(`order plan not saved: ${planError.message}`);
       }
       const request = await createRegistrationRequest(authUser.id, parsed.data);

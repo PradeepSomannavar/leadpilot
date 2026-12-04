@@ -63,10 +63,10 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { CaretDown, Clock, Copy, Plus, Trash } from "@/lib/ui/icons";
 import {
-  copiarParaDiasUteis,
-  podeCopiarParaDiasUteis,
-  resumoDaJornada,
-  ROTULOS_DOS_DIAS,
+  copyToWeekdays,
+  canCopyToWeekdays,
+  workingHoursSummary,
+  DAY_LABELS,
 } from "@/lib/agenda/editor-de-jornada";
 import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
 
@@ -74,7 +74,7 @@ import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
  * Os rótulos da semana vêm de `lib/agenda/editor-de-jornada` — a MESMA fonte do
  * resumo do que foi publicado.
  */
-const DOW_LABELS: readonly string[] = ROTULOS_DOS_DIAS;
+const DOW_LABELS: readonly string[] = DAY_LABELS;
 
 const MODE_LABELS: Record<(typeof ROUTING_MODES)[number], string> = {
   manual: "Manual (agent pulls from the queue)",
@@ -276,7 +276,7 @@ export function ScheduleDialog({
       ? gravacao.janelas
       : null;
   /** Desligado quando não há o que copiar ou quando a cópia estouraria a rota. */
-  const podeCopiar = podeCopiarParaDiasUteis(windows);
+  const podeCopiar = canCopyToWeekdays(windows);
 
   async function salvar() {
     try {
@@ -407,7 +407,7 @@ export function ScheduleDialog({
                   ? undefined
                   : t("Limit of 50 windows per agent: remove some before copying.")
               }
-              onClick={() => setWindows((ws) => copiarParaDiasUteis(ws))}
+              onClick={() => setWindows((ws) => copyToWeekdays(ws))}
             >
               <Copy size={16} className="mr-1" />{" "}
               {t("Copy these hours to the other weekdays")}
@@ -430,7 +430,7 @@ export function ScheduleDialog({
             <div data-testid="resumo-publicado" className="space-y-1 rounded-md border p-3">
               <p className="text-sm font-medium">{t("Published")}</p>
               <ul className="text-sm text-muted-foreground">
-                {resumoDaJornada(publicado, t).map((linha) => (
+                {workingHoursSummary(publicado, t).map((linha) => (
                   <li key={linha}>{linha}</li>
                 ))}
               </ul>

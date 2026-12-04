@@ -9,7 +9,7 @@ import { AcoesDaAssinatura } from "@/components/cobranca/AcoesDaAssinatura";
 import { PainelDaAssinatura } from "@/components/cobranca/PainelDaAssinatura";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { orgAtivaSemPortao, requireAuth } from "@/lib/auth/server";
+import { activeOrganizationWithoutGate, requireAuth } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { emailDeSuporte } from "@/lib/branding/saida";
 import { lerPainelDoHub, oQueOHubMostra } from "@/lib/cobranca/hub";
@@ -36,7 +36,7 @@ export default async function AccountSuspendedPage({
   searchParams: Promise<{ pedido?: string; voltou?: string; ajuda?: string }>;
 }) {
   const user = await requireAuth();
-  const activeOrg = await orgAtivaSemPortao(user);
+  const activeOrg = await activeOrganizationWithoutGate(user);
   if (!activeOrg) redirect("/app");
 
   // Use the service role with IDs from the SESSION (the active organization and the

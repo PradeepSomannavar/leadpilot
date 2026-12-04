@@ -8,11 +8,11 @@ const CLIENT_ID = "399470356836-r0kgrpnv5vutp8fsq263sa4kcafv9b4m.apps.googleuser
 const recordings: Record<string, unknown>[] = [];
 
 vi.mock("@/lib/auth/escritaDeAdminOuRecusa", () => ({
-  escritaDeAdminOuRecusa: async () => ({ ok: true, ctx: { user: { id: USER } } }),
+  requireAdminWriteOrReject: async () => ({ ok: true, ctx: { user: { id: USER } } }),
 }));
 
 vi.mock("@/lib/agenda/google/config", () => ({
-  invalidarCredencialDoGoogle: () => {},
+  invalidateGoogleCredential: () => {},
 }));
 
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));

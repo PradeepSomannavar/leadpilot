@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
-import { comIdempotencia } from "@/lib/api/idempotency";
+import { withIdempotency } from "@/lib/api/idempotency";
 import { ehContatoPessoal, type MarcaDePessoal } from "@/lib/contacts/contato-pessoal";
 import { lotesDeIds } from "@/lib/kanban/selecao";
 
@@ -250,7 +250,7 @@ export async function publicarStatusDoWhatsapp(
     legenda: caption ?? null,
     imagem: createHash("sha256").update(input.imagem.base64).digest("hex"),
   };
-  const outcome = await comIdempotencia<PublicacaoDeStatusFeita>({
+  const outcome = await withIdempotency<PublicacaoDeStatusFeita>({
     db: input.db,
     organizationId: input.organizationId,
     endpoint: ENDPOINT_DA_PUBLICACAO_DE_STATUS,

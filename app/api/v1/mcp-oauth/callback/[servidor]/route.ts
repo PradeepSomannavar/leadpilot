@@ -9,7 +9,7 @@ import { moduloLigado } from "@/lib/instalacao/modulos";
 import { ipDoCliente } from "@/lib/http/ip-do-cliente";
 import { paginaDoDesfecho, processarRetorno } from "@/lib/mcp/servidor-externo/do-agente/retorno";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { comIdDaRequisicao } from "@/lib/api/wrappers";
+import { withRequestId } from "@/lib/api/wrappers";
 
 export const dynamic = "force-dynamic";
 
@@ -28,10 +28,10 @@ export async function GET(req: NextRequest, context: { params: Promise<{ servido
   const ip = ipDoCliente(req.headers) ?? "sem-ip";
   const rateLimit = await checkRateLimit(`mcp-oauth-callback:${ip}`, LIMIT_PER_IP, WINDOW_SECONDS);
   if (!rateLimit.allowed) {
-    return comIdDaRequisicao(new NextResponse(null, { status: 429, headers: { "Retry-After": String(WINDOW_SECONDS) } }), req);
+    return withRequestId(new NextResponse(null, { status: 429, headers: { "Retry-After": String(WINDOW_SECONDS) } }), req);
   }
   const admin = createAdminClient();
-  if (!(await moduloLigado(admin, "mcp_por_agente"))) return comIdDaRequisicao(new NextResponse(null, { status: 404 }), req);
+  if (!(await moduloLigado(admin, "mcp_por_agente"))) return withRequestId(new NextResponse(null, { status: 404 }), req);
   const p = req.nextUrl.searchParams;
   const { servidor: server } = await context.params;
   const outcome = await processarRetorno(admin, {
@@ -41,7 +41,7 @@ export async function GET(req: NextRequest, context: { params: Promise<{ servido
     code: p.get("code"),
     error: p.get("error"),
   });
-  return comIdDaRequisicao(new NextResponse(paginaDoDesfecho(outcome), {
+  return withRequestId(new NextResponse(paginaDoDesfecho(outcome), {
     status: STATUS[outcome],
     headers: {
       "Content-Type": "text/html; charset=utf-8",

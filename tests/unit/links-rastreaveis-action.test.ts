@@ -11,7 +11,7 @@ const m = vi.hoisted(() => ({
 vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: m.user,
   resolveActiveOrg: m.org,
-  mfaEmDivida: m.mfa,
+  isMfaOutstanding: m.mfa,
 }));
 vi.mock("@/lib/impersonate/support", () => ({ supportWriteError: m.support }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: m.admin }));

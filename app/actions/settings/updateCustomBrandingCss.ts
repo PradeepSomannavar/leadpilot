@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { z } from "zod";
 
 import { audit } from "@/lib/audit";
-import { escritaDeAdminOuRecusa } from "@/lib/auth/escritaDeAdminOuRecusa";
+import { requireAdminWriteOrReject } from "@/lib/auth/escritaDeAdminOuRecusa";
 import { loadAuthUser } from "@/lib/auth/server";
 import {
   CHAVE_CSS_PERSONALIZADO,
@@ -28,7 +28,7 @@ export async function updateCustomBrandingCss(
 ): Promise<UpdateCustomBrandingCssResult> {
   // Check permission BEFORE inspecting input: users who cannot write get the
   // rejection, never validator messages (which describe what it accepts).
-  const writeCheck = await escritaDeAdminOuRecusa();
+  const writeCheck = await requireAdminWriteOrReject();
   if (!writeCheck.ok) {
     return {
       ok: false,

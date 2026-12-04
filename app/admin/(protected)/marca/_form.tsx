@@ -22,7 +22,7 @@ import { EstadoDaMarca } from "./_estado";
 import { avisosDaMarca, type DistanciaAteSuaCor } from "@/lib/branding/linguagem";
 import { TiraDeTons, type ItemDaLegenda } from "@/components/branding/TiraDeTons";
 import { useT } from "@/hooks/i18n/useT";
-import { MENSAGEM_DA_RECUSA_DE_ESCRITA } from "@/lib/auth/recusa-de-escrita-de-admin";
+import { WRITE_REJECTION_MESSAGE } from "@/lib/auth/recusa-de-escrita-de-admin";
 
 export interface MarcaGravada {
   readonly app_name: string | null;
@@ -61,7 +61,7 @@ interface Props {
 
 /** Message by rejection code from the server action. */
 const ERROR_MESSAGES: Record<string, string> = {
-  ...MENSAGEM_DA_RECUSA_DE_ESCRITA,
+  ...WRITE_REJECTION_MESSAGE,
   validation_failed: "Some field is not in the expected format.",
   unauthenticated: "Your session expired. Sign in again to save.",
   forbidden_role: "Only whoever administers the installation can change the brand.",

@@ -44,7 +44,7 @@ vi.mock("@/lib/auth/server", () => ({
     idioma: locale.valor === "es" ? "es" : "pt-BR",
     organizations: [{ organization_id: "o", organization_name: "Business", role: "admin" }],
   }),
-  orgAtivaSemPortao: async () => ({ orgId: "o", name: "Business", role: "admin", org_status: "suspended" }),
+  activeOrganizationWithoutGate: async () => ({ orgId: "o", name: "Business", role: "admin", org_status: "suspended" }),
 }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({

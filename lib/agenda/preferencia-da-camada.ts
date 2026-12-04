@@ -1,15 +1,15 @@
-import type { FunilComDatas } from "@/lib/agenda/datas-dos-negocios";
+import type { PipelineWithDates } from "@/lib/agenda/datas-dos-negocios";
 
 export const CHAVE_DA_CAMADA = "camada_datas_dos_negocios";
 
-export interface EscolhaDaCamada {
+export interface LayerChoice {
   ligada: boolean;
   funilId: string | null;
   campo: string | null;
   campoFim: string | null;
 }
 
-export function escolhaPadraoDaCamada(): EscolhaDaCamada {
+export function defaultLayerChoice(): LayerChoice {
   return { ligada: false, funilId: null, campo: null, campoFim: null };
 }
 
@@ -19,8 +19,8 @@ function textOrNull(value: unknown): string | null {
   return clean ? clean : null;
 }
 
-export function lerEscolhaDaCamada(metadata: unknown, pipelines: FunilComDatas[]): EscolhaDaCamada {
-  const defaultValue = escolhaPadraoDaCamada();
+export function readLayerChoice(metadata: unknown, pipelines: PipelineWithDates[]): LayerChoice {
+  const defaultValue = defaultLayerChoice();
   if (typeof metadata !== "object" || metadata === null || Array.isArray(metadata)) return defaultValue;
 
   const raw = (metadata as Record<string, unknown>)[CHAVE_DA_CAMADA];

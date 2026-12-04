@@ -41,7 +41,7 @@ vi.mock("@/lib/audit", () => ({
 vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: vi.fn(async () => ({ id: USER, is_platform_admin: isPlatformAdmin, platform_admin_scope: isPlatformAdmin ? scope : null })),
   resolveActiveOrg: vi.fn(async () => ({ orgId: ORG, name: NAME_OF_ORG, role: role })),
-  mfaEmDivida: vi.fn(async () => mfaPending),
+  isMfaOutstanding: vi.fn(async () => mfaPending),
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => customerFalse() }));
 

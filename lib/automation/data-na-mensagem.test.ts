@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { renderTemplate } from "@/lib/automation/template";
-import { renderizarTextoDeFollowup } from "@/lib/automation/texto-do-followup";
+import { renderFollowupText } from "@/lib/automation/texto-do-followup";
 
 
 function context(
@@ -231,7 +231,7 @@ describe("(f) real automation message with two dates", () => {
 
   it("follow-up uses the SAME interpolator: one date, one format", () => {
     expect(
-      renderizarTextoDeFollowup(
+      renderFollowupText(
         "Oi {{primeiro_nome}}, sua reserva é {{data_inicio|data}}.",
         context(fields),
       ),

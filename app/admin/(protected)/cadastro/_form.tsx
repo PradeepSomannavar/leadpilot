@@ -7,20 +7,20 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/hooks/i18n/useT";
-import { MENSAGEM_DA_RECUSA_DE_ESCRITA, ehRecusaDeEscrita } from "@/lib/auth/recusa-de-escrita-de-admin";
-import type { ModoDeCadastro } from "@/lib/auth/politica-de-cadastro";
+import { WRITE_REJECTION_MESSAGE, isWriteRejection } from "@/lib/auth/recusa-de-escrita-de-admin";
+import type { SignupMode } from "@/lib/auth/politica-de-cadastro";
 
 /**
  * The toggle saves immediately, without a confirmation button. It can be
  * reversed with one click, and the record of who changed it (and from what to what) stays …
  */
-export function FormularioDeCadastro({ modoInicial: initialMode }: { modoInicial: ModoDeCadastro }) {
+export function FormularioDeCadastro({ modoInicial: initialMode }: { modoInicial: SignupMode }) {
   const t = useT();
-  const [modo, setModo] = useState<ModoDeCadastro>(initialMode);
+  const [modo, setModo] = useState<SignupMode>(initialMode);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  function changeMode(nextMode: ModoDeCadastro) {
+  function changeMode(nextMode: SignupMode) {
     const previousMode = modo;
     setError(null);
     // Optimistic, with an explicit rollback on error: without rollback, a write
@@ -30,7 +30,7 @@ export function FormularioDeCadastro({ modoInicial: initialMode }: { modoInicial
       const r = await updateSignupMode({ signup_mode: nextMode });
       if (!r.ok) {
         setModo(previousMode);
-        setError(t(ehRecusaDeEscrita(r.error) ? MENSAGEM_DA_RECUSA_DE_ESCRITA[r.error] : "Couldn't save. Try again in a moment."));
+        setError(t(isWriteRejection(r.error) ? WRITE_REJECTION_MESSAGE[r.error] : "Couldn't save. Try again in a moment."));
       }
     });
   }

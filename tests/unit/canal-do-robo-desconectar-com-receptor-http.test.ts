@@ -15,14 +15,14 @@ const h = vi.hoisted(() => ({
 
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/auth/require-role", () => ({
-  orgAtivaDaApi: vi.fn(),
+  apiActiveOrganization: vi.fn(),
   requireRole: vi.fn(async () => ({
     ok: true,
     user: { id: "33333333-3333-4333-8333-333333333333", idioma: "pt-BR", full_name: "Ana", email: "a@x.test" },
     org: { orgId: ORG, role: "admin" },
   })),
 }));
-vi.mock("@/lib/auth/server", () => ({ mfaEmDivida: vi.fn(async () => false), loadAuthUser: vi.fn() }));
+vi.mock("@/lib/auth/server", () => ({ isMfaOutstanding: vi.fn(async () => false), loadAuthUser: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
 vi.mock("@/lib/channels/health", () => ({ resolverSaudeDaConexaoRemovida: vi.fn(async () => "sem_mudanca") }));
 vi.mock("@/lib/channels/central-de-pausa", () => ({ sincronizarAvisoDePausa: vi.fn(async () => undefined) }));

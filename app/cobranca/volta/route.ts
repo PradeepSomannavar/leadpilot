@@ -1,4 +1,4 @@
-import { respostaDePonte } from "@/lib/auth/ponte-de-volta";
+import { bridgeResponse } from "@/lib/auth/ponte-de-volta";
 import { marcaDaSaida } from "@/lib/branding/saida";
 import { destinoDaVolta } from "@/lib/cobranca/url";
 
@@ -9,5 +9,5 @@ import { destinoDaVolta } from "@/lib/cobranca/url";
 export async function GET(request: Request) {
   const destino = destinoDaVolta(new URL(request.url).searchParams);
   const marca = await marcaDaSaida(null);
-  return respostaDePonte(destino, marca.nome, "Going back to your plan…");
+  return bridgeResponse(destino, marca.nome, "Going back to your plan…");
 }

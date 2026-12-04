@@ -4,13 +4,13 @@ const reading = vi.hoisted(() => ({ escolha: "nao_enviar" as string }));
 const stores = vi.hoisted(() => ({ chamadas: [] as Array<Record<string, unknown>> }));
 
 vi.mock("@/lib/agenda/escolha-no-envio-leitura", () => ({
-  escolhaDoFluxo: vi.fn(async () => reading.escolha),
-  escolhaDoFluxoPg: vi.fn(async () => reading.escolha),
+  flowChoice: vi.fn(async () => reading.escolha),
+  flowChoicePg: vi.fn(async () => reading.escolha),
 }));
 
 vi.mock("@/lib/agenda/efeito", async () => ({
   ...(await vi.importActual<Record<string, unknown>>("@/lib/agenda/efeito")),
-  assertAgendaEffectSupabase: vi.fn(async (db: unknown, ctx: Record<string, unknown>) => {
+  assertCalendarEffectSupabase: vi.fn(async (db: unknown, ctx: Record<string, unknown>) => {
     stores.chamadas.push(ctx);
   }),
 }));

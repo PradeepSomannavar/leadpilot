@@ -4,8 +4,8 @@ import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ensureTenantForUser } from "@/lib/auth/provision";
-import { modoDeCadastro } from "@/lib/auth/politica-de-cadastro";
-import { createRegistrationRequest, estadoDoPedido } from "@/lib/auth/registration-requests";
+import { signupMode } from "@/lib/auth/politica-de-cadastro";
+import { createRegistrationRequest, requestState } from "@/lib/auth/registration-requests";
 
 vi.mock("next/headers", () => ({ headers: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
@@ -20,11 +20,11 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/auth/server", () => ({ requireAuth: vi.fn(), resolveActiveOrg: vi.fn() }));
 vi.mock("@/lib/auth/provision", () => ({ ensureTenantForUser: vi.fn() }));
 vi.mock("@/lib/auth/politica-de-cadastro", () => ({
-  modoDeCadastro: vi.fn(async () => "aberto"),
+  signupMode: vi.fn(async () => "aberto"),
 }));
 vi.mock("@/lib/auth/registration-requests", () => ({
   createRegistrationRequest: vi.fn(async () => ({ created: true, id: "pedido-1" })),
-  estadoDoPedido: vi.fn(async () => null),
+  requestState: vi.fn(async () => null),
 }));
 vi.mock("@/lib/audit", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
@@ -52,7 +52,7 @@ describe("recoverOrganization", () => {
     } as never);
     vi.mocked(requireAuth).mockResolvedValue({ id: USER.id } as never);
     vi.mocked(resolveActiveOrg).mockResolvedValue(null);
-    vi.mocked(modoDeCadastro).mockResolvedValue("aberto");
+    vi.mocked(signupMode).mockResolvedValue("aberto");
     vi.mocked(ensureTenantForUser).mockResolvedValue({
       provisioned: true,
       organizationId: "22222222-2222-4222-8222-222222222222",
@@ -207,7 +207,7 @@ describe("recoverOrganization — invitation-only installation", () => {
   });
 
   it("rejects without provisioning", async () => {
-    vi.mocked(modoDeCadastro).mockResolvedValue("so_convite");
+    vi.mocked(signupMode).mockResolvedValue("so_convite");
 
     const { recoverOrganization } = await import("./recoverOrganization");
     const res = await recoverOrganization("Plata Iphones");
@@ -219,7 +219,7 @@ describe("recoverOrganization — invitation-only installation", () => {
   it("CONTROL — recovery still works when sign-up is open", async () => {
     // Without this case, unconditional rejection would pass, and anyone signed in
     // without a company on an OPEN installation would lose their only way out.
-    vi.mocked(modoDeCadastro).mockResolvedValue("aberto");
+    vi.mocked(signupMode).mockResolvedValue("aberto");
 
     const { recoverOrganization } = await import("./recoverOrganization");
     await expect(recoverOrganization("Plata Iphones")).rejects.toThrow(
@@ -244,12 +244,12 @@ describe("recoverOrganization — installation with approval", () => {
       organizationId: "22222222-2222-4222-8222-222222222222",
     } as never);
     vi.mocked(createRegistrationRequest).mockResolvedValue({ created: true, id: "pedido-1" });
-    vi.mocked(estadoDoPedido).mockResolvedValue(null);
+    vi.mocked(requestState).mockResolvedValue(null);
     withUser();
   });
 
   it("⭐ queues the request as PENDING without creating a company", async () => {
-    vi.mocked(modoDeCadastro).mockResolvedValue("com_aprovacao");
+    vi.mocked(signupMode).mockResolvedValue("com_aprovacao");
     const { recoverOrganization } = await import("./recoverOrganization");
 
     // Returns to the same screen, which now shows "Request sent".
@@ -261,7 +261,7 @@ describe("recoverOrganization — installation with approval", () => {
   });
 
   it("⭐ #2846 saves the chosen plan on the ACCOUNT where approval reads it", async () => {
-    vi.mocked(modoDeCadastro).mockResolvedValue("com_aprovacao");
+    vi.mocked(signupMode).mockResolvedValue("com_aprovacao");
     const { recoverOrganization } = await import("./recoverOrganization");
 
     await expect(recoverOrganization("Clínica Boa Vista", PLANO)).rejects.toThrow("NEXT_REDIRECT:/get-started");
@@ -270,8 +270,8 @@ describe("recoverOrganization — installation with approval", () => {
   });
 
   it("⭐ rejection is final: resubmitting does not queue another request", async () => {
-    vi.mocked(modoDeCadastro).mockResolvedValue("com_aprovacao");
-    vi.mocked(estadoDoPedido).mockResolvedValue("rejected");
+    vi.mocked(signupMode).mockResolvedValue("com_aprovacao");
+    vi.mocked(requestState).mockResolvedValue("rejected");
     const { recoverOrganization } = await import("./recoverOrganization");
 
     await expect(recoverOrganization("Clínica Boa Vista")).resolves.toEqual({
@@ -283,7 +283,7 @@ describe("recoverOrganization — installation with approval", () => {
   });
 
   it("an invitation still prevents requesting a company of one's own", async () => {
-    vi.mocked(modoDeCadastro).mockResolvedValue("com_aprovacao");
+    vi.mocked(signupMode).mockResolvedValue("com_aprovacao");
     withUser({ invite_token: "token-que-nao-decodifica" });
     const { recoverOrganization } = await import("./recoverOrganization");
 
@@ -295,7 +295,7 @@ describe("recoverOrganization — installation with approval", () => {
   });
 
   it("CONTROL — with the setting off, provisions as before without touching the queue", async () => {
-    vi.mocked(modoDeCadastro).mockResolvedValue("aberto");
+    vi.mocked(signupMode).mockResolvedValue("aberto");
     const { recoverOrganization } = await import("./recoverOrganization");
 
     await expect(recoverOrganization("Clínica Boa Vista")).rejects.toThrow(
@@ -303,6 +303,6 @@ describe("recoverOrganization — installation with approval", () => {
     );
     expect(ensureTenantForUser).toHaveBeenCalledTimes(1);
     expect(createRegistrationRequest).not.toHaveBeenCalled();
-    expect(estadoDoPedido).not.toHaveBeenCalled();
+    expect(requestState).not.toHaveBeenCalled();
   });
 });

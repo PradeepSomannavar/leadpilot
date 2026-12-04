@@ -23,23 +23,23 @@ import { FiltroDePessoas } from "@/components/agenda/FiltroDePessoas";
 import { HistoricoDaAgenda } from "@/components/agenda/HistoricoDaAgenda";
 import type { Agendamento, HorarioLivre, VisaoDaAgenda } from "@/components/agenda/tipos";
 import { EmptyAgenda } from "@/components/empty";
-import { rotuloDoLocal } from "@/lib/agenda/locais";
+import { locationLabel } from "@/lib/agenda/locais";
 import {
-  MAXIMO_DE_CONVIDADOS_DA_EQUIPE,
-  equipeParaSalvar,
-  estaNaAgendaDe,
+  MAX_TEAM_GUESTS,
+  teamToSave,
+  isOnCalendarOf,
 } from "@/lib/agenda/convidados-da-equipe";
-import { duracaoEscolhidaValida } from "@/lib/agenda/duracao-escolhida";
-import { ancoraAoFecharPainel } from "@/lib/agenda/ancora-depois-de-marcar";
-import { ancoraLocalDoDia } from "@/lib/agenda/semana-semente";
-import { dataDeParede, diaLocalISO, partesNoFuso } from "@/lib/agenda/fuso";
-import { janelaDoMesVisivel } from "@/lib/agenda/janela-do-mes-visivel";
-import type { EscolhaDaCamada } from "@/lib/agenda/preferencia-da-camada";
+import { isSelectedDurationValid } from "@/lib/agenda/duracao-escolhida";
+import { anchorOnDashboardClose } from "@/lib/agenda/ancora-depois-de-marcar";
+import { localDayAnchor } from "@/lib/agenda/semana-semente";
+import { wallDate, localDayISO, partsInTimeZone } from "@/lib/agenda/fuso";
+import { visibleMonthWindow } from "@/lib/agenda/janela-do-mes-visivel";
+import type { LayerChoice } from "@/lib/agenda/preferencia-da-camada";
 import { definirCamadaDatasDosNegocios } from "@/app/actions/settings/definirCamadaDatasDosNegocios";
-import { quadroDisponivel } from "@/lib/agenda/quadro-por-profissional";
-import { diasDoRecorte, recorteDaGrade as recorteDaGradeDe } from "@/lib/agenda/recorte-da-grade";
-import { resolverResponsavelDoPainel } from "@/lib/agenda/responsavel-do-painel";
-import { useVinculoDaMarcacao } from "@/lib/agenda/vinculo-da-marcacao";
+import { isBoardAvailable } from "@/lib/agenda/quadro-por-profissional";
+import { daysInSlice, gridSlice as recorteDaGradeDe } from "@/lib/agenda/recorte-da-grade";
+import { resolveDashboardOwner } from "@/lib/agenda/responsavel-do-painel";
+import { useBookingLink } from "@/lib/agenda/vinculo-da-marcacao";
 import { Button } from "@/components/ui/button";
 import { PainelDeMarcacao } from "@/components/agenda/PainelDeMarcacao";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -54,7 +54,7 @@ import {
 } from "@/hooks/agenda/useRemarcarAgendamento";
 import { usePessoasDaAgenda } from "@/hooks/agenda/usePessoasDaAgenda";
 import { CalendarPlus, CaretLeft, CaretRight } from "@/lib/ui/icons";
-import type { FunilComDatas } from "@/lib/agenda/datas-dos-negocios";
+import type { PipelineWithDates } from "@/lib/agenda/datas-dos-negocios";
 import { cn } from "@/lib/utils";
 
 const VIEWS: Array<{ id: VisaoDaAgenda; rotulo: string }> = [
@@ -127,9 +127,9 @@ export function AgendaClient({
    * Pipelines that declare a deal date field, resolved on the server to
    * supply the "Deal dates" layer (#3221).
    */
-  funisComDatas?: FunilComDatas[];
+  funisComDatas?: PipelineWithDates[];
   /** The user's saved selection for the "Deal dates" layer (#4436). */
-  escolhaDaCamada?: EscolhaDaCamada;
+  escolhaDaCamada?: LayerChoice;
 }) {
   const dateLocale = useLocaleDeData();
   const t = useT();
@@ -145,7 +145,7 @@ export function AgendaClient({
     registrarRota: captureRouteLink,
     reiniciar: resetLink,
     escolher: selectLink,
-  } = useVinculoDaMarcacao();
+  } = useBookingLink();
   const contactId = link.contact;
   const conversationId = link.conversation;
   const onContext = React.useCallback(
@@ -173,7 +173,7 @@ export function AgendaClient({
     setBookingOpen(true);
   }, [resetLink]);
   /** Save the selection for the "Deal dates" layer (#4436). */
-  const saveLayerSelection = React.useCallback((selection: EscolhaDaCamada) => {
+  const saveLayerSelection = React.useCallback((selection: LayerChoice) => {
     void definirCamadaDatasDosNegocios(selection);
   }, []);
   // Time selected by clicking the grid. If set, open the panel at confirmation
@@ -258,7 +258,7 @@ export function AgendaClient({
     if (!bookingOpen) setClickedStaffId(null);
   }, [bookingOpen]);
   /** Anchor the calendar on the organization's clock, not the browser's. */
-  const [anchorDate, setAnchorDate] = React.useState(() => ancoraLocalDoDia(todayInOrganization));
+  const [anchorDate, setAnchorDate] = React.useState(() => localDayAnchor(todayInOrganization));
 
   // Fetch real staff from the calendar's minimal list at `/api/v1/agenda/pessoas`
   // (`ROTA_DA_LISTA_DE_PESSOAS`, `lib/agenda/lista-de-pessoas.ts`).
@@ -266,7 +266,7 @@ export function AgendaClient({
 
   // Show the board only with at least two staff members who have calendars (doc 307).
   // Count them from the same list as the staff filter.
-  const canShowBoard = quadroDisponivel(staff.length);
+  const canShowBoard = isBoardAvailable(staff.length);
   const view: VisaoDaAgenda =
     selectedView === "quadro" && !canShowBoard ? "semana" : selectedView;
 
@@ -280,7 +280,7 @@ export function AgendaClient({
   }, [eventTypeId]);
     // Like the main grid, open the mini calendar in the organization's current month.
   const [panelMonth, setPanelMonth] = React.useState(() =>
-    startOfMonth(ancoraLocalDoDia(todayInOrganization)),
+    startOfMonth(localDayAnchor(todayInOrganization)),
   );
   const onVisibleMonthChange = React.useCallback((month: Date) => {
     const nextMonth = startOfMonth(month);
@@ -294,7 +294,7 @@ export function AgendaClient({
     [bookingOpen, eventType?.id],
   );
   const slotQueryRange = React.useMemo(() => {
-    const { de: start, ate: end } = janelaDoMesVisivel(panelMonth, openedAt);
+    const { de: start, ate: end } = visibleMonthWindow(panelMonth, openedAt);
     return { de: start.toISOString(), ate: end.toISOString() };
   }, [panelMonth, openedAt]);
 
@@ -309,7 +309,7 @@ export function AgendaClient({
   }, [view, anchorDate]);
 
   // The "Deal dates" layer (#3221) uses the same range of days as the grid columns.
-  const layerDateRange = React.useMemo(() => diasDoRecorte(view, anchorDate), [view, anchorDate]);
+  const layerDateRange = React.useMemo(() => daysInSlice(view, anchorDate), [view, anchorDate]);
 
   // The range from the server render. Without comparing it, navigating to another
   // week would briefly show this week's appointments as a fallback.
@@ -322,7 +322,7 @@ export function AgendaClient({
     liveAppointments ?? (matchesServerRange ? initialAppointments : []);
 
   const appointments = React.useMemo(
-    () => (filteredStaffId === null ? allAppointments : allAppointments.filter((a) => estaNaAgendaDe(a, filteredStaffId))),
+    () => (filteredStaffId === null ? allAppointments : allAppointments.filter((a) => isOnCalendarOf(a, filteredStaffId))),
     [filteredStaffId, allAppointments],
   );
 
@@ -334,7 +334,7 @@ export function AgendaClient({
     const minutes = Math.round(
       (new Date(appointment.termina).getTime() - new Date(appointment.comeca).getTime()) / 60_000,
     );
-    return duracaoEscolhidaValida(minutes) ? minutes : null;
+    return isSelectedDurationValid(minutes) ? minutes : null;
   }, [reschedulingId, appointments]);
 
   // Use the same route as the AI so the screen and agent offer exactly
@@ -363,8 +363,8 @@ export function AgendaClient({
       const d = new Date(s.inicio);
       // Derive the key and label in the organization's time zone: a clinic's 09:00
       // slot belongs to that day and time at the clinic, not in the viewer's zone.
-      const key = diaLocalISO(d, calendarTimeZone);
-      const p = partesNoFuso(d, calendarTimeZone);
+      const key = localDayISO(d, calendarTimeZone);
+      const p = partsInTimeZone(d, calendarTimeZone);
       const twoDigits = (n: number) => String(n).padStart(2, "0");
       (byDay[key] ??= []).push({
         instante: s.inicio,
@@ -445,7 +445,7 @@ export function AgendaClient({
           <Button
             variant="outline"
             size="sm"
-            onClick={() => setAnchorDate(ancoraLocalDoDia(todayInOrganization))}
+            onClick={() => setAnchorDate(localDayAnchor(todayInOrganization))}
           >
             {t("Today")}
           </Button>
@@ -617,7 +617,7 @@ export function AgendaClient({
             // Clear the linked customer too; carrying that over would be worse.
             resetLink();
             // Move the grid to the appointment that was just created.
-            const target = ancoraAoFecharPainel(bookedAt, startOfDay);
+            const target = anchorOnDashboardClose(bookedAt, startOfDay);
             if (target) setAnchorDate(target);
             setBookedAt(null);
           }
@@ -804,7 +804,7 @@ export function AgendaClient({
                   {staff.map((pessoa) => {
                     const selected = teamGuestIds.includes(pessoa.id);
                     const atCapacity =
-                      !selected && teamGuestIds.length >= MAXIMO_DE_CONVIDADOS_DA_EQUIPE;
+                      !selected && teamGuestIds.length >= MAX_TEAM_GUESTS;
                     return (
                       <label
                         key={pessoa.id}
@@ -860,12 +860,12 @@ export function AgendaClient({
             <div className="mt-4 shrink-0">
               <PainelDeMarcacao
                 // Open in the organization's current month, like the adjacent grid.
-                ancora={ancoraLocalDoDia(todayInOrganization)}
+                ancora={localDayAnchor(todayInOrganization)}
                 agora={new Date()}
                 responsavel={
                   // Use the event type owner, not the first person in the list.
                   // The label used to name one person while offering another's slots.
-                  resolverResponsavelDoPainel({
+                  resolveDashboardOwner({
                     pessoas: staff,
                     donoId: eventType.donoId,
                     usuarioId: userId,
@@ -882,7 +882,7 @@ export function AgendaClient({
                 permiteEscolherDuracao={!eventType.servico}
                 onDuracaoMudar={setSelectedDuration}
                 // Pass the actual location and time zone already held by the screen.
-                local={rotuloDoLocal(eventType.localKind, location.trim() || eventType.localDetalhes)}
+                local={locationLabel(eventType.localKind, location.trim() || eventType.localDetalhes)}
                 fuso={slots?.fuso_da_regra}
                 horariosPorDia={slotsByDay}
                 publicouHorarios={slots?.publicou_horarios ?? true}
@@ -921,7 +921,7 @@ export function AgendaClient({
                         guest_email: guest,
                         // Send only changes (#4006): `undefined` keeps the list,
                         // while `[]` removes everyone.
-                        team_guest_user_ids: equipeParaSalvar(
+                        team_guest_user_ids: teamToSave(
                           initialTeamGuestIds,
                           teamGuestIds,
                           staff.map((pessoa) => pessoa.id),
@@ -1005,7 +1005,7 @@ export function AgendaClient({
                 if (!appointment) return t("This appointment is no longer on the list.");
                 const customerLabel = appointment.quemSeraAtendido ? ` ${t("of")} ${appointment.quemSeraAtendido}` : "";
                 return `${appointment.titulo}${customerLabel}, ${format(
-                  dataDeParede(new Date(appointment.comeca), calendarTimeZone),
+                  wallDate(new Date(appointment.comeca), calendarTimeZone),
                   t("MMMM d, HH:mm"),
                   { locale: dateLocale },
                 )}.`;
@@ -1162,7 +1162,7 @@ export function AgendaClient({
           are for a day. In week view, a row for each day's total would no
           longer answer the question this summary is meant to answer. */}
       {view === "dia" && initialEventTypes.some((eventType) => eventType.servicoColetivo) ? (
-        <PainelDoDia dia={diaLocalISO(anchorDate, calendarTimeZone)} fuso={calendarTimeZone} />
+        <PainelDoDia dia={localDayISO(anchorDate, calendarTimeZone)} fuso={calendarTimeZone} />
       ) : null}
       {/* Interactive grid: click a free block to book, or drag a card to
           reschedule. `AgendaInterativa` handles slot queries for the visible
@@ -1191,7 +1191,7 @@ export function AgendaClient({
                 setSelectedSlot({
                   instante,
                   // HH:mm in the same time zone as the grid's clicked block.
-                  rotulo: format(dataDeParede(new Date(instante), calendarTimeZone), "HH:mm"),
+                  rotulo: format(wallDate(new Date(instante), calendarTimeZone), "HH:mm"),
                 });
                 setReschedulingId(null);
                 setClickedStaffId(null);
@@ -1208,7 +1208,7 @@ export function AgendaClient({
             ? (instante, pessoaId) => {
                 setSelectedSlot({
                   instante,
-                  rotulo: format(dataDeParede(new Date(instante), calendarTimeZone), "HH:mm"),
+                  rotulo: format(wallDate(new Date(instante), calendarTimeZone), "HH:mm"),
                 });
                 setReschedulingId(null);
                 openBooking();

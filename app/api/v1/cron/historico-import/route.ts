@@ -4,7 +4,7 @@ import type { NextRequest } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { autorizaCron } from "@/lib/auth/cron-auth";
+import { authorizeCron } from "@/lib/auth/cron-auth";
 import { fecharAvisosDeClienteRespondido } from "@/lib/channels/historico/avisos-da-queda";
 import { MARGEM_PARA_CHAMADA_MS, PRAZO_DA_CHAMADA_MS } from "@/lib/channels/historico/prazo";
 import {
@@ -64,7 +64,7 @@ function isLocked(cursor: Record<string, unknown> | null, now: number): boolean 
 
 async function handle(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
-  if (!autorizaCron(req)) {
+  if (!authorizeCron(req)) {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 

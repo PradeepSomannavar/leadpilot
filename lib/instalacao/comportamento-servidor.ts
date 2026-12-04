@@ -4,7 +4,7 @@ import { normalizarChaveDeOrcamento } from "@/lib/agent-engine/edge/llm/orcament
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { semearLinhaDaInstalacao } from "@/lib/auth/politica-de-cadastro";
+import { seedInstallationRow } from "@/lib/auth/politica-de-cadastro";
 
 import {
   carregarComportamento,
@@ -59,7 +59,7 @@ export async function gravarComportamentoDaInstalacao(
   try {
 
 
-    if (!(await semearLinhaDaInstalacao())) return false;
+    if (!(await seedInstallationRow())) return false;
     const { error } = await createAdminClient()
       .from("platform_settings")
       .upsert({ id: 1, ...values, updated_by: actorUserId }, { onConflict: "id" });

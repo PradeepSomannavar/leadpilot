@@ -2,8 +2,8 @@ import type { JobClaim } from "@/lib/agent-engine/queue/claim";
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { Queryable } from "@/lib/agent-engine/queue/queue";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { AgendaDeferredError, protecaoAgendaPg, protecaoAgendaSupabase } from "./protecao-followup";
-import { AgendaPuladoError, decidirNoEnvio, ESCOLHA_PADRAO, type EscolhaNoEnvio } from "./escolha-no-envio";
+import { CalendarDeferredError, calendarProtectionPg, calendarProtectionSupabase } from "./protecao-followup";
+import { CalendarSkipError, decideAtSend, DEFAULT_CHOICE, type SendChoice } from "./escolha-no-envio";
 import { StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
 
 export interface ProactiveContext {
@@ -13,16 +13,16 @@ export interface ProactiveContext {
   nodeId?: string;
   jobId?: string;
   jobClaim?: JobClaim;
-  escolhaNoEnvio?: EscolhaNoEnvio;
+  escolhaNoEnvio?: SendChoice;
 }
 
-function decideProtection(protection: Awaited<ReturnType<typeof protecaoAgendaPg>>, choice?: EscolhaNoEnvio): void {
-  const decision = decidirNoEnvio(protection, choice ?? ESCOLHA_PADRAO);
-  if (decision.acao === "adiar") throw new AgendaDeferredError(protection);
-  if (decision.acao === "pular") throw new AgendaPuladoError(protection);
+function decideProtection(protection: Awaited<ReturnType<typeof calendarProtectionPg>>, choice?: SendChoice): void {
+  const decision = decideAtSend(protection, choice ?? DEFAULT_CHOICE);
+  if (decision.acao === "adiar") throw new CalendarDeferredError(protection);
+  if (decision.acao === "pular") throw new CalendarSkipError(protection);
 }
 const effects = new AsyncLocalStorage<{ db: Queryable; context: ProactiveContext }>();
-export async function assertAgendaEffectPg(db: Queryable, c: ProactiveContext): Promise<void> {
+export async function assertCalendarEffectPg(db: Queryable, c: ProactiveContext): Promise<void> {
   if (c.jobId) {
     if (!c.jobClaim) throw new StaleServiceBoundaryError();
     const { rows } = await db.query<{ current: boolean }>(
@@ -45,10 +45,10 @@ export async function assertAgendaEffectPg(db: Queryable, c: ProactiveContext): 
     );
     if (!rows[0]?.current) throw new StaleServiceBoundaryError();
   }
-  const p = await protecaoAgendaPg(db, c.organizationId, c.contactId);
+  const p = await calendarProtectionPg(db, c.organizationId, c.contactId);
   decideProtection(p, c.escolhaNoEnvio);
 }
-export async function assertAgendaEffectSupabase(
+export async function assertCalendarEffectSupabase(
   db: SupabaseClient,
   c: ProactiveContext,
 ): Promise<void> {
@@ -82,18 +82,18 @@ export async function assertAgendaEffectSupabase(
     if (error) throw error;
     if (!data) throw new StaleServiceBoundaryError();
   }
-  const p = (await protecaoAgendaSupabase(db, c.organizationId, [c.contactId])).get(c.contactId)!;
+  const p = (await calendarProtectionSupabase(db, c.organizationId, [c.contactId])).get(c.contactId)!;
   decideProtection(p, c.escolhaNoEnvio);
 }
-export async function guardAgendaEffect(): Promise<void> {
+export async function guardCalendarEffect(): Promise<void> {
   const scope = effects.getStore();
-  if (scope) await assertAgendaEffectPg(scope.db, scope.context);
+  if (scope) await assertCalendarEffectPg(scope.db, scope.context);
 }
-export async function withAgendaEffect<T>(
+export async function withCalendarEffect<T>(
   db: Queryable,
   context: ProactiveContext,
   action: () => Promise<T>,
 ): Promise<T> {
-  await assertAgendaEffectPg(db, context);
+  await assertCalendarEffectPg(db, context);
   return effects.run({ db, context }, action);
 }

@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { audit } from "@/lib/audit";
 import type { AuditAction } from "@/lib/audit/actions";
-import { invalidarOrg } from "@/lib/auth/cache-curto";
+import { invalidateOrganization } from "@/lib/auth/cache-curto";
 import { textoDoAviso, type TextoDoAviso } from "@/lib/cobranca/avisos";
 import { toleranciaDias } from "@/lib/cobranca/configuracao";
 import { primeiroPagamentoPendente } from "@/lib/cobranca/contratacao";
@@ -363,7 +363,7 @@ export async function aplicarRegua(
         p_ator: null,
       });
       if (error) throw new Error(`cobranca: reactivation failed (${error.code ?? "sem_codigo"})`);
-      invalidarOrg(orgId);
+      invalidateOrganization(orgId);
       if (!changedLocal(data)) return "nada";
       auditLocal("cobranca.org_reativada", orgId, { motivo: "pagamento_confirmado" });
       await send(admin, { id: orgId, idioma: language }, textoDoAviso("liberada", { ...context, data: null, origem: "atraso" }), null);
@@ -375,7 +375,7 @@ export async function aplicarRegua(
         p_motivo: REASON_OF_SUSPENSION,
       });
       if (error) throw new Error(`cobranca: suspension failed (${error.code ?? "sem_codigo"})`);
-      invalidarOrg(orgId);
+      invalidateOrganization(orgId);
       if (!changedLocal(data)) return "nada";
       auditLocal("cobranca.org_suspensa", orgId, { debito_desde: actionLocal.debitoDesde.toISOString() });
       const textLocal = textoDoAviso("suspensa", { ...context, data: null, origem: actionLocal.origem });

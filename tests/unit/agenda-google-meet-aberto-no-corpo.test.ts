@@ -1,9 +1,9 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { decidirEspacoAberto, reconcileAppointment } from "@/lib/agenda/google/sync-executor";
+import { decideOpenSpace, reconcileAppointment } from "@/lib/agenda/google/sync-executor";
 import { hash } from "@/lib/agenda/google/sync-model";
-import { ESCOPO_MEET_ESPACO_ABERTO } from "@/lib/agenda/google/oauth";
+import { MEET_OPEN_SPACE_SCOPE } from "@/lib/agenda/google/oauth";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CONN = "33333333-3333-4333-8333-333333333333";
@@ -110,7 +110,7 @@ function database(optionEnabled: boolean) {
   };
   const tables: Record<string, ReturnType<typeof table>> = {
     organizations: table({ settings: optionEnabled ? { google_meet_acesso_aberto: true } : {} }),
-    calendar_connections: table({ scopes: [ESCOPO_MEET_ESPACO_ABERTO] }),
+    calendar_connections: table({ scopes: [MEET_OPEN_SPACE_SCOPE] }),
     contacts: table({ email: EMAIL, name: null, display_name: null, is_anonymized: false }),
   };
   const db = {
@@ -313,17 +313,17 @@ describe("off (the default) — the behavior of the main, measured", () => {
 describe("executor gate reads PostgREST ENVELOPE (#2063)", () => {
   it("option on + scope on connection opens; anything else closes", async () => {
     const { db } = database(true);
-    await expect(decidirEspacoAberto(db as never, ORG, CONN)).resolves.toBe(true);
+    await expect(decideOpenSpace(db as never, ORG, CONN)).resolves.toBe(true);
 
     const { db: apagado } = database(false);
-    await expect(decidirEspacoAberto(apagado as never, ORG, CONN)).resolves.toBe(false);
+    await expect(decideOpenSpace(apagado as never, ORG, CONN)).resolves.toBe(false);
 
 
-    await expect(decidirEspacoAberto(db as never, ORG, null)).resolves.toBe(false);
+    await expect(decideOpenSpace(db as never, ORG, null)).resolves.toBe(false);
 
 
     const out = { from: () => ({ select: () => { throw new Error("banco fora"); } }) };
-    await expect(decidirEspacoAberto(out as never, ORG, CONN)).resolves.toBe(false);
+    await expect(decideOpenSpace(out as never, ORG, CONN)).resolves.toBe(false);
   });
 });
 

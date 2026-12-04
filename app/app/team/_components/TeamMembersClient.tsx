@@ -42,7 +42,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ROLES, type Role } from "@/lib/schemas/team";
-import { rotuloDoPapel } from "@/lib/auth/types";
+import { roleLabel } from "@/lib/auth/types";
 import { DotsThree } from "@/lib/ui/icons";
 import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
 
@@ -116,13 +116,13 @@ export function TeamMembersClient({ currentUserId, canManage }: Props) {
                       <SelectContent>
                         {ROLES.map((r) => (
                           <SelectItem key={r} value={r}>
-                            {t(rotuloDoPapel(r))}
+                            {t(roleLabel(r))}
                           </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
                   ) : (
-                    <Badge variant="secondary">{t(rotuloDoPapel(m.role))}</Badge>
+                    <Badge variant="secondary">{t(roleLabel(m.role))}</Badge>
                   )}
                 </TableCell>
                 <TableCell className="max-md:p-0">

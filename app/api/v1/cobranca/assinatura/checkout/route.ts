@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 
-import { chaveDaRequisicao } from "@/lib/api/idempotency";
+import { requestKey } from "@/lib/api/idempotency";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { gerarLinkDePagamento } from "@/lib/cobranca/checkout";
@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
   if (!authz.ok) return authz.response;
   const admin = createAdminClient();
   if (!(await moduloLigado(admin, "cobranca"))) return fail("not_found", "Not found", 404, { requestId });
-  const idempotencyKey = chaveDaRequisicao(req);
+  const idempotencyKey = requestKey(req);
   if (idempotencyKey !== null && !z.string().uuid().safeParse(idempotencyKey).success) {
     return fail("validation_error", "Idempotency-Key deve ser UUID", 400, { requestId });
   }

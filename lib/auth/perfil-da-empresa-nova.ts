@@ -5,7 +5,7 @@ import { MOEDAS_SERVIDAS, type MoedaServida } from "@/lib/money";
 import { FUSOS_OFERECIDOS, fusoValido } from "@/lib/tempo/fusos";
 
 /** As pistas que o cadastro tem de quem está chegando. Todas não confiáveis. */
-export interface PistasDoCadastro {
+export interface SignupHints {
 
   idioma?: string | null;
 
@@ -15,7 +15,7 @@ export interface PistasDoCadastro {
 }
 
 
-export interface PerfilDaEmpresaNova {
+export interface NewCompanyProfile {
   locale: Idioma;
   timezone?: string;
   currency?: MoedaServida;
@@ -80,9 +80,9 @@ function acceptLanguageRegion(header: string | null | undefined): string | null 
   return null;
 }
 
-export function perfilDaEmpresaNova(clues: PistasDoCadastro): PerfilDaEmpresaNova {
+export function newCompanyProfile(clues: SignupHints): NewCompanyProfile {
 
-  const fromScreen = pistasParaGuardar({ idioma: clues.idioma }).idioma ?? null;
+  const fromScreen = signupHintsToStore({ idioma: clues.idioma }).idioma ?? null;
   const locale = normalizarIdioma(fromScreen ?? parseAcceptLanguage(clues.acceptLanguage));
 
 
@@ -117,7 +117,7 @@ export const CHAVE_IDIOMA_DO_CADASTRO = "idioma_do_cadastro";
 export const CHAVE_FUSO_DO_CADASTRO = "fuso_do_cadastro";
 
 
-export function pistasParaGuardar(raw: { idioma?: unknown; fuso?: unknown }): {
+export function signupHintsToStore(raw: { idioma?: unknown; fuso?: unknown }): {
   idioma?: Idioma;
   fuso?: string;
 } {

@@ -2,8 +2,8 @@
 
 import { useQuery } from "@tanstack/react-query";
 
-import type { FechamentoDaGrade } from "@/lib/agenda/fechamentos-na-grade";
-import { diaLocalISO } from "@/lib/agenda/fuso";
+import type { ScheduleClosure } from "@/lib/agenda/fechamentos-na-grade";
+import { localDayISO } from "@/lib/agenda/fuso";
 import { apiClient } from "@/lib/api/client";
 
 const DAY_MS = 86_400_000;
@@ -18,11 +18,11 @@ interface ListedException {
 }
 
 export function useFechamentosDaGrade(slice: { de: string; ate: string }, timezone: string) {
-  const from = diaLocalISO(new Date(new Date(slice.de).getTime() - DAY_MS), timezone);
-  const until = diaLocalISO(new Date(new Date(slice.ate).getTime() + DAY_MS), timezone);
+  const from = localDayISO(new Date(new Date(slice.de).getTime() - DAY_MS), timezone);
+  const until = localDayISO(new Date(new Date(slice.ate).getTime() + DAY_MS), timezone);
   return useQuery({
     queryKey: ["agenda", "excecoes", "grade", from, until],
-    queryFn: async (): Promise<FechamentoDaGrade[]> => {
+    queryFn: async (): Promise<ScheduleClosure[]> => {
       const qs = new URLSearchParams({ de: from, ate: until });
       const r = await apiClient.get<{ data: ListedException[] }>(
         `/api/v1/agenda/excecoes?${qs.toString()}`,

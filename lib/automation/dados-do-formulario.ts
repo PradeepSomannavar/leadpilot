@@ -3,7 +3,7 @@ import type { OrigemDaAbordagem } from "@/lib/agent-engine/agent/abordagem-de-fo
 import type { ActionCtx } from "@/lib/automation/types";
 import { camposDoFunil } from "@/lib/leads/campos-do-funil";
 
-export interface DadosParaAbordagem {
+export interface OutreachData {
   dados: Record<string, string>;
   origem: string | null;
   origemDaAbordagem: OrigemDaAbordagem;
@@ -71,7 +71,7 @@ function addContact(
   }
 }
 
-export async function dadosDoFormularioDoContexto(ctx: ActionCtx): Promise<DadosParaAbordagem> {
+export async function formDataFromContext(ctx: ActionCtx): Promise<OutreachData> {
   const lead = ctx.context.lead as
     | {
         id?: string;

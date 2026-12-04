@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { loadAuthUser } from "@/lib/auth/server";
-import { orgAtivaDaApi } from "@/lib/auth/require-role";
+import { apiActiveOrganization } from "@/lib/auth/require-role";
 import { allTools } from "@/lib/mcp/tools";
 import { TOOL_CATALOG, deCapacidadeDesligada, deModuloDesligado } from "@/lib/mcp/tools/catalog";
 import { capacidadesDaOrganizacao } from "@/lib/organizacao/capacidades";
@@ -19,7 +19,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authUser = await loadAuthUser();
   if (!authUser) return fail("unauthenticated", "Auth required.", 401, { requestId });
-  const activeContext = await orgAtivaDaApi(authUser, requestId);
+  const activeContext = await apiActiveOrganization(authUser, requestId);
   if (!activeContext.ok) return activeContext.response;
   const activeOrg = activeContext.org;
   if (!activeOrg) return fail("forbidden_tenant", "No active organization.", 403, { requestId });

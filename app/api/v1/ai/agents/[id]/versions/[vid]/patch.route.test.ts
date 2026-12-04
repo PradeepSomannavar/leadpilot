@@ -26,7 +26,7 @@ vi.mock("@/lib/api/auth-dual", () => ({
     idioma: "en",
     via: "session",
   })),
-  tetoDeEscritaDoToken: vi.fn(async () => null),
+  tokenWriteLimit: vi.fn(async () => null),
 }));
 
 const ORG = "22222222-2222-4222-8222-222222222222";

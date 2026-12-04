@@ -3,16 +3,16 @@ import { observeMeeting, type MeetingObservation } from "./meet";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
 import {
-  paraEventoDoGoogle,
-  participantesDoAgendamento,
+  toGoogleEvent,
+  appointmentAttendees,
   PREFIXO_PROPRIEDADE,
-  type EventoDoGoogle,
+  type GoogleEvent,
 } from "./evento";
-import { emailsDeQuemSaiuDoEvento, emailsDosConvidadosDaEquipe } from "./convidados-da-equipe";
-import { blocoDoNegocioDoEvento } from "./contexto-do-negocio";
+import { removedAttendeeEmails, teamGuestEmails } from "./convidados-da-equipe";
+import { eventDealBlock } from "./contexto-do-negocio";
 import {
   compare,
-  comConviteDaFicha,
+  withContactRecordInvitation,
   checkpoint,
   delta,
   groups,
@@ -32,13 +32,13 @@ import {
   type CalendarFence,
 } from "./sync-store";
 import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
-import { classificarErroDoGoogle, type OperacaoNoGoogle } from "./erros";
-import { deveCriarEspacoAberto } from "./oauth";
+import { classifyGoogleError, type GoogleOperation } from "./erros";
+import { shouldCreateOpenSpace } from "./oauth";
 import { meetAbertoLigado } from "@/lib/schemas/settings";
 import { logger } from "@/lib/logger";
-import { emitirMudancaVindaDoGoogle } from "./mudanca-vinda-do-google";
+import { emitChangeFromGoogle } from "./mudanca-vinda-do-google";
 
-const OPERATION_BY_METHOD: Record<PendingWrite["method"], OperacaoNoGoogle> = {
+const OPERATION_BY_METHOD: Record<PendingWrite["method"], GoogleOperation> = {
   POST: "criar",
   PATCH: "atualizar",
   DELETE: "apagar",
@@ -59,13 +59,13 @@ function databaseCode(errorLocal: unknown): string | null {
   return code === undefined || code === null || code === "" ? null : String(code);
 }
 
-export function mensagemDaRecusaDePublicacao(
+export function publicationRejectionMessage(
   errorLocal: unknown,
   methodLocal: PendingWrite["method"],
 ): string {
   if (errorLocal instanceof GoogleHttpError) {
     if (errorLocal.status === 412) return errorLocal.message;
-    return classificarErroDoGoogle(errorLocal, OPERATION_BY_METHOD[methodLocal]).mensagem;
+    return classifyGoogleError(errorLocal, OPERATION_BY_METHOD[methodLocal]).mensagem;
   }
   const code = databaseCode(errorLocal);
   if (code === null)
@@ -77,7 +77,7 @@ export function mensagemDaRecusaDePublicacao(
   return PERMANENT_ERROR_MESSAGE;
 }
 
-export async function emailDoContato(
+export async function contactEmail(
   db: SupabaseClient,
   org: string,
   contactId: string | null,
@@ -100,7 +100,7 @@ export async function emailDoContato(
   }
 }
 
-function eventHasEmail(event: EventoDoGoogle | null | undefined, email: string): boolean {
+function eventHasEmail(event: GoogleEvent | null | undefined, email: string): boolean {
   const key = email.trim().toLowerCase();
   return (event?.attendees ?? []).some((p) => p.email?.trim().toLowerCase() === key);
 }
@@ -127,7 +127,7 @@ export async function tokenForConnection(db: SupabaseClient, org: string, connec
   return token;
 }
 
-export async function decidirEspacoAberto(
+export async function decideOpenSpace(
   db: SupabaseClient,
   org: string,
   connectionId: string | null,
@@ -146,7 +146,7 @@ export async function decidirEspacoAberto(
     if (organizationError || connectionError) return false;
     const enabled = meetAbertoLigado((orgRow as { settings?: unknown } | null)?.settings);
     const scopes = (connRow as { scopes?: string[] | null } | null)?.scopes ?? [];
-    return deveCriarEspacoAberto({ ligada: enabled }, scopes);
+    return shouldCreateOpenSpace({ ligada: enabled }, scopes);
   } catch {
     return false;
   }
@@ -154,7 +154,7 @@ export async function decidirEspacoAberto(
 export interface ExecuteOptions {
   transport?: GoogleFetch;
   calendarFence?: CalendarFence;
-  remote?: EventoDoGoogle;
+  remote?: GoogleEvent;
   token?: string;
 }
 export async function reconcileAppointment(
@@ -198,9 +198,9 @@ export async function reconcileAppointment(
       await commit({ ack: true });
       return "processed";
     }
-    const contact = await emailDoContato(db, org, a.contact_id);
-    const teamGuests = await emailsDosConvidadosDaEquipe(db, org, a.team_guest_user_ids);
-    const dealBlock = await blocoDoNegocioDoEvento(db, org, a);
+    const contact = await contactEmail(db, org, a.contact_id);
+    const teamGuests = await teamGuestEmails(db, org, a.team_guest_user_ids);
+    const dealBlock = await eventDealBlock(db, org, a);
     const withTeam = <T extends object>(x: T) => ({
       ...x,
       convidados_da_equipe: teamGuests,
@@ -253,7 +253,7 @@ export async function reconcileAppointment(
       linked?.[`${PREFIXO_PROPRIEDADE}_org`] === org &&
       linked?.[`${PREFIXO_PROPRIEDADE}_appointment`] === id;
     const whoLeft = association
-      ? await emailsDeQuemSaiuDoEvento(
+      ? await removedAttendeeEmails(
           db,
           org,
           (linked?.[`${PREFIXO_PROPRIEDADE}_guests`] ?? "").split(","),
@@ -411,7 +411,7 @@ export async function reconcileAppointment(
           ack: groups.every((g) => next.local[g] === local.outbound[g]),
         });
         if (!accepted) await conflict("overlap", remote);
-        else await emitirMudancaVindaDoGoogle(db, org, before, a);
+        else await emitChangeFromGoogle(db, org, before, a);
         return "processed";
       }
       if (resolution.choice === "preserve_remote") {
@@ -455,10 +455,10 @@ export async function reconcileAppointment(
       } else {
         await send(
           "POST",
-          paraEventoDoGoogle(
+          toGoogleEvent(
             withTeam({
               ...a,
-              participantes: participantesDoAgendamento({
+              participantes: appointmentAttendees({
                 contactEmail: contact?.email,
                 contactName: contact?.nome,
                 guestEmail: a.guest_email,
@@ -474,7 +474,7 @@ export async function reconcileAppointment(
       }
     }
     if (!remote) throw new Error("Event without a valid projection.");
-    const decision = comConviteDaFicha(compare(base, local, remote), {
+    const decision = withContactRecordInvitation(compare(base, local, remote), {
       temEmail: Boolean(contact?.email),
       eventoJaTemOEmail: Boolean(contact?.email && event && eventHasEmail(event, contact.email)),
       cancelado: event?.status === "cancelled" || a.status === "cancelled",
@@ -498,7 +498,7 @@ export async function reconcileAppointment(
         ack: groups.every((g) => next.local[g] === local.outbound[g]),
       });
       if (!accepted) await conflict("overlap", remote);
-      else await emitirMudancaVindaDoGoogle(db, org, before, a);
+      else await emitChangeFromGoogle(db, org, before, a);
       return "processed";
     }
     if (
@@ -584,7 +584,7 @@ export async function reconcileAppointment(
           });
         } else {
           openSlotNow =
-            (await decidirEspacoAberto(db, org, a.google_connection_id)) && (await createOpenSlot());
+            (await decideOpenSpace(db, org, a.google_connection_id)) && (await createOpenSlot());
           if (!openSlotNow) {
             conferenceRequestId = a.meeting_request_id;
             body = {
@@ -602,11 +602,11 @@ export async function reconcileAppointment(
       if (method !== "DELETE" && (openSlotNow || openSlotInIntent)) {
         local = localProjection(withTeam({ ...a, meet_aberto: true }));
         if (method === "POST") {
-          body = paraEventoDoGoogle(
+          body = toGoogleEvent(
             withTeam({
               ...a,
               meet_aberto: true,
-              participantes: participantesDoAgendamento({
+              participantes: appointmentAttendees({
                 contactEmail: contact?.email,
                 contactName: contact?.nome,
                 guestEmail: a.guest_email,
@@ -677,7 +677,7 @@ export async function reconcileAppointment(
       }
     }
   } catch (e) {
-    const message = mensagemDaRecusaDePublicacao(e, metodoEmVoo);
+    const message = publicationRejectionMessage(e, metodoEmVoo);
     try {
       await call("error", { message });
     } catch {

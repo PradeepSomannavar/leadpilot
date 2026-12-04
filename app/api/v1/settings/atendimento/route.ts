@@ -9,10 +9,10 @@ import { traduzir } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
-  JANELA_DA_NOTA_HORAS,
-  JANELA_MAXIMA_HORAS,
-  lerOpcaoDaSatisfacao,
-  TEXTO_DA_PERGUNTA_PADRAO,
+  RATING_WINDOW_HOURS,
+  MAX_WINDOW_HOURS,
+  readSatisfactionOption,
+  DEFAULT_QUESTION_TEXT,
 } from "@/lib/atendimento/satisfacao";
 
 /**
@@ -24,7 +24,7 @@ export const dynamic = "force-dynamic";
 
 const patchSchema = z.object({
   ligado: z.boolean(),
-  janela_horas: z.number().int().min(1).max(JANELA_MAXIMA_HORAS).optional(),
+  janela_horas: z.number().int().min(1).max(MAX_WINDOW_HOURS).optional(),
   pergunta: z.string().trim().min(10).max(300).optional(),
 });
 
@@ -41,7 +41,7 @@ export async function GET(): Promise<Response> {
     .maybeSingle();
   if (error) return fail("internal_error", error.message, 500, { requestId });
 
-  const satisfaction = lerOpcaoDaSatisfacao((data as { settings?: unknown } | null)?.settings);
+  const satisfaction = readSatisfactionOption((data as { settings?: unknown } | null)?.settings);
   return ok({ satisfacao: satisfaction }, { requestId });
 }
 
@@ -84,8 +84,8 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   const nextBlock = {
     ...currentBlock,
     ligado: block.ligado,
-    janela_horas: block.janela_horas ?? currentBlock.janela_horas ?? JANELA_DA_NOTA_HORAS,
-    pergunta: block.pergunta ?? currentBlock.pergunta ?? TEXTO_DA_PERGUNTA_PADRAO,
+    janela_horas: block.janela_horas ?? currentBlock.janela_horas ?? RATING_WINDOW_HOURS,
+    pergunta: block.pergunta ?? currentBlock.pergunta ?? DEFAULT_QUESTION_TEXT,
   };
 
   const { error: writeError } = await admin
@@ -104,5 +104,5 @@ export async function PATCH(req: NextRequest): Promise<Response> {
     metadata: { ligado: block.ligado },
   });
 
-  return ok({ satisfacao: lerOpcaoDaSatisfacao({ satisfacao: nextBlock }) }, { requestId });
+  return ok({ satisfacao: readSatisfactionOption({ satisfacao: nextBlock }) }, { requestId });
 }

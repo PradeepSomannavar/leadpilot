@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 
-import { comIdDaRequisicao, fail } from "@/lib/api/wrappers";
+import { withRequestId, fail } from "@/lib/api/wrappers";
 import { appDaMeta } from "@/lib/channels/meta/app";
 import { avisarStatusDoModelo, desfechoDoAviso } from "@/lib/channels/meta/aviso-do-modelo";
 import { lerEnvelopeMeta } from "@/lib/channels/meta/envelope";
@@ -43,15 +43,15 @@ interface RouteCtx {
 export async function GET(req: NextRequest, ctx: RouteCtx): Promise<NextResponse> {
   const { token } = await ctx.params;
   const session = await metaSessionByWebhookToken(token);
-  if (!session) return comIdDaRequisicao(new NextResponse("not found", { status: 404 }), req);
+  if (!session) return withRequestId(new NextResponse("not found", { status: 404 }), req);
 
   // From the DATABASE (platform_meta_app, migration 0257), with `.env` as the floor:
   const { verifyToken } = await appDaMeta();
   const challenge = verificationChallenge(req.nextUrl.searchParams, verifyToken ?? "");
-  if (challenge === null) return comIdDaRequisicao(new NextResponse("forbidden", { status: 403 }), req);
+  if (challenge === null) return withRequestId(new NextResponse("forbidden", { status: 403 }), req);
 
   // Plain text, no wrapper — see the header.
-  return comIdDaRequisicao(new NextResponse(challenge, {
+  return withRequestId(new NextResponse(challenge, {
     status: 200,
     headers: { "content-type": "text/plain" },
   }), req);
@@ -328,7 +328,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
 
   // 200 ALWAYS when the signature checks out, including for an event that does not
   // interest us:
-  return comIdDaRequisicao(NextResponse.json(
+  return withRequestId(NextResponse.json(
     { received: events.length, outcomes: outcomes },
     { status: 200 },
   ), requestId);

@@ -1,13 +1,13 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import {
-  doEventoDoGoogle,
-  paraEventoDoGoogle,
-  participantesDoAgendamento,
+  fromGoogleEvent,
+  toGoogleEvent,
+  appointmentAttendees,
   PREFIXO_PROPRIEDADE,
-  propriedadesPrivadas,
-  type AgendamentoParaGoogle,
-  type EventoDoGoogle,
+  privateProperties,
+  type AppointmentForGoogle,
+  type GoogleEvent,
 } from "./evento";
 
 export const sharedSchema = z
@@ -102,7 +102,7 @@ export const sameShared = (a: Shared, b: Shared) =>
     (Date.parse(a.starts_at) === Date.parse(b.starts_at) &&
       Date.parse(a.ends_at) === Date.parse(b.ends_at) &&
       a.time_zone === b.time_zone));
-export function hashDosConvidados(emails: readonly (string | null | undefined)[]): string {
+export function guestHash(emails: readonly (string | null | undefined)[]): string {
   return hash(
     emails
       .map((e) => e?.trim().toLowerCase() ?? "")
@@ -113,13 +113,13 @@ export function hashDosConvidados(emails: readonly (string | null | undefined)[]
 }
 
 const teamGuestEmails = (
-  a: AgendamentoParaGoogle,
+  a: AppointmentForGoogle,
 ): string[] => (a.convidados_da_equipe ?? []).map((g) => g.email).filter(Boolean);
 
 export function localProjection(
-  a: AgendamentoParaGoogle & { guest_email?: string | null },
+  a: AppointmentForGoogle & { guest_email?: string | null },
 ): Projection {
-  const body = paraEventoDoGoogle(a);
+  const body = toGoogleEvent(a);
   return {
     shared: {
       starts_at: body.start.dateTime,
@@ -131,17 +131,17 @@ export function localProjection(
       title: hash(body.summary),
       description: hash(body.description),
       location: hash(body.location),
-      guest: hashDosConvidados([a.guest_email, ...teamGuestEmails(a)]),
+      guest: guestHash([a.guest_email, ...teamGuestEmails(a)]),
     },
   };
 }
 export function remoteProjection(
-  e: EventoDoGoogle,
+  e: GoogleEvent,
   local: Projection,
   base: Base | null,
   managedLocal?: readonly (string | null | undefined)[] | null,
 ): Projection {
-  const read = doEventoDoGoogle(e, { fusoDoCalendario: local.shared.time_zone });
+  const read = fromGoogleEvent(e, { fusoDoCalendario: local.shared.time_zone });
   if (read.tipo === "recusado") throw new Error(read.motivo);
   const list = new Set((managedLocal ?? []).map((x) => x?.trim().toLowerCase() ?? "").filter(Boolean));
   const managed = new Set(
@@ -167,7 +167,7 @@ export function remoteProjection(
       title: hash(e.summary),
       description: hash(e.description),
       location: hash(e.location),
-      guest: hashDosConvidados(guests.map((p) => p.email)),
+      guest: guestHash(guests.map((p) => p.email)),
     },
   };
 }
@@ -206,7 +206,7 @@ export function compare(base: Base | null, local: Projection, remote: Projection
     groups: dirty,
   };
 }
-export function comConviteDaFicha(
+export function withContactRecordInvitation(
   decision: Comparison,
   record: { temEmail: boolean; eventoJaTemOEmail: boolean; cancelado: boolean },
 ): Comparison {
@@ -233,18 +233,18 @@ export function checkpoint(
   return next;
 }
 export function delta(
-  a: AgendamentoParaGoogle & {
+  a: AppointmentForGoogle & {
     guest_email?: string | null;
     contact_email?: string | null;
     contact_nome?: string | null;
   },
-  e: EventoDoGoogle,
+  e: GoogleEvent,
   base: Base | null,
   changed: readonly Group[],
   shared: boolean,
   options?: { convidadosAnteriores?: readonly (string | null | undefined)[] | null },
 ): Record<string, unknown> {
-  const body = paraEventoDoGoogle(a);
+  const body = toGoogleEvent(a);
   const patch: Record<string, unknown> = {};
   if (shared) {
     patch.start = body.start;
@@ -256,7 +256,7 @@ export function delta(
     if (g === "location") patch.location = body.location ?? "";
     if (g === "guest") {
       const lower = (x: string | null | undefined) => x?.trim().toLowerCase() ?? "";
-      const desired = participantesDoAgendamento({
+      const desired = appointmentAttendees({
         contactEmail: a.contact_email,
         contactName: a.contact_nome,
         guestEmail: a.guest_email,
@@ -290,7 +290,7 @@ export function delta(
         e.extendedProperties?.private?.[`${PREFIXO_PROPRIEDADE}_guests`],
       );
       if (a.convidados_equipe_ids?.length || hadListPublished) {
-        const privateProps: Record<string, string | null> = propriedadesPrivadas(a);
+        const privateProps: Record<string, string | null> = privateProperties(a);
         if (!a.convidados_equipe_ids?.length) {
           privateProps[`${PREFIXO_PROPRIEDADE}_guests`] = null;
         }

@@ -6,7 +6,7 @@ import * as path from "node:path";
 
 import { esperarARevelacaoNasCargas, test, expect, type Page, type Locator } from "./helpers/test";
 import { carregarEnvLocal, credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
-import { resultadoParaRecibo } from "../../lib/automation/resultado-para-recibo";
+import { resultForReceipt } from "../../lib/automation/resultado-para-recibo";
 import { slugDeFunil } from "../../lib/pipelines/pipeline-editing";
 
 const APP_URL = `http://localhost:${process.env.E2E_PORT ?? "3001"}`;
@@ -376,7 +376,7 @@ testWithoutRecording.describe("#3267 — once per contact and the same receipt i
       await expect.poll(async () => (await tasks()).data?.length, { timeout: 45_000 }).toBe(2);
 
       const personal = "Pessoa sintética recibo3267@example.test +5511999032670";
-      const receipt = resultadoParaRecibo({ type: "call_webhook", status: "failed", error: personal,
+      const receipt = resultForReceipt({ type: "call_webhook", status: "failed", error: personal,
         detail: { error_code: "ECONNRESET", error_type: "TypeError", error: personal } });
       const fixture = await admin.from("automation_rule_runs").insert({ organization_id: org, rule_id: rule!, status: "failed", actions_result: [receipt] }).select("id").single();
       check(fixture);

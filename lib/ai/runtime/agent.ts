@@ -17,7 +17,7 @@ import { CredentialUnavailableError, loadCredential } from "@/lib/ai/credentials
 import { lerLoginCodexRenovandoSeProxima } from "@/lib/ai/credenciais/login-codex";
 import { PROVEDOR_POR_ASSINATURA } from "@/lib/ai/pontos/provedores";
 import { PROVEDOR_DE_RESERVA_DA_ASSINATURA } from "@/lib/ai/pontos/reserva-da-assinatura";
-import { fetchParaDestinoDaOrganizacao } from "@/lib/automation/destinos-internos-autorizados";
+import { fetchOrganizationDestination } from "@/lib/automation/destinos-internos-autorizados";
 import { decidirElegibilidadeDaConversaViaSupabase } from "@/lib/ai/elegibilidade/consulta-supabase";
 import { ttlDaAutorizacaoMs } from "@/lib/ai/elegibilidade/gate";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -181,7 +181,7 @@ export function buildModel(
       return createOpenAI({
         apiKey,
         baseURL: baseUrl,
-        fetch: fetchParaDestinoDaOrganizacao(),
+        fetch: fetchOrganizationDestination(),
         headers: { Accept: "application/json" },
       }).chat(modelId);
     default:

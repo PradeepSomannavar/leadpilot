@@ -4,8 +4,8 @@ import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 
-import { diaDeHojeNoFuso } from "@/lib/agenda/semana-semente";
-import { lerPainelDoDia } from "@/lib/agenda/painel-do-dia";
+import { todayInTimeZone } from "@/lib/agenda/semana-semente";
+import { readDailyDashboard } from "@/lib/agenda/painel-do-dia";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { traduzir } from "@/lib/i18n/dicionario";
@@ -39,11 +39,11 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   // The ORGANIZATION timezone defines the day. `fusoUtilizavel` never throws:
   const timezone = fusoUtilizavel(authz.org.timezone);
-  const day = parsed.data.dia ?? diaDeHojeNoFuso(new Date(), timezone);
+  const day = parsed.data.dia ?? todayInTimeZone(new Date(), timezone);
 
   const supabase = await createClient();
   try {
-    const dashboard = await lerPainelDoDia(supabase, authz.org.orgId, day, timezone);
+    const dashboard = await readDailyDashboard(supabase, authz.org.orgId, day, timezone);
     return ok(dashboard, { requestId });
   } catch (queryError) {
     return fail("internal_error", t("Couldn't read the day's dashboard right now."), 500, {

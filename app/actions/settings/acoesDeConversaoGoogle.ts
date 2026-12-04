@@ -7,8 +7,8 @@ import { headers } from "next/headers";
 import { z } from "zod";
 
 import { audit } from "@/lib/audit";
-import { loadAuthUser, mfaEmDivida, resolveActiveOrg } from "@/lib/auth/server";
-import { podeAdministrarEmpresa } from "@/lib/auth/pode-administrar-empresa";
+import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
+import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import { VALORES_DE_CATEGORIA } from "@/lib/conversoes/regras-google";
 import {
   criarAcaoDeConversao,
@@ -32,9 +32,9 @@ async function authorize(forWrite: boolean) {
     return { ok: false as const, error: "forbidden_role" as const };
   const activeOrg = await resolveActiveOrg(authUser);
   if (!activeOrg) return { ok: false as const, error: "forbidden_tenant" as const };
-  if (!podeAdministrarEmpresa(authUser, activeOrg))
+  if (!canManageCompany(authUser, activeOrg))
     return { ok: false as const, error: "forbidden_role" as const };
-  if (forWrite && (await mfaEmDivida()))
+  if (forWrite && (await isMfaOutstanding()))
     return { ok: false as const, error: "mfa_required" as const };
   return { ok: true as const, authUser, orgId: activeOrg.orgId };
 }

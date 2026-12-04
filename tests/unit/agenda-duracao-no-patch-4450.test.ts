@@ -4,16 +4,16 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 
-const { horariosLivresDaOrg: timesFreeOfOrg } = vi.hoisted(() => ({ horariosLivresDaOrg: vi.fn() }));
+const { organizationAvailableSlots: timesFreeOfOrg } = vi.hoisted(() => ({ organizationAvailableSlots: vi.fn() }));
 
 vi.mock("@/lib/agenda/consulta", async (original) => {
   const real = await original<typeof import("@/lib/agenda/consulta")>();
   return {
     ...real,
-    horariosLivresDaOrg: timesFreeOfOrg,
+    organizationAvailableSlots: timesFreeOfOrg,
 
 
-    coletaOQueOcupa: vi.fn(async () => ({ ok: true, ocupados: [] })),
+    collectBusyTimes: vi.fn(async () => ({ ok: true, ocupados: [] })),
   };
 });
 

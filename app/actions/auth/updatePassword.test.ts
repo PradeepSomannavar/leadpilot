@@ -39,8 +39,8 @@ vi.mock("next/headers", () => ({
 vi.mock("next/navigation", () => ({ redirect: m.redirect }));
 vi.mock("@/lib/audit", () => ({ audit: m.audit }));
 vi.mock("@/lib/auth/rate-limit", () => ({
-  mfaBloqueadoPorFalhas: async () => false,
-  registrarFalhaDeMfa: async () => undefined,
+  isMfaLockedByFailures: async () => false,
+  recordMfaFailure: async () => undefined,
 }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => {
@@ -66,7 +66,7 @@ vi.mock("@/lib/supabase/admin", () => ({
       }),
   }),
 }));
-vi.mock("@/lib/auth/cache-curto", () => ({ invalidarUsuario: m.invalidar }));
+vi.mock("@/lib/auth/cache-curto", () => ({ invalidateUser: m.invalidar }));
 // Ordinary recovery, not a support session: `permanentAccessError` lets it through.
 vi.mock("@/lib/auth/server", () => ({ loadAuthUser: async () => ({ support: null }) }));
 vi.mock("@/lib/logger", () => ({ logger: { error: m.logErro, warn: vi.fn(), info: vi.fn() } }));

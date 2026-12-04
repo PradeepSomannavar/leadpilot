@@ -5,7 +5,7 @@ import { claimOfJob } from "@/lib/agent-engine/queue/claim";
 import { cancelJob, type JobRow } from "@/lib/agent-engine/queue/queue";
 
 
-export async function descartarFollowupObsoleto(
+export async function discardStaleFollowup(
   pool: Pool,
   job: JobRow,
   workerId: string,

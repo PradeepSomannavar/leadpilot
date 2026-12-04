@@ -7,11 +7,11 @@ import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 
-import { chaveDaRequisicao } from "@/lib/api/idempotency";
+import { requestKey } from "@/lib/api/idempotency";
 import { fail, ok } from "@/lib/api/wrappers";
 import {
-  falhaDaEscritaDePlatformAdmin,
-  requirePlatformAdminEscrita,
+  platformAdminWriteFailure,
+  requirePlatformAdminWrite,
   type PlatformAdminContext,
 } from "@/lib/auth/requirePlatformAdmin";
 import { gerarLinkDePagamento } from "@/lib/cobranca/checkout";
@@ -43,16 +43,16 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   let adminCtx: PlatformAdminContext;
   try {
-    adminCtx = await requirePlatformAdminEscrita();
+    adminCtx = await requirePlatformAdminWrite();
   } catch (err) {
-    return falhaDaEscritaDePlatformAdmin(err, requestId);
+    return platformAdminWriteFailure(err, requestId);
   }
 
   const admin = createAdminClient();
   if (!(await moduloLigado(admin, "cobranca")) || !z.string().uuid().safeParse(tenantId).success) {
     return fail("not_found", "Not found", 404, { requestId });
   }
-  const idempotencyKey = chaveDaRequisicao(req);
+  const idempotencyKey = requestKey(req);
   if (idempotencyKey !== null && !z.string().uuid().safeParse(idempotencyKey).success) {
     return fail("validation_error", "Idempotency-Key deve ser UUID", 400, { requestId });
   }

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import ts from "typescript";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { apenasDeMembrosAtivos } from "@/lib/agenda/google/membros";
+import { onlyFromActiveMembers } from "@/lib/agenda/google/membros";
 
 const ORG = "aaaaaaaa-0000-4000-8000-00000000000a";
 const ORG_B = "bbbbbbbb-0000-4000-8000-00000000000b";
@@ -21,7 +21,7 @@ type QueryObservada = { tabela: string; colunas: string; filtros: Array<[string,
 let answer: Answer;
 let queries: QueryObservada[];
 
-type CustomerAdmin = Parameters<typeof apenasDeMembrosAtivos>[0];
+type CustomerAdmin = Parameters<typeof onlyFromActiveMembers>[0];
 
 function admin(): CustomerAdmin {
   const customer = {
@@ -57,11 +57,11 @@ beforeEach(() => {
   answer = { data: [], error: null };
 });
 
-describe("apenasDeMembrosAtivos", () => {
+describe("onlyFromActiveMembers", () => {
   it("VACUITY CONTROL: the check is actually triggered, against `user_organizations` and by PAR", async () => {
     answer = { data: [{ organization_id: ORG, user_id: ANA, revoked_at: null }], error: null };
 
-    const passed = await apenasDeMembrosAtivos(admin(), [calendar(ORG, ANA, "cal-1")]);
+    const passed = await onlyFromActiveMembers(admin(), [calendar(ORG, ANA, "cal-1")]);
 
     expect(queries.length, "a função não consultou o banco — o filtro estaria decidindo no escuro").toBe(1);
     expect(queries[0]?.tabela).toBe("user_organizations");
@@ -77,7 +77,7 @@ describe("apenasDeMembrosAtivos", () => {
     answer = { data: [{ organization_id: ORG, user_id: ANA, revoked_at: null }], error: null };
     const row = calendar(ORG, ANA, "cal-1");
 
-    const passed = await apenasDeMembrosAtivos(admin(), [row]);
+    const passed = await onlyFromActiveMembers(admin(), [row]);
 
     expect(passed, "a agenda de quem TRABALHA aqui parou de sincronizar: os compromissos somem da grade e a pessoa é marcada em cima de horário ocupado").toEqual([row]);
     expect(passed[0], "a linha voltou reconstruída em vez de repassada — o cron perde o token cifrado e a chamada ao Google morre sem credencial").toBe(row);
@@ -89,7 +89,7 @@ describe("apenasDeMembrosAtivos", () => {
       error: null,
     };
 
-    const passed = await apenasDeMembrosAtivos(admin(), [calendar(ORG, ANA, "cal-1")]);
+    const passed = await onlyFromActiveMembers(admin(), [calendar(ORG, ANA, "cal-1")]);
 
     expect(passed, "a empresa continua lendo a agenda pessoal de quem saiu dela, indefinidamente — o token do Google não expira só porque o RH desligou a pessoa").toEqual([]);
   });
@@ -97,7 +97,7 @@ describe("apenasDeMembrosAtivos", () => {
   it("⚠️ FAILED check does not release anyone — failure CLOSED", async () => {
     answer = { data: null, error: { message: "connection terminated unexpectedly" } };
 
-    const passed = await apenasDeMembrosAtivos(admin(), [
+    const passed = await onlyFromActiveMembers(admin(), [
       calendar(ORG, ANA, "cal-1"),
       calendar(ORG_B, BRUNO, "cal-2"),
     ]);
@@ -109,13 +109,13 @@ describe("apenasDeMembrosAtivos", () => {
 
     answer = { data: null, error: null };
 
-    const passed = await apenasDeMembrosAtivos(admin(), [calendar(ORG, ANA, "cal-1")]);
+    const passed = await onlyFromActiveMembers(admin(), [calendar(ORG, ANA, "cal-1")]);
 
     expect(passed, "resposta vazia lida como 'sucesso, pode seguir' libera exatamente quem a checagem não conseguiu confirmar").toEqual([]);
   });
 
   it("empty list comes out empty WITHOUT consulting the bank", async () => {
-    const passed = await apenasDeMembrosAtivos(admin(), []);
+    const passed = await onlyFromActiveMembers(admin(), []);
 
     expect(passed).toEqual([]);
     expect(
@@ -137,7 +137,7 @@ describe("apenasDeMembrosAtivos", () => {
     const inOrg = calendar(ORG, ANA, "cal-a");
     const inOrgB = calendar(ORG_B, ANA, "cal-b");
 
-    const passed = await apenasDeMembrosAtivos(admin(), [inOrg, inOrgB]);
+    const passed = await onlyFromActiveMembers(admin(), [inOrg, inOrgB]);
 
     expect(passed, "a clínica da qual a pessoa SAIU segue lendo a agenda dela — porque ela continua ativa na outra clínica, e o filtro conferiu só o `user_id`").toEqual([inOrg]);
   });
@@ -155,7 +155,7 @@ describe("apenasDeMembrosAtivos", () => {
     const inOrg = calendar(ORG, ANA, "cal-a");
     const inOrgB = calendar(ORG_B, ANA, "cal-b");
 
-    const passed = await apenasDeMembrosAtivos(admin(), [inOrg, inOrgB]);
+    const passed = await onlyFromActiveMembers(admin(), [inOrg, inOrgB]);
 
     expect(passed, "a org da qual a pessoa saiu voltou a ler a agenda dela por carona no vínculo ativo da outra org").toEqual([inOrgB]);
   });
@@ -163,7 +163,7 @@ describe("apenasDeMembrosAtivos", () => {
   it("link ABSENT in the answer does not pass — never been a member is the same as not being a member", async () => {
     answer = { data: [{ organization_id: ORG, user_id: ANA, revoked_at: null }], error: null };
 
-    const passed = await apenasDeMembrosAtivos(admin(), [
+    const passed = await onlyFromActiveMembers(admin(), [
       calendar(ORG, ANA, "cal-1"),
       calendar(ORG, BRUNO, "cal-2"),
     ]);
@@ -192,7 +192,7 @@ export function filtroNoCaminho(source: string, nameOfFile: string): { chamado: 
   const recebedores: string[] = [];
 
   const visitar = (inValue: ts.Node): void => {
-    if (ts.isCallExpression(inValue) && ts.isIdentifier(inValue.expression) && inValue.expression.text === "apenasDeMembrosAtivos") {
+    if (ts.isCallExpression(inValue) && ts.isIdentifier(inValue.expression) && inValue.expression.text === "onlyFromActiveMembers") {
       called = true;
       const wait = ts.isAwaitExpression(inValue.parent) ? inValue.parent : null;
       const declaration = wait && ts.isVariableDeclaration(wait.parent) ? wait.parent : null;
@@ -234,9 +234,9 @@ describe("the filter is in the way of crons that read Google calendar", () => {
   it("VACUITY CONTROL: the detector detects both ways the filter gets out of the way", () => {
 
 
-    const withoutCall = "const doTime = calendarios;\nvoid apenasDeMembrosAtivos;\n";
+    const withoutCall = "const doTime = calendarios;\nvoid onlyFromActiveMembers;\n";
     const withResultDiscarded =
-      "async function f() { await apenasDeMembrosAtivos(admin, calendarios); return calendarios; }\n";
+      "async function f() { await onlyFromActiveMembers(admin, calendarios); return calendarios; }\n";
 
     expect(filtroNoCaminho(withoutCall, "sem.ts").chamado, "o detector não viu a ausência da chamada").toBe(false);
     const discarded = filtroNoCaminho(withResultDiscarded, "descartado.ts");
@@ -246,7 +246,7 @@ describe("the filter is in the way of crons that read Google calendar", () => {
       "chamar o filtro e seguir com a lista crua passa pelo detector — ele estaria vigiando a menção, não o corte",
     ).toBe(false);
 
-    const correct = "async function f() { const doTime = await apenasDeMembrosAtivos(admin, calendarios); return doTime; }\n";
+    const correct = "async function f() { const doTime = await onlyFromActiveMembers(admin, calendarios); return doTime; }\n";
     expect(filtroNoCaminho(correct, "ok.ts"), "o detector reprova o código CERTO — reprovaria a rota que faz tudo direito").toEqual({
       chamado: true,
       consumido: true,

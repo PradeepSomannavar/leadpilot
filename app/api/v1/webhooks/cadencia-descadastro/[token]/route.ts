@@ -6,7 +6,7 @@ import type { NextRequest } from "next/server";
 import { z } from "zod";
 
 import { audit } from "@/lib/audit";
-import { registrarFalhaDeToken, tokenFailureLimited } from "@/lib/auth/rate-limit";
+import { recordTokenFailure, tokenFailureLimited } from "@/lib/auth/rate-limit";
 import { verifyCadenciaLink } from "@/lib/cadencias/token";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -46,7 +46,7 @@ export async function GET(
   const { token } = await ctx.params;
   if (await tokenFailureLimited(token)) return page(`<p>${TRY_AGAIN_LATER}</p>`);
   if (!verifyCadenciaLink(token, "descadastro")) {
-    await registrarFalhaDeToken(token);
+    await recordTokenFailure(token);
     return page("<p>Invalid or expired link.</p>");
   }
   return page(FORMULARIO);
@@ -66,7 +66,7 @@ export async function POST(
   if (await tokenFailureLimited(token)) return page(`<p>${TRY_AGAIN_LATER}</p>`, 503);
   const payload = verifyCadenciaLink(token, "descadastro");
   if (!payload) {
-    await registrarFalhaDeToken(token);
+    await recordTokenFailure(token);
     return page("<p>Invalid or expired link.</p>", 400);
   }
 

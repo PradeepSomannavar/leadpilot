@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { ok, fail } from "@/lib/api/wrappers";
-import { lerCorpoComTeto } from "@/lib/api/corpo-com-teto";
+import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
 import { audit } from "@/lib/audit";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import {
@@ -41,14 +41,14 @@ export async function POST(req: NextRequest) {
   // The repository guard (`rotas-bearer-aplicam-teto-de-escrita`) requires a limit
   // on every route using `resolveAuthDual`. Tokens are rejected below, but apply
   // the limit first, as in the sibling routes.
-  const limitResponse = await tetoDeEscritaDoToken(auth, "prospecting", requestId);
+  const limitResponse = await tokenWriteLimit(auth, "prospecting", requestId);
   if (limitResponse) return limitResponse;
   if (auth.via === "token")
     return fail("forbidden", "Importing a spreadsheet requires the screen.", 403, { requestId, headers });
   const org = auth.organizationId;
 
   // The extra allowance covers the multipart envelope and text fields in addition to the file.
-  const limitedBody = await lerCorpoComTeto(req, IMPORT_MAX_BYTES + 64 * 1024, {
+  const limitedBody = await readSizeLimitedBody(req, IMPORT_MAX_BYTES + 64 * 1024, {
     requestId,
     headers,
     acimaDoTeto: "File too large (2 MB maximum).",

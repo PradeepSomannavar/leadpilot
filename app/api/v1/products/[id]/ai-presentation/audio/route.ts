@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { audit } from "@/lib/audit";
 import { fail, ok } from "@/lib/api/wrappers";
-import { lerCorpoComTeto } from "@/lib/api/corpo-com-teto";
+import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
 import { requireRole } from "@/lib/auth/require-role";
 import {
   BUCKET_DA_APRESENTACAO,
@@ -95,7 +95,7 @@ export async function POST(
     return fail("not_found", t("Product not found."), 404, { requestId });
   }
 
-  const body = await lerCorpoComTeto(request, TAMANHO_MAXIMO_DO_AUDIO + 1_048_576, {
+  const body = await readSizeLimitedBody(request, TAMANHO_MAXIMO_DO_AUDIO + 1_048_576, {
     requestId,
     idioma: authz.user.idioma,
     acimaDoTeto: t("The audio must be up to 16 MB."),

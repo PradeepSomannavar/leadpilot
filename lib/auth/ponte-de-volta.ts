@@ -16,7 +16,7 @@ function escapeHtml(str: string): string {
     .replace(/'/g, "&#39;");
 }
 
-export function respostaDePonte(destination: string, brandName: string, message: string): Response {
+export function bridgeResponse(destination: string, brandName: string, message: string): Response {
   const script = `window.location.replace(${scriptLiteral(destination)});`;
   const hash = createHash("sha256").update(script).digest("base64");
   const target = escapeHtml(destination);

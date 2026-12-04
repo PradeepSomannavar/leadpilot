@@ -4,7 +4,7 @@ import { type SupabaseClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { ApiError } from "@/lib/api/types";
 import { ok, fail } from "@/lib/api/wrappers";
 import { openSharedContactConversation } from "@/lib/messaging/open-shared-contact-conversation";
@@ -62,7 +62,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (!authz.ok) return authz.response;
   // Route that accepts Bearer (PUBLIC_PATHS): without upstream throttling, what
   // is not counted here is not counted anywhere — same ceiling as the …
-  const writeLimit = await tetoDeEscritaDoToken(authz, "conversations.open", requestId);
+  const writeLimit = await tokenWriteLimit(authz, "conversations.open", requestId);
   if (writeLimit) return writeLimit;
   // The token branch carries no user language: fall back to the product default.
   const t = (text: string) => traduzir(text, authz.idioma ?? IDIOMA_PADRAO);

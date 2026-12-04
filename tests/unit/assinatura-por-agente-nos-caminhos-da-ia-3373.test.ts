@@ -21,7 +21,7 @@ vi.mock("@/lib/agent-engine/agent/abordagem-de-formulario", () => ({
 }));
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: () => ({}) }));
 vi.mock("@/lib/automation/dados-do-formulario", () => ({
-  dadosDoFormularioDoContexto: vi.fn(async () => ({ dados: {}, origem: null, origemDaAbordagem: "automacao" })),
+  formDataFromContext: vi.fn(async () => ({ dados: {}, origem: null, origemDaAbordagem: "automacao" })),
 }));
 vi.mock("@/lib/ai/elegibilidade/consulta-pre-go-live", () => ({
   decidirPreGoLiveDoCanalViaSupabase: vi.fn(async () => ({ permite: true })),
@@ -36,14 +36,14 @@ vi.mock("@/lib/atendimento/origem", async (importOriginal) => ({
 }));
 vi.mock("@/lib/agenda/efeito", async (importOriginal) => ({
   ...(await importOriginal<typeof EfeitoDeAgenda>()),
-  assertAgendaEffectSupabase: vi.fn(async () => {}),
+  assertCalendarEffectSupabase: vi.fn(async () => {}),
 }));
 vi.mock("@/lib/automation/throttle", () => ({
-  espacarEnvio: vi.fn(async () => {}),
+  spaceOutSend: vi.fn(async () => {}),
   checkDailyLimit: vi.fn(async () => ({ allowed: true })),
 }));
 vi.mock("@/lib/automation/desfecho-do-envio", () => ({
-  reportarEnvio: vi.fn(async (ctx: unknown, type: string) => ({ type, status: "success", detail: {} })),
+  reportSend: vi.fn(async (ctx: unknown, type: string) => ({ type, status: "success", detail: {} })),
 }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({ storage: { from: () => ({ createSignedUrl: vi.fn() }) } }),

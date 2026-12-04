@@ -6,7 +6,7 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -75,7 +75,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   const t = (text: string) => traduzir(text, authz.idioma ?? "en");
   const { organizationId, actor } = authz;
 
-  const writeLimit = await tetoDeEscritaDoToken(authz, "ai_agents", requestId);
+  const writeLimit = await tokenWriteLimit(authz, "ai_agents", requestId);
   if (writeLimit) return writeLimit;
   const authUserId = actor.type === "user" ? actor.id : null;
 

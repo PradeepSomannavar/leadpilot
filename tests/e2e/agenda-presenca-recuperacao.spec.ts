@@ -3,7 +3,7 @@ import { sendTurnMessage } from "../../lib/agent-engine/edge/crm/send-message";
 import { completeTurnForEnrollment, createPgAdminClient } from "../../lib/followup/turn-bridge";
 import { claimOfJob } from "../../lib/agent-engine/queue/claim";
 import { completeJob } from "../../lib/agent-engine/queue/queue";
-import { protecaoAgendaPg, protecaoAgendaSupabase } from "../../lib/agenda/protecao-followup";
+import { calendarProtectionPg, calendarProtectionSupabase } from "../../lib/agenda/protecao-followup";
 import { randomInt, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -913,8 +913,8 @@ test("receiver reconciles inline/daemon, removes old claims and protects schedul
     expect(armed).toBe(false);
     expect(hits.filter((url) => url.includes("sendText"))).toHaveLength(2);
     const now = new Date();
-    const viaSupa = (await protecaoAgendaSupabase(db, f.org, [p.contact], now)).get(p.contact);
-    expect(viaSupa).toEqual(await protecaoAgendaPg(pool, f.org, p.contact, now));
+    const viaSupa = (await calendarProtectionSupabase(db, f.org, [p.contact], now)).get(p.contact);
+    expect(viaSupa).toEqual(await calendarProtectionPg(pool, f.org, p.contact, now));
     expect(viaSupa).toMatchObject({
       adiar: true,
       appointment_id: "ffffffff-ffff-4fff-8fff-ffffffffffff",

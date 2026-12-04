@@ -12,12 +12,12 @@ async function withId(): Promise<
   (response: Response, reqOuId: Request | string | null | undefined) => Response
 > {
   const mod = await import("@/lib/api/wrappers");
-  if (typeof mod.comIdDaRequisicao !== "function") {
+  if (typeof mod.withRequestId !== "function") {
     throw new Error(
       "comIdDaRequisicao não existe em lib/api/wrappers — resposta montada à mão sem carimbo (#4107)",
     );
   }
-  return mod.comIdDaRequisicao;
+  return mod.withRequestId;
 }
 
 function order(id?: string): Request {
@@ -36,7 +36,7 @@ describe("comIdDaRequisicao", () => {
   it("the id is the SAME as ok() puts: hand assembly header == id that the route resolved", async () => {
     const mod = await import("@/lib/api/wrappers");
     const id = "6aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-    const hand = mod.comIdDaRequisicao(new Response("csv"), order(id));
+    const hand = mod.withRequestId(new Response("csv"), order(id));
     const wrapper = mod.ok({ ok: true }, { requestId: id });
     expect(hand.headers.get("X-Request-Id")).toBe(wrapper.headers.get("X-Request-Id"));
   });

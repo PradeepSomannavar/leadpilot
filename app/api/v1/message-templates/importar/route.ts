@@ -7,7 +7,7 @@ import { type NextRequest } from "next/server";
 
 import { audit } from "@/lib/audit";
 import { fail, ok } from "@/lib/api/wrappers";
-import { lerCorpoComTeto } from "@/lib/api/corpo-com-teto";
+import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
 import { requireRole } from "@/lib/auth/require-role";
 import { marcaDaSaida } from "@/lib/branding/saida";
 import { requireSupportWrite } from "@/lib/impersonate/support";
@@ -63,7 +63,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   // The ceiling applies to the BYTES read, with or without `content-length`: a ceiling
   // checked only after the whole read would be decoration.
-  const body = await lerCorpoComTeto(req, MAX_SIZE, {
+  const body = await readSizeLimitedBody(req, MAX_SIZE, {
     requestId,
     idioma: authz.user.idioma,
     acimaDoTeto: t("The file is over 2 MB."),

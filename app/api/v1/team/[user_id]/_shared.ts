@@ -5,7 +5,7 @@ import type { NextRequest } from "next/server";
 import { ok, fail } from "@/lib/api/wrappers";
 import { ApiError } from "@/lib/api/types";
 import { audit } from "@/lib/audit";
-import { invalidarUsuario } from "@/lib/auth/cache-curto";
+import { invalidateUser } from "@/lib/auth/cache-curto";
 import { requireRole } from "@/lib/auth/require-role";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { changeRoleSchema, validateRequest } from "@/lib/schemas";
@@ -70,7 +70,7 @@ export async function changeMemberRole(
 
   // #3696: dropping the snapshot BEFORE the write closes the window in which a screen
   // that updates "live" (event → `router.refresh`) asks for the old value in …
-  invalidarUsuario(targetUserId);
+  invalidateUser(targetUserId);
 
   const { error: updErr } = await supabase
     .from("user_organizations")
@@ -80,7 +80,7 @@ export async function changeMemberRole(
 
   // #3696: the new role applies from the NEXT request on. Without this, a
   // promotion (or a demotion) would stay up to 30 s behind the cache.
-  invalidarUsuario(targetUserId);
+  invalidateUser(targetUserId);
 
   await audit({
     action: "team.role_changed",

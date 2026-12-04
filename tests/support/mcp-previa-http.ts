@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { fetchDeSaida } from "@/lib/mcp/servidor-externo/chamada";
 import { assertSafeOutboundUrl } from "@/lib/automation/outbound-url";
-import { assertDestinoResolvidoSeguro } from "@/lib/automation/outbound-ip";
+import { assertSafeResolvedDestination } from "@/lib/automation/outbound-ip";
 
 export interface FerramentaMcpSintetica {
   name: string;
@@ -75,7 +75,7 @@ export async function abrirMcpDaPrevia(tools: FerramentaMcpSintetica[]) {
   const endpoint = `http://127.0.0.1:${(server.address() as AddressInfo).port}/mcp`;
   const fetchOfProvider = fetchDeSaida(endpoint, {
     conferirUrl: (target) => { if (target !== endpoint) assertSafeOutboundUrl(target); },
-    conferirIp: async (host) => { if (host !== "127.0.0.1") await assertDestinoResolvidoSeguro(host); },
+    conferirIp: async (host) => { if (host !== "127.0.0.1") await assertSafeResolvedDestination(host); },
   });
   return {
     endpoint, chave: key, chamadas: calls, fetch: fetchOfProvider,

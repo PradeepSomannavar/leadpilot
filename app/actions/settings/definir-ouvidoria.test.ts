@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({
   audit: vi.fn(),
   loadAuthUser: vi.fn(),
   resolveActiveOrg: vi.fn(),
-  mfaEmDivida: vi.fn(),
+  isMfaOutstanding: vi.fn(),
   createAdminClient: vi.fn(),
   moduloLigado: vi.fn(),
 }));
@@ -14,7 +14,7 @@ vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
 vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: mocks.loadAuthUser,
   resolveActiveOrg: mocks.resolveActiveOrg,
-  mfaEmDivida: mocks.mfaEmDivida,
+  isMfaOutstanding: mocks.isMfaOutstanding,
 }));
 vi.mock("@/lib/impersonate/support", () => ({ supportWriteError: () => null }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.createAdminClient }));
@@ -58,7 +58,7 @@ beforeEach(() => {
   mocks.createAdminClient.mockReturnValue(fake.admin);
   mocks.loadAuthUser.mockResolvedValue({ id: "00000000-0000-4000-8000-000000000001", support: null });
   mocks.resolveActiveOrg.mockResolvedValue({ orgId: ORG, role: "admin" });
-  mocks.mfaEmDivida.mockResolvedValue(false);
+  mocks.isMfaOutstanding.mockResolvedValue(false);
   mocks.moduloLigado.mockResolvedValue(true);
 });
 

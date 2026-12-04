@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-import { podeCriarPessoaComSenha } from "@/lib/auth/criar-pessoa-com-senha";
+import { canCreateUserWithPassword } from "@/lib/auth/criar-pessoa-com-senha";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { traduzir } from "@/lib/i18n/dicionario";
@@ -16,7 +16,7 @@ export default async function TeamNovoUsuarioPage() {
   if (!activeOrg || ROLE_RANK[activeOrg.role] < ROLE_RANK.admin) {
     redirect("/403");
   }
-  if (!(await podeCriarPessoaComSenha(user, createAdminClient()))) {
+  if (!(await canCreateUserWithPassword(user, createAdminClient()))) {
     redirect("/app/team/invite");
   }
   const idioma = user.idioma;

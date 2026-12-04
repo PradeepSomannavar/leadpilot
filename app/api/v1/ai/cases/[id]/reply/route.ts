@@ -1,6 +1,6 @@
 import { withServiceBoundary } from "@/lib/atendimento/fronteira-server";
 import { parseServiceBoundary, StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
-import { registrarRespostaDeCasoObsoleto } from "@/lib/atendimento/aviso-caso-obsoleto";
+import { recordStaleCaseReply } from "@/lib/atendimento/aviso-caso-obsoleto";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * POST /api/v1/ai/cases/:id/reply — a human's action on an open case
@@ -164,7 +164,7 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
     } catch (error) {
       if (!(error instanceof StaleServiceBoundaryError)) throw error;
       // The human response is recorded, but does not change the new customer service session.
-      const registered = await registrarRespostaDeCasoObsoleto(pool, org.orgId, caseId, user.id, body);
+      const registered = await recordStaleCaseReply(pool, org.orgId, caseId, user.id, body);
       if (!registered) return fail("invalid_state", "This case has already been answered by someone else.", 409, { requestId });
       await audit({ action: "ai.case_replied", actorUserId: user.id, organizationId: org.orgId,
         resourceType: "agent_case", resourceId: caseId, requestId, metadata: { case_action: action, service_stale: true } });

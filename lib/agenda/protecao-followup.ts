@@ -4,7 +4,7 @@ import { agendaSettingsSchema } from "@/lib/schemas/settings";
 import { logger } from "@/lib/logger";
 import { IDS_POR_LOTE } from "@/lib/supabase/em-lotes";
 
-export interface CompromissoProtetor {
+export interface ProtectedAppointment {
   id: string;
   contact_id: string | null;
   revision: number;
@@ -12,7 +12,7 @@ export interface CompromissoProtetor {
   ends_at: string;
   status: string;
 }
-export type ProtecaoAgenda = {
+export type CalendarProtection = {
   adiar: boolean;
   motivo:
     | "sem_compromisso"
@@ -24,15 +24,15 @@ export type ProtecaoAgenda = {
   appointment_id: string | null;
   reavaliar_em: string | null;
 };
-export function protecaoDaAgenda(
-  appointmentsLocal: CompromissoProtetor[],
+export function calendarProtection(
+  appointmentsLocal: ProtectedAppointment[],
   settings: unknown,
   now: Date,
-): ProtecaoAgenda {
+): CalendarProtection {
   const config = agendaSettingsSchema.parse(settings);
   const nowMs = now.getTime();
   const live = appointmentsLocal.filter((a) => a.status === "pending" || a.status === "confirmed");
-  let expired: CompromissoProtetor | undefined;
+  let expired: ProtectedAppointment | undefined;
   for (const a of live.sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at))) {
     const start = Date.parse(a.starts_at),
       end = Date.parse(a.ends_at);
@@ -58,7 +58,7 @@ export function protecaoDaAgenda(
     reavaliar_em: null,
   };
 }
-function unavailable(now: Date): ProtecaoAgenda {
+function unavailable(now: Date): CalendarProtection {
   return {
     adiar: true,
     motivo: "leitura_indisponivel",
@@ -82,14 +82,14 @@ const CONTACTS_PER_BATCH = IDS_POR_LOTE;
 
 const PARALLEL_BATCHES = 4;
 
-type BatchReading = { ok: true; compromissos: CompromissoProtetor[] } | { ok: false };
+type BatchReading = { ok: true; compromissos: ProtectedAppointment[] } | { ok: false };
 
 async function batchAppointments(
   db: SupabaseClient,
   org: string,
   contacts: string[],
-): Promise<CompromissoProtetor[]> {
-  const appointments: CompromissoProtetor[] = [];
+): Promise<ProtectedAppointment[]> {
+  const appointments: ProtectedAppointment[] = [];
   let after: string | undefined;
   for (;;) {
     let query = db
@@ -112,12 +112,12 @@ async function batchAppointments(
   return appointments;
 }
 
-export async function protecaoAgendaSupabase(
+export async function calendarProtectionSupabase(
   db: SupabaseClient,
   org: string,
   contacts: string[],
   now = new Date(),
-): Promise<Map<string, ProtecaoAgenda>> {
+): Promise<Map<string, CalendarProtection>> {
   if (!contacts.length) return new Map();
   const unique = [...new Set(contacts)];
   const batches: string[][] = [];
@@ -146,7 +146,7 @@ export async function protecaoAgendaSupabase(
     const organization = await db.from("organizations").select("settings").eq("id", org).single();
     if (organization.error) throw organization.error;
 
-    const byContact = new Map<string, CompromissoProtetor[]>();
+    const byContact = new Map<string, ProtectedAppointment[]>();
     const withoutReading = new Set<string>();
     for (let i = 0; i < batches.length; i += 1) {
       const reading = reads[i]!;
@@ -175,7 +175,7 @@ export async function protecaoAgendaSupabase(
         id,
         withoutReading.has(id)
           ? unavailable(now)
-          : protecaoDaAgenda(
+          : calendarProtection(
               byContact.get(id) ?? [],
               organization.data.settings?.agenda,
               now,
@@ -191,15 +191,15 @@ export async function protecaoAgendaSupabase(
     return new Map(contacts.map((id) => [id, unavailable(now)]));
   }
 }
-export async function protecaoAgendaPg(
+export async function calendarProtectionPg(
   db: Queryable,
   org: string,
   contact: string,
   now = new Date(),
-): Promise<ProtecaoAgenda> {
+): Promise<CalendarProtection> {
   try {
     const [appointments, organization] = await Promise.all([
-      db.query<CompromissoProtetor>(
+      db.query<ProtectedAppointment>(
         "select id,contact_id,revision::float8,starts_at::text,ends_at::text,status from calendar_appointments where organization_id=$1 and contact_id=$2 and status in ('pending','confirmed')",
         [org, contact],
       ),
@@ -209,14 +209,14 @@ export async function protecaoAgendaPg(
       ),
     ]);
     if (!organization.rows[0]) throw new Error("agenda_org_missing");
-    return protecaoDaAgenda(appointments.rows, organization.rows[0].settings?.agenda, now);
+    return calendarProtection(appointments.rows, organization.rows[0].settings?.agenda, now);
   } catch {
     unavailableNotice();
     return unavailable(now);
   }
 }
-export class AgendaDeferredError extends Error {
-  constructor(public readonly protection: ProtecaoAgenda) {
+export class CalendarDeferredError extends Error {
+  constructor(public readonly protection: CalendarProtection) {
     super(`agenda:${protection.motivo}`);
     this.name = "AgendaDeferredError";
   }

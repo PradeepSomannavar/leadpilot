@@ -9,7 +9,7 @@ import { triggerSlaAlarm } from "@/lib/lgpd/sla-alarm";
 import { marcaDaSaida, type MarcaDeSaida } from "@/lib/branding/saida";
 import type { LgpdRequest } from "@/lib/lgpd/types";
 import type { AlarmThreshold } from "@/lib/lgpd/sla-alarm";
-import { autorizaCron } from "@/lib/auth/cron-auth";
+import { authorizeCron } from "@/lib/auth/cron-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -30,7 +30,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const startedAt = Date.now();
 
   // Auth — Bearer INTERNAL_CRON_SECRET or INTERNAL_SECRET (fail-closed)
-  if (!autorizaCron(req)) {
+  if (!authorizeCron(req)) {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 

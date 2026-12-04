@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { acessoFoiRevogado } from "@/lib/auth/vinculo-revogado";
+import { wasAccessRevoked } from "@/lib/auth/vinculo-revogado";
 import { createClient } from "@/lib/supabase/server";
 
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
@@ -22,12 +22,12 @@ function databaseThat(response: { data: unknown[] | null; error: unknown }) {
   return { from, select, eq, not, limit };
 }
 
-describe("acessoFoiRevogado", () => {
+describe("wasAccessRevoked", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("finds a revoked membership", async () => {
     const spy = databaseThat({ data: [{ id: "m1" }], error: null });
-    await expect(acessoFoiRevogado(USER)).resolves.toBe(true);
+    await expect(wasAccessRevoked(USER)).resolves.toBe(true);
 
     expect(spy.eq).toHaveBeenCalledWith("user_id", USER);
     expect(spy.not).toHaveBeenCalledWith("revoked_at", "is", null);
@@ -35,17 +35,17 @@ describe("acessoFoiRevogado", () => {
 
   it("without revoked membership, returns false; never-members continue to /get-started", async () => {
     databaseThat({ data: [], error: null });
-    await expect(acessoFoiRevogado(USER)).resolves.toBe(false);
+    await expect(wasAccessRevoked(USER)).resolves.toBe(false);
   });
 
   it("query errors do NOT crash the screen: degrade to previous behavior", async () => {
     databaseThat({ data: null, error: { message: "connection reset" } });
-    await expect(acessoFoiRevogado(USER)).resolves.toBe(false);
+    await expect(wasAccessRevoked(USER)).resolves.toBe(false);
   });
 
   it("exceptions also degrade because the whole layout depends on this", async () => {
     vi.mocked(createClient).mockRejectedValue(new Error("boom"));
-    await expect(acessoFoiRevogado(USER)).resolves.toBe(false);
+    await expect(wasAccessRevoked(USER)).resolves.toBe(false);
   });
 });
 
@@ -64,8 +64,8 @@ describe("revocation refusal has screen text", () => {
       path.join(process.cwd(), "app/actions/auth/recoverOrganization.ts"),
       "utf8",
     );
-    const afterRevocation = source.indexOf("acessoFoiRevogado");
-    const afterInvitation = source.indexOf("decidirConviteDoSignup(authUser)");
+    const afterRevocation = source.indexOf("wasAccessRevoked");
+    const afterInvitation = source.indexOf("decideSignupInvitation(authUser)");
     expect(afterRevocation).toBeGreaterThan(-1);
     expect(afterInvitation).toBeGreaterThan(-1);
     expect(afterRevocation).toBeLessThan(afterInvitation);

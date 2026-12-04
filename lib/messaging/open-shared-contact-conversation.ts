@@ -4,7 +4,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { ensureConversation, escolherSessaoParaEnvio } from "@/lib/automation/start-conversation";
+import { ensureConversation, chooseSessionForSend } from "@/lib/automation/start-conversation";
 import { encontrarContatoPorTelefone } from "@/lib/channels/contato-por-telefone";
 import { canalDesativado } from "@/lib/channels/desativado";
 import { lerEstadoDoCanal } from "@/lib/channels/estado";
@@ -89,7 +89,7 @@ export async function openSharedContactConversation(
   const chosenByCaller = Boolean(input.channel_session_id);
   const withoutChannelChosen = chosenByCaller
     ? null
-    : await escolherSessaoParaEnvio(admin, organizationId, {
+    : await chooseSessionForSend(admin, organizationId, {
         // O pedido traz TELEFONE: a abertura é por telefone, e a sessão mais
         // antiga da organização pode ser a social (Instagram/Facebook), que não …
         preferirTelefone: Boolean(input.phone_number),

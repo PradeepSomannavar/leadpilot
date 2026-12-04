@@ -5,7 +5,7 @@
 import { z } from "zod";
 import { normalizarTags, TAMANHO_MAXIMO_DA_TAG } from "@/lib/contacts/tag-normalizada";
 import { ehToolIdRemoto } from "@/lib/mcp/servidor-externo/ids";
-import { ESCOLHAS_NO_ENVIO } from "@/lib/agenda/escolha-no-envio";
+import { SEND_CHOICES } from "@/lib/agenda/escolha-no-envio";
 import { VALID_TOOL_IDS } from "@/lib/mcp/tools/catalog";
 import { TETO_TOOLS_POR_AGENTE } from "@/lib/mcp/tools/selecao-por-pacote";
 import { TETO_DO_PUBLICO } from "@/lib/agent-engine/agent/publico-do-gatilho";
@@ -96,7 +96,7 @@ const followupConfigObjectSchema = z
     send_window: followupSendWindowSchema.nullable().optional().default(null),
     callback_enabled: z.boolean().optional(),
 
-    quando_ha_compromisso: z.enum(ESCOLHAS_NO_ENVIO).optional(),
+    quando_ha_compromisso: z.enum(SEND_CHOICES).optional(),
   })
   .strict();
 

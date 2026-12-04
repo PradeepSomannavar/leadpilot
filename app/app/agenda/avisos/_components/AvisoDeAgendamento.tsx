@@ -23,16 +23,16 @@ import { useTelefoneExemplo } from "@/hooks/contacts/useTelefoneExemplo";
 import { useT } from "@/hooks/i18n/useT";
 import {
   SEM_GRUPO,
-  conexaoQueEnviaDoRascunho,
-  mudarRascunhoDoAviso,
-  numeroPareceDeForaDoBrasil,
-  oQueFaltaParaLigar,
-  type RascunhoDoAvisoDeAgendamento,
+  draftSenderConnection,
+  changeNoticeDraft,
+  appearsToBeNonBrazilianNumber,
+  missingNoticeActivationRequirements,
+  type AppointmentNoticeDraft,
 } from "@/lib/agenda/rascunho-do-aviso-de-agendamento";
-import type { EstadoDaTelaDoAvisoDeAgendamento } from "@/lib/agenda/tela-do-aviso-de-agendamento";
+import type { AppointmentNoticeScreenState } from "@/lib/agenda/tela-do-aviso-de-agendamento";
 import {
-  FRASE_DO_STATUS_DE_AGENDAMENTO,
-  type StatusDaEntregaDeAgendamento,
+  APPOINTMENT_STATUS_PHRASE,
+  type AppointmentDeliveryStatus,
 } from "@/lib/agenda/vocabulario-do-aviso-de-agendamento";
 import { ApiError } from "@/lib/api/types";
 import { normalizarTelefoneDeAviso, telefoneDeAvisoValido } from "@/lib/escalacao/estado-do-aviso";
@@ -55,9 +55,9 @@ function deliveryTitle(deliveryType: string, event: string | null): string {
   return EVENT_TITLES[event ?? ""] ?? "Alert";
 }
 
-type Draft = RascunhoDoAvisoDeAgendamento;
+type Draft = AppointmentNoticeDraft;
 
-function draftFromState(state: EstadoDaTelaDoAvisoDeAgendamento): Draft {
+function draftFromState(state: AppointmentNoticeScreenState): Draft {
   if (!state.config) {
     return {
       usaNumeroDoCaso: state.aviso_de_caso !== null,
@@ -117,7 +117,7 @@ export function AvisoDeAgendamento() {
   );
 }
 
-function AlertForm({ estado: state }: { estado: EstadoDaTelaDoAvisoDeAgendamento }) {
+function AlertForm({ estado: state }: { estado: AppointmentNoticeScreenState }) {
   const t = useT();
   const saveMutation = useSalvarAvisoDeAgendamento();
   const testMutation = useTestarAvisoDeAgendamento();
@@ -129,7 +129,7 @@ function AlertForm({ estado: state }: { estado: EstadoDaTelaDoAvisoDeAgendamento
   const hasCaseAlert = state.aviso_de_caso !== null;
   const usesCaseAlert = draft.usaNumeroDoCaso && hasCaseAlert;
   const phoneValid = telefoneDeAvisoValido(draft.telefone);
-  const missingRequirement = oQueFaltaParaLigar({
+  const missingRequirement = missingNoticeActivationRequirements({
     usaNumeroDoCaso: usesCaseAlert,
     conexaoOferecida: eligibleConnections.some((c) => c.id === draft.canal),
     telefoneOk: phoneValid,
@@ -138,11 +138,11 @@ function AlertForm({ estado: state }: { estado: EstadoDaTelaDoAvisoDeAgendamento
   const canSave = destinationValid && !saveMutation.isPending;
   const hasSavedConfig = state.config !== null;
   const caseAlertConnection = state.conexoes.find((c) => c.id === state.aviso_de_caso?.channel_session_id);
-  const sendingConnection = conexaoQueEnviaDoRascunho(draft, state.aviso_de_caso);
+  const sendingConnection = draftSenderConnection(draft, state.aviso_de_caso);
   const groups = useGruposDaConexao(sendingConnection);
   // Changing the sending connection clears the group, which belonged to the previous connection (R1, issue #1).
   const updateDraft = (change: Partial<Draft>) =>
-    setDraft((r) => mudarRascunhoDoAviso(r, change, state.aviso_de_caso));
+    setDraft((r) => changeNoticeDraft(r, change, state.aviso_de_caso));
 
   async function saveAlert(confirmContact: boolean) {
     try {
@@ -263,7 +263,7 @@ function AlertForm({ estado: state }: { estado: EstadoDaTelaDoAvisoDeAgendamento
                 {t("This number isn't complete yet.")}
               </p>
             ) : null}
-            {numeroPareceDeForaDoBrasil(draft.telefone, examplePhone) ? (
+            {appearsToBeNonBrazilianNumber(draft.telefone, examplePhone) ? (
               <p className="text-xs text-warning-fg" data-testid="telefone-fora-do-brasil">
                 {t("That number doesn't start with +55. Is it from outside Brazil? If so, go ahead; if not, start with +55 and the area code.")}
               </p>
@@ -418,7 +418,7 @@ function formatDateTime(instant: Date, timeZone: string): string {
   }
 }
 
-function AlertDeliveries({ estado: state }: { estado: EstadoDaTelaDoAvisoDeAgendamento }) {
+function AlertDeliveries({ estado: state }: { estado: AppointmentNoticeScreenState }) {
   const t = useT();
   return (
     <Card className="flex flex-col gap-3 p-4" data-testid="entregas-do-aviso-de-agendamento">
@@ -433,7 +433,7 @@ function AlertDeliveries({ estado: state }: { estado: EstadoDaTelaDoAvisoDeAgend
             const timestamp = new Date(e.enviado_em ?? e.created_at);
             const title =
               t(deliveryTitle(e.tipo, e.evento));
-            const status = t(FRASE_DO_STATUS_DE_AGENDAMENTO[e.status as StatusDaEntregaDeAgendamento] ?? "Alert");
+            const status = t(APPOINTMENT_STATUS_PHRASE[e.status as AppointmentDeliveryStatus] ?? "Alert");
             const error =
               e.erro_codigo && e.erro_codigo in FRASE_DO_ERRO_DO_AVISO
                 ? t(FRASE_DO_ERRO_DO_AVISO[e.erro_codigo as keyof typeof FRASE_DO_ERRO_DO_AVISO])

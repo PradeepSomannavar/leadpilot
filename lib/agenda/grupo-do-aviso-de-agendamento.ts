@@ -1,8 +1,8 @@
 import { listarGruposDoNumero, type DepsDeGrupos } from "@/lib/grupos/servico";
 
-export type ConferenciaDoGrupo = "ok" | "fora_da_conexao" | "sem_resposta";
+export type GroupVerification = "ok" | "fora_da_conexao" | "sem_resposta";
 
-export async function confereGrupoDaConexao(
+export async function verifyConnectionGroup(
   deps: DepsDeGrupos,
   e: {
     organizationId: string;
@@ -11,7 +11,7 @@ export async function confereGrupoDaConexao(
     grupoAtual: string | null;
     conexaoAtual: string | null;
   },
-): Promise<ConferenciaDoGrupo> {
+): Promise<GroupVerification> {
   if (!e.channelSessionId) return "fora_da_conexao";
   if (e.grupo === e.grupoAtual && e.channelSessionId === e.conexaoAtual) return "ok";
   try {

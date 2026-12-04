@@ -2,14 +2,14 @@
 import { z } from "zod";
 
 import {
-  horariosLivresDaOrg,
-  idDoTipoPorSlug,
-  listaAgendamentos,
-  listaTiposDeAtendimento,
-  MAXIMO_DE_DIAS,
+  organizationAvailableSlots,
+  typeIdBySlug,
+  listAppointments,
+  listServiceTypes,
+  MAX_DAYS,
 } from "@/lib/agenda/consulta";
-import { rotuloDoLocal } from "@/lib/agenda/locais";
-import { diaLocalISO } from "@/lib/agenda/fuso";
+import { locationLabel } from "@/lib/agenda/locais";
+import { localDayISO } from "@/lib/agenda/fuso";
 import { rotuloLocal } from "@/lib/tempo/agora";
 import {
   alterarAgendamentoHandler,
@@ -17,7 +17,7 @@ import {
   marcarAgendamentoHandler,
 } from "@/app/api/v1/agenda/agendamentos/_handler";
 import { ApiError } from "@/lib/api/types";
-import { SITUACOES_DO_AGENDAMENTO } from "@/lib/agenda/tipos";
+import { APPOINTMENT_STATES } from "@/lib/agenda/tipos";
 import { contatoDoNegocio } from "@/lib/operacao/modelos-de-mensagem";
 import type { McpContext, McpToolDefinition } from "@/lib/mcp/types";
 import { nomesDosAtendentesCom } from "@/lib/users/nome-do-atendente";
@@ -76,7 +76,7 @@ export const crmListEventTypes: McpToolDefinition<typeof typesShape> = {
   requiresRole: "agent",
   requiresScope: "mcp:read",
   handler: async (_input, ctx) => {
-    const r = await listaTiposDeAtendimento(ctx.supabase, ctx.organizationId);
+    const r = await listServiceTypes(ctx.supabase, ctx.organizationId);
     if (!r.ok) {
       return { tipos: [], motivo: r.codigo, mensagem: r.motivoParaCliente };
     }
@@ -90,7 +90,7 @@ export const crmListEventTypes: McpToolDefinition<typeof typesShape> = {
         duracao_minutos: t.duracaoMin,
         // Traduzido: `in_person` é vocabulário de banco e o modelo repassa o que
         // recebe. `rotuloDoLocal` é o MESMO tradutor que a tela usa.
-        onde: rotuloDoLocal(t.localKind, t.localDetalhes) ?? null,
+        onde: locationLabel(t.localKind, t.localDetalhes) ?? null,
         // O preço que a RECEPÇÃO cobra por este tipo, em CENTAVOS e cru:
         preco_padrao_cents: t.precoPadraoCents ?? null,
         precisa_confirmacao: t.precisaConfirmacao,
@@ -113,7 +113,7 @@ const hoursFreeShape = {
     .number()
     .int()
     .min(1)
-    .max(MAXIMO_DE_DIAS)
+    .max(MAX_DAYS)
     .optional()
     .describe(
       `how many days to look from now (default ${DEFAULT_DAYS}). Use THIS field if you don't know today's date. If 'dia' is also provided, the period starts on 'dia' and covers THIS number of days.`,
@@ -137,7 +137,7 @@ const hoursFreeShape = {
 };
 
 /** O ramo BOM da coleta — o que as DUAS ferramentas de agenda publicam. */
-type QueryOk = Extract<Awaited<ReturnType<typeof horariosLivresDaOrg>>, { ok: true }>;
+type QueryOk = Extract<Awaited<ReturnType<typeof organizationAvailableSlots>>, { ok: true }>;
 
 /** A faixa UTC LARGA que CONTÉM um dia civil em qualquer fuso. */
 function rangeBroadOfDay(day: string): { de: Date; ate: Date } {
@@ -243,7 +243,7 @@ export const crmFindFreeSlots: McpToolDefinition<typeof hoursFreeShape> = {
       );
     }
 
-    const query = await horariosLivresDaOrg(ctx.supabase, ctx.organizationId, {
+    const query = await organizationAvailableSlots(ctx.supabase, ctx.organizationId, {
       eventTypeSlug: input.event_type_slug,
       ownerUserId: input.owner_user_id ?? null,
       de: from,
@@ -269,7 +269,7 @@ export const crmFindFreeSlots: McpToolDefinition<typeof hoursFreeShape> = {
       dayRequest === undefined
         ? query.slots
         : query.slots.filter((s) => {
-            const local = diaLocalISO(s.inicio, query.fusoDaRegra);
+            const local = localDayISO(s.inicio, query.fusoDaRegra);
             return withPeriod ? local >= dayRequest : local === dayRequest;
           });
     return payloadOfHours(query, slotsOfPeriod, input.limite ?? HOURS_DEFAULT);
@@ -307,14 +307,14 @@ const listShape = {
     .datetime({ offset: true })
     .optional()
     .describe(
-      `start of the PERIOD, as an ISO instant with time zone (e.g.: 2026-09-01T00:00:00-03:00). With \`ate\`, it lists the organization's WHOLE calendar in the range — no other filter is needed. Both come together; the window accepts at most ${MAXIMO_DE_DIAS} days.`,
+      `start of the PERIOD, as an ISO instant with time zone (e.g.: 2026-09-01T00:00:00-03:00). With \`ate\`, it lists the organization's WHOLE calendar in the range — no other filter is needed. Both come together; the window accepts at most ${MAX_DAYS} days.`,
     ),
   ate: z
     .string()
     .datetime({ offset: true })
     .optional()
     .describe(
-      `end of the PERIOD, as an ISO instant with time zone. It always comes together with \`de\`, and the window accepts at most ${MAXIMO_DE_DIAS} days — more than that is refused.`,
+      `end of the PERIOD, as an ISO instant with time zone. It always comes together with \`de\`, and the window accepts at most ${MAX_DAYS} days — more than that is refused.`,
     ),
   depois_de: z
     .string()
@@ -327,14 +327,14 @@ const listShape = {
    * ⚠️ A constante, NUNCA os literais. `SITUACOES_DO_AGENDAMENTO` é a fonte
    * (`lib/agenda/tipos.ts`), e o invariante `vocabulario-banco-x-typescript` existe …
    */
-  situacao: z.enum(SITUACOES_DO_AGENDAMENTO).optional(),
+  situacao: z.enum(APPOINTMENT_STATES).optional(),
   limite: z.number().int().min(1).max(50).optional(),
 };
 
 export const crmListAppointments: McpToolDefinition<typeof listShape> = {
   name: "crm_list_appointments",
   description:
-    `Lists the appointments with a SET TIME for a customer, a team member's day or a PERIOD, with the status of each. Provide at least one filter: contact_id, lead_id, dia, owner_user_id or the de+ate PAIR — without a filter the call is refused. The de+ate pair is the only one that doesn't need the others: with both provided the listing covers the organization's WHOLE calendar in the range, in windows of up to ${MAXIMO_DE_DIAS} days (one week per call is what a calendar draws). Pagination is by cursor: when the response brings \`proximo\` filled in, call again passing it in \`depois_de\` until it comes back \`null\`. DON'T CONFUSE IT WITH \`crm_list_followups\`, which lists FOLLOW-UPS — the times we decided to talk again, with nothing agreed with the customer. Here it's what was agreed WITH them and takes up an agent's time. The same customer can have both. USE IT BEFORE BOOKING and before chasing: a customer who already has an appointment booked shouldn't be offered a time as if they didn't, or be chased as if they were stalled. In a support conversation, it lists only the appointments of this conversation's contact. When RESCHEDULING this list is step 1, NOT the end of the turn: continue in the same reply with \`crm_find_free_slots\` for the requested day and \`crm_reschedule_appointment\`, and ONLY THEN reply to the customer — stopping here with a message ("I have a slot, want to confirm?") leaves the calendar on the old day with the conversation looking resolved.`,
+    `Lists the appointments with a SET TIME for a customer, a team member's day or a PERIOD, with the status of each. Provide at least one filter: contact_id, lead_id, dia, owner_user_id or the de+ate PAIR — without a filter the call is refused. The de+ate pair is the only one that doesn't need the others: with both provided the listing covers the organization's WHOLE calendar in the range, in windows of up to ${MAX_DAYS} days (one week per call is what a calendar draws). Pagination is by cursor: when the response brings \`proximo\` filled in, call again passing it in \`depois_de\` until it comes back \`null\`. DON'T CONFUSE IT WITH \`crm_list_followups\`, which lists FOLLOW-UPS — the times we decided to talk again, with nothing agreed with the customer. Here it's what was agreed WITH them and takes up an agent's time. The same customer can have both. USE IT BEFORE BOOKING and before chasing: a customer who already has an appointment booked shouldn't be offered a time as if they didn't, or be chased as if they were stalled. In a support conversation, it lists only the appointments of this conversation's contact. When RESCHEDULING this list is step 1, NOT the end of the turn: continue in the same reply with \`crm_find_free_slots\` for the requested day and \`crm_reschedule_appointment\`, and ONLY THEN reply to the customer — stopping here with a message ("I have a slot, want to confirm?") leaves the calendar on the old day with the conversation looking resolved.`,
   inputSchema: listShape,
   category: "read",
   requiresRole: "agent",
@@ -361,7 +361,7 @@ export const crmListAppointments: McpToolDefinition<typeof listShape> = {
         };
       }
     }
-    const r = await listaAgendamentos(ctx.supabase, ctx.organizationId, {
+    const r = await listAppointments(ctx.supabase, ctx.organizationId, {
       contactId: ofShift ?? input.contact_id ?? null,
       leadId: leadId ?? null,
       dia: input.dia ?? null,
@@ -543,7 +543,7 @@ export const crmBookAppointment: McpToolDefinition<typeof bookShape> = {
   requiresScope: "mcp:write",
   handler: async (input, ctx) =>
     withoutBreakOShift("marcado", async () => {
-      const type = await idDoTipoPorSlug(ctx.supabase, ctx.organizationId, input.event_type_slug);
+      const type = await typeIdBySlug(ctx.supabase, ctx.organizationId, input.event_type_slug);
       if (!type) {
         return {
           marcado: false,
@@ -686,7 +686,7 @@ export const crmFindAndBookAppointment: McpToolDefinition<typeof queryAndBookSha
     const now = new Date();
     const { de: from, ate: until } = rangeBroadOfDay(input.dia);
 
-    const query = await horariosLivresDaOrg(ctx.supabase, ctx.organizationId, {
+    const query = await organizationAvailableSlots(ctx.supabase, ctx.organizationId, {
       eventTypeSlug: input.event_type_slug,
       ownerUserId: input.owner_user_id ?? null,
       de: from,
@@ -707,7 +707,7 @@ export const crmFindAndBookAppointment: McpToolDefinition<typeof queryAndBookSha
     }
 
     const slotsOfDay = query.slots.filter(
-      (s) => diaLocalISO(s.inicio, query.fusoDaRegra) === input.dia,
+      (s) => localDayISO(s.inicio, query.fusoDaRegra) === input.dia,
     );
     const request = normalizeTime(input.horario);
     // A comparação é entre o RÓTULO que a consulta publica e a hora que o cliente

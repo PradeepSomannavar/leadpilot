@@ -15,22 +15,22 @@ import {
 } from "date-fns";
 
 import {
-  PASSO_DA_CELULA_MIN,
-  alvoDoArraste,
-  celulaQueContem,
-  horarioNaCelula,
-  minutoSobY,
-  publicadoVizinho,
-  razaoDoBloco,
-  type HorarioPublicado,
-  type MotivoDaGradeTravada,
+  CELL_STEP_MIN,
+  dragTarget,
+  containingCell,
+  slotAtCell,
+  minuteAtY,
+  adjacentPublishedSlot,
+  blockRatio,
+  type PublishedSlot,
+  type ScheduleLockReason,
 } from "@/lib/agenda/grade-interativa";
 import {
-  SEMANAS_NA_VISAO_DE_MES,
-  primeiroDiaDaVisaoDeMes,
+  WEEKS_IN_MONTH_VIEW,
+  firstDayOfMonthView,
 } from "@/lib/agenda/recorte-da-grade";
-import type { FechamentoDaGrade } from "@/lib/agenda/fechamentos-na-grade";
-import { diaLocalISO, instanteDe, partesNoFuso } from "@/lib/agenda/fuso";
+import type { ScheduleClosure } from "@/lib/agenda/fechamentos-na-grade";
+import { localDayISO, instantFor, partsInTimeZone } from "@/lib/agenda/fuso";
 import { cn } from "@/lib/utils";
 import { useT } from "@/hooks/i18n/useT";
 
@@ -55,9 +55,9 @@ const HORAS = Array.from(
 /** O que transforma a grade de DESENHO em AGENDA. */
 export interface InteracaoDaGrade {
   /** `yyyy-MM-dd` → horários publicados naquele dia. */
-  horariosPorDia: Record<string, HorarioPublicado[]>;
+  horariosPorDia: Record<string, PublishedSlot[]>;
   /** Por que a grade inteira está travada, quando está. */
-  motivo: MotivoDaGradeTravada | null;
+  motivo: ScheduleLockReason | null;
   /** Duração do tipo escolhido — o tamanho do bloco que se está marcando. */
   duracaoMin: number;
   /** Clique num bloco livre. Recebe o instante PUBLICADO, nunca um calculado. */
@@ -85,19 +85,19 @@ interface PropostaDeRemarcacao {
 
 /** Minuto do dia de um INSTANTE, lido no fuso RESOLVIDO da agenda. */
 function minutosDesdeOTopo(d: Date, fuso: string): number {
-  const p = partesNoFuso(d, fuso);
+  const p = partsInTimeZone(d, fuso);
   return (p.hora - PRIMEIRA_HORA) * 60 + p.minuto;
 }
 
 /** Minuto do dia SEM deslocar da primeira hora — o que o teclado e o arraste pedem. */
 function minutoDoInstante(d: Date, fuso: string): number {
-  const p = partesNoFuso(d, fuso);
+  const p = partsInTimeZone(d, fuso);
   return p.hora * 60 + p.minuto;
 }
 
 /** Rótulo de hora de um INSTANTE na hora de parede do fuso resolvido. */
 function rotuloHora(d: Date, fuso: string): string {
-  const p = partesNoFuso(d, fuso);
+  const p = partsInTimeZone(d, fuso);
   const dois = (n: number) => String(n).padStart(2, "0");
   return `${dois(p.hora)}:${dois(p.minuto)}`;
 }
@@ -113,7 +113,7 @@ function chaveDoDia(d: Date): string {
 
 /** A chave de um INSTANTE: o dia que ele cai NO FUSO DA ORGANIZAÇÃO. */
 function chaveDoDiaDoInstante(instante: Date, fuso: string): string {
-  return diaLocalISO(instante, fuso);
+  return localDayISO(instante, fuso);
 }
 
 /** O instante de parede de um minuto do dia. */
@@ -121,7 +121,7 @@ function instanteDoMinuto(dia: Date, minuto: number, fuso: string): Date {
   // O CALENDÁRIO do dia vem da data local dele (é assim que a grade o
   // construiu);
   const [ano = 1970, mes = 1, d = 1] = format(dia, "yyyy-MM-dd").split("-").map(Number);
-  return instanteDe(
+  return instantFor(
     { ano, mes, dia: d, hora: Math.floor(minuto / 60), minuto: minuto % 60 },
     fuso,
   );
@@ -129,8 +129,8 @@ function instanteDoMinuto(dia: Date, minuto: number, fuso: string): Date {
 
 /** Os começos de célula que a camada de marcação desenha, em minutos do dia. */
 const CELULAS = Array.from(
-  { length: ((ULTIMA_HORA - PRIMEIRA_HORA + 1) * 60) / PASSO_DA_CELULA_MIN },
-  (_, i) => PRIMEIRA_HORA * 60 + i * PASSO_DA_CELULA_MIN,
+  { length: ((ULTIMA_HORA - PRIMEIRA_HORA + 1) * 60) / CELL_STEP_MIN },
+  (_, i) => PRIMEIRA_HORA * 60 + i * CELL_STEP_MIN,
 );
 
 function diasDaSemanaDe(ancora: Date): Date[] {
@@ -201,9 +201,9 @@ function CamadaDeMarcacao({
   return (
     <>
       {CELULAS.map((minuto) => {
-        const livre = horarioNaCelula(publicados, minuto, fuso);
+        const livre = slotAtCell(publicados, minuto, fuso);
         const inicio = instanteDoMinuto(dia, minuto, fuso);
-        const fim = instanteDoMinuto(dia, minuto + PASSO_DA_CELULA_MIN, fuso);
+        const fim = instanteDoMinuto(dia, minuto + CELL_STEP_MIN, fuso);
         const ocupado = agendamentosDoDia.some(
           (a) =>
             a.situacao !== "cancelled" &&
@@ -212,7 +212,7 @@ function CamadaDeMarcacao({
         );
         const passado = fim.getTime() <= agora.getTime();
         const rotulo = rotuloHora(inicio, fuso);
-        const razao = t(razaoDoBloco({ motivo: interacao.motivo, ocupado, passado }));
+        const razao = t(blockRatio({ motivo: interacao.motivo, ocupado, passado }));
 
         return (
           <button
@@ -242,7 +242,7 @@ function CamadaDeMarcacao({
                 // grade de faixas cinzas e faria o que ESTÁ livre desaparecer …
                   "cursor-default",
             )}
-            style={{ top: pixelsDe(minuto - PRIMEIRA_HORA * 60), height: pixelsDe(PASSO_DA_CELULA_MIN) }}
+            style={{ top: pixelsDe(minuto - PRIMEIRA_HORA * 60), height: pixelsDe(CELL_STEP_MIN) }}
           />
         );
       })}
@@ -255,7 +255,7 @@ function CamadaDeMarcacao({
  * fuso da grade.
  */
 function trechoNoDia(
-  f: FechamentoDaGrade,
+  f: ScheduleClosure,
   dia: Date,
   fuso: string,
 ): { de: number; ate: number } | null {
@@ -291,7 +291,7 @@ function FaixaFechada({
   pessoa,
   mostrarQuem,
 }: {
-  fechamento: FechamentoDaGrade;
+  fechamento: ScheduleClosure;
   trecho: { de: number; ate: number };
   pessoa: Pessoa | undefined;
   /** Com duas pessoas ou mais na grade, a faixa diz DE QUEM é o fechamento. */
@@ -554,7 +554,7 @@ function ColunaDeDia({
   agora: Date;
   fuso: string;
   agendamentos: Agendamento[];
-  fechamentos: FechamentoDaGrade[];
+  fechamentos: ScheduleClosure[];
   pessoas: Pessoa[];
   onAbrir?: (id: string) => void;
   destacado: boolean;
@@ -683,15 +683,15 @@ function VisaoDeMes({
   agora: Date;
   fuso: string;
   agendamentos: Agendamento[];
-  fechamentos: FechamentoDaGrade[];
+  fechamentos: ScheduleClosure[];
   pessoas: Pessoa[];
 }) {
   const t = useT();
   const localeDaData = useLocaleDeData();
   // O mesmo período que `_client.tsx` BUSCA — ver `lib/agenda/recorte-da-grade.ts`.
-  const primeiro = primeiroDiaDaVisaoDeMes(ancora);
+  const primeiro = firstDayOfMonthView(ancora);
   // SEIS semanas sempre, mesmo quando o mês cabe em cinco.
-  const semanas: Date[][] = Array.from({ length: SEMANAS_NA_VISAO_DE_MES }, (_, s) =>
+  const semanas: Date[][] = Array.from({ length: WEEKS_IN_MONTH_VIEW }, (_, s) =>
     Array.from({ length: 7 }, (_, d) => addDays(primeiro, s * 7 + d)),
   );
 
@@ -816,7 +816,7 @@ export function GradeDaAgenda({
    * As faixas fechadas em "Dias fora da rotina", já em instantes e já filtradas
    * pela mesma pessoa que os agendamentos. Ausente = nenhuma (a vitrine).
    */
-  fechamentos?: FechamentoDaGrade[];
+  fechamentos?: ScheduleClosure[];
   onAbrirAgendamento?: (id: string) => void;
   /** Ausente = grade só de leitura, como a vitrine a monta. Ver `InteracaoDaGrade`. */
   interacao?: InteracaoDaGrade;
@@ -842,11 +842,11 @@ export function GradeDaAgenda({
   const montarProposta = React.useCallback(
     (id: string, chave: string, minutoBruto: number): PropostaDeRemarcacao => {
       const publicados = interacao?.horariosPorDia[chave] ?? [];
-      const alvo = alvoDoArraste(publicados, minutoBruto, fuso);
+      const alvo = dragTarget(publicados, minutoBruto, fuso);
       const dia = new Date(`${chave}T12:00:00`);
-      const minutoCelula = celulaQueContem(minutoBruto);
+      const minutoCelula = containingCell(minutoBruto);
       const inicio = instanteDoMinuto(dia, minutoCelula, fuso);
-      const fim = instanteDoMinuto(dia, minutoCelula + PASSO_DA_CELULA_MIN, fuso);
+      const fim = instanteDoMinuto(dia, minutoCelula + CELL_STEP_MIN, fuso);
       const ocupado = agendamentos.some(
         (a) =>
           a.id !== id &&
@@ -862,7 +862,7 @@ export function GradeDaAgenda({
         minuto: alvo ? minutoDoInstante(new Date(alvo.instante), fuso) : minutoCelula,
         minutoBruto,
         instante: alvo?.instante ?? null,
-        razao: razaoDoBloco({
+        razao: blockRatio({
           motivo: interacao?.motivo ?? null,
           ocupado,
           passado: fim.getTime() <= agora.getTime(),
@@ -893,7 +893,7 @@ export function GradeDaAgenda({
       const chave = escolhido.dataset.corpoDoDia;
       if (!chave) return null;
       const r = escolhido.getBoundingClientRect();
-      const bruto = minutoSobY({
+      const bruto = minuteAtY({
         y: clientYDoTopo - r.top,
         alturaDaHoraPx: ALTURA_DA_HORA,
         primeiraHora: PRIMEIRA_HORA,
@@ -901,7 +901,7 @@ export function GradeDaAgenda({
       return montarProposta(
         id,
         chave,
-        Math.min(Math.max(bruto, limites.primeiro), limites.ultimo - PASSO_DA_CELULA_MIN),
+        Math.min(Math.max(bruto, limites.primeiro), limites.ultimo - CELL_STEP_MIN),
       );
     },
     [montarProposta, limites.primeiro, limites.ultimo],
@@ -965,15 +965,15 @@ export function GradeDaAgenda({
         const base = atual ? atual.minutoBruto : minutoDoInstante(comeca, fuso);
         const direcao = e.key === "ArrowDown" ? 1 : -1;
         // A seta salta de VAGA em VAGA, não de meia em meia hora:
-        const vizinho = publicadoVizinho(interacao.horariosPorDia[dia] ?? [], base, direcao, fuso);
+        const vizinho = adjacentPublishedSlot(interacao.horariosPorDia[dia] ?? [], base, direcao, fuso);
         const alvo = vizinho
           ? minutoDoInstante(new Date(vizinho.instante), fuso)
-          : base + direcao * PASSO_DA_CELULA_MIN;
+          : base + direcao * CELL_STEP_MIN;
         setProposta(
           montarProposta(
             a.id,
             dia,
-            Math.min(Math.max(alvo, limites.primeiro), limites.ultimo - PASSO_DA_CELULA_MIN),
+            Math.min(Math.max(alvo, limites.primeiro), limites.ultimo - CELL_STEP_MIN),
           ),
         );
         return;

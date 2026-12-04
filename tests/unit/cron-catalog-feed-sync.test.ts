@@ -43,7 +43,7 @@ function chain(table: string) {
 
 const customerFalse = { from: (table: string) => chain(table) };
 
-vi.mock("@/lib/auth/cron-auth", () => ({ autorizaCron: () => true }));
+vi.mock("@/lib/auth/cron-auth", () => ({ authorizeCron: () => true }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => customerFalse }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/catalogo/moeda-da-org", () => ({ moedaDaOrganizacao: vi.fn(async () => "BRL") }));

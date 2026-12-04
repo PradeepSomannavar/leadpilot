@@ -21,7 +21,7 @@ import {
   seModuloB2bDesligado,
 } from "@/lib/crm-b2b/route-helpers";
 import { createClient } from "@/lib/supabase/server";
-import { lerCorpoComTeto } from "@/lib/api/corpo-com-teto";
+import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
 
 export const dynamic = "force-dynamic";
 
@@ -63,7 +63,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (!authz.ok) return authz.response;
 
   // 64 KB of headroom for the multipart envelope and the `mapping` field.
-  const requestBody = await lerCorpoComTeto(req, IMPORT_MAX_BYTES + 64 * 1024, {
+  const requestBody = await readSizeLimitedBody(req, IMPORT_MAX_BYTES + 64 * 1024, {
     requestId,
     idioma: authz.user.idioma,
     acimaDoTeto: "File too large.",

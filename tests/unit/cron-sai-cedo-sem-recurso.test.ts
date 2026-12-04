@@ -34,7 +34,7 @@ const customerFalse = {
   },
 };
 
-vi.mock("@/lib/auth/cron-auth", () => ({ autorizaCron: () => true }));
+vi.mock("@/lib/auth/cron-auth", () => ({ authorizeCron: () => true }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => customerFalse }));
 vi.mock("@/lib/channels/reprocessar-arquivo-de-webhook", () => ({
   reprocessarArquivoDeWebhooks: async () => {

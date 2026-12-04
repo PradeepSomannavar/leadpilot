@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { checarGuardasDeContato } from "@/lib/automation/guarda-do-contato";
+import { checkContactGuards } from "@/lib/automation/guarda-do-contato";
 import { recusouMarketing } from "@/lib/campanhas/elegibilidade";
 import { recusaRegistrada } from "@/lib/lgpd/recusa-registrada";
 import { contactMayBeProspected } from "@/lib/prospecting/guard";
@@ -42,11 +42,11 @@ describe("the shipping guards read the refusal form", () => {
 
   it("that of automation (WhatsApp, AI messaging, message flow)", () => {
     const contact = { id: "c1", is_blocked: false, phone_number: "+5511900000001" };
-    expect(checarGuardasDeContato({ context: { contact: { ...contact, consent: OF_RECORD } } } as never)).toEqual({
+    expect(checkContactGuards({ context: { contact: { ...contact, consent: OF_RECORD } } } as never)).toEqual({
       ok: false,
       reason: "consent_declined",
     });
-    expect(checarGuardasDeContato({ context: { contact: { ...contact, consent: { marketing: { granted: true } } } } } as never).ok).toBe(true);
+    expect(checkContactGuards({ context: { contact: { ...contact, consent: { marketing: { granted: true } } } } } as never).ok).toBe(true);
   });
 
   it("campaign eligibility", () => {

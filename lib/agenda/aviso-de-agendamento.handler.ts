@@ -7,19 +7,19 @@ import { origemDoDreno } from "@/lib/event-log/origem-do-dreno";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import {
-  type AvisoDeAgendamentoDeps,
-  aplicaAvisoDeAgendamento,
-  createSupabaseAvisoDeAgendamentoDb,
+  type AppointmentNoticeDeps,
+  applyAppointmentNotice,
+  createSupabaseAppointmentNoticeDb,
 } from "./aviso-de-agendamento";
 import { ENTIDADE_DO_AGENDAMENTO } from "./tipos";
-import { EVENTOS_DO_AVISO_DE_AGENDAMENTO } from "./vocabulario-do-aviso-de-agendamento";
+import { APPOINTMENT_NOTICE_EVENTS } from "./vocabulario-do-aviso-de-agendamento";
 
 export const AVISO_DE_AGENDAMENTO_HANDLER_KEY = "agenda-aviso-no-whatsapp.v1";
 
-export async function criarDepsDoAvisoDeAgendamento(): Promise<Omit<AvisoDeAgendamentoDeps, "origemDoDreno">> {
+export async function createAppointmentNoticeDeps(): Promise<Omit<AppointmentNoticeDeps, "origemDoDreno">> {
   const admin = createAdminClient();
   return {
-    db: createSupabaseAvisoDeAgendamentoDb(admin, createSupabaseAvisoDb(admin)),
+    db: createSupabaseAppointmentNoticeDb(admin, createSupabaseAvisoDb(admin)),
     transporte: await criarTransporteDoAviso(admin),
     pacing: await criarPacingDoCanal(admin),
     clock: () => new Date(),
@@ -36,14 +36,14 @@ export async function criarDepsDoAvisoDeAgendamento(): Promise<Omit<AvisoDeAgend
   };
 }
 
-export const avisoDeAgendamentoNoWhatsAppHandler: EventHandler = {
+export const appointmentNoticeOnWhatsAppHandler: EventHandler = {
   key: AVISO_DE_AGENDAMENTO_HANDLER_KEY,
   naOrgParada: "pula",
-  events: [...EVENTOS_DO_AVISO_DE_AGENDAMENTO],
+  events: [...APPOINTMENT_NOTICE_EVENTS],
   async handle(row): Promise<HandlerResult> {
     try {
-      const outcome = await aplicaAvisoDeAgendamento(
-        { ...(await criarDepsDoAvisoDeAgendamento()), origemDoDreno },
+      const outcome = await applyAppointmentNotice(
+        { ...(await createAppointmentNoticeDeps()), origemDoDreno },
         row,
       );
       return {

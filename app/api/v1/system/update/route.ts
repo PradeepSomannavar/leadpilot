@@ -6,8 +6,8 @@ import { z } from "zod";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import {
-  falhaDaEscritaDePlatformAdmin,
-  requirePlatformAdminEscrita,
+  platformAdminWriteFailure,
+  requirePlatformAdminWrite,
 } from "@/lib/auth/requirePlatformAdmin";
 import { loadAuthUser } from "@/lib/auth/server";
 import { logger } from "@/lib/logger";
@@ -42,9 +42,9 @@ export async function POST(req: NextRequest): Promise<Response> {
   // Updating the server is a WRITE to the installation: support_readonly and sessions
   // with MFA debt do not trigger it. The 401 above stays: no session means `unauthenticated`.
   try {
-    await requirePlatformAdminEscrita();
+    await requirePlatformAdminWrite();
   } catch (err) {
-    return falhaDaEscritaDePlatformAdmin(
+    return platformAdminWriteFailure(
       err,
       undefined,
       "Only the server owner can update the system.",

@@ -1,4 +1,4 @@
-import { PAPEIS_HUMANOS, type Role } from "@/lib/auth/types";
+import { HUMAN_ROLES, type Role } from "@/lib/auth/types";
 
 
 
@@ -12,7 +12,7 @@ export const PREVIA_DA_APAGADA_PELO_CONTATO = "Message deleted by the contact";
 export const CAMPO_TEXTO_RETIDO = "texto_retido";
 
 
-export const PERFIS_AUTORIZAVEIS: readonly Role[] = PAPEIS_HUMANOS;
+export const PERFIS_AUTORIZAVEIS: readonly Role[] = HUMAN_ROLES;
 
 /**
  * Os perfis autorizados daquela organização. Ausente, `null`, formato errado ou
@@ -30,7 +30,7 @@ export function perfisDoTextoRetido(settings: unknown): Role[] {
     if (typeof item !== "string") continue;
 
 
-    const roleLocal = PAPEIS_HUMANOS.find((p) => p === item);
+    const roleLocal = HUMAN_ROLES.find((p) => p === item);
     if (roleLocal && !valid.includes(roleLocal)) valid.push(roleLocal);
   }
   return valid;

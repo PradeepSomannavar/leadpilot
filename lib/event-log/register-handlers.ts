@@ -31,7 +31,7 @@ import { comandaDoGanhoHandler } from "@/lib/financeiro/comanda-do-ganho.handler
 import { avisoDeCasoAoSuporteHandler } from "@/lib/escalacao/aviso-ao-suporte.handler";
 import { avisoDeHandoffHandler } from "@/lib/escalacao/aviso-de-handoff.handler";
 import { avisoDePropostaNoWhatsAppHandler } from "@/lib/propostas/aviso-no-whatsapp.handler";
-import { avisoDeAgendamentoNoWhatsAppHandler } from "@/lib/agenda/aviso-de-agendamento.handler";
+import { appointmentNoticeOnWhatsAppHandler } from "@/lib/agenda/aviso-de-agendamento.handler";
 import { cobrancaSinalHandler } from "@/lib/cobranca/sinal.handler";
 import { reenvioDesaceleradoHandler } from "@/lib/messaging/reenvio-desacelerado.handler";
 import { registerHandler } from "@/lib/event-log/dispatcher";
@@ -92,7 +92,7 @@ export function ensureHandlersRegistered(): void {
   registerHandler(avisoDePropostaNoWhatsAppHandler);
 
 
-  registerHandler(avisoDeAgendamentoNoWhatsAppHandler);
+  registerHandler(appointmentNoticeOnWhatsAppHandler);
 
 
   registerHandler(reenvioDesaceleradoHandler);

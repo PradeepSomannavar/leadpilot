@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { mensagemDeErro } from "@/lib/automation/actions/erro-legivel";
+import { errorMessage } from "@/lib/automation/actions/erro-legivel";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
 
 
@@ -19,63 +19,63 @@ describe("mensagemDeErro — extracts the reason hidden by `String()`", () => {
   });
 
   it("PostgREST object: includes message and code, never `[object Object]`", () => {
-    const text = mensagemDeErro(ERROR_OF_POSTGREST);
+    const text = errorMessage(ERROR_OF_POSTGREST);
     expect(text).not.toContain("[object Object]");
     expect(text).toContain("JWT expired");
     expect(text).toContain("PGRST301");
   });
 
   it("`Error` still returns `err.message` without changing existing throw paths", () => {
-    expect(mensagemDeErro(new Error("pool esgotado"))).toBe("pool esgotado");
+    expect(errorMessage(new Error("pool esgotado"))).toBe("pool esgotado");
   });
 
   it("`Error` with `code` appends the code without erasing the message", () => {
     const error = Object.assign(new Error("falha de rede"), { code: "ETIMEDOUT" });
-    expect(mensagemDeErro(error)).toBe("falha de rede — código ETIMEDOUT");
+    expect(errorMessage(error)).toBe("falha de rede — código ETIMEDOUT");
   });
 
   it("primitives fall back to `String`", () => {
-    expect(mensagemDeErro("texto cru")).toBe("texto cru");
-    expect(mensagemDeErro(503)).toBe("503");
-    expect(mensagemDeErro(null)).toBe("null");
-    expect(mensagemDeErro(undefined)).toBe("undefined");
+    expect(errorMessage("texto cru")).toBe("texto cru");
+    expect(errorMessage(503)).toBe("503");
+    expect(errorMessage(null)).toBe("null");
+    expect(errorMessage(undefined)).toBe("undefined");
   });
 
   it("objects without error fields name their fields, not `[object Object]`", () => {
-    const text = mensagemDeErro({ fora: true, tentativas: 3 });
+    const text = errorMessage({ fora: true, tentativas: 3 });
     expect(text).not.toContain("[object Object]");
     expect(text).toContain("tentativas");
   });
 
   it("empty and circular objects have explicit text, never `[object Object]`", () => {
-    expect(mensagemDeErro({})).toBe("error with no message");
+    expect(errorMessage({})).toBe("error with no message");
     const circular: Record<string, unknown> = {};
     circular.eu = circular;
-    expect(mensagemDeErro(circular)).toBe("error with no message (fields: eu)");
+    expect(errorMessage(circular)).toBe("error with no message (fields: eu)");
   });
 
   it("objects without messages never record field VALUES such as headers or tokens", () => {
-    const text = mensagemDeErro({ headers: { authorization: "Bearer tok_x" } });
+    const text = errorMessage({ headers: { authorization: "Bearer tok_x" } });
     expect(text).not.toContain("tok_x");
     expect(text).toContain("headers");
   });
 
   it("legacy numeric DOMException `code` does not become 'code 23'", () => {
     const error = new DOMException("The operation was aborted due to timeout", "TimeoutError");
-    expect(mensagemDeErro(error)).toBe("The operation was aborted due to timeout");
+    expect(errorMessage(error)).toBe("The operation was aborted due to timeout");
   });
 
   it("without `limite`, returns the full message, including AI configuration instructions", () => {
     const instruction =
       "the AI address set for this company is only used with its own key, and it has no key saved for this provider — the installation's key isn't sent to an address chosen by the company; add the company's key in AI Agent › Providers, or remove the custom address to go back to the installation's default provider";
     expect(instruction.length).toBeGreaterThan(200);
-    const text = mensagemDeErro(new Error(instruction));
+    const text = errorMessage(new Error(instruction));
     expect(text).toBe(instruction);
     expect(text).toContain("the AI address set for this company is only used with its own key, and it has no key saved for this provider — the installation's key isn't sent to an address chosen by the company; add the company's key in AI Agent › Providers, or remove the custom address to go back to the installation's default provider");
   });
 
   it("`limite` truncates without reintroducing the defect", () => {
-    const text = mensagemDeErro(ERROR_OF_POSTGREST, 4);
+    const text = errorMessage(ERROR_OF_POSTGREST, 4);
     expect(text).toBe("JWT ");
     expect(text).not.toContain("[object Object]");
   });
@@ -87,7 +87,7 @@ const contextFormData = vi.fn();
 const decideAction = vi.fn();
 
 vi.mock("@/lib/automation/guarda-do-contato", () => ({
-  checarGuardasDeContato: () => ({
+  checkContactGuards: () => ({
     ok: true,
     contact: { id: "contato-1", name: "Fulano", phone_number: "+5511999998888" },
   }),
@@ -98,7 +98,7 @@ vi.mock("@/lib/ai/elegibilidade/consulta-pre-go-live", () => ({
 }));
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: () => ({}) }));
 vi.mock("@/lib/automation/throttle", () => ({
-  espacarEnvio: vi.fn(async () => undefined),
+  spaceOutSend: vi.fn(async () => undefined),
   checkDailyLimit: vi.fn(async () => ({ allowed: true })),
 }));
 vi.mock("@/app/api/v1/messages/_handler", () => ({ sendMessageHandler: vi.fn() }));
@@ -107,7 +107,7 @@ vi.mock("@/lib/agent-engine/agent/abordagem-de-formulario", () => ({
   gerarAbordagemDeFormulario: vi.fn(),
 }));
 vi.mock("@/lib/automation/dados-do-formulario", () => ({
-  dadosDoFormularioDoContexto: (...args: unknown[]) => contextFormData(...args),
+  formDataFromContext: (...args: unknown[]) => contextFormData(...args),
 }));
 vi.mock("@/lib/atendimento/origem-automacao", () => ({
   serviceForAutomation: (...args: unknown[]) => serviceForAutomation(...args),
@@ -116,7 +116,7 @@ vi.mock("@/lib/atendimento/origem-automacao", () => ({
 vi.mock("@/lib/agent-engine/agent/decisao-de-acao", () => ({
   decidirAcao: (...args: unknown[]) => decideAction(...args),
 }));
-vi.mock("@/lib/automation/ai-decide-da-org", () => ({ aiDecideLigado: vi.fn(async () => true) }));
+vi.mock("@/lib/automation/ai-decide-da-org", () => ({ isAiDecideEnabled: vi.fn(async () => true) }));
 
 import { getAction } from "@/lib/automation/actions";
 

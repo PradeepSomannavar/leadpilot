@@ -8,7 +8,7 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 
-import { listaAgendamentos } from "@/lib/agenda/consulta";
+import { listAppointments } from "@/lib/agenda/consulta";
 import { getAction } from "@/lib/automation/actions";
 import "@/lib/automation/actions/create-or-move-lead";
 import type { ActionCtx } from "@/lib/automation/types";
@@ -83,7 +83,7 @@ function calendarWith(contacts: unknown): SupabaseClient {
 }
 
 async function nameInCalendar(contacts: unknown): Promise<string | null> {
-  const r = await listaAgendamentos(calendarWith(contacts), ORG_ID, { contactId: "contato-1", limite: 20 });
+  const r = await listAppointments(calendarWith(contacts), ORG_ID, { contactId: "contato-1", limite: 20 });
   if (!r.ok) throw new Error(`a listagem recusou: ${r.codigo}`);
   expect(r.agendamentos).toHaveLength(1);
   return r.agendamentos[0]!.contatoNome;

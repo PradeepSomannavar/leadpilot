@@ -1,6 +1,6 @@
-import { valorComRotulo } from "@/lib/automation/campos-do-render";
-import { COLUNAS_DE_CPF_DO_CONTATO, resolveField } from "@/lib/automation/conditions";
-import { opcoesDoRender } from "@/lib/automation/opcoes-do-render";
+import { valueWithLabel } from "@/lib/automation/campos-do-render";
+import { CONTACT_CPF_COLUMNS, resolveField } from "@/lib/automation/conditions";
+import { renderOptions } from "@/lib/automation/opcoes-do-render";
 import { horaNoFuso } from "@/lib/campanhas/relogio";
 import { nomeDoContato, type ContatoNomeavel } from "@/lib/contacts/rotulo-do-contato";
 import { formatarValorComModificadorDeData } from "@/lib/i18n/data-na-mensagem";
@@ -68,7 +68,7 @@ const ALIASES: Readonly<Record<string, string>> = {
 
 const ONLY_OF_TEAM: ReadonlySet<string> = new Set([
   "contact.address_book_name",
-  ...COLUNAS_DE_CPF_DO_CONTATO,
+  ...CONTACT_CPF_COLUMNS,
 ]);
 
 const KEYS_OF_PROTOTYPE: ReadonlySet<string> = new Set(["__proto__", "constructor", "prototype"]);
@@ -219,7 +219,7 @@ function withModifier(
   contextLocal3: ContextoDeVariaveis,
 ): string {
   if (modifierLocal === undefined) return valueLocal2;
-  return formatarValorComModificadorDeData(valueLocal2, modifierLocal, opcoesDoRender(contextLocal3));
+  return formatarValorComModificadorDeData(valueLocal2, modifierLocal, renderOptions(contextLocal3));
 }
 
 function readLocal(rawLocal2: string, contextLocal4: ContextoDeVariaveis, optionsLocal4: OpcoesDaResolucao): Read {
@@ -279,7 +279,7 @@ function readPath(
     if (source === "automacao") {
       const valueLocal3 = resolveField(contextLocal5, nameLocal3);
       const keyLocal = chaveDoCampoPersonalizado(nameLocal3);
-      const readable = keyLocal === null ? valueLocal3 : valorComRotulo(contextLocal5, keyLocal, valueLocal3);
+      const readable = keyLocal === null ? valueLocal3 : valueWithLabel(contextLocal5, keyLocal, valueLocal3);
       return { valor: textOfValue(readable), conhecida: knownLocal };
     }
     return { valor: readMap(contextLocal5.camposDoNegocio ?? contextLocal5.lead, nameLocal3), conhecida: knownLocal };
@@ -290,7 +290,7 @@ function readPath(
   // contact.*
   const valueLocal4 = resolveField(contextLocal5, nameLocal3);
   const keyLocal2 = chaveDoCampoPersonalizado(nameLocal3);
-  const readableLocal = keyLocal2 === null ? valueLocal4 : valorComRotulo(contextLocal5, keyLocal2, valueLocal4);
+  const readableLocal = keyLocal2 === null ? valueLocal4 : valueWithLabel(contextLocal5, keyLocal2, valueLocal4);
   return { valor: textOfValue(readableLocal), conhecida: knownLocal };
 }
 
@@ -359,7 +359,7 @@ function shortcutOfFieldOfDeal(
   if (!fields || typeof fields !== "object" || Array.isArray(fields)) return null;
   if (!Object.hasOwn(fields, nameLocal5)) return null;
   const valueLocal8 = (fields as Record<string, unknown>)[nameLocal5];
-  return textOfValue(valorComRotulo(contextLocal7, nameLocal5, valueLocal8));
+  return textOfValue(valueWithLabel(contextLocal7, nameLocal5, valueLocal8));
 }
 
 export function chaveDoCampoPersonalizado(pathLocal2: string): string | null {

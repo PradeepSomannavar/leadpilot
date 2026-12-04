@@ -5,12 +5,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import { criarPacingDoCanal } from "@/lib/agent-engine/pacing/ledger-supabase";
 import { beginServiceAtOrigin } from "@/lib/atendimento/origem";
-import { foraDaFronteira } from "@/lib/atendimento/fronteira-server";
+import { isOutsideBoundary } from "@/lib/atendimento/fronteira-server";
 import { audit } from "@/lib/audit";
-import { desfechoDoEnvio, type MensagemEnviada } from "@/lib/automation/desfecho-do-envio";
-import { checarGuardasDeContato } from "@/lib/automation/guarda-do-contato";
-import { adiarAteAJanelaAbrir } from "@/lib/automation/janela-do-canal";
-import { espacarEnvio } from "@/lib/automation/throttle";
+import { sendOutcome, type SentMessage } from "@/lib/automation/desfecho-do-envio";
+import { checkContactGuards } from "@/lib/automation/guarda-do-contato";
+import { deferUntilWindowOpens } from "@/lib/automation/janela-do-canal";
+import { spaceOutSend } from "@/lib/automation/throttle";
 import { ehContatoPessoal } from "@/lib/contacts/contato-pessoal";
 import { moduloLigado, moduloLigadoComMemo } from "@/lib/instalacao/modulos";
 import { logger } from "@/lib/logger";
@@ -19,18 +19,18 @@ import type { ScheduleWindow } from "@/lib/schemas/routing";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import type {
-  ConfigDaListaDeEspera,
-  InscricaoNaEspera,
-  ServicoDaEspera,
+  WaitlistConfig,
+  WaitlistEntry,
+  WaitlistService,
 } from "./lista-de-espera";
-import { configDaListaDeEsperaSchema, janelasDaEsperaSchema } from "./lista-de-espera";
+import { waitlistConfigSchema, waitlistWindowsSchema } from "./lista-de-espera";
 import {
-  oferecerVagaQueAbriu,
-  recusarEncaixe,
-  vencerOfertas,
-  type OfertaCorrente,
-  type PortaDoEncaixe,
-  type ResultadoDaOferta,
+  offerOpenSlot,
+  declineWaitlistOffer,
+  expireOffers,
+  type CurrentOffer,
+  type WaitlistOfferPort,
+  type OfferResult,
 } from "./encaixe";
 
 type SB = SupabaseClient;
@@ -47,17 +47,17 @@ function dateOrNull(v: unknown): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-export function lerJanelas(raw: unknown): ScheduleWindow[] | null {
-  const read = janelasDaEsperaSchema.safeParse(raw);
+export function readWindows(raw: unknown): ScheduleWindow[] | null {
+  const read = waitlistWindowsSchema.safeParse(raw);
   return read.success ? read.data : null;
 }
 
-function readEnrollment(row: Record<string, unknown>): InscricaoNaEspera | null {
+function readEnrollment(row: Record<string, unknown>): WaitlistEntry | null {
   const id = typeof row.id === "string" ? row.id : null;
   const contactId = typeof row.contact_id === "string" ? row.contact_id : null;
   const eventTypeId = typeof row.event_type_id === "string" ? row.event_type_id : null;
   const createdAt = dateOrNull(row.created_at);
-  const windows = lerJanelas(row.janelas);
+  const windows = readWindows(row.janelas);
   if (!id || !contactId || !eventTypeId || !createdAt) return null;
   if (!windows) {
     logger.warn("[encaixe] inscrição com janelas ilegíveis fora da fila", { espera_id: id });
@@ -80,10 +80,10 @@ function readEnrollment(row: Record<string, unknown>): InscricaoNaEspera | null 
 const ENROLLMENT_COLUMNS =
   "id, contact_id, event_type_id, owner_user_id, janelas, antecedencia_minima_horas, valido_ate, urgencia, vaga_recusada_inicio, created_at";
 
-export async function configDaEspera(
+export async function waitlistConfig(
   admin: SB,
   organizationId: string,
-): Promise<ConfigDaListaDeEspera | null> {
+): Promise<WaitlistConfig | null> {
   const { data, error } = await admin
     .from("organizations")
     .select("settings, status")
@@ -92,7 +92,7 @@ export async function configDaEspera(
   if (error) throw new Error(error.message);
   const row = data as { settings?: Record<string, unknown> | null; status?: string } | null;
   if (!ehOperante(row?.status)) return null;
-  const config = configDaListaDeEsperaSchema.safeParse(row?.settings?.lista_de_espera);
+  const config = waitlistConfigSchema.safeParse(row?.settings?.lista_de_espera);
   return config.success && config.data.ativa ? config.data : null;
 }
 
@@ -106,7 +106,7 @@ async function noticeChannel(admin: SB, organizationId: string, contactIdLocal: 
   if (error) throw new Error(error.message);
   const row = contact as ({ is_anonymized?: boolean; is_personal?: boolean } & Record<string, unknown>) | null;
   if (!row || row.is_anonymized || ehContatoPessoal(row)) return null;
-  if (!checarGuardasDeContato({ context: { contact: row } }).ok) return null;
+  if (!checkContactGuards({ context: { contact: row } }).ok) return null;
 
   const { data: conversations, error: conversationError } = await admin
     .from("conversations")
@@ -122,7 +122,7 @@ async function noticeChannel(admin: SB, organizationId: string, contactIdLocal: 
   return session ?? null;
 }
 
-export function portaSupabase(admin: SB): PortaDoEncaixe {
+export function supabasePort(admin: SB): WaitlistOfferPort {
   async function currentRevision(organizationId: string, id: string, status: string) {
     const { data, error } = await admin
       .from("calendar_appointments")
@@ -138,7 +138,7 @@ export function portaSupabase(admin: SB): PortaDoEncaixe {
   }
 
   return {
-    config: (organizationId) => configDaEspera(admin, organizationId),
+    config: (organizationId) => waitlistConfig(admin, organizationId),
 
     async vaga(organizationId, appointmentId) {
       const { data, error } = await admin
@@ -174,7 +174,7 @@ export function portaSupabase(admin: SB): PortaDoEncaixe {
         .order("created_at", { ascending: true })
         .limit(QUEUE_LIMIT);
       if (error) throw new Error(error.message);
-      const read: InscricaoNaEspera[] = [];
+      const read: WaitlistEntry[] = [];
       for (const row of (data ?? []) as Record<string, unknown>[]) {
         const enrollment = readEnrollment(row);
         if (enrollment) read.push(enrollment);
@@ -202,7 +202,7 @@ export function portaSupabase(admin: SB): PortaDoEncaixe {
       if (error) throw new Error(error.message);
       const row = data as Record<string, unknown> | null;
       if (!row || row.is_active === false) return null;
-      const service: ServicoDaEspera = {
+      const service: WaitlistService = {
         eventTypeId: String(row.id),
         nome: String(row.name ?? "atendimento"),
         duracaoMinutos: Number(row.duration_minutes ?? 30),
@@ -214,7 +214,7 @@ export function portaSupabase(admin: SB): PortaDoEncaixe {
     async podeAvisar(organizationId, contactIdLocal) {
       const session = await noticeChannel(admin, organizationId, contactIdLocal);
       if (!session) return false;
-      if (await adiarAteAJanelaAbrir(admin, organizationId, session)) return false;
+      if (await deferUntilWindowOpens(admin, organizationId, session)) return false;
       const pacing = await (await criarPacingDoCanal(admin)).decide(organizationId, session, new Date());
       return pacing.liberado || pacing.motivo === "espacamento";
     },
@@ -244,7 +244,7 @@ export function portaSupabase(admin: SB): PortaDoEncaixe {
       try {
         const session = await noticeChannel(admin, organizationId, contactIdLocal);
         if (!session) return false;
-        await espacarEnvio(session);
+        await spaceOutSend(session);
         const boundary = await beginServiceAtOrigin(admin, organizationId, contactIdLocal, session);
         const message = await sendMessageHandler(
           admin,
@@ -257,7 +257,7 @@ export function portaSupabase(admin: SB): PortaDoEncaixe {
           },
           { conversation_id: boundary.conversation_id, type: "text", body: text },
         );
-        const left = desfechoDoEnvio(MODULE, message as unknown as MensagemEnviada).status !== "failed";
+        const left = sendOutcome(MODULE, message as unknown as SentMessage).status !== "failed";
         if (left) await (await criarPacingDoCanal(admin)).registraEnvio(organizationId, session, new Date());
         return left;
       } catch (errorLocal) {
@@ -293,7 +293,7 @@ export function portaSupabase(admin: SB): PortaDoEncaixe {
         .order("oferta_expira_em", { ascending: true })
         .limit(QUEUE_LIMIT);
       if (error) throw new Error(error.message);
-      const expired: OfertaCorrente[] = [];
+      const expired: CurrentOffer[] = [];
       for (const row of (data ?? []) as Record<string, unknown>[]) {
         const offer = await offerWithAppointment(admin, organizationId, row);
         if (offer) expired.push(offer);
@@ -336,7 +336,7 @@ async function offerWithAppointment(
   admin: SB,
   organizationId: string,
   row: Record<string, unknown>,
-): Promise<OfertaCorrente | null> {
+): Promise<CurrentOffer | null> {
   const appointmentIdLocal = typeof row.oferta_appointment_id === "string" ? row.oferta_appointment_id : null;
   const contactIdLocal = typeof row.contact_id === "string" ? row.contact_id : null;
   const expiresAt = dateOrNull(row.oferta_expira_em);
@@ -380,7 +380,7 @@ async function offerWithAppointment(
   };
 }
 
-export interface InscricaoPedida {
+export interface RequestedWaitlistEntry {
   organizationId: string;
   contactId: string;
   eventTypeId: string;
@@ -396,14 +396,14 @@ export interface InscricaoPedida {
   createdByUserId?: string | null;
 }
 
-export type ResultadoDaInscricao =
+export type WaitlistEnrollmentResult =
   | { inscrito: true; esperaId: string; jaEstava: boolean }
   | { inscrito: false; motivo: "contato_sem_servico" };
 
-export async function inscreverNaEspera(
+export async function joinWaitlist(
   supabase: SB,
-  request: InscricaoPedida,
-): Promise<ResultadoDaInscricao> {
+  request: RequestedWaitlistEntry,
+): Promise<WaitlistEnrollmentResult> {
   const windows = Array.isArray(request.janelas) ? request.janelas : [];
   const { data, error } = await supabase
     .from("calendar_waitlist")
@@ -446,16 +446,16 @@ export async function inscreverNaEspera(
   return { inscrito: true, esperaId: String(row.id), jaEstava: false };
 }
 
-export async function aposVagaLiberada(entry: {
+export async function afterSlotReleased(entry: {
   organizationId: string;
   appointmentId: string;
   agora: Date;
-}): Promise<ResultadoDaOferta | { ofertada: false; motivo: "erro" }> {
+}): Promise<OfferResult | { ofertada: false; motivo: "erro" }> {
   try {
     const admin = createAdminClient();
     if (!(await moduloLigadoComMemo(admin, MODULE))) return { ofertada: false, motivo: "desligada" };
-    return await foraDaFronteira(async () => {
-      const port = portaSupabase(admin);
+    return await isOutsideBoundary(async () => {
+      const port = supabasePort(admin);
       const { data, error } = await admin
         .from("calendar_waitlist")
         .select("id")
@@ -466,7 +466,7 @@ export async function aposVagaLiberada(entry: {
       if (error) throw new Error(error.message);
       const owner = data as { id?: unknown } | null;
       if (owner?.id) {
-        const refusal = await recusarEncaixe(port, {
+        const refusal = await declineWaitlistOffer(port, {
           organizationId: entry.organizationId,
           esperaId: String(owner.id),
           definitivo: false,
@@ -474,7 +474,7 @@ export async function aposVagaLiberada(entry: {
         });
         return refusal.proximo ?? { ofertada: false, motivo: "sem_candidato" };
       }
-      return await oferecerVagaQueAbriu(port, entry);
+      return await offerOpenSlot(port, entry);
     });
   } catch (errorLocal) {
     logger.warn("[encaixe] a vaga abriu e o encaixe falhou", {
@@ -486,7 +486,7 @@ export async function aposVagaLiberada(entry: {
   }
 }
 
-export async function fecharEncaixeConfirmado(entry: {
+export async function closeConfirmedWaitlistOffer(entry: {
   organizationId: string;
   appointmentId: string;
 }): Promise<void> {
@@ -509,7 +509,7 @@ export async function fecharEncaixeConfirmado(entry: {
   }
 }
 
-export async function varrerOfertasVencidas(
+export async function sweepExpiredOffers(
   admin: SB,
   entry: { agora: Date },
 ): Promise<{ organizacoes: number; vencidas: number; reoferecidas: number }> {
@@ -532,9 +532,9 @@ export async function varrerOfertasVencidas(
     ];
     let expired = 0;
     let reoffered = 0;
-    await foraDaFronteira(async () => {
+    await isOutsideBoundary(async () => {
       for (const organizationId of organizations) {
-        const r = await vencerOfertas(portaSupabase(admin), { organizationId, agora: entry.agora });
+        const r = await expireOffers(supabasePort(admin), { organizationId, agora: entry.agora });
         expired += r.vencidas;
         reoffered += r.reoferecidas;
       }

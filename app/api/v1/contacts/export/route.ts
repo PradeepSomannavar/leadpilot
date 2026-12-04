@@ -7,7 +7,7 @@ import { type NextRequest } from "next/server";
 
 import { audit } from "@/lib/audit";
 import { ApiError } from "@/lib/api/types";
-import { comIdDaRequisicao, fail } from "@/lib/api/wrappers";
+import { withRequestId, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import {
   csvDosContatos,
@@ -165,7 +165,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     },
   });
 
-  return comIdDaRequisicao(new Response(body, {
+  return withRequestId(new Response(body, {
     status: 200,
     headers: {
       "Content-Type": format === "csv" ? "text/csv; charset=utf-8" : "text/vcard; charset=utf-8",

@@ -1,12 +1,12 @@
 
 import {
-  resolverDestinoDoAtribuir,
-  type CandidatoDoDestino,
-  type ContatoDoDestino,
-  type ConversaDoDestino,
-  type Descarte as DescarteDaCadeia,
-  type EloDoDestino,
-  type NegocioDoDestino,
+  resolveAssignmentDestination,
+  type DestinationCandidate,
+  type DestinationContact,
+  type DestinationConversation,
+  type Discard as DescarteDaCadeia,
+  type DestinationLink,
+  type DestinationDeal,
 } from "@/lib/automation/destino-do-atribuir";
 
 
@@ -14,14 +14,14 @@ export const MODOS_DO_DESTINO = ["fixo", "responsavel"] as const;
 export type ModoDoDestinoDoAviso = (typeof MODOS_DO_DESTINO)[number];
 
 
-export const CADEIA_DO_AVISO: readonly CandidatoDoDestino[] = [
+export const CADEIA_DO_AVISO: readonly DestinationCandidate[] = [
   "responsavel_da_conversa",
   "responsavel_do_negocio",
   "dono_da_carteira",
 ];
 
 
-export type EloDoAviso = CandidatoDoDestino | "numero_da_empresa";
+export type EloDoAviso = DestinationCandidate | "numero_da_empresa";
 
 
 export type MotivoDoDescarteDoAviso = "ausente" | "id_invalido" | "sem_telefone" | "recusado";
@@ -55,9 +55,9 @@ function text(value: unknown): string | null {
 
 
 export function idsDaCadeiaDoAviso(input: {
-  conversa?: ConversaDoDestino;
-  negocio?: NegocioDoDestino;
-  contato?: ContatoDoDestino;
+  conversa?: DestinationConversation;
+  negocio?: DestinationDeal;
+  contato?: DestinationContact;
 }): string[] {
   const ids: string[] = [];
   const fromConversation = input.conversa as { assigned_to_user_id?: unknown; assignee_kind?: unknown } | null | undefined;
@@ -85,7 +85,7 @@ function withoutPhone(ids: readonly string[], whatsapps: WhatsappsDosMembros): S
 export type WhatsappsDosMembros = ReadonlyMap<string, string | null | undefined>;
 
 
-function linkOfNotice(link: EloDoDestino): EloDoAviso | null {
+function linkOfNotice(link: DestinationLink): EloDoAviso | null {
   return link === "responsavel_da_conversa" || link === "responsavel_do_negocio" || link === "dono_da_carteira"
     ? link
     : null;
@@ -113,9 +113,9 @@ function discardsOfNotice(
 
 export function resolverDestinoDoAviso(inputLocal: {
   config: ConfigDoDestinoDoAviso;
-  conversa?: ConversaDoDestino;
-  negocio?: NegocioDoDestino;
-  contato?: ContatoDoDestino;
+  conversa?: DestinationConversation;
+  negocio?: DestinationDeal;
+  contato?: DestinationContact;
   whatsapps: WhatsappsDosMembros;
 }): DestinoDoAviso {
   const fromConfig = (inputLocal.config ?? null) as Record<string, unknown> | null;
@@ -147,7 +147,7 @@ export function resolverDestinoDoAviso(inputLocal: {
 
 
 
-  const chain = resolverDestinoDoAtribuir(
+  const chain = resolveAssignmentDestination(
     inputLocal.negocio,
     inputLocal.contato,
     { modo: "destino", destinos: CADEIA_DO_AVISO },

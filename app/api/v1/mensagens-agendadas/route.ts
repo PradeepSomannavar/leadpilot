@@ -11,8 +11,8 @@ import { audit } from "@/lib/audit";
 import { ok, fail } from "@/lib/api/wrappers";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { criarAgendamentoSchema, horarioNoFuturo } from "@/lib/agendamento-mensagem/schema";
-import { listarAgendamentosVisiveis, paginaDaConsulta, temMaisPagina } from "@/lib/agendamento-mensagem/lista";
+import { createScheduledMessageSchema, isTimeInFuture } from "@/lib/agendamento-mensagem/schema";
+import { listVisibleScheduledMessages, queryPage, hasMorePages } from "@/lib/agendamento-mensagem/lista";
 
 export const dynamic = "force-dynamic";
 
@@ -30,8 +30,8 @@ export async function GET(req: NextRequest): Promise<Response> {
   // "Show all": with no conversation in the request, list across the company
   // through conversations visible to the session (`mensagens_agendadas` RLS).
   if (conversationId === null) {
-    const { limite: limit, deslocamento: offset } = paginaDaConsulta(queryParams);
-    const { linhas: rows, total, erro: readError } = await listarAgendamentosVisiveis(sessionClient, {
+    const { limite: limit, deslocamento: offset } = queryPage(queryParams);
+    const { linhas: rows, total, erro: readError } = await listVisibleScheduledMessages(sessionClient, {
       organizationId: auth.org.orgId,
       limite: limit,
       deslocamento: offset,
@@ -43,7 +43,7 @@ export async function GET(req: NextRequest): Promise<Response> {
         total,
         limit: limit,
         offset: offset,
-        has_more: temMaisPagina(offset, rows.length, total, limit),
+        has_more: hasMorePages(offset, rows.length, total, limit),
       },
     });
   }
@@ -69,7 +69,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const auth = await requireRole("agent", { requestId, resource: "mensagens_agendadas" });
   if (!auth.ok) return auth.response;
 
-  const parsed = criarAgendamentoSchema.safeParse(await req.json().catch(() => null));
+  const parsed = createScheduledMessageSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return fail("validation_failed", "Check the scheduling fields.", 422, {
       requestId,
@@ -77,7 +77,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     });
   }
   const v = parsed.data;
-  if (!horarioNoFuturo(v.scheduled_at)) {
+  if (!isTimeInFuture(v.scheduled_at)) {
     return fail("validation_failed", "Choose a time in the future.", 422, { requestId, details: { motivo: "horario_no_passado" } });
   }
   const orgId = auth.org.orgId;

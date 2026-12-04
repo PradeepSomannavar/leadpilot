@@ -80,9 +80,9 @@ import type { FunilDaResposta } from "@/hooks/pipelines/usePipelines";
 import { callbacksHabilitados } from "@/lib/followup/callback-policy";
 import {
   EscolhaQuandoHaCompromisso,
-  lerEscolhaNoEnvio,
+  readSendChoice,
 } from "@/components/agenda/EscolhaQuandoHaCompromisso";
-import type { EscolhaNoEnvio } from "@/lib/agenda/escolha-no-envio";
+import type { SendChoice } from "@/lib/agenda/escolha-no-envio";
 
 /**
  * The channel offered in the selector is exactly what `listSelectableChannels`
@@ -210,7 +210,7 @@ interface FollowupValue {
   /** Absent in older versions; null = no custom window. */
   send_window?: FollowupWindowValue | null;
   /** #3813 — "When the contact has a scheduled appointment" for THIS agent. */
-  quando_ha_compromisso?: EscolhaNoEnvio;
+  quando_ha_compromisso?: SendChoice;
 }
 
 const DEFAULT_FOLLOWUP: FollowupValue = {
@@ -1660,8 +1660,8 @@ export function AgentForm(props: Props) {
               "adiar" would leave the user stuck on "enviar".
             */}
             <EscolhaQuandoHaCompromisso
-              escolha={lerEscolhaNoEnvio(form.followup)}
-              onChange={(when_appointment_exists: EscolhaNoEnvio) =>
+              escolha={readSendChoice(form.followup)}
+              onChange={(when_appointment_exists: SendChoice) =>
                 patch({ followup: { ...form.followup, quando_ha_compromisso: when_appointment_exists } })
               }
               disabled={disabled || !form.followup.enabled}

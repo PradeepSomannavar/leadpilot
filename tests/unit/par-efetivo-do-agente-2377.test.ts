@@ -3,14 +3,14 @@ import { NextRequest } from "next/server";
 
 import { resolverParEfetivo } from "@/lib/ai/par-provedor-modelo";
 
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { audit } from "@/lib/audit";
 
 vi.mock("@/lib/api/auth-dual", () => ({
   resolveAuthDual: vi.fn(),
-  tetoDeEscritaDoToken: vi.fn(),
+  tokenWriteLimit: vi.fn(),
 }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
@@ -252,7 +252,7 @@ beforeEach(() => {
   llmOfOrganization = null;
   catalog = [];
   vi.mocked(requireSupportWrite).mockResolvedValue(null);
-  vi.mocked(tetoDeEscritaDoToken).mockResolvedValue(null);
+  vi.mocked(tokenWriteLimit).mockResolvedValue(null);
   vi.mocked(resolveAuthDual).mockResolvedValue({
     ok: true,
     organizationId: ORG,

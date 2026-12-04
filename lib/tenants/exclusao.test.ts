@@ -40,10 +40,10 @@ vi.mock("@/lib/nuvemshop/api-client", () => ({
 vi.mock("@/lib/webhooks/secrets", () => ({ decryptWebhookSecret: vi.fn(async () => "tok") }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock("@/lib/auth/cache-curto", () => ({
-  invalidarOrg: vi.fn((...ids: string[]) => {
+  invalidateOrganization: vi.fn((...ids: string[]) => {
     steps.push(`cache.org:${ids.join(",")}`);
   }),
-  invalidarUsuario: vi.fn((...ids: string[]) => {
+  invalidateUser: vi.fn((...ids: string[]) => {
     steps.push(`cache.usuarios:${ids.join(",")}`);
   }),
 }));

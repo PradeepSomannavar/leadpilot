@@ -3,7 +3,7 @@
 import { headers } from "next/headers";
 
 import { audit } from "@/lib/audit";
-import { escritaDeAdminOuRecusa } from "@/lib/auth/escritaDeAdminOuRecusa";
+import { requireAdminWriteOrReject } from "@/lib/auth/escritaDeAdminOuRecusa";
 import { invalidarMarcaDaInstalacao } from "@/lib/branding/instalacao";
 import { normalizarHex } from "@/lib/branding/rampa";
 import { respostaParaOperador } from "@/lib/erros/para-operador";
@@ -27,7 +27,7 @@ export async function updateBranding(
     return { ok: false, error: "validation_failed", details: parsed.error.flatten() };
   }
 
-  const writeCheck = await escritaDeAdminOuRecusa();
+  const writeCheck = await requireAdminWriteOrReject();
   if (!writeCheck.ok) return writeCheck;
   const { user: authUser } = writeCheck.ctx;
 

@@ -32,7 +32,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 
 vi.mock("@/lib/auth/escritaDeAdminOuRecusa", () => ({
-  escritaDeAdminOuRecusa: async () => ({
+  requireAdminWriteOrReject: async () => ({
     ok: true,
     ctx: { user: { id: USER }, platformAdmin: { scope: "full" } },
   }),
@@ -60,7 +60,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 vi.mock("@/lib/webhooks/secrets", () => ({
   encryptWebhookSecret: async (admin: unknown, value: string) => `cifra(${value})`,
 }));
-vi.mock("@/lib/agenda/google/config", () => ({ invalidarCredencialDoGoogle: () => undefined }));
+vi.mock("@/lib/agenda/google/config", () => ({ invalidateGoogleCredential: () => undefined }));
 vi.mock("@/lib/channels/meta/app", () => ({ invalidarAppDaMeta: () => undefined }));
 vi.mock("@/lib/branding/instalacao", () => ({ invalidarMarcaDaInstalacao: () => undefined }));
 

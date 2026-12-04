@@ -1,40 +1,40 @@
 import { describe, expect, it } from "vitest";
 
-import { ancoraAoFecharPainel } from "@/lib/agenda/ancora-depois-de-marcar";
+import { anchorOnDashboardClose } from "@/lib/agenda/ancora-depois-de-marcar";
 
 
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 
 describe("where the grid goes when the markup panel closes", () => {
   it("⛔ takes until the day of the newly scheduled appointment", () => {
-    const destination = ancoraAoFecharPainel("2026-09-24T11:30:00.000Z", startOfDay);
+    const destination = anchorOnDashboardClose("2026-09-24T11:30:00.000Z", startOfDay);
     expect(destination).not.toBeNull();
     expect(destination?.getDate()).toBe(24);
     expect(destination?.getMonth()).toBe(8);
   });
 
   it("⛔ DO NOT touch the grid of those who only opened and gave up", () => {
-    expect(ancoraAoFecharPainel(null, startOfDay)).toBeNull();
-    expect(ancoraAoFecharPainel(undefined, startOfDay)).toBeNull();
-    expect(ancoraAoFecharPainel("", startOfDay)).toBeNull();
+    expect(anchorOnDashboardClose(null, startOfDay)).toBeNull();
+    expect(anchorOnDashboardClose(undefined, startOfDay)).toBeNull();
+    expect(anchorOnDashboardClose("", startOfDay)).toBeNull();
   });
 
   it("illegible date does not teleport anywhere", () => {
 
 
-    expect(ancoraAoFecharPainel("nao é data", startOfDay)).toBeNull();
+    expect(anchorOnDashboardClose("nao é data", startOfDay)).toBeNull();
   });
 
   it("returns the DAY, with the time reset to zero — the anchor is the day of the vision", () => {
 
 
-    const destination = ancoraAoFecharPainel("2026-09-24T23:45:00.000Z", startOfDay);
+    const destination = anchorOnDashboardClose("2026-09-24T23:45:00.000Z", startOfDay);
     expect(destination?.getHours()).toBe(0);
     expect(destination?.getMinutes()).toBe(0);
   });
 
   it("CONTROL: uses the date function it receives, not one from within", () => {
     const marcador = new Date(1999, 0, 1);
-    expect(ancoraAoFecharPainel("2026-09-24T11:30:00.000Z", () => marcador)).toBe(marcador);
+    expect(anchorOnDashboardClose("2026-09-24T11:30:00.000Z", () => marcador)).toBe(marcador);
   });
 });

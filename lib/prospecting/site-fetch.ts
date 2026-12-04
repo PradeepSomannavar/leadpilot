@@ -2,8 +2,8 @@ import { lookup as lookupDns } from "node:dns/promises";
 import { isIP } from "node:net";
 
 import {
-  assertDestinoResolvidoSeguro,
-  ipEhEspecial,
+  assertSafeResolvedDestination,
+  isSpecialIp,
 } from "@/lib/automation/outbound-ip";
 import {
   derivarClasse,
@@ -39,7 +39,7 @@ const UA_BROWSER =
 export function enderecoInterno(ip: string): boolean {
   const target = ip.replace(/^\[(.*)\]$/, "$1");
   if (isIP(target) === 0) return false;
-  return ipEhEspecial(target);
+  return isSpecialIp(target);
 }
 
 /** Guarda SSRF — parte pura (sem DNS): sintaxe, protocolo e credencial. */
@@ -55,7 +55,7 @@ export function recusarSSRF(url: string | null | undefined): string | null {
   if (parsed.username !== "" || parsed.password !== "") return "credencial-na-url";
   const host = parsed.hostname.replace(/^\[(.*)\]$/, "$1");
   if (host.toLowerCase() === "localhost") return "rede-interna";
-  if (isIP(host) !== 0) return ipEhEspecial(host) ? "rede-interna" : null;
+  if (isIP(host) !== 0) return isSpecialIp(host) ? "rede-interna" : null;
   return null;
 }
 
@@ -92,7 +92,7 @@ export type FuncaoLookup = (
 export function criarVerificadorPadrao(lookupFn: FuncaoLookup = lookupDns): VerificadorDeHost {
   return async (hostname: string) => {
     const literal = hostname.replace(/^\[(.*)\]$/, "$1");
-    if (isIP(literal) !== 0) return assertDestinoResolvidoSeguro(hostname);
+    if (isIP(literal) !== 0) return assertSafeResolvedDestination(hostname);
     try {
       await lookupFn(hostname, { all: true });
     } catch (errorLocal2) {
@@ -101,7 +101,7 @@ export function criarVerificadorPadrao(lookupFn: FuncaoLookup = lookupDns): Veri
       }
       throw new Error("unsafe_url:dns_failed");
     }
-    return assertDestinoResolvidoSeguro(hostname);
+    return assertSafeResolvedDestination(hostname);
   };
 }
 

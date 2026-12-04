@@ -5,19 +5,19 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { audit } from "@/lib/audit";
-import { escritaDeAdminOuRecusa } from "@/lib/auth/escritaDeAdminOuRecusa";
-import type { RecusaDeEscritaDeAdmin } from "@/lib/auth/recusa-de-escrita-de-admin";
+import { requireAdminWriteOrReject } from "@/lib/auth/escritaDeAdminOuRecusa";
+import type { AdminWriteRejection } from "@/lib/auth/recusa-de-escrita-de-admin";
 import {
-  entradaDeDestinoValida,
-  estadoDosDestinosInternos,
-  gravarDestinosInternos,
+  isDestinationEntryValid,
+  internalDestinationsState,
+  saveInternalDestinations,
 } from "@/lib/automation/destinos-internos-autorizados";
 import { ipDoCliente } from "@/lib/http/ip-do-cliente";
 
 export type UpdateDestinosInternosResult =
   | { ok: true }
   | { ok: false; error: "invalid_input" | "write_failed"; invalidas?: readonly string[] }
-  | RecusaDeEscritaDeAdmin;
+  | AdminWriteRejection;
 
 /**
  * The list of internal destinations THIS INSTALLATION can reach — decision
@@ -31,7 +31,7 @@ const entradaSchema = z.object({
 export async function updateDestinosInternos(
   input: z.infer<typeof entradaSchema>,
 ): Promise<UpdateDestinosInternosResult> {
-  const writeCheck = await escritaDeAdminOuRecusa();
+  const writeCheck = await requireAdminWriteOrReject();
   if (!writeCheck.ok) return writeCheck;
   const { user } = writeCheck.ctx;
 
@@ -43,16 +43,16 @@ export async function updateDestinosInternos(
     .map((e) => e.trim())
     .filter((e) => e !== "");
 
-  const invalid = items.filter((e) => !entradaDeDestinoValida(e));
+  const invalid = items.filter((e) => !isDestinationEntryValid(e));
   if (invalid.length > 0) return { ok: false, error: "invalid_input", invalidas: invalid };
 
   // Duplicates are not a user error — they are noise. Remove them here so the
   // saved list matches the active list, as the screen promises.
   const list = [...new Set(items)];
 
-  const previous = await estadoDosDestinosInternos();
+  const previous = await internalDestinationsState();
 
-  if (!(await gravarDestinosInternos(list, user.id))) {
+  if (!(await saveInternalDestinations(list, user.id))) {
     return { ok: false, error: "write_failed" };
   }
 

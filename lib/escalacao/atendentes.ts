@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { estaPresente } from "@/lib/atendimento/presenca";
+import { isPresent } from "@/lib/atendimento/presenca";
 import { ROLE_RANK, type Role } from "@/lib/auth/types";
 import { isAttendantEligible, OPEN_LOAD_STATUSES } from "@/lib/routing/eligibility";
 import { availabilityScheduleSchema } from "@/lib/schemas/routing";
@@ -93,7 +93,7 @@ export async function carregarRosterDeAtendimento(
 
 
       ultimoSinalEm: a?.last_heartbeat_at ?? null,
-      presente: estaPresente(a?.last_heartbeat_at ?? null, nowLocal),
+      presente: isPresent(a?.last_heartbeat_at ?? null, nowLocal),
     };
   });
 }

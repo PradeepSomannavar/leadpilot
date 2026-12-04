@@ -5,8 +5,8 @@ import { cleanup, render, screen } from "@testing-library/react";
 
 import type { ActiveOrg, AuthUser } from "@/lib/auth/types";
 import { AjudaConteudo } from "@/app/app/ajuda/_client";
-import { ajudaDoPapel, AJUDA_POR_PAPEL } from "@/lib/ajuda/papel";
-import { PAPEIS_HUMANOS, ROLE_RANK, type Role } from "@/lib/auth/types";
+import { roleHelp, HELP_BY_ROLE } from "@/lib/ajuda/papel";
+import { HUMAN_ROLES, ROLE_RANK, type Role } from "@/lib/auth/types";
 import { NAV_CATALOG, type NavMetadata } from "@/lib/navigation/catalogo";
 
 const authRef: {
@@ -28,14 +28,14 @@ const inCatalog = (href: string): NavMetadata | undefined =>
 
 describe("the help tells the scope of each role", () => {
   it("covers the four human roles and never the machine role", () => {
-    expect(Object.keys(AJUDA_POR_PAPEL).sort()).toEqual([...PAPEIS_HUMANOS].sort());
-    expect(ajudaDoPapel("ai_operator")).toBeNull();
-    expect(ajudaDoPapel(null)).toBeNull();
-    expect(ajudaDoPapel("papel-que-nao-existe")).toBeNull();
+    expect(Object.keys(HELP_BY_ROLE).sort()).toEqual([...HUMAN_ROLES].sort());
+    expect(roleHelp("ai_operator")).toBeNull();
+    expect(roleHelp(null)).toBeNull();
+    expect(roleHelp("papel-que-nao-existe")).toBeNull();
   });
 
   it("all power is a screen that that paper REALLY reaches", () => {
-    for (const help of Object.values(AJUDA_POR_PAPEL)) {
+    for (const help of Object.values(HELP_BY_ROLE)) {
       for (const item of help.poderes) {
         const destination = inCatalog(item.href);
         expect(destination, `${help.papel}: ${item.href} fora do catálogo`).toBeTruthy();
@@ -46,7 +46,7 @@ describe("the help tells the scope of each role", () => {
   });
 
   it("every limit is a screen that that paper DOES NOT reach", () => {
-    for (const help of Object.values(AJUDA_POR_PAPEL)) {
+    for (const help of Object.values(HELP_BY_ROLE)) {
       for (const item of help.limites) {
         const destination = inCatalog(item.href);
         expect(destination, `${help.papel}: ${item.href} fora do catálogo`).toBeTruthy();

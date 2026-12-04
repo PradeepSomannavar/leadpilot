@@ -17,7 +17,7 @@ import type { Conversation } from "@/lib/types/messaging";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { ApiError } from "@/lib/api/types";
 import { exigirControleDaConversa } from "@/lib/inbox/controle-da-conversa";
-import { pedirSatisfacaoAoEncerrar } from "@/lib/atendimento/satisfacao";
+import { requestSatisfactionOnClose } from "@/lib/atendimento/satisfacao";
 
 export const dynamic = "force-dynamic";
 
@@ -115,7 +115,7 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
 
   // The close ABOVE is the requested action and has already happened. The survey
   // comes afterward and must not undo it or change this route's response (the body remains identical to …
-  const survey = await pedirSatisfacaoAoEncerrar(admin, {
+  const survey = await requestSatisfactionOnClose(admin, {
     organizationId: closedConversation.organization_id,
     conversationId: closedConversation.id,
     contactId: closedConversation.contact_id ?? null,

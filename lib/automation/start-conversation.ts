@@ -14,24 +14,24 @@ import { logger } from "@/lib/logger";
 
 
 
-export interface PreferenciaDeSessao {
+export interface SessionPreference {
 
   preferirTelefone?: boolean;
 }
 
 
-export interface EscolhaDeSessao {
+export interface SessionChoice {
 
   id: string | null;
 
   todosDesligados: boolean;
 }
 
-export async function escolherSessaoParaEnvio(
+export async function chooseSessionForSend(
   supabase: SupabaseClient,
   organizationId: string,
-  preference: PreferenciaDeSessao = {},
-): Promise<EscolhaDeSessao> {
+  preference: SessionPreference = {},
+): Promise<SessionChoice> {
 
   let sawOff = false;
 
@@ -86,12 +86,12 @@ export async function escolherSessaoParaEnvio(
 }
 
 
-export async function sessaoProntaParaEnvio(
+export async function isSessionReadyToSend(
   supabase: SupabaseClient,
   organizationId: string,
-  preference: PreferenciaDeSessao = {},
+  preference: SessionPreference = {},
 ): Promise<string | null> {
-  return (await escolherSessaoParaEnvio(supabase, organizationId, preference)).id;
+  return (await chooseSessionForSend(supabase, organizationId, preference)).id;
 }
 
 export async function ensureConversation(

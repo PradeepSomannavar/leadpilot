@@ -12,11 +12,11 @@ const h = vi.hoisted(() => ({
   banco: undefined as unknown as BancoFalso,
 }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
-vi.mock("@/lib/auth/server", () => ({ mfaEmDivida: async () => false, loadAuthUser: async () => null }));
+vi.mock("@/lib/auth/server", () => ({ isMfaOutstanding: async () => false, loadAuthUser: async () => null }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/auth/requirePlatformAdmin", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/auth/requirePlatformAdmin")>()),
-  requirePlatformAdminEscrita: h.escrita,
+  requirePlatformAdminWrite: h.escrita,
 }));
 vi.mock("@/lib/instalacao/modulos", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/instalacao/modulos")>()),
@@ -26,7 +26,7 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => h.banco.client
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
 vi.mock("@/lib/cobranca/configuracao", () => ({ provedorDaInstalacao: async () => h.provedor }));
 
-import { EscritaDePlatformAdminNegada } from "@/lib/auth/requirePlatformAdmin";
+import { PlatformAdminWriteDenied } from "@/lib/auth/requirePlatformAdmin";
 
 import { POST } from "./route";
 
@@ -87,7 +87,7 @@ describe("POST /api/v1/admin/cobranca/planos", () => {
   });
 
   it("support_readonly → 403 forbidden_scope, nothing saved", async () => {
-    h.escrita.mockRejectedValueOnce(new EscritaDePlatformAdminNegada("forbidden_scope", "read-only"));
+    h.escrita.mockRejectedValueOnce(new PlatformAdminWriteDenied("forbidden_scope", "read-only"));
     const res = await POST(request(BODY));
     expect(res.status).toBe(403);
     expect((await res.json()).error.code).toBe("forbidden_scope");

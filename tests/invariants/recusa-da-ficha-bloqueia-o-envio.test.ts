@@ -3,7 +3,7 @@ import pg from "pg";
 
 import { patchContactHandler } from "@/app/api/v1/contacts/_handler";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
-import { checarGuardasDeContato } from "@/lib/automation/guarda-do-contato";
+import { checkContactGuards } from "@/lib/automation/guarda-do-contato";
 import { buildContext } from "@/lib/automation/engine";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import { buildContactConsentDenial } from "@/lib/webhooks/respondi";
@@ -51,7 +51,7 @@ async function storesOfEngine(org: string, contact: string) {
     attempts: 0,
   } as EventRow;
   const context = await buildContext(db, row);
-  return checarGuardasDeContato({ context } as never);
+  return checkContactGuards({ context } as never);
 }
 
 beforeAll(async () => {

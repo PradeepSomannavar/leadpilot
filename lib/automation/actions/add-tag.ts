@@ -1,7 +1,7 @@
 
 import { originFromAutomationEvent } from "@/lib/atendimento/origem-automacao";
 import { registerAction } from "@/lib/automation/actions";
-import { etiquetasGoogleAds } from "@/lib/automation/etiquetas-google-ads";
+import { googleAdsLabels } from "@/lib/automation/etiquetas-google-ads";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
 
 type Destination = "card" | "contato";
@@ -28,7 +28,7 @@ function list(value: unknown): string[] {
 
 async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise<ActionResultDetail> {
   const literals = Array.isArray(config.tags) ? config.tags.map(String) : [];
-  const automatic = etiquetasGoogleAds(ctx.context, config.google_ads_fields);
+  const automatic = googleAdsLabels(ctx.context, config.google_ads_fields);
 
 
   const tags = [...literals, ...automatic.slice(0, Math.max(0, 10 - literals.length))];

@@ -2,7 +2,7 @@
 import type { NextRequest } from "next/server";
 
 import { cadenciasLigadas } from "@/lib/cadencias/modulo";
-import { registrarFalhaDeToken, tokenFailureLimited } from "@/lib/auth/rate-limit";
+import { recordTokenFailure, tokenFailureLimited } from "@/lib/auth/rate-limit";
 import { verifyCadenciaLink } from "@/lib/cadencias/token";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -35,7 +35,7 @@ export async function GET(
   const { token } = await ctx.params;
   if (await tokenFailureLimited(token)) return pixelResponse();
   const payload = verifyCadenciaLink(token, "abertura");
-  if (!payload) { await registrarFalhaDeToken(token); return pixelResponse(); }
+  if (!payload) { await recordTokenFailure(token); return pixelResponse(); }
 
   const admin = createAdminClient();
   try {

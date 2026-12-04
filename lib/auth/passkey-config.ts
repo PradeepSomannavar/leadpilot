@@ -2,7 +2,7 @@
 
 
 
-export interface ConfigPasskey {
+export interface PasskeyConfig {
 
   disponivel: boolean;
 
@@ -24,9 +24,9 @@ function parseOrigins(raw: string | undefined): string[] {
 }
 
 
-export function configPasskeyDoAmbiente(
+export function passkeyConfigFromEnvironment(
   env: Record<string, string | undefined>,
-): ConfigPasskey {
+): PasskeyConfig {
   const on = env[ENV_PASSKEY_LIGADO]?.trim() === "true";
   if (!on) return { disponivel: false };
   const rpId = env[ENV_RP_ID]?.trim();
@@ -36,14 +36,14 @@ export function configPasskeyDoAmbiente(
 
 
 
-export interface FatorVerificavel {
+export interface VerifiableFactor {
   factor_type?: string;
   status?: string;
 }
 
 
-export function temSegundoFatorVerificado(
-  factors?: FatorVerificavel[] | null,
+export function hasVerifiedSecondFactor(
+  factors?: VerifiableFactor[] | null,
 ): boolean {
   if (!factors) return false;
   return factors.some(
@@ -61,11 +61,11 @@ function bytesToBase64url(bytes: ArrayBuffer | Uint8Array): string {
 }
 
 
-export function base64urlParaBytes(str: string): Uint8Array {
+export function base64urlToBytes(str: string): Uint8Array {
   return new Uint8Array(Buffer.from(str, "base64url"));
 }
 
-export interface OpcoesCriacaoTransportaveis {
+export interface SerializableCreationOptions {
 
   publicKey: Record<string, unknown> & {
     challenge: string;
@@ -75,13 +75,13 @@ export interface OpcoesCriacaoTransportaveis {
 }
 
 
-export function serializarOpcoesCriacao(
+export function serializeCreationOptions(
   publicKey: Record<string, unknown> & {
     challenge: Uint8Array;
     user: { id: ArrayBuffer | Uint8Array; name?: string; displayName?: string };
     excludeCredentials?: { id: ArrayBuffer | Uint8Array; type?: string }[];
   },
-): OpcoesCriacaoTransportaveis["publicKey"] {
+): SerializableCreationOptions["publicKey"] {
   return {
     ...publicKey,
     challenge: bytesToBase64url(publicKey.challenge),
@@ -97,28 +97,28 @@ export function serializarOpcoesCriacao(
 }
 
 
-export function desserializarOpcoesCriacao(
-  publicKey: OpcoesCriacaoTransportaveis["publicKey"],
+export function deserializeCreationOptions(
+  publicKey: SerializableCreationOptions["publicKey"],
 ): Record<string, unknown> & {
   challenge: Uint8Array;
   user: { id: Uint8Array; name?: string; displayName?: string };
 } {
   return {
     ...publicKey,
-    challenge: base64urlParaBytes(publicKey.challenge),
+    challenge: base64urlToBytes(publicKey.challenge),
     user: {
       ...publicKey.user,
-      id: base64urlParaBytes(publicKey.user.id),
+      id: base64urlToBytes(publicKey.user.id),
     },
     excludeCredentials: publicKey.excludeCredentials?.map((c) => ({
       ...c,
-      id: base64urlParaBytes(c.id),
+      id: base64urlToBytes(c.id),
     })),
   };
 }
 
 
-export interface CredencialDeRegistroJSON {
+export interface RegistrationCredentialJSON {
   id: string;
   rawId?: string;
   type: string;
@@ -131,8 +131,8 @@ export interface CredencialDeRegistroJSON {
 }
 
 
-export function reconstruirCredencialDeRegistro(
-  json: CredencialDeRegistroJSON,
+export function reconstructRegistrationCredential(
+  json: RegistrationCredentialJSON,
 ): {
   id: string;
   rawId: Uint8Array;
@@ -143,11 +143,11 @@ export function reconstruirCredencialDeRegistro(
 } {
   return {
     id: json.id,
-    rawId: base64urlParaBytes(json.rawId ?? json.id),
+    rawId: base64urlToBytes(json.rawId ?? json.id),
     type: json.type,
     response: {
-      clientDataJSON: base64urlParaBytes(json.response.clientDataJSON),
-      attestationObject: base64urlParaBytes(json.response.attestationObject),
+      clientDataJSON: base64urlToBytes(json.response.clientDataJSON),
+      attestationObject: base64urlToBytes(json.response.attestationObject),
     },
     getClientExtensionResults: () => json.clientExtensionResults ?? {},
     authenticatorAttachment: json.authenticatorAttachment,

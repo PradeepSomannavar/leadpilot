@@ -6,8 +6,8 @@ import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 
-import { confereGrupoDaConexao } from "@/lib/agenda/grupo-do-aviso-de-agendamento";
-import { lerEstadoDaTelaDoAvisoDeAgendamento } from "@/lib/agenda/tela-do-aviso-de-agendamento";
+import { verifyConnectionGroup } from "@/lib/agenda/grupo-do-aviso-de-agendamento";
+import { readAppointmentNoticeScreenState } from "@/lib/agenda/tela-do-aviso-de-agendamento";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
@@ -115,7 +115,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
   if (!authz.ok) return authz.response;
 
   const db = await createClient();
-  return ok(await lerEstadoDaTelaDoAvisoDeAgendamento(db, authz.org.orgId), { requestId });
+  return ok(await readAppointmentNoticeScreenState(db, authz.org.orgId), { requestId });
 }
 
 export async function PUT(req: NextRequest): Promise<Response> {
@@ -150,11 +150,11 @@ export async function PUT(req: NextRequest): Promise<Response> {
   // it belongs to this connection — using the same list shown by the screen
   // (`lib/agenda/grupo-do-aviso-de-agendamento.ts`).
   if (requestData.grupo) {
-    const before = await lerEstadoDaTelaDoAvisoDeAgendamento(db, authz.org.orgId);
+    const before = await readAppointmentNoticeScreenState(db, authz.org.orgId);
     const connection = requestData.usa_numero_do_aviso_de_caso
       ? (before.aviso_de_caso?.channel_session_id ?? null)
       : (requestData.channel_session_id ?? null);
-    const verification = await confereGrupoDaConexao(criarDepsDeGrupos(createAdminClient()), {
+    const verification = await verifyConnectionGroup(criarDepsDeGrupos(createAdminClient()), {
       organizationId: authz.org.orgId,
       channelSessionId: connection,
       grupo: requestData.grupo,
@@ -243,5 +243,5 @@ export async function PUT(req: NextRequest): Promise<Response> {
     },
   });
 
-  return ok(await lerEstadoDaTelaDoAvisoDeAgendamento(db, authz.org.orgId), { requestId });
+  return ok(await readAppointmentNoticeScreenState(db, authz.org.orgId), { requestId });
 }

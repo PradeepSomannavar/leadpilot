@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CamadaDatasDosNegocios } from "@/app/app/agenda/_components/CamadaDatasDosNegocios";
-import type { FunilComDatas } from "@/lib/agenda/datas-dos-negocios";
+import type { PipelineWithDates } from "@/lib/agenda/datas-dos-negocios";
 
 // Polyfills that Radix Select requires and jsdom lacks (same pattern as
 // tests/unit/calendario-do-funil-por-campo-de-data.test.tsx).
@@ -24,7 +24,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const PIPELINES: FunilComDatas[] = [
+const PIPELINES: PipelineWithDates[] = [
   {
     id: "p-viagens",
     nome: "Viagens",
@@ -195,7 +195,7 @@ describe("'Business Dates' Layer in Calendar", () => {
         json: async () => ({ error: { code: "campo_nao_e_data", message: "sumiu" } }),
       }) as unknown as Response),
     );
-    const other: FunilComDatas = { id: "p-outro", nome: "Other", campos: [{ key: "prazo", label: "Deadline" }] };
+    const other: PipelineWithDates = { id: "p-outro", nome: "Other", campos: [{ key: "prazo", label: "Deadline" }] };
 
     render(<CamadaDatasDosNegocios funis={[...PIPELINES, other]} janela={WINDOW} />);
     await userEvent.click(screen.getByTestId("camada-datas-alternar"));

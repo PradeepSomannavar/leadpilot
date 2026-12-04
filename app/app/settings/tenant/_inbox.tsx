@@ -7,7 +7,7 @@ import { atualizarBloqueioAteAssumir } from "@/app/actions/settings/atualizarInt
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";
-import { irAoDesafioDeMfa } from "@/lib/auth/ir-ao-desafio-de-mfa";
+import { goToMfaChallenge } from "@/lib/auth/ir-ao-desafio-de-mfa";
 import { lerInterface } from "@/lib/navigation/interface";
 
 interface Props {
@@ -31,7 +31,7 @@ export function InboxDaEmpresaForm({ initial }: Props) {
         toast.success(t("Message box lock saved."));
         return;
       }
-      if (resultado.error === "mfa_required") return irAoDesafioDeMfa();
+      if (resultado.error === "mfa_required") return goToMfaChallenge();
       toast.error(t("We couldn't save the message box lock."));
     });
   }

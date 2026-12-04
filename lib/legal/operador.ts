@@ -2,7 +2,7 @@
 import { env } from "@/lib/env";
 import { valorDaInstalacao } from "@/lib/instalacao/config";
 import { marcaDaSaida } from "@/lib/branding/saida";
-import { loadAuthUser, orgAtivaSemPortao } from "@/lib/auth/server";
+import { loadAuthUser, activeOrganizationWithoutGate } from "@/lib/auth/server";
 import { createClient } from "@/lib/supabase/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -71,7 +71,7 @@ export async function resolverOperador(): Promise<Operador> {
   const user = await loadAuthUser();
   if (!user) return await WITHOUT_SESSION();
 
-  const activeOrg = await orgAtivaSemPortao(user);
+  const activeOrg = await activeOrganizationWithoutGate(user);
   if (!activeOrg) return await WITHOUT_SESSION();
 
   const supabase = await createClient();

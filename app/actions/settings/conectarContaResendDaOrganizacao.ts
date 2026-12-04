@@ -6,8 +6,8 @@ import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 
 import { audit } from "@/lib/audit";
-import { loadAuthUser, mfaEmDivida, resolveActiveOrg } from "@/lib/auth/server";
-import { podeAdministrarEmpresa } from "@/lib/auth/pode-administrar-empresa";
+import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
+import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import { bufToBytea, encryptKey } from "@/lib/crypto/aes_gcm";
 import { logger } from "@/lib/logger";
 import { verificarDominioNaResend } from "@/lib/email/resend-da-organizacao";
@@ -56,12 +56,12 @@ async function authorize(): Promise<Authorized> {
   if (supportWriteError(authUser.support)) return { ok: false, falha: { ok: false, error: "forbidden_role" } };
   const activeOrg = await resolveActiveOrg(authUser);
   if (!activeOrg) return { ok: false, falha: { ok: false, error: "forbidden_tenant" } };
-  if (!podeAdministrarEmpresa(authUser, activeOrg)) {
+  if (!canManageCompany(authUser, activeOrg)) {
     return { ok: false, falha: { ok: false, error: "forbidden_role" } };
   }
   // AFTER the role check: users without the role get `forbidden_role`; those with it
   // are asked for the second factor, in the same order as the branding action.
-  if (await mfaEmDivida()) return { ok: false, falha: { ok: false, error: "mfa_required" } };
+  if (await isMfaOutstanding()) return { ok: false, falha: { ok: false, error: "mfa_required" } };
   const hdrs = await headers();
   return {
     ok: true,

@@ -11,7 +11,7 @@ import { CampoEditavel, type LinhaDaInstalacao } from "@/components/admin/CampoD
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
-import { MENSAGEM_DA_RECUSA_DE_ESCRITA, ehRecusaDeEscrita } from "@/lib/auth/recusa-de-escrita-de-admin";
+import { WRITE_REJECTION_MESSAGE, isWriteRejection } from "@/lib/auth/recusa-de-escrita-de-admin";
 import type { SmtpSecurity } from "@/lib/email/config";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
@@ -85,7 +85,7 @@ export function FormularioDeSmtp({
         return;
       }
       if ("error" in r) {
-        toast.error(t(MENSAGEM_DA_RECUSA_DE_ESCRITA[r.error]));
+        toast.error(t(WRITE_REJECTION_MESSAGE[r.error]));
         return;
       }
       // Three outcomes, three messages: "it failed" would make the operator check
@@ -103,7 +103,7 @@ export function FormularioDeSmtp({
     startTransition(async () => {
       const r = await updateSmtp(form);
       if (!r.ok) {
-        toast.error(t(ehRecusaDeEscrita(r.error) ? MENSAGEM_DA_RECUSA_DE_ESCRITA[r.error] : r.error));
+        toast.error(t(isWriteRejection(r.error) ? WRITE_REJECTION_MESSAGE[r.error] : r.error));
         return;
       }
       toast.success(t("Email server saved."));

@@ -2,7 +2,7 @@
 import type { Queryable } from "../queue/queue";
 import { isoLocalComOffset, rotuloLocal } from "@/lib/tempo/agora";
 import { FUSO_PADRAO, fusoValido } from "@/lib/tempo/fusos";
-import { rotuloDoLocal } from "@/lib/agenda/locais";
+import { locationLabel } from "@/lib/agenda/locais";
 
 export interface CompromissoDoContato {
   id: string;
@@ -55,7 +55,7 @@ export function renderCompromissos(rowsLocal: readonly CompromissoDoContato[]): 
     const start = new Date(c.starts_at);
     const end = c.ends_at ? ` até ${isoLocalComOffset(new Date(c.ends_at), timeZone)}` : "";
 
-    const local = rotuloDoLocal(c.location_kind, c.location_details);
+    const local = locationLabel(c.location_kind, c.location_details);
 
     return `- ${rotuloLocal(start, timeZone)} (${timeZone}; início: ${isoLocalComOffset(start, timeZone)})${end} — ${titleLocal} (${c.status})${local ? ` — ${local}` : ""}${c.meeting_state === "ready" && c.meeting_url ? ` — meeting link: ${c.meeting_url}` : c.meeting_state === "pending" ? " — link still being created" : c.meeting_state === "failed" ? " — link unavailable; the team needs to check" : ""}`;
   });

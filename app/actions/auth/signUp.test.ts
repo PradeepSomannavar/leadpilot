@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
-import { modoDeCadastro } from "@/lib/auth/politica-de-cadastro";
+import { signupMode } from "@/lib/auth/politica-de-cadastro";
 
 const admin = vi.hoisted(() => ({ createUser: vi.fn(), deleteUser: vi.fn(), from: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({
@@ -16,7 +16,7 @@ vi.mock("next/headers", () => ({ headers: vi.fn() }));
 // Mocked here rather than hitting the database: EVERY sign-up reads the policy,
 // and without the mock each case in this file would try a real connection.
 vi.mock("@/lib/auth/politica-de-cadastro", () => ({
-  modoDeCadastro: vi.fn(async () => "aberto"),
+  signupMode: vi.fn(async () => "aberto"),
 }));
 vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: vi.fn(async () => false) }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
@@ -47,7 +47,7 @@ describe("signUp — the screen needs to know whether a session already exists",
     vi.mocked(createClient).mockResolvedValue({
       auth: { signUp: providerSignUp },
     } as never);
-    vi.mocked(modoDeCadastro).mockResolvedValue("aberto");
+    vi.mocked(signupMode).mockResolvedValue("aberto");
   });
 
   it('"Confirm email" OFF: the provider returns a session → sessao_ativa', async () => {
@@ -141,7 +141,7 @@ describe("signUp — plan selection with billing enabled", () => {
       get: (k: string) => (k === "x-forwarded-for" ? `198.51.100.${n % 250}` : null),
     } as never);
     vi.mocked(createClient).mockResolvedValue({ auth: { signUp: providerSignUp } } as never);
-    vi.mocked(modoDeCadastro).mockResolvedValue("aberto");
+    vi.mocked(signupMode).mockResolvedValue("aberto");
     const { moduloLigado: isModuleEnabled } = await import("@/lib/instalacao/modulos");
     vi.mocked(isModuleEnabled).mockResolvedValue(true);
   });
@@ -206,7 +206,7 @@ describe("signUp — invitation-only installation", () => {
     vi.mocked(createClient).mockResolvedValue({
       auth: { signUp: providerSignUp },
     } as never);
-    vi.mocked(modoDeCadastro).mockResolvedValue("so_convite");
+    vi.mocked(signupMode).mockResolvedValue("so_convite");
   });
 
   it("without an invitation, rejects and does NOT create a provider account", async () => {
@@ -291,7 +291,7 @@ describe("signUp — invitation with GoTrue public sign-up disabled (#1653)", ()
     vi.mocked(createClient).mockResolvedValue({
       auth: { signUp: providerSignUp, resend },
     } as never);
-    vi.mocked(modoDeCadastro).mockResolvedValue("so_convite");
+    vi.mocked(signupMode).mockResolvedValue("so_convite");
   });
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -387,7 +387,7 @@ describe("signUp — carries the sign-up language and time zone through to the c
       get: (k: string) => (k === "x-forwarded-for" ? `203.0.113.${(n % 200) + 20}` : null),
     } as never);
     vi.mocked(createClient).mockResolvedValue({ auth: { signUp: providerSignUp } } as never);
-    vi.mocked(modoDeCadastro).mockResolvedValue("aberto");
+    vi.mocked(signupMode).mockResolvedValue("aberto");
     // The suite above enables billing without disabling it: keep it off here.
     const { moduloLigado: isModuleEnabled } = await import("@/lib/instalacao/modulos");
     vi.mocked(isModuleEnabled).mockResolvedValue(false);

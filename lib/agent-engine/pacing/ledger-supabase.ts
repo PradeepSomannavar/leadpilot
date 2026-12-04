@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { knobsDoCanal } from "@/lib/automation/janela-do-canal";
+import { channelKnobs } from "@/lib/automation/janela-do-canal";
 import { logger } from "@/lib/logger";
 
 import { dayStartInTz, warmupCapFor } from "./engine";
@@ -152,7 +152,7 @@ export function decidirEspacamento(input: {
 export async function criarPacingDoCanal(admin: SupabaseClient) {
   return {
     async decide(organizationId: string, channelSessionId: string, now: Date) {
-      const knobs = await knobsDoCanal(admin, organizationId, channelSessionId);
+      const knobs = await channelKnobs(admin, organizationId, channelSessionId);
       const state = await lerEstadoDoPacing(admin, organizationId, channelSessionId, {
         agora: now,
         timezone: knobs.timezone,

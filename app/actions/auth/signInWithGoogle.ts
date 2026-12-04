@@ -3,8 +3,8 @@
 import { headers } from "next/headers";
 
 import { createClientDeEntradaComGoogle } from "@/lib/supabase/server";
-import { urlDeRetornoDoGoogle } from "@/lib/auth/entrada-com-google";
-import { estadoDoProvedorGoogle } from "@/lib/auth/provedor-google";
+import { googleReturnUrl } from "@/lib/auth/entrada-com-google";
+import { googleProviderState } from "@/lib/auth/provedor-google";
 import { audit } from "@/lib/audit";
 import { env } from "@/lib/env";
 
@@ -26,7 +26,7 @@ export async function signInWithGoogle(
 
   // Check first: GoTrue would only say "provider is not enabled" later,
   // after the browser had already left the CRM (issue #1652).
-  const state = await estadoDoProvedorGoogle();
+  const state = await googleProviderState();
   if (state === "desligado") {
     return { ok: false, error: "google_indisponivel" };
   }
@@ -35,7 +35,7 @@ export async function signInWithGoogle(
 
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: "google",
-    options: { redirectTo: urlDeRetornoDoGoogle(env.NEXT_PUBLIC_APP_URL, params) },
+    options: { redirectTo: googleReturnUrl(env.NEXT_PUBLIC_APP_URL, params) },
   });
 
   if (error || !data?.url) {

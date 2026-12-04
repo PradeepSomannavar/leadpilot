@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
 import { ok, fail } from "@/lib/api/wrappers";
-import { lerCorpoComTeto } from "@/lib/api/corpo-com-teto";
+import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
@@ -38,7 +38,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const { user: authUser, org: activeOrg } = authz;
 
   // 1 MB of slack for the multipart envelope and the text fields.
-  const body = await lerCorpoComTeto(req, MAX_SIZE + 1_048_576, {
+  const body = await readSizeLimitedBody(req, MAX_SIZE + 1_048_576, {
     requestId,
     idioma: authz.user.idioma,
     acimaDoTeto: t("The file is larger than 20 MB."),

@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 
-import { chaveDaRequisicao, comIdempotencia } from "@/lib/api/idempotency";
+import { requestKey, withIdempotency } from "@/lib/api/idempotency";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
@@ -47,7 +47,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   }
 
   // If supplied, Idempotency-Key must be a UUID — the same rule as `message-templates`.
-  const idempotencyKey = chaveDaRequisicao(req);
+  const idempotencyKey = requestKey(req);
   if (idempotencyKey !== null && !z.string().uuid().safeParse(idempotencyKey).success) {
     return fail("validation_error", "Idempotency-Key deve ser UUID", 400, { requestId });
   }
@@ -89,7 +89,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
 
     // With the key, retrying the SAME request (e.g. a network failure after payment)
     // returns the stored receipt instead of "already paid".
-    const outcome = await comIdempotencia({
+    const outcome = await withIdempotency({
       db: supabase,
       organizationId: orgId,
       endpoint: ENDPOINT,

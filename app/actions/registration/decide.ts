@@ -5,8 +5,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { audit } from "@/lib/audit";
-import { escritaDeAdminOuRecusa } from "@/lib/auth/escritaDeAdminOuRecusa";
-import type { RecusaDeEscritaDeAdmin } from "@/lib/auth/recusa-de-escrita-de-admin";
+import { requireAdminWriteOrReject } from "@/lib/auth/escritaDeAdminOuRecusa";
+import type { AdminWriteRejection } from "@/lib/auth/recusa-de-escrita-de-admin";
 import { ensureTenantForUser } from "@/lib/auth/provision";
 import { ipDoCliente } from "@/lib/http/ip-do-cliente";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -19,7 +19,7 @@ const inputSchema = z.object({
 export type DecideRegistrationResult =
   | { ok: true }
   | { ok: false; error: "invalid_input" | "not_found" | "account_unavailable" | "write_failed" }
-  | RecusaDeEscritaDeAdmin;
+  | AdminWriteRejection;
 
 /**
  * The INSTALLATION admin approves or rejects a request for a new company
@@ -28,7 +28,7 @@ export type DecideRegistrationResult =
 export async function decideRegistrationRequest(
   input: z.input<typeof inputSchema>,
 ): Promise<DecideRegistrationResult> {
-  const writeAccess = await escritaDeAdminOuRecusa();
+  const writeAccess = await requireAdminWriteOrReject();
   if (!writeAccess.ok) return writeAccess;
   const { user } = writeAccess.ctx;
 

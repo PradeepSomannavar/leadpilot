@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { Providers } from "@/app/providers";
-import { definirOrgDaAba } from "@/lib/auth/org-da-aba";
+import { setTabOrganization } from "@/lib/auth/org-da-aba";
 import { encerrarPushDesteAparelho } from "@/lib/notifications/push_client";
 import { createClient, resetRealtimeAuthentication } from "@/lib/supabase/browser";
 import type { AuthUser, ActiveOrg, Role } from "@/lib/auth/types";
@@ -43,10 +43,10 @@ export function AuthProvider({
   }, [user.id, activeOrg?.orgId, user.support?.id, user.support?.access_mode]);
 
   useEffect(() => {
-    definirOrgDaAba(
+    setTabOrganization(
       activeOrg ? { orgId: activeOrg.orgId, nome: activeOrg.name, idioma: user.idioma } : null,
     );
-    return () => definirOrgDaAba(null);
+    return () => setTabOrganization(null);
   }, [activeOrg, user.idioma]);
 
   useEffect(() => {

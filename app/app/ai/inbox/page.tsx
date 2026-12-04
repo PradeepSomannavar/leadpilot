@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-import { podeAdministrarEmpresa } from "@/lib/auth/pode-administrar-empresa";
+import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { traduzir } from "@/lib/i18n/dicionario";
@@ -19,7 +19,7 @@ export default async function AgentInboxPage() {
 
   // The stalled-case reminder card (migration 0766) is for administrators:
   let reminder: { ligado: boolean; intervaloHoras: number; teto: number } | null = null;
-  if (podeAdministrarEmpresa(user, activeOrg)) {
+  if (canManageCompany(user, activeOrg)) {
     const supabase = await createClient();
     const { data } = await supabase
       .from("organizations")

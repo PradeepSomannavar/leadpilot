@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { HistoricoDaAgenda, type AbaDoHistorico } from "@/components/agenda/HistoricoDaAgenda";
 import { PESSOAS } from "@/components/agenda/dados-de-mentira";
 
-import type { Agendamento, SituacaoDoAgendamento } from "@/components/agenda/tipos";
+import type { Agendamento, AppointmentState } from "@/components/agenda/tipos";
 
 afterEach(cleanup);
 
@@ -17,7 +17,7 @@ function instante(minutes: number): string {
   return new Date(NOW.getTime() + minutes * 60_000).toISOString();
 }
 
-function ag(id: string, status: SituacaoDoAgendamento, startsInMinutes = 120): Agendamento {
+function ag(id: string, status: AppointmentState, startsInMinutes = 120): Agendamento {
   return {
     id,
     titulo: "Consultation",

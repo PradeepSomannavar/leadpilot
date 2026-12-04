@@ -1,14 +1,14 @@
 import { availabilityScheduleSchema } from "@/lib/schemas/routing";
 
-import type { JornadaDaAgenda } from "./horarios-livres";
+import type { CalendarWorkingHours } from "./horarios-livres";
 
-export const RECUSA_PARA_O_CLIENTE =
+export const CUSTOMER_REJECTION_MESSAGE =
   "The service hours aren't available yet. Don't offer times and don't say it's fully booked — let them know someone from the team will confirm the time.";
 
-export type LeituraDaJornada =
+export type WorkingHoursRead =
   | {
       ok: true;
-      jornada: JornadaDaAgenda;
+      jornada: CalendarWorkingHours;
       fusoSuposto: boolean;
       publicouHorarios: boolean;
     }
@@ -18,12 +18,12 @@ export type LeituraDaJornada =
       motivoParaCliente: string;
     };
 
-export function lerJornadaDoBanco(databaseSchedule: unknown): LeituraDaJornada {
+export function readWorkingHoursFromDb(databaseSchedule: unknown): WorkingHoursRead {
   if (databaseSchedule === null || databaseSchedule === undefined) {
     return {
       ok: false,
       motivoParaOperador: "hasn't been set up yet. Set it up in Team → Service.",
-      motivoParaCliente: RECUSA_PARA_O_CLIENTE,
+      motivoParaCliente: CUSTOMER_REJECTION_MESSAGE,
     };
   }
 
@@ -38,7 +38,7 @@ export function lerJornadaDoBanco(databaseSchedule: unknown): LeituraDaJornada {
     return {
       ok: false,
       motivoParaOperador: `is misconfigured: ${first?.message ?? "formato inesperado"}${where}`,
-      motivoParaCliente: RECUSA_PARA_O_CLIENTE,
+      motivoParaCliente: CUSTOMER_REJECTION_MESSAGE,
     };
   }
 

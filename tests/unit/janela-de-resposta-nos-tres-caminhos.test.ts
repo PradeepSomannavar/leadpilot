@@ -20,11 +20,11 @@ vi.mock("@/lib/auth/require-role", async (original) => ({
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
-vi.mock("@/lib/auth/server", () => ({ loadAuthUser: vi.fn(), orgAtivaSemPortao: vi.fn() }));
+vi.mock("@/lib/auth/server", () => ({ loadAuthUser: vi.fn(), activeOrganizationWithoutGate: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 
-import { loadAuthUser, orgAtivaSemPortao } from "@/lib/auth/server";
+import { loadAuthUser, activeOrganizationWithoutGate } from "@/lib/auth/server";
 import { createClient } from "@/lib/supabase/server";
 import { GET as getRetention } from "@/app/api/v1/conversations/[id]/retention/route";
 
@@ -88,7 +88,7 @@ describe("retention: 'open now' uses the RESPONSE window", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.mocked(loadAuthUser).mockResolvedValue({ idioma: "pt-BR" } as never);
-    vi.mocked(orgAtivaSemPortao).mockResolvedValue({ orgId: ORG, org_status: "active" } as never);
+    vi.mocked(activeOrganizationWithoutGate).mockResolvedValue({ orgId: ORG, org_status: "active" } as never);
   });
 
   it("response retained by outside_window disappears when the RESPONSE window is open (3h)", async () => {
@@ -128,7 +128,7 @@ describe("retention: the type of submission decides which window is evaluated", 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.mocked(loadAuthUser).mockResolvedValue({ idioma: "pt-BR" } as never);
-    vi.mocked(orgAtivaSemPortao).mockResolvedValue({ orgId: ORG, org_status: "active" } as never);
+    vi.mocked(activeOrganizationWithoutGate).mockResolvedValue({ orgId: ORG, org_status: "active" } as never);
   });
 
   it("Trigger held at 3am is NOT resolved by the RESPONSE window open", async () => {

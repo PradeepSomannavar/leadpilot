@@ -16,12 +16,12 @@ const mocks = vi.hoisted(() => ({
 const org = "22222222-2222-4222-8222-222222222222";
 vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: async () => mocks.user,
-  orgAtivaSemPortao: async () => ({
+  activeOrganizationWithoutGate: async () => ({
     orgId: "22222222-2222-4222-8222-222222222222",
     role: mocks.role,
     org_status: "active",
   }),
-  mfaEmDivida: async () => false,
+  isMfaOutstanding: async () => false,
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/auth/requirePlatformAdmin", async (importOriginal) => {
@@ -31,7 +31,7 @@ vi.mock("@/lib/auth/requirePlatformAdmin", async (importOriginal) => {
     ...real,
 
 
-    requirePlatformAdminEscrita: async () => {
+    requirePlatformAdminWrite: async () => {
       const u = await userDoCase();
       if (!u?.is_platform_admin) throw new Error("NEXT_REDIRECT;/admin/forbidden");
       return { user: { id: u.id }, platformAdmin: { user_id: u.id, scope: "full", mfa_required: false } };

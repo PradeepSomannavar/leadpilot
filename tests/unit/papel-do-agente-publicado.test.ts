@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { PAPEIS_HUMANOS, ROLE_RANK, ROTULO_DO_PAPEL, type Role } from "@/lib/auth/types";
+import { HUMAN_ROLES, ROLE_RANK, ROLE_LABEL, type Role } from "@/lib/auth/types";
 
 const ROOT = join(__dirname, "..", "..");
 const baseline = readFileSync(join(ROOT, "supabase/baseline.sql"), "utf8");
@@ -17,7 +17,7 @@ describe("role of the published agent", () => {
   });
 
   it("NO person can receive it — not on the human role list", () => {
-    expect(PAPEIS_HUMANOS).not.toContain("ai_operator");
+    expect(HUMAN_ROLES).not.toContain("ai_operator");
   });
 
   it("the bank also does not accept it as a person (CHECK of user_organizations)", () => {
@@ -28,7 +28,7 @@ describe("role of the published agent", () => {
     expect(m![0]).not.toContain("ai_operator");
 
 
-    for (const human of PAPEIS_HUMANOS) {
+    for (const human of HUMAN_ROLES) {
       expect(m![0]).toContain(human);
     }
   });
@@ -46,8 +46,8 @@ describe("role of the published agent", () => {
 
   it("there is a label in Portuguese for all paper, including that of the agent", () => {
     for (const role of Object.keys(ROLE_RANK) as Role[]) {
-      expect(ROTULO_DO_PAPEL[role]?.trim()).not.toBe("");
-      expect(ROTULO_DO_PAPEL[role]).not.toContain("_");
+      expect(ROLE_LABEL[role]?.trim()).not.toBe("");
+      expect(ROLE_LABEL[role]).not.toContain("_");
     }
   });
 

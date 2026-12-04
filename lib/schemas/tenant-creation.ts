@@ -1,9 +1,9 @@
-import { configuracaoAgenciaSchema } from "@/lib/agencias/configuracao";
+import { agencySettingsSchema } from "@/lib/agencias/configuracao";
 import { z } from "zod";
 import { interfaceSettingsSchema, interfaceTemDestino } from "@/lib/navigation/interface";
 
 export const tenantCreationFields = {
-  agencia: configuracaoAgenciaSchema.optional(),
+  agencia: agencySettingsSchema.optional(),
   display_name: z.string().trim().min(2).max(120),
   slug: z
     .string()

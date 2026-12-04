@@ -1,9 +1,9 @@
 import type { ZodSchema } from "zod";
 
 import { ApiError, type ApiErrorBody } from "@/lib/api/types";
-import { statusValeRepetir, statusValeRepetirEscrita } from "@/lib/api/retentativa";
-import { mostrarAvisoOrgDivergente } from "@/lib/auth/aviso-org-divergente";
-import { CODIGO_ORG_DIVERGENTE, HEADER_ORG_DA_ABA, orgDaAba } from "@/lib/auth/org-da-aba";
+import { isRetryableStatus, isWriteRetryableStatus } from "@/lib/api/retentativa";
+import { showOrganizationMismatchNotice } from "@/lib/auth/aviso-org-divergente";
+import { CODIGO_ORG_DIVERGENTE, HEADER_ORG_DA_ABA, tabOrganization } from "@/lib/auth/org-da-aba";
 import { CODIGO_SENHA_PROVISORIA } from "@/lib/auth/senha-provisoria";
 import { randomId } from "@/lib/random-id";
 
@@ -182,7 +182,7 @@ async function request<T>(
     headers["Idempotency-Key"] ??= opts.idempotencyKey ?? randomId();
 
 
-    const tab = orgDaAba();
+    const tab = tabOrganization();
     if (tab?.orgId) headers[HEADER_ORG_DA_ABA] = tab.orgId;
   }
 
@@ -228,8 +228,8 @@ async function request<T>(
 
 
       const shouldRetry = MUTATING_METHODS.has(method)
-        ? statusValeRepetirEscrita(res.status)
-        : statusValeRepetir(res.status);
+        ? isWriteRetryableStatus(res.status)
+        : isRetryableStatus(res.status);
       if (shouldRetry && attempt < MAX_ATTEMPTS) {
         const retryAfter = parseRetryAfterSeconds(res.headers.get("Retry-After"));
         const delay = retryAfter !== null ? retryAfter * 1000 : backoffMs(attempt);
@@ -258,8 +258,8 @@ async function request<T>(
             organization_id?: string;
             organization_name?: string;
           };
-          const tab = orgDaAba();
-          mostrarAvisoOrgDivergente({
+          const tab = tabOrganization();
+          showOrganizationMismatchNotice({
             daAba: tab?.nome ?? null,
             daSessao: details.organization_name ?? details.organization_id ?? null,
             idioma: tab?.idioma ?? null,

@@ -2,21 +2,21 @@ import { cookies } from "next/headers";
 
 import { audit } from "@/lib/audit";
 import { cookieSecure } from "@/lib/supabase/cookie-secure";
-import { invalidarUsuario } from "@/lib/auth/cache-curto";
+import { invalidateUser } from "@/lib/auth/cache-curto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { InvitePayload } from "@/lib/auth/invite-token";
 
 
 
-export type ResultadoDoConvite =
+export type InvitationResult =
   | { ok: true; membershipId: string; mudou: boolean }
   | { ok: false; motivo: "invalid_or_expired" | "internal_error" | "limite_do_plano" };
 
-export async function aplicarConvite(params: {
+export async function applyInvitation(params: {
   userId: string;
   payload: InvitePayload;
   requestId?: string | null;
-}): Promise<ResultadoDoConvite> {
+}): Promise<InvitationResult> {
   const { userId, payload, requestId } = params;
 
   const admin = createAdminClient();
@@ -32,7 +32,7 @@ export async function aplicarConvite(params: {
 
 
 
-  invalidarUsuario(userId);
+  invalidateUser(userId);
   const { data: result, error } = await admin.rpc("fn_accept_team_invite", {
     p_interface_settings: payload.interface_settings ?? { preset: "completa" },
     p_user: userId,
@@ -91,7 +91,7 @@ export async function aplicarConvite(params: {
 
 
 
-  invalidarUsuario(userId);
+  invalidateUser(userId);
 
   return { ok: true, membershipId: result.id as string, mudou: Boolean(result.changed) };
 }

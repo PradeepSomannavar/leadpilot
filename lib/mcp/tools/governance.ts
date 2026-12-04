@@ -3,15 +3,15 @@ import { z } from "zod";
 
 import { observeServiceOrigin } from "@/lib/atendimento/origem";
 import {
-  definirSetorDaConversa,
-  type RecusaDoSetor,
+  setConversationDepartment,
+  type DepartmentRejection,
 } from "@/lib/atendimento/setor-da-conversa";
 import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
 import { normalizarTags } from "@/lib/contacts/tag-normalizada";
 import { conversationTagSchema, conversationTagsSchema } from "@/lib/schemas/messaging";
 import { getQueueStatus } from "@/lib/routing/queue";
-import { marcaDoAssistido } from "@/lib/automation/parada-no-assistido";
+import { assistedModeMarker } from "@/lib/automation/parada-no-assistido";
 import type { McpContext } from "../types";
 import type { McpToolDefinition } from "../types";
 
@@ -26,7 +26,7 @@ function actorAudit(ctx: McpContext): {
   }
   return {
     actorUserId: null,
-    metadataActor: { actor_type: actor.type, actor_id: actor.id, ...marcaDoAssistido(actor) },
+    metadataActor: { actor_type: actor.type, actor_id: actor.id, ...assistedModeMarker(actor) },
   };
 }
 
@@ -278,7 +278,7 @@ const setSectorInputShape = {
  * O motivo da recusa vira CÓDIGO na borda da ferramenta: o modelo lê o código e
  * o runtime o registra.
  */
-const REFUSAL_OF_SECTOR_MCP: Record<RecusaDoSetor, string> = {
+const REFUSAL_OF_SECTOR_MCP: Record<DepartmentRejection, string> = {
   conversa_nao_encontrada: "conversation_not_found",
   setor_inexistente: "sector_not_found",
   conversa_encerrada: "conversation_closed",
@@ -298,7 +298,7 @@ export const crmSetConversationSector: McpToolDefinition<typeof setSectorInputSh
   requiresScope: "mcp:write",
   handler: async (input, ctx) => {
     const a = actorAudit(ctx);
-    const result = await definirSetorDaConversa({
+    const result = await setConversationDepartment({
       // Service role: a IA não tem sessão. As três cercas viraram explícitas na
       // régua compartilhada (organização da fonte confiável, conversa conferida …
       db: ctx.supabase,

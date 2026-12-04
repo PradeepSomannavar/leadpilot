@@ -15,7 +15,7 @@ import {
 import { useT } from "@/hooks/i18n/useT";
 import type { EmpresaParaMolde, ResumoDoMolde } from "@/lib/ai/molde-de-ia";
 import { rotuloDoProvedor } from "@/lib/ai/pontos/provedores";
-import { MENSAGEM_DA_RECUSA_DE_ESCRITA, ehRecusaDeEscrita } from "@/lib/auth/recusa-de-escrita-de-admin";
+import { WRITE_REJECTION_MESSAGE, isWriteRejection } from "@/lib/auth/recusa-de-escrita-de-admin";
 
 /** Select value for "no template" — Radix does not accept an empty item value. */
 const NONE_VALUE = "nenhuma";
@@ -51,8 +51,8 @@ export function FormularioDoMoldeDeIa({
         setSummary(previous.resumo);
         setError(
           t(
-            ehRecusaDeEscrita(r.error)
-              ? MENSAGEM_DA_RECUSA_DE_ESCRITA[r.error]
+            isWriteRejection(r.error)
+              ? WRITE_REJECTION_MESSAGE[r.error]
               : r.error === "molde_invalido"
                 ? "Only an active company can serve as a template. Reload the page and choose another one."
                 : "Couldn't save. Try again in a moment.",

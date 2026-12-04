@@ -86,7 +86,7 @@ export function fail(
 
 
 
-export function comIdDaRequisicao<T extends Response>(res: T, requestOrId: Request | string | null | undefined): T {
+export function withRequestId<T extends Response>(res: T, requestOrId: Request | string | null | undefined): T {
 
 
   const headers =

@@ -12,13 +12,13 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: async (): Promise<AuthUser> =>
     ({ id: "u-1", email: "a@b.c", idioma: "pt-BR", organizations: [] }) as unknown as AuthUser,
-  orgAtivaSemPortao: async (): Promise<ActiveOrg> => ({
+  activeOrganizationWithoutGate: async (): Promise<ActiveOrg> => ({
     orgId: "org-1",
     name: "Org",
     role: "admin",
     org_status: h.status,
   }),
-  mfaEmDivida: async () => false,
+  isMfaOutstanding: async () => false,
 }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { AgendaInterativa } from "@/components/agenda/AgendaInterativa";
 import type { Agendamento, Pessoa } from "@/components/agenda/tipos";
-import { partesNoFuso } from "@/lib/agenda/fuso";
+import { partsInTimeZone } from "@/lib/agenda/fuso";
 import { ptBR } from "date-fns/locale";
 
 const SLOT = "2026-09-16T13:00:00.000Z";
@@ -91,7 +91,7 @@ describe("the free time map is created in the organization's time zone", () => {
 
   it("fails if the map reads the room clock again", () => {
     const environment = paredeEnvironment();
-    expect(partesNoFuso(new Date(SLOT), TIMEZONE_OF_ORG).hora).toBe(10);
+    expect(partsInTimeZone(new Date(SLOT), TIMEZONE_OF_ORG).hora).toBe(10);
 
     if (environment === PAREDE_EXPECTED) {
 

@@ -4,7 +4,7 @@ import type { NextRequest } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { itensDaCamada, type NegocioComDatas } from "@/lib/agenda/datas-dos-negocios";
+import { layerItems, type DealWithDates } from "@/lib/agenda/datas-dos-negocios";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { camposDeDataDoNegocio } from "@/lib/leads/campos-do-funil";
 import { LIMITE_DO_INTERVALO } from "@/lib/kanban/calendario-do-funil";
@@ -132,7 +132,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     .limit(NEGOCIOS_POR_LEITURA);
   if (leadsErr) return fail("internal_error", leadsErr.message, 500, { requestId });
 
-  const deals: NegocioComDatas[] = (
+  const deals: DealWithDates[] = (
     (rows ?? []) as Array<{
       id: string;
       title: string;
@@ -149,7 +149,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     campos: row.custom_fields ?? {},
   }));
 
-  const items = itensDaCamada(
+  const items = layerItems(
     deals,
     {
       campo: field,

@@ -37,9 +37,9 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-import { esquecerModoDeCadastro, modoDeCadastro } from "@/lib/auth/politica-de-cadastro";
+import { forgetSignupMode, signupMode } from "@/lib/auth/politica-de-cadastro";
 import { gravarComportamentoDaInstalacao } from "@/lib/instalacao/comportamento-servidor";
-import { gravarDestinosInternos } from "@/lib/automation/destinos-internos-autorizados";
+import { saveInternalDestinations } from "@/lib/automation/destinos-internos-autorizados";
 import { gravarMoldeDeIa } from "@/lib/instalacao/molde-de-ia-servidor";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -54,19 +54,19 @@ beforeEach(() => {
   database.linha = null;
   database.falharSemente = false;
   envMock.SIGNUP_MODE = "so_convite";
-  esquecerModoDeCadastro();
+  forgetSignupMode();
 });
 
 describe("the installation line is born with the mode in effect", () => {
   it("saving behavior in a non-line installation maintains `so_convite`", async () => {
     expect(await gravarComportamentoDaInstalacao(BEHAVIOR, "u-1")).toBe(true);
     expect(database.linha?.signup_mode).toBe("so_convite");
-    esquecerModoDeCadastro();
-    expect(await modoDeCadastro()).toBe("so_convite");
+    forgetSignupMode();
+    expect(await signupMode()).toBe("so_convite");
   });
 
   it("saving internal destinations in a lineless installation maintains `so_convite`", async () => {
-    expect(await gravarDestinosInternos(["10.0.0.5"], "u-1")).toBe(true);
+    expect(await saveInternalDestinations(["10.0.0.5"], "u-1")).toBe(true);
     expect(database.linha?.signup_mode).toBe("so_convite");
   });
 

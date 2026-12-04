@@ -10,9 +10,9 @@ import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { useT } from "@/hooks/i18n/useT";
 import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
 import { apiClient } from "@/lib/api/client";
-import { diaLocalISO } from "@/lib/agenda/fuso";
-import { MOTIVOS_DO_SERVICO } from "@/lib/agenda/servicos/motivos";
-import type { DisponibilidadeDoServico } from "@/lib/agenda/servicos/consulta";
+import { localDayISO } from "@/lib/agenda/fuso";
+import { SERVICE_REASONS } from "@/lib/agenda/servicos/motivos";
+import type { ServiceAvailability } from "@/lib/agenda/servicos/consulta";
 
 type Service = { id: string; name: string; service_enabled?: boolean; requires_confirmation: boolean; booking_mode?: string };
 type Receipt = { id: string; status: string; starts_at: string; ends_at: string; time_zone: string; participant_name: string | null; google_publication: string; human_confirmation: string; deduplicated?: boolean };
@@ -44,8 +44,8 @@ export function ReservarServicoNaConversa({ contactId, conversationId, contactNa
   const [typeId, setTypeId] = React.useState("");
   const [day, setDay] = React.useState(() => new Date().toISOString().slice(0, 10));
   const [people, setPeople] = React.useState("");
-  const [availability, setAvailability] = React.useState<DisponibilidadeDoServico[] | null>(null);
-  const [selected, setSelected] = React.useState<DisponibilidadeDoServico | null>(null);
+  const [availability, setAvailability] = React.useState<ServiceAvailability[] | null>(null);
+  const [selected, setSelected] = React.useState<ServiceAvailability | null>(null);
   const [zone, setZone] = React.useState("America/Sao_Paulo");
   const [busy, setBusy] = React.useState(false);
   const [receipts, setReceipts] = React.useState<Receipt[] | null>(null);
@@ -56,9 +56,9 @@ export function ReservarServicoNaConversa({ contactId, conversationId, contactNa
     await apiClient.post("/api/v1/agenda/servicos/atualizar", { event_type_id: typeId });
     const start = new Date(`${day}T00:00:00Z`);
     const de = new Date(start.getTime() - 14 * 3600000), ate = new Date(start.getTime() + 38 * 3600000);
-    const result = (await apiClient.get<{ data: { fuso_da_regra: string; servico?: { availability: DisponibilidadeDoServico[] } } }>(`/api/v1/agenda/horarios-livres?event_type_id=${typeId}&de=${encodeURIComponent(de.toISOString())}&ate=${encodeURIComponent(ate.toISOString())}`)).data;
+    const result = (await apiClient.get<{ data: { fuso_da_regra: string; servico?: { availability: ServiceAvailability[] } } }>(`/api/v1/agenda/horarios-livres?event_type_id=${typeId}&de=${encodeURIComponent(de.toISOString())}&ate=${encodeURIComponent(ate.toISOString())}`)).data;
     setZone(result.fuso_da_regra);
-    setAvailability((result.servico?.availability ?? []).filter((row) => diaLocalISO(new Date(row.starts_at), result.fuso_da_regra) === day));
+    setAvailability((result.servico?.availability ?? []).filter((row) => localDayISO(new Date(row.starts_at), result.fuso_da_regra) === day));
   }
   // Cada abertura relê os serviços, como o clique no antigo botão fazia.
   React.useEffect(() => {
@@ -74,7 +74,7 @@ export function ReservarServicoNaConversa({ contactId, conversationId, contactNa
           <label className="block space-y-1">{t("Date")}<input className={field} type="date" value={day} onChange={(e) => { setDay(e.target.value); setAvailability(null); setSelected(null); setReceipts(null); }}/></label>
           <Button variant="outline" disabled={busy} onClick={() => void execute(consult)}>{t("Check times")}</Button>
           {availability && <div role="group" aria-label={t("Service times")} className="space-y-2">{availability.map((s) => <Button key={s.starts_at} className="h-auto w-full justify-start whitespace-normal py-3" variant={selected?.starts_at === s.starts_at ? "default" : "outline"} disabled={!s.available || busy} onClick={() => setSelected(s)}>
-            {new Date(s.starts_at).toLocaleTimeString(locale, { timeZone: zone, hour: "2-digit", minute: "2-digit" })} · {s.available ? s.booking_mode === "individual" ? t("Individual per professional") : s.capacity_limit == null ? t("No automatic limit") : `${s.remaining_capacity} ${t("spots left")}` : t(MOTIVOS_DO_SERVICO[s.reason ?? ""] ?? "Not available")}
+            {new Date(s.starts_at).toLocaleTimeString(locale, { timeZone: zone, hour: "2-digit", minute: "2-digit" })} · {s.available ? s.booking_mode === "individual" ? t("Individual per professional") : s.capacity_limit == null ? t("No automatic limit") : `${s.remaining_capacity} ${t("spots left")}` : t(SERVICE_REASONS[s.reason ?? ""] ?? "Not available")}
           </Button>)}{availability.length === 0 && <p>{t("No time slots scheduled in this period.")}</p>}</div>}
           <label className="block space-y-1">{t("People served (one per line)")}<textarea aria-label={t("People served (one per line)")} aria-describedby={peopleHint} className={field} value={people} onChange={(e) => setPeople(e.target.value)} placeholder={contactName}/><span id={peopleHint} className="block text-xs text-text-muted">{t("Leave empty to book for the contact themselves. Enter only people they asked for.")}</span></label>
           <Button disabled={busy || !selected} onClick={() => void execute(async () => {

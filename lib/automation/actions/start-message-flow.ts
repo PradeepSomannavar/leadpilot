@@ -13,7 +13,7 @@ const TYPE = "start_message_flow";
 const LIVE = ["active", "waiting_reply", "paused_handoff", "paused_manual"] as const;
 
 const REPLACEABLE = ["active", "waiting_reply"] as const;
-export const MOTIVO_SUBSTITUIDO_POR_REGRA =
+export const REPLACED_BY_RULE_REASON =
   "Replaced by another flow started by an automation";
 export const EVENTO_SUBSTITUIDO_POR_REGRA = "replaced_by_rule";
 
@@ -52,7 +52,7 @@ async function replaceLiveEnrollment(
     .from("followup_enrollments")
     .update({
       status: "cancelled",
-      cancel_reason: MOTIVO_SUBSTITUIDO_POR_REGRA,
+      cancel_reason: REPLACED_BY_RULE_REASON,
       outcome: null,
       next_eval_at: null,
       claimed_until: null,

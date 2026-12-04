@@ -10,11 +10,11 @@ vi.mock("@/app/actions/settings/listarFerramentasMcpExternas", () => ({
 // O dicionário de verdade fica de fora: o que se mede é o literal da tela, e a
 // tradução tem guarda própria (`tests/unit/i18n-espanhol-cobre-a-tela.test.ts`).
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
-vi.mock("@/lib/auth/ir-ao-desafio-de-mfa", () => ({ irAoDesafioDeMfa: vi.fn() }));
+vi.mock("@/lib/auth/ir-ao-desafio-de-mfa", () => ({ goToMfaChallenge: vi.fn() }));
 
 import { definirServidorMcpExterno } from "@/app/actions/settings/definirServidorMcpExterno";
 import { listarFerramentasMcpExternas } from "@/app/actions/settings/listarFerramentasMcpExternas";
-import { irAoDesafioDeMfa } from "@/lib/auth/ir-ao-desafio-de-mfa";
+import { goToMfaChallenge } from "@/lib/auth/ir-ao-desafio-de-mfa";
 
 import { CadastroDoServidorMcpExterno } from "./CadastroDoServidorMcpExterno";
 
@@ -49,7 +49,7 @@ beforeEach(() => {
   cadastro().mockResolvedValue({ ok: true, chaveUltimos4: "abcd" });
   listagem().mockReset();
   listagem().mockResolvedValue({ ok: true, host: "erp.loja", ferramentas: [] });
-  vi.mocked(irAoDesafioDeMfa).mockReset();
+  vi.mocked(goToMfaChallenge).mockReset();
 });
 
 describe("registration: the key appears only during creation", () => {
@@ -213,7 +213,7 @@ describe("rejection for a missing code: the screen leads to the challenge", () =
     digitar(ENDERECO);
     fireEvent.click(screen.getByTestId("salvar"));
 
-    await waitFor(() => expect(irAoDesafioDeMfa).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(goToMfaChallenge).toHaveBeenCalledTimes(1));
   });
 
   it("CONTROL: another rejection shows the sentence and stays on screen", async () => {
@@ -223,6 +223,6 @@ describe("rejection for a missing code: the screen leads to the challenge", () =
     fireEvent.click(screen.getByTestId("salvar"));
 
     await waitFor(() => expect(screen.getByTestId("erro")).toBeInTheDocument());
-    expect(irAoDesafioDeMfa).not.toHaveBeenCalled();
+    expect(goToMfaChallenge).not.toHaveBeenCalled();
   });
 });

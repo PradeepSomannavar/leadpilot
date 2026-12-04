@@ -1,4 +1,4 @@
-import { protecaoAgendaPg } from "@/lib/agenda/protecao-followup";
+import { calendarProtectionPg } from "@/lib/agenda/protecao-followup";
 import { calculaScore, type SinaisDoLead } from "@/lib/leads/score-formula";
 import { classifyRisk, resolveStageWindow } from "@/lib/leads/risk-radar";
 import type { Queryable } from "@/lib/agent-engine/queue/queue";
@@ -55,7 +55,7 @@ export async function recalculaScoreDoLead(
 
 
   const reference = lead.last_activity_at ?? lead.created_at;
-  const calendar = lead.contact_id ? await protecaoAgendaPg(db, organizationId, lead.contact_id, now) : undefined;
+  const calendar = lead.contact_id ? await calendarProtectionPg(db, organizationId, lead.contact_id, now) : undefined;
   if (calendar?.motivo === "leitura_indisponivel") return { leadId, gravou: false, motivo: "agenda_indisponivel" };
   const risk = classifyRisk({
     agenda: calendar,

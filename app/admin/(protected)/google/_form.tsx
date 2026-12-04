@@ -1,14 +1,14 @@
 "use client";
 
 import { useT } from "@/hooks/i18n/useT";
-import { MENSAGEM_DA_RECUSA_DE_ESCRITA, ehRecusaDeEscrita } from "@/lib/auth/recusa-de-escrita-de-admin";
+import { WRITE_REJECTION_MESSAGE, isWriteRejection } from "@/lib/auth/recusa-de-escrita-de-admin";
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { updateGoogleOAuth } from "@/app/actions/settings/updateGoogleOAuth";
-import { clientSecretTemFormato } from "@/lib/agenda/google/oauth";
+import { hasValidClientSecretFormat } from "@/lib/agenda/google/oauth";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -42,7 +42,7 @@ export function FormularioDoGoogle({
 
   // The entered secret contains a character that does not occur in a Google key
   // (quote, comma, space — a sign that credentials JSON was pasted incorrectly).
-  const secretHasBadFormat = clientSecret.trim().length > 0 && !clientSecretTemFormato(clientSecret);
+  const secretHasBadFormat = clientSecret.trim().length > 0 && !hasValidClientSecretFormat(clientSecret);
 
   const canSave =
     clientId.trim().length >= 10 &&
@@ -152,7 +152,7 @@ export function FormularioDoGoogle({
                   ...(clientSecret.trim() ? { client_secret: clientSecret.trim() } : {}),
                 });
                 if (!r.ok) {
-                  toast.error(t(ehRecusaDeEscrita(r.error) ? MENSAGEM_DA_RECUSA_DE_ESCRITA[r.error] : r.error));
+                  toast.error(t(isWriteRejection(r.error) ? WRITE_REJECTION_MESSAGE[r.error] : r.error));
                   return;
                 }
                 toast.success(t("Google credentials saved."));

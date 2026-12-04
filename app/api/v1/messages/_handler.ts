@@ -7,11 +7,11 @@ import {
   prepareApprovedReplySupabase,
 } from "@/lib/ai/replies/delivery";
 import { assertMeetingDeliverySupabase } from "@/lib/agenda/meet-delivery";
-import { AgendaDeferredError } from "@/lib/agenda/protecao-followup";
-import { AgendaPuladoError, MOTIVO_DO_PULO } from "@/lib/agenda/escolha-no-envio";
-import { assertAgendaEffectSupabase, guardAgendaEffect } from "@/lib/agenda/efeito";
+import { CalendarDeferredError } from "@/lib/agenda/protecao-followup";
+import { CalendarSkipError, MOTIVO_DO_PULO } from "@/lib/agenda/escolha-no-envio";
+import { assertCalendarEffectSupabase, guardCalendarEffect } from "@/lib/agenda/efeito";
 import { CHAVE_DO_PULO, retratoDoPulo } from "@/lib/inbox/pulo-da-agenda";
-import { mesmaFronteira, StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
+import { hasSameBoundary, StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
 import { assertServiceBoundarySupabase } from "@/lib/atendimento/origem";
 import {
   currentExecutionAgentOperation,
@@ -385,8 +385,8 @@ export async function sendMessageHandler(
   if (ctx.meetingDelivery) await assertMeetingDeliverySupabase(supabase, ctx.meetingDelivery);
   if (ctx.approvedReply) await assertApprovedReplySupabase(supabase, ctx.approvedReply);
   if (ctx.agentOperation) await assertAgentOperationSupabase(supabase, ctx.agentOperation);
-  if (ctx.proactiveContext) await assertAgendaEffectSupabase(supabase, ctx.proactiveContext);
-  await guardAgendaEffect();
+  if (ctx.proactiveContext) await assertCalendarEffectSupabase(supabase, ctx.proactiveContext);
+  await guardCalendarEffect();
   ctx = { ...ctx, serviceBoundary: ctx.serviceBoundary ?? currentExecutionBoundary() };
   if (ctx.serviceBoundary) {
     if (
@@ -1003,14 +1003,14 @@ export async function sendMessageHandler(
     try {
       // Each cut's `guardServiceEffect` re-reads the boundary and operation through pg
       // for the execution scope.
-      const boundaryAlreadyChecked = mesmaFronteira(currentExecutionBoundary(), ctx.serviceBoundary ?? null);
+      const boundaryAlreadyChecked = hasSameBoundary(currentExecutionBoundary(), ctx.serviceBoundary ?? null);
       const operationAlreadyChecked = mesmaOperacao(currentExecutionAgentOperation(), ctx.agentOperation);
       const checkBoundary = async () => {
         await guardServiceEffect();
-        await guardAgendaEffect();
+        await guardCalendarEffect();
         if (ctx.prospectingDelivery) await assertProspectingDelivery(supabase, ctx.prospectingDelivery);
         if (ctx.meetingDelivery) await assertMeetingDeliverySupabase(supabase, ctx.meetingDelivery);
-        if (ctx.proactiveContext) await assertAgendaEffectSupabase(supabase, ctx.proactiveContext);
+        if (ctx.proactiveContext) await assertCalendarEffectSupabase(supabase, ctx.proactiveContext);
         if (ctx.serviceBoundary && !boundaryAlreadyChecked)
           await assertServiceBoundarySupabase(supabase, ctx.serviceBoundary);
         if (ctx.approvedReply) await prepareApprovedReplySupabase(supabase, ctx.approvedReply);
@@ -1203,7 +1203,7 @@ export async function sendMessageHandler(
       if (updated) message = updated as unknown as Message;
       }
     } catch (err) {
-      if (err instanceof AgendaPuladoError) {
+      if (err instanceof CalendarSkipError) {
         // A commitment skip reaches here through the cut recheck, AFTER the
         // INSERT:
         const protection = err.protection;
@@ -1245,7 +1245,7 @@ export async function sendMessageHandler(
           .maybeSingle();
         throw err;
       }
-      if (err instanceof StaleServiceBoundaryError || err instanceof AgendaDeferredError || err instanceof ApprovedReplyReceiptPersistenceError) throw err;
+      if (err instanceof StaleServiceBoundaryError || err instanceof CalendarDeferredError || err instanceof ApprovedReplyReceiptPersistenceError) throw err;
       const msg = err instanceof Error ? err.message : adapter.codes.unknownError;
       // `storage_sign_failed` stays literal: it's OUR Storage failure, not the
       // channel — the signed URL is built before anything touches the adapter.

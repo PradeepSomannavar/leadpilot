@@ -24,10 +24,10 @@ vi.mock("@/lib/auth/server", () => ({
   }),
   resolveActiveOrg: async () => ({ orgId: "org-1", role: "admin", interface_settings: null }),
   isMfaEnrolled: async () => true,
-  exigirProvaDeMfa: async () => {},
+  requireMfaProof: async () => {},
   requiresMfa: async () => false,
 }));
-vi.mock("@/lib/auth/vinculo-revogado", () => ({ acessoFoiRevogado: async () => false }));
+vi.mock("@/lib/auth/vinculo-revogado", () => ({ wasAccessRevoked: async () => false }));
 vi.mock("next/navigation", () => ({
   redirect: (destination: string) => {
     throw new Error(`redirect inesperado para ${destination}`);

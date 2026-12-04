@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { googleRpc } from "@/lib/agenda/google/sync-store";
 import { ok, fail } from "@/lib/api/wrappers";
 import { logger } from "@/lib/logger";
-import { motivoDoMeet, semSegredos } from "@/lib/agenda/motivo-do-meet";
+import { meetReason, withoutSecrets } from "@/lib/agenda/motivo-do-meet";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { audit } from "@/lib/audit";
 
@@ -64,7 +64,7 @@ export async function meetingAction(
     return ok({ pending: true, changed: Boolean(changed) }, { requestId });
   } catch (error) {
     // The REAL REASON, derived from what the function chose to say.
-    const reason = motivoDoMeet(error);
+    const reason = meetReason(error);
     // ⛔ NEVER PUT THE RAW MESSAGE IN THE LOG — it may contain the meeting LINK.
     // But removing it entirely also had a cost:
     logger.error("agenda.meet_action_failed", {
@@ -75,7 +75,7 @@ export async function meetingAction(
         error && typeof error === "object" && "code" in error && error.code !== undefined
           ? String(error.code)
           : null,
-      mensagem: semSegredos(error instanceof Error ? error.message : null),
+      mensagem: withoutSecrets(error instanceof Error ? error.message : null),
     });
     return fail(reason.codigo, traduzir(reason.texto, auth.user.idioma), reason.status, {
       requestId,

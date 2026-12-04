@@ -5,10 +5,10 @@ import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  aniversarioDoAviso,
-  aniversariosAlvo,
-  anoDoAniversario,
-  configDoAniversario,
+  noticeBirthday,
+  targetBirthdays,
+  birthdayYear,
+  birthdayConfig,
 } from "@/lib/automation/aniversario-do-contato";
 import { env } from "@/lib/env";
 import { ENTIDADE_ESPERADA_POR_GATILHO } from "@/lib/schemas/webhooks";
@@ -208,48 +208,48 @@ function triggerThatCronEmits(): string | null {
 
 describe("the early warning calendar account", () => {
   it("missing configuration is worth 0 — that's what every old rule has in the bank", () => {
-    expect(configDoAniversario(undefined)).toEqual({ dias_antecedencia: 0 });
-    expect(configDoAniversario({})).toEqual({ dias_antecedencia: 0 });
-    expect(configDoAniversario({ dias_antecedencia: 0 })).toEqual({ dias_antecedencia: 0 });
-    expect(configDoAniversario({ dias_antecedencia: 10 })).toEqual({ dias_antecedencia: 10 });
+    expect(birthdayConfig(undefined)).toEqual({ dias_antecedencia: 0 });
+    expect(birthdayConfig({})).toEqual({ dias_antecedencia: 0 });
+    expect(birthdayConfig({ dias_antecedencia: 0 })).toEqual({ dias_antecedencia: 0 });
+    expect(birthdayConfig({ dias_antecedencia: 10 })).toEqual({ dias_antecedencia: 10 });
   });
 
   it("crooked value does not turn into 0 silent: returns null", () => {
     for (const torto of [-1, 366, 1.5, "10", [], true]) {
       expect(
-        configDoAniversario({ dias_antecedencia: torto }),
+        birthdayConfig({ dias_antecedencia: torto }),
         `aceitou dias_antecedencia=${JSON.stringify(torto)}`,
       ).toBeNull();
     }
   });
 
   it("N=0 pursues the day itself; N=10, ten days before", () => {
-    expect(aniversariosAlvo("2026-09-15", 0)).toEqual([915]);
-    expect(aniversarioDoAviso("2026-09-05", 10)).toBe("2026-09-15");
-    expect(aniversariosAlvo("2026-09-05", 10)).toEqual([915]);
+    expect(targetBirthdays("2026-09-15", 0)).toEqual([915]);
+    expect(noticeBirthday("2026-09-05", 10)).toBe("2026-09-15");
+    expect(targetBirthdays("2026-09-05", 10)).toEqual([915]);
   });
 
   it("⭐ turn of the MONTH: 10 days before 10/5 is 9/25", () => {
-    expect(aniversariosAlvo("2026-09-25", 10)).toEqual([1005]);
+    expect(targetBirthdays("2026-09-25", 10)).toEqual([1005]);
   });
 
   it("⭐ New Year's Eve: 10 days before 01/05 falls on 12/26 of the previous year", () => {
-    expect(aniversarioDoAviso("2026-12-26", 10)).toBe("2027-01-05");
-    expect(aniversariosAlvo("2026-12-26", 10)).toEqual([105]);
+    expect(noticeBirthday("2026-12-26", 10)).toBe("2027-01-05");
+    expect(targetBirthdays("2026-12-26", 10)).toEqual([105]);
 
 
-    expect(anoDoAniversario("2027-01-05")).toBe(2027);
+    expect(birthdayYear("2027-01-05")).toBe(2027);
   });
 
   it("⭐ February 29: in a non-leap year, the 28th corresponds to the 29th, with N together", () => {
 
 
-    expect(aniversariosAlvo("2026-02-18", 10)).toEqual([228, 229]);
+    expect(targetBirthdays("2026-02-18", 10)).toEqual([228, 229]);
 
-    expect(aniversariosAlvo("2028-02-19", 10)).toEqual([229]);
+    expect(targetBirthdays("2028-02-19", 10)).toEqual([229]);
 
-    expect(aniversariosAlvo("2026-02-28", 0)).toEqual([228, 229]);
-    expect(aniversariosAlvo("2028-02-28", 0)).toEqual([228]);
+    expect(targetBirthdays("2026-02-28", 0)).toEqual([228, 229]);
+    expect(targetBirthdays("2028-02-28", 0)).toEqual([228]);
   });
 });
 

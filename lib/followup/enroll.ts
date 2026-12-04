@@ -1,5 +1,5 @@
 import type { ServiceBoundary } from "@/lib/atendimento/fronteira";
-import { ERRO_SEM_CANAL, ehSemCanalDeAtendimento } from "@/lib/atendimento/erro-de-canal";
+import { ERRO_SEM_CANAL, isMissingServiceChannel } from "@/lib/atendimento/erro-de-canal";
 import { assertServiceBoundarySupabase } from "@/lib/atendimento/origem";
 import { beginServiceAtOrigin } from "@/lib/atendimento/origem";
 
@@ -128,7 +128,7 @@ export async function enrollFollowupFlow(
       : await beginServiceAtOrigin(supabase, organizationId, contactId);
     if (input.resolveServiceBoundary) await assertServiceBoundarySupabase(supabase, boundary);
   } catch (errorLocal) {
-    if (!ehSemCanalDeAtendimento(errorLocal)) throw errorLocal;
+    if (!isMissingServiceChannel(errorLocal)) throw errorLocal;
     return {
       ok: false,
       code: ERRO_SEM_CANAL,

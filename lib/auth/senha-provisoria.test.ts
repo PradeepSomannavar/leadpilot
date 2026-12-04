@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   CODIGO_SENHA_PROVISORIA,
-  organizacoesComSenhaProvisoria,
-  senhaProvisoriaPendente,
+  organizationsWithTemporaryPassword,
+  hasPendingTemporaryPassword,
 } from "@/lib/auth/senha-provisoria";
 import type { AuthUser } from "@/lib/auth/types";
 
@@ -24,13 +24,13 @@ function user(orgs: Array<{ id: string; senha_provisoria?: boolean }>): Pick<Aut
 
 describe("senhaProvisoriaPendente", () => {
   it("invitees without the marker need not change passwords", () => {
-    expect(senhaProvisoriaPendente(user([{ id: ORG_A }]))).toBe(false);
-    expect(senhaProvisoriaPendente(user([{ id: ORG_A, senha_provisoria: false }]))).toBe(false);
+    expect(hasPendingTemporaryPassword(user([{ id: ORG_A }]))).toBe(false);
+    expect(hasPendingTemporaryPassword(user([{ id: ORG_A, senha_provisoria: false }]))).toBe(false);
   });
 
   it("admin-created users must change passwords", () => {
     const u = user([{ id: ORG_A, senha_provisoria: true }]);
-    expect(senhaProvisoriaPendente(u)).toBe(true);
+    expect(hasPendingTemporaryPassword(u)).toBe(true);
   });
 
   it("the obligation belongs to the PERSON: accepting another-company invitation does not waive it", () => {
@@ -40,8 +40,8 @@ describe("senhaProvisoriaPendente", () => {
       { id: ORG_A, senha_provisoria: true },
       { id: ORG_B, senha_provisoria: false },
     ]);
-    expect(senhaProvisoriaPendente(u)).toBe(true);
-    expect(organizacoesComSenhaProvisoria(u)).toEqual([ORG_A]);
+    expect(hasPendingTemporaryPassword(u)).toBe(true);
+    expect(organizationsWithTemporaryPassword(u)).toEqual([ORG_A]);
   });
 
   it("support sessions are never gated", () => {
@@ -51,8 +51,8 @@ describe("senhaProvisoriaPendente", () => {
 
       support: { status: "active" } as unknown as AuthUser["support"],
     };
-    expect(senhaProvisoriaPendente(u)).toBe(false);
-    expect(organizacoesComSenhaProvisoria(u)).toEqual([]);
+    expect(hasPendingTemporaryPassword(u)).toBe(false);
+    expect(organizationsWithTemporaryPassword(u)).toEqual([]);
   });
 
   it("the refusal code is stable: screen and client depend on it", () => {

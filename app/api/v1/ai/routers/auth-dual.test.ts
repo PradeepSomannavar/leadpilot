@@ -3,13 +3,13 @@ import { NextRequest } from "next/server";
 
 const deps = vi.hoisted(() => ({
   resolveAuthDual: vi.fn(),
-  tetoDeEscritaDoToken: vi.fn(),
+  tokenWriteLimit: vi.fn(),
   support: vi.fn(),
 }));
 
 vi.mock("@/lib/api/auth-dual", () => ({
   resolveAuthDual: deps.resolveAuthDual,
-  tetoDeEscritaDoToken: deps.tetoDeEscritaDoToken,
+  tokenWriteLimit: deps.tokenWriteLimit,
 }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: deps.support }));
 
@@ -158,13 +158,13 @@ describe("dual authorization contract of the seven router operations", () => {
       apiTokenId: "tok-router",
     };
     deps.resolveAuthDual.mockResolvedValue(authz);
-    deps.tetoDeEscritaDoToken.mockResolvedValue(new Response(null, { status: 429 }));
+    deps.tokenWriteLimit.mockResolvedValue(new Response(null, { status: 429 }));
     const request = req(path, method);
 
     const response = await call(request);
 
     expect(response.status).toBe(429);
-    expect(deps.tetoDeEscritaDoToken).toHaveBeenCalledWith(
+    expect(deps.tokenWriteLimit).toHaveBeenCalledWith(
       authz,
       resource,
       expect.any(String),

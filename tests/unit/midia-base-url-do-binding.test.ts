@@ -165,7 +165,7 @@ function withTranscriptionInEnv(t: Partial<typeof transcriptionDoEnv> = {}): voi
 }
 
 import { deriveMessageMedia } from "@/workers/media-derive-worker";
-import { esquecerDestinosInternos } from "@/lib/automation/destinos-internos-autorizados";
+import { forgetInternalDestinations } from "@/lib/automation/destinos-internos-autorizados";
 import { deriveMediaText, type DeriveDeps } from "@/lib/messaging/media/derive";
 import type { Env } from "@/lib/env";
 
@@ -211,7 +211,7 @@ beforeEach(() => {
   vi.unstubAllEnvs();
   withTranscriptionInEnv();
   withDestinationsAuthorized();
-  esquecerDestinosInternos();
+  forgetInternalDestinations();
   dns.erro = null;
   dns.resposta = [{ address: "93.184.216.34", family: 4 }];
   credential.origemDaChave = "credencial_da_organizacao";

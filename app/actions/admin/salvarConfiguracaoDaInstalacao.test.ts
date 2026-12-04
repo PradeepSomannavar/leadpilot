@@ -2,10 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const deps = vi.hoisted(() => ({ gravar: vi.fn(), voltar: vi.fn(), audit: vi.fn() }));
 
-// The action goes through `escritaDeAdminOuRecusa` (admin-escrita-exige-scope-full guard, rule D:
+// The action goes through `requireAdminWriteOrReject` (admin-escrita-exige-scope-full guard, rule D:
 // a "use server" file does not call `requirePlatformAdminEscrita` directly).
 vi.mock("@/lib/auth/escritaDeAdminOuRecusa", () => ({
-  escritaDeAdminOuRecusa: async () => ({ ok: true, ctx: { user: { id: "dono" } } }),
+  requireAdminWriteOrReject: async () => ({ ok: true, ctx: { user: { id: "dono" } } }),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 vi.mock("@/lib/audit", () => ({ audit: deps.audit }));

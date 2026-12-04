@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CamadaDatasDosNegocios } from "@/app/app/agenda/_components/CamadaDatasDosNegocios";
-import type { FunilComDatas } from "@/lib/agenda/datas-dos-negocios";
+import type { PipelineWithDates } from "@/lib/agenda/datas-dos-negocios";
 
 // Polyfills that Radix Select requires and jsdom lacks (same pattern as
 // tests/unit/agenda-camada-datas-dos-negocios.test.tsx).
@@ -24,7 +24,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const PIPELINES: FunilComDatas[] = [
+const PIPELINES: PipelineWithDates[] = [
   {
     id: "p-viagens",
     nome: "Viagens",

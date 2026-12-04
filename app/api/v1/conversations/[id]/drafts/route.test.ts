@@ -5,13 +5,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 
 import { POST } from "./route";
 
 vi.mock("@/lib/api/auth-dual", () => ({
   resolveAuthDual: vi.fn(),
-  tetoDeEscritaDoToken: vi.fn(),
+  tokenWriteLimit: vi.fn(),
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn() }));
@@ -115,7 +115,7 @@ beforeEach(() => {
   vi.mocked(requireSupportWrite).mockResolvedValue(
     null as unknown as Awaited<ReturnType<typeof requireSupportWrite>>,
   );
-  vi.mocked(tetoDeEscritaDoToken).mockResolvedValue(null);
+  vi.mocked(tokenWriteLimit).mockResolvedValue(null);
   vi.mocked(resolveAuthDual).mockResolvedValue({
     ok: true,
     organizationId: ORG_A,
@@ -203,7 +203,7 @@ describe("POST /api/v1/conversations/[id]/drafts", () => {
   });
 
   it("returns 429 when the token write limit rejects the request", async () => {
-    vi.mocked(tetoDeEscritaDoToken).mockResolvedValue(
+    vi.mocked(tokenWriteLimit).mockResolvedValue(
       fail("rate_limited", "Too many requests.", 429),
     );
 
@@ -215,7 +215,7 @@ describe("POST /api/v1/conversations/[id]/drafts", () => {
     expect(response.status).toBe(429);
     expect(inserts).toBe(0);
     expect(audit).not.toHaveBeenCalled();
-    expect(tetoDeEscritaDoToken).toHaveBeenCalledWith(expect.anything(), "drafts", expect.any(String));
+    expect(tokenWriteLimit).toHaveBeenCalledWith(expect.anything(), "drafts", expect.any(String));
   });
 
   it("returns 422 when the conversation ID is not a UUID", async () => {

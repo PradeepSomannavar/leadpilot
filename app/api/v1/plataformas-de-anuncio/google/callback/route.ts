@@ -7,7 +7,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { audit } from "@/lib/audit";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
-import { NOME_DO_VINCULO, vinculoConfere } from "@/lib/agenda/google/vinculo";
+import { NOME_DO_VINCULO, isBindingValid } from "@/lib/agenda/google/vinculo";
 import { supportCallbackWriteAllowed } from "@/lib/impersonate/support";
 import { CAMINHO_DO_CALLBACK, configuracaoDoGoogleAds } from "@/lib/plataformas-de-anuncio/google/config";
 import { verificarEstado } from "@/lib/plataformas-de-anuncio/google/estado";
@@ -15,14 +15,14 @@ import { trocarCodigoPorToken } from "@/lib/plataformas-de-anuncio/google/token"
 import { createAdminClient } from "@/lib/supabase/admin";
 import { cookieSecure } from "@/lib/supabase/cookie-secure";
 import { encryptWebhookSecret } from "@/lib/webhooks/secrets";
-import { comIdDaRequisicao } from "@/lib/api/wrappers";
+import { withRequestId } from "@/lib/api/wrappers";
 
 export const dynamic = "force-dynamic";
 
 function goBack(base: string, params: Record<string, string>, req: NextRequest): NextResponse {
   const url = new URL("/app/settings/conversoes", base || "http://localhost:3000");
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
-  const resultResponse = comIdDaRequisicao(NextResponse.redirect(url), req);
+  const resultResponse = withRequestId(NextResponse.redirect(url), req);
   // All exits go through here: the binding ends with the flow, on success or error.
   resultResponse.cookies.set(NOME_DO_VINCULO, "", {
     httpOnly: true,
@@ -61,7 +61,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
 
   // The browser that returns must be the one that left. Check before consuming the nonce:
   // consuming it first would let someone with a leaked `state` block the legitimate callback.
-  if (!vinculoConfere(req.cookies.get(NOME_DO_VINCULO)?.value, currentState.nonce, env.INTERNAL_SECRET)) {
+  if (!isBindingValid(req.cookies.get(NOME_DO_VINCULO)?.value, currentState.nonce, env.INTERNAL_SECRET)) {
     logger.warn("[plataformas-de-anuncio.google.callback] vínculo do navegador não confere", {
       organizationId: currentState.organizationId,
     });

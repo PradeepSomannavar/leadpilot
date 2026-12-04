@@ -4,7 +4,7 @@ import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";
 import { janelaDeEnvioAberta } from "@/lib/agent-engine/pacing/engine";
 import { fusoDaJanela, loadChannelKnobs } from "@/lib/agent-engine/pacing/store";
 import { effectiveKnobs } from "@/lib/ai/pacing-knobs";
-import { adiarAteAJanelaAbrir } from "@/lib/automation/janela-do-canal";
+import { deferUntilWindowOpens } from "@/lib/automation/janela-do-canal";
 
 const NOVE_OF_LISBON = new Date("2026-07-17T08:00:00Z");
 const ORG = "11111111-1111-4111-8111-111111111111";
@@ -70,7 +70,7 @@ describe("the automation", () => {
 
   it("at 9am in Lisbon sends immediately, without line in channel_knobs", async () => {
     const db = admin({ organizations: { timezone: "Europe/Lisbon" } });
-    expect(await adiarAteAJanelaAbrir(db, ORG, CHANNEL, NOVE_OF_LISBON)).toBeNull();
+    expect(await deferUntilWindowOpens(db, ORG, CHANNEL, NOVE_OF_LISBON)).toBeNull();
   });
 });
 

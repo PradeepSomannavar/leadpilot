@@ -1,7 +1,7 @@
 
 import type { EventHandler, HandlerResult } from "@/lib/event-log/dispatcher";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { avisarSequenciaParada } from "@/lib/automation/parada-no-assistido";
+import { notifyPausedSequence } from "@/lib/automation/parada-no-assistido";
 import { createSupabaseFollowupGateDb } from "@/lib/followup/agent-followup-gate";
 import {
   EVENTO_DE_LEAD_CRIADO,
@@ -27,7 +27,7 @@ export const followupGatilhoLeadHandler: EventHandler = {
         row,
       );
       if (summary.parados_no_assistido && row.entity_id) {
-        await avisarSequenciaParada(admin, {
+        await notifyPausedSequence(admin, {
           organizationId: row.organization_id,
           leadId: row.entity_id,
           quantas: summary.parados_no_assistido,

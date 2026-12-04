@@ -5,7 +5,7 @@ import type { NextRequest } from "next/server";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { PRESENCA_EXPIRA_SEGUNDOS } from "@/lib/atendimento/presenca";
+import { PRESENCE_EXPIRY_SECONDS } from "@/lib/atendimento/presenca";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createClient } from "@/lib/supabase/server";
 
@@ -73,7 +73,7 @@ export async function POST(_req: NextRequest): Promise<Response> {
       last_heartbeat_at: data.last_heartbeat_at,
       present: true,
       presence_expires_at: new Date(
-        now.getTime() + PRESENCA_EXPIRA_SEGUNDOS * 1000,
+        now.getTime() + PRESENCE_EXPIRY_SECONDS * 1000,
       ).toISOString(),
     },
     { requestId },

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type * as AgendaConsulta from "@/lib/agenda/consulta";
-import type { ResultadoDaConsulta } from "@/lib/agenda/consulta";
+import type { AvailabilityQueryResult } from "@/lib/agenda/consulta";
 import type { McpContext } from "@/lib/mcp/types";
 
 vi.mock("@/app/api/v1/agenda/agendamentos/_handler", () => ({
@@ -14,10 +14,10 @@ vi.mock("@/app/api/v1/agenda/agendamentos/_handler", () => ({
 
 vi.mock("@/lib/agenda/consulta", async (original) => {
   const real = await original<typeof AgendaConsulta>();
-  return { ...real, horariosLivresDaOrg: vi.fn(), listaAgendamentos: vi.fn(), idDoTipoPorSlug: vi.fn() };
+  return { ...real, organizationAvailableSlots: vi.fn(), listAppointments: vi.fn(), typeIdBySlug: vi.fn() };
 });
 
-const { horariosLivresDaOrg: timesFreeOfOrg, listaAgendamentos: listAppointments, idDoTipoPorSlug: idDoTypeBySlug } = await import("@/lib/agenda/consulta");
+const { organizationAvailableSlots: timesFreeOfOrg, listAppointments: listAppointments, typeIdBySlug: idDoTypeBySlug } = await import("@/lib/agenda/consulta");
 const {
   crmFindFreeSlots,
   crmListAppointments,
@@ -40,11 +40,11 @@ const ctx: McpContext = {
   supabase: {} as unknown as SupabaseClient,
 };
 
-function respondeWith(r: ResultadoDaConsulta) {
+function respondeWith(r: AvailabilityQueryResult) {
   vi.mocked(timesFreeOfOrg).mockResolvedValue(r);
 }
 
-const SUCCESS: ResultadoDaConsulta = {
+const SUCCESS: AvailabilityQueryResult = {
   ok: true,
   slots: [{ inicio: new Date("2026-09-01T14:00:00Z"), fim: new Date("2026-09-01T14:30:00Z") }],
   fusoDaRegra: "America/Sao_Paulo",

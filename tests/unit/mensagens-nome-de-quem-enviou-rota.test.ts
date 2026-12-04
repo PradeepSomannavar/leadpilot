@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 import { loadAuthUser } from "@/lib/auth/server";
-import { orgAtivaDaApi } from "@/lib/auth/require-role";
+import { apiActiveOrganization } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { nomesDosAtendentes } from "@/lib/users/nome-do-atendente";
@@ -11,7 +11,7 @@ import { GET } from "@/app/api/v1/conversations/[id]/messages/route";
 import type { Message } from "@/lib/types/messaging";
 
 vi.mock("@/lib/auth/server", () => ({ loadAuthUser: vi.fn() }));
-vi.mock("@/lib/auth/require-role", () => ({ orgAtivaDaApi: vi.fn() }));
+vi.mock("@/lib/auth/require-role", () => ({ apiActiveOrganization: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/users/nome-do-atendente", () => ({ nomesDosAtendentes: vi.fn() }));
 vi.mock("@/app/api/v1/messages/_handler", () => ({ listMessagesHandler: vi.fn() }));
@@ -67,7 +67,7 @@ beforeEach(() => {
     auth: { getUser: async () => ({ data: { user: { id: "u-eu" } }, error: null }) },
   } as never);
   vi.mocked(loadAuthUser).mockResolvedValue({ id: "u-eu", idioma: "pt-BR" } as never);
-  vi.mocked(orgAtivaDaApi).mockResolvedValue({ ok: true, org: { orgId: "org-1" } } as never);
+  vi.mocked(apiActiveOrganization).mockResolvedValue({ ok: true, org: { orgId: "org-1" } } as never);
 
   const orgsChecked: string[] = [];
   vi.mocked(createAdminClient).mockReturnValue({

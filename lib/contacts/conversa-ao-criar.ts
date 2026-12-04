@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { ensureConversation, sessaoProntaParaEnvio } from "@/lib/automation/start-conversation";
-import { mensagemDoErro } from "@/lib/atendimento/erro-de-canal";
+import { ensureConversation, isSessionReadyToSend } from "@/lib/automation/start-conversation";
+import { errorMessage } from "@/lib/atendimento/erro-de-canal";
 import { logger } from "@/lib/logger";
 
 export type PortaDaCriacao = "manual" | "importacao_csv" | "prospeccao";
@@ -36,7 +36,7 @@ export async function abrirConversaDoContatoNovo(
   if (!contact.phoneNumber) return { aberta: false, motivo: "sem_telefone" };
 
   try {
-    const sessionId = await sessaoProntaParaEnvio(supabase, contact.organizationId, {
+    const sessionId = await isSessionReadyToSend(supabase, contact.organizationId, {
       preferirTelefone: true,
     });
     if (!sessionId) return { aberta: false, motivo: "sem_sessao" };
@@ -53,7 +53,7 @@ export async function abrirConversaDoContatoNovo(
       organization_id: contact.organizationId,
       contact_id: contact.contactId,
       request_id: contact.requestId,
-      detail: mensagemDoErro(error),
+      detail: errorMessage(error),
     });
     return { aberta: false, motivo: "falhou" };
   }

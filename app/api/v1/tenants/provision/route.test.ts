@@ -21,13 +21,13 @@ vi.mock("@/lib/auth/provision", async (original) => {
   const real = await original<typeof ProvisionModule>();
   return {
     ProvisionConflictError: real.ProvisionConflictError,
-    EmailJaTemContaError: real.EmailJaTemContaError,
+    EmailAlreadyHasAccountError: real.EmailAlreadyHasAccountError,
     provisionExternalTenant: h.provision,
   };
 });
 
 const { POST } = await import("./route");
-const { ProvisionConflictError, EmailJaTemContaError: EmailAlreadyHasAccountError } = await import("@/lib/auth/provision");
+const { ProvisionConflictError, EmailAlreadyHasAccountError: EmailAlreadyHasAccountError } = await import("@/lib/auth/provision");
 
 const SECRET = "s".repeat(40);
 const BODY = {

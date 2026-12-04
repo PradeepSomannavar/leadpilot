@@ -8,7 +8,7 @@ import type { NextRequest } from "next/server";
 import { z } from "zod";
 
 import { ok, fail } from "@/lib/api/wrappers";
-import { lerCorpoComTeto } from "@/lib/api/corpo-com-teto";
+import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -44,7 +44,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user, org: activeOrg } = authz;
 
-  const upload = await lerCorpoComTeto(req, TAMANHO_MAXIMO_DO_ARQUIVO, {
+  const upload = await readSizeLimitedBody(req, TAMANHO_MAXIMO_DO_ARQUIVO, {
     requestId,
     idioma: authz.user.idioma,
     acimaDoTeto: t("File too large for a flow (512 KB maximum)."),

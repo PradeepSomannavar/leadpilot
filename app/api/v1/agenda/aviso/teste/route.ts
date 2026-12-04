@@ -2,9 +2,9 @@
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
-import { createSupabaseAvisoDeAgendamentoDb } from "@/lib/agenda/aviso-de-agendamento";
-import { enviarTesteDoAvisoDeAgendamento } from "@/lib/agenda/teste-do-aviso-de-agendamento";
-import { montarTesteDoAvisoDeAgendamento } from "@/lib/agenda/texto-do-aviso-de-agendamento";
+import { createSupabaseAppointmentNoticeDb } from "@/lib/agenda/aviso-de-agendamento";
+import { sendAppointmentNoticeTest } from "@/lib/agenda/teste-do-aviso-de-agendamento";
+import { buildAppointmentNoticeTest } from "@/lib/agenda/texto-do-aviso-de-agendamento";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
@@ -55,9 +55,9 @@ export async function POST(_req: NextRequest): Promise<Response> {
   // number" the same way as the real send. ⚠️ Service role:
   const admin = createAdminClient();
   const noticeDb = createSupabaseAvisoDb(admin);
-  let cfg: Awaited<ReturnType<ReturnType<typeof createSupabaseAvisoDeAgendamentoDb>["carregaConfig"]>>;
+  let cfg: Awaited<ReturnType<ReturnType<typeof createSupabaseAppointmentNoticeDb>["carregaConfig"]>>;
   try {
-    cfg = await createSupabaseAvisoDeAgendamentoDb(admin, noticeDb).carregaConfig(orgId);
+    cfg = await createSupabaseAppointmentNoticeDb(admin, noticeDb).carregaConfig(orgId);
   } catch {
     return fail("internal_error", t("We couldn't read the alert settings."), 500, { requestId });
   }
@@ -70,7 +70,7 @@ export async function POST(_req: NextRequest): Promise<Response> {
     );
   }
 
-  const result = await enviarTesteDoAvisoDeAgendamento(
+  const result = await sendAppointmentNoticeTest(
     {
       db: noticeDb,
       transporte: await criarTransporteDoAviso(admin),
@@ -83,7 +83,7 @@ export async function POST(_req: NextRequest): Promise<Response> {
       channelSessionId: cfg.channel_session_id,
       telefone: cfg.telefone_destino,
       grupo: cfg.grupo_destino,
-      corpo: (branding) => montarTesteDoAvisoDeAgendamento({ marca: branding.nome, idioma: branding.idioma }),
+      corpo: (branding) => buildAppointmentNoticeTest({ marca: branding.nome, idioma: branding.idioma }),
     },
   );
 

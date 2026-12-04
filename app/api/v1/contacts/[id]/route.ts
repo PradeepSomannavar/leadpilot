@@ -9,7 +9,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ApiError } from "@/lib/api/types";
 import { ok, fail, noContent } from "@/lib/api/wrappers";
-import { orgAtivaDaApi, requireRole } from "@/lib/auth/require-role";
+import { apiActiveOrganization, requireRole } from "@/lib/auth/require-role";
 import { loadAuthUser } from "@/lib/auth/server";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { contactPatchSchemaDoPais, validateRequest } from "@/lib/schemas";
@@ -92,7 +92,7 @@ export async function GET(
 
   const authUser = await loadAuthUser();
   const t = (text: string) => traduzir(text, authUser?.idioma ?? "en");
-  const activeOrganizationResult = await orgAtivaDaApi(authUser, requestId);
+  const activeOrganizationResult = await apiActiveOrganization(authUser, requestId);
   if (!activeOrganizationResult.ok) return activeOrganizationResult.response;
   const activeOrg = activeOrganizationResult.org;
   if (!activeOrg) {

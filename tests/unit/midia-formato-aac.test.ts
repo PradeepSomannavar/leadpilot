@@ -39,7 +39,7 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 vi.mock("@/lib/auth/server", () => ({ loadAuthUser: async () => ({ idioma: "pt-BR" }) }));
 vi.mock("@/lib/auth/require-role", () => ({
-  orgAtivaDaApi: async () => ({ ok: true, org: { orgId: "org-1" } }),
+  apiActiveOrganization: async () => ({ ok: true, org: { orgId: "org-1" } }),
 }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({
   checkRateLimit: async (bucket: string): Promise<RateLimitResult> => {

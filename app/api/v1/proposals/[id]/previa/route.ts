@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
-import { comIdDaRequisicao, fail } from "@/lib/api/wrappers";
+import { withRequestId, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { sePropostasDesligadas } from "@/lib/propostas/porta";
@@ -53,7 +53,7 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
   // The preview must not fall back to the legacy PDF, the defect C1 addresses.
   if (!result.ok) return fail("validation_failed", result.motivo, 422, { requestId });
 
-  return comIdDaRequisicao(new Response(new Uint8Array(result.buffer), {
+  return withRequestId(new Response(new Uint8Array(result.buffer), {
     status: 200,
     headers: {
       "Content-Type": "application/pdf",

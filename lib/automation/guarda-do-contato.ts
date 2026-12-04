@@ -2,9 +2,9 @@
 import type { ActionCtx } from "@/lib/automation/types";
 import { recusaRegistrada } from "@/lib/lgpd/recusa-registrada";
 
-export type MotivoDeBloqueio = "no_contact" | "contact_blocked" | "no_phone" | "consent_declined";
+export type BlockReason = "no_contact" | "contact_blocked" | "no_phone" | "consent_declined";
 
-export interface ContatoLiberadoParaEnvio {
+export interface ContactEligibleForSend {
   id: string;
   phone_number: string;
 }
@@ -16,14 +16,14 @@ interface ContextContact {
   consent?: unknown;
 }
 
-export type ResultadoDaGuarda =
-  | { ok: true; contact: ContatoLiberadoParaEnvio }
-  | { ok: false; reason: MotivoDeBloqueio };
+export type GuardResult =
+  | { ok: true; contact: ContactEligibleForSend }
+  | { ok: false; reason: BlockReason };
 
 
-export function checarGuardasDeContato(
+export function checkContactGuards(
   ctx: Pick<ActionCtx, "context"> & Partial<ActionCtx>,
-): ResultadoDaGuarda {
+): GuardResult {
   const contact = ctx.context.contact as ContextContact | undefined;
   if (!contact) return { ok: false, reason: "no_contact" };
   if (contact.is_blocked) return { ok: false, reason: "contact_blocked" };

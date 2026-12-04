@@ -38,7 +38,7 @@ vi.mock("@/lib/auth/server", () => ({
     idioma: "pt-BR",
   }),
   resolveActiveOrg: async () => ({ orgId: ORG, role: "agent" }),
-  mfaEmDivida: async () => h.emDivida,
+  isMfaOutstanding: async () => h.emDivida,
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: customerThatAcusa }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => customerThatAcusa() }));
@@ -124,11 +124,11 @@ describe("scanning: every action authorized by PodeAdministrarEmpresa charges mf
     expect(withShortcut.length).toBeGreaterThanOrEqual(15);
   });
 
-  it("no action calls podeAdministrarEmpresa( without calling mfaEmDivida(", () => {
+  it("no action calls podeAdministrarEmpresa( without calling isMfaOutstanding(", () => {
     const withoutRule = actions
       .filter((f) => {
         const code = readFileSync(f, "utf8");
-        return code.includes("podeAdministrarEmpresa(") && !code.includes("mfaEmDivida(");
+        return code.includes("podeAdministrarEmpresa(") && !code.includes("isMfaOutstanding(");
       })
       .map(caminhoRelativo);
     expect(withoutRule).toEqual([]);

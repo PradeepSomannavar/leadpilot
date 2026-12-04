@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useT } from "@/hooks/i18n/useT";
-import { juntarEnderecos, podeSalvarEndereco } from "@/lib/agenda/enderecos";
+import { mergeAddresses, canSaveAddress } from "@/lib/agenda/enderecos";
 import { apiClient } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
 
@@ -47,8 +47,8 @@ export function EnderecoDaMarcacao({
     },
   });
 
-  const conhecidos = juntarEnderecos(lista.data?.addresses ?? [], [], value);
-  const ofereceSalvar = podeSalvarEndereco(conhecidos, value) && !lista.isLoading;
+  const conhecidos = mergeAddresses(lista.data?.addresses ?? [], [], value);
+  const ofereceSalvar = canSaveAddress(conhecidos, value) && !lista.isLoading;
   const opcoes = ofereceSalvar ? [...conhecidos, { salvar: true as const }] : conhecidos;
   const mostraLista =
     aberto &&

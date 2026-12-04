@@ -6,11 +6,11 @@ import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 
 import { createAdminClient } from "@/lib/supabase/admin";
-import { invalidarOrg } from "@/lib/auth/cache-curto";
+import { invalidateOrganization } from "@/lib/auth/cache-curto";
 import { audit } from "@/lib/audit";
 import { tenantSchema, type TenantInput } from "@/lib/schemas/settings";
-import { loadAuthUser, mfaEmDivida, resolveActiveOrg } from "@/lib/auth/server";
-import { podeAdministrarEmpresa } from "@/lib/auth/pode-administrar-empresa";
+import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
+import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import { gravarDadosCadastrais } from "@/lib/tenants/dados-cadastrais";
 
 export type UpdateTenantResult =
@@ -28,10 +28,10 @@ export async function updateTenant(input: TenantInput): Promise<UpdateTenantResu
   if (supportWriteError(authUser.support)) return { ok: false, error: "forbidden" };
   const activeOrg = await resolveActiveOrg(authUser);
   if (!activeOrg) return { ok: false, error: "forbidden_tenant" };
-  if (!podeAdministrarEmpresa(authUser, activeOrg)) {
+  if (!canManageCompany(authUser, activeOrg)) {
     return { ok: false, error: "forbidden_role" };
   }
-  if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
+  if (await isMfaOutstanding()) return { ok: false, error: "mfa_required" };
 
 /** WRITES to `organizations` use the ADMIN CLIENT — not out of laziness. */
   const supabase = createAdminClient();
@@ -42,7 +42,7 @@ export async function updateTenant(input: TenantInput): Promise<UpdateTenantResu
 
   // Country validation, unique CNPJ, and the column list: the write lives in
   // `lib/tenants/dados-cadastrais.ts`, shared with platform tenant management …
-  invalidarOrg(activeOrg.orgId);
+  invalidateOrganization(activeOrg.orgId);
   const saved = await gravarDadosCadastrais(supabase, activeOrg.orgId, parsed.data);
   if (!saved.ok) {
     if (saved.erro === "cnpj_em_uso") {
@@ -50,7 +50,7 @@ export async function updateTenant(input: TenantInput): Promise<UpdateTenantResu
     }
     return { ok: false, error: saved.erro };
   }
-  invalidarOrg(activeOrg.orgId);
+  invalidateOrganization(activeOrg.orgId);
 
   await audit({
     action: "org.updated",

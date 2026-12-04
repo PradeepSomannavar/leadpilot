@@ -4,9 +4,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { negocioAbertoDoContato, type NegocioAbertoNoFunil } from "@/lib/leads/negocio-aberto-do-contato";
 
 
-export type CardAbertoDaCaptacao = NegocioAbertoNoFunil;
+export type OpenLeadCaptureCard = NegocioAbertoNoFunil;
 
-export interface OpcoesDoReusoDaCaptacao {
+export interface LeadCaptureReuseOptions {
 
   opcaoDaFonteLigada: boolean;
   organizationId: string;
@@ -17,10 +17,10 @@ export interface OpcoesDoReusoDaCaptacao {
 }
 
 
-export async function cardAbertoQueACaptacaoReusa(
+export async function openCardReusedByLeadCapture(
   admin: SupabaseClient,
-  options: OpcoesDoReusoDaCaptacao,
-): Promise<CardAbertoDaCaptacao | null> {
+  options: LeadCaptureReuseOptions,
+): Promise<OpenLeadCaptureCard | null> {
   if (!options.opcaoDaFonteLigada) return null;
   if (!options.contactId) return null;
   return negocioAbertoDoContato(

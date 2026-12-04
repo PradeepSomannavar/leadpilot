@@ -1,10 +1,10 @@
 
 import { ApiError } from "@/lib/api/types";
 import { audit } from "@/lib/audit";
-import { contarCondicoes, type Conditions } from "@/lib/automation/conditions";
+import { countConditions, type Conditions } from "@/lib/automation/conditions";
 import {
-  MENSAGEM_CAMPO_DE_DATA_DO_CONTATO,
-  campoDoGatilhoDeDataEhDoContato,
+  CONTACT_DATE_FIELD_MESSAGE,
+  isDateTriggerFieldOnContact,
 } from "@/lib/automation/campo-do-gatilho-de-data";
 import { autoriaDaMudanca } from "@/lib/operacao/autoria";
 import type { DepsDaOperacao } from "@/lib/operacao/entradas-automaticas";
@@ -33,7 +33,7 @@ function withoutConfig(row: Record<string, unknown>): RegraVisivel {
     ? (row.actions as Array<{ type?: unknown }>).map((a) => String(a?.type ?? "desconhecida"))
     : [];
 
-  const conditions = contarCondicoes((row.conditions ?? []) as Conditions);
+  const conditions = countConditions((row.conditions ?? []) as Conditions);
   return {
     id: row.id as string,
     name: row.name as string,
@@ -97,7 +97,7 @@ export async function definirRegraAtiva(
 
 
   if (input.ativa) {
-    const fieldOfDate = await campoDoGatilhoDeDataEhDoContato(
+    const fieldOfDate = await isDateTriggerFieldOnContact(
       deps.supabase,
       deps.organizationId,
       before.trigger_event,
@@ -107,7 +107,7 @@ export async function definirRegraAtiva(
       throw new ApiError(500, "internal_error", undefined, deps.requestId, fieldOfDate.erro);
     }
     if (fieldOfDate.doContato) {
-      throw new ApiError(422, "invalid_request", undefined, deps.requestId, MENSAGEM_CAMPO_DE_DATA_DO_CONTATO);
+      throw new ApiError(422, "invalid_request", undefined, deps.requestId, CONTACT_DATE_FIELD_MESSAGE);
     }
   }
 

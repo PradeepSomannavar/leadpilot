@@ -2,10 +2,10 @@ import { assertAgentOperationPg, type AgentOperationContext } from '@/lib/ai/age
 import { assertApprovedReplyPg, type ApprovedReplyContext } from '@/lib/ai/replies/delivery';
 import { assertMeetingDeliveryPg, type MeetingDeliveryContext } from '@/lib/agenda/meet-delivery';
 import type { JobClaim } from '../../queue/claim';
-import { assertAgendaEffectPg } from '@/lib/agenda/efeito';
-import { AgendaPuladoError } from '@/lib/agenda/escolha-no-envio';
-import { escolhaDoFluxoPg } from '@/lib/agenda/escolha-no-envio-leitura';
-import { AgendaDeferredError } from '@/lib/agenda/protecao-followup';
+import { assertCalendarEffectPg } from '@/lib/agenda/efeito';
+import { CalendarSkipError } from '@/lib/agenda/escolha-no-envio';
+import { flowChoicePg } from '@/lib/agenda/escolha-no-envio-leitura';
+import { CalendarDeferredError } from '@/lib/agenda/protecao-followup';
 import { StaleServiceBoundaryError } from '@/lib/atendimento/fronteira';
 import { requireCurrentAutonomousTurn, requireCurrentServiceBoundary } from '@/lib/atendimento/fronteira-server';
 import { parseServiceBoundary } from '@/lib/atendimento/fronteira';
@@ -210,11 +210,11 @@ export async function sendTurnMessage(
               ? sourceJobs[0].payload.node_id
               : undefined,
           ...(jobEnrollment
-            ? { escolhaNoEnvio: await escolhaDoFluxoPg(db, input.tenantId, jobEnrollment) }
+            ? { escolhaNoEnvio: await flowChoicePg(db, input.tenantId, jobEnrollment) }
             : {}),
         }
       : undefined;
-  if (proactiveContext) await assertAgendaEffectPg(db, proactiveContext);
+  if (proactiveContext) await assertCalendarEffectPg(db, proactiveContext);
   let meetingDelivery: MeetingDeliveryContext | undefined;
   if (sourceJobs[0]?.kind === 'transactional_delivery') {
     if (!input.jobClaim) throw new StaleServiceBoundaryError();
@@ -326,8 +326,8 @@ export async function sendTurnMessage(
 
 
       if (
-        err instanceof AgendaPuladoError ||
-        err instanceof AgendaDeferredError ||
+        err instanceof CalendarSkipError ||
+        err instanceof CalendarDeferredError ||
         err instanceof StaleServiceBoundaryError
       )
         throw err;

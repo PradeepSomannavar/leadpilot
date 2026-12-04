@@ -15,7 +15,7 @@ vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async (
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/api/auth-dual", () => ({
   resolveAuthDual: vi.fn(),
-  tetoDeEscritaDoToken: vi.fn(async () => null),
+  tokenWriteLimit: vi.fn(async () => null),
 }));
 
 const ORG_ID = "22222222-2222-4222-8222-222222222222";

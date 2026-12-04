@@ -21,14 +21,14 @@ vi.mock("@/lib/automation/outbound-url", async (importOriginal) => ({
 }));
 vi.mock("@/lib/automation/outbound-ip", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  assertDestinoResolvidoSeguro: async () => undefined,
+  assertSafeResolvedDestination: async () => undefined,
 }));
 
 import { runAutomationForEvent, buildContext } from "@/lib/automation/engine";
 import { automationRulesHandler } from "@/lib/automation/engine.handler";
 import { ENTIDADE_ESPERADA_POR_GATILHO, TRIGGER_EVENTS } from "@/lib/schemas/webhooks";
 import { TRIGGER_LABELS } from "@/app/app/webhooks/_components/labels";
-import { idDaEntrega } from "@/lib/automation/actions/call-webhook";
+import { deliveryId } from "@/lib/automation/actions/call-webhook";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
@@ -275,8 +275,8 @@ describe("closure, reopening and change of person responsible triggers (#1528)",
     expect(JSON.stringify(corpos[0]!.data)).not.toContain("nao-pode-sair");
 
 
-    expect(corpos[0]!.delivery_id).toBe(idDaEntrega("evt-arrasto", RULE_GAIN, 0, actions));
-    expect(corpos[1]!.delivery_id).toBe(idDaEntrega("evt-botao", RULE_GAIN, 0, actions));
+    expect(corpos[0]!.delivery_id).toBe(deliveryId("evt-arrasto", RULE_GAIN, 0, actions));
+    expect(corpos[1]!.delivery_id).toBe(deliveryId("evt-botao", RULE_GAIN, 0, actions));
     expect(corpos[0]!.delivery_id).not.toBe(corpos[1]!.delivery_id);
 
     const runs = tables.automation_rule_runs!;
@@ -347,11 +347,11 @@ describe("closure, reopening and change of person responsible triggers (#1528)",
 
 
     expect(corpos).toHaveLength(2);
-    const withoutOptIn = corpos.find((c) => c.delivery_id === idDaEntrega("evt-atribuicao", RULE_ASSIGNMENT, 0, [{ type: "call_webhook", config: { url } }]));
+    const withoutOptIn = corpos.find((c) => c.delivery_id === deliveryId("evt-atribuicao", RULE_ASSIGNMENT, 0, [{ type: "call_webhook", config: { url } }]));
     const withOptIn = corpos.find(
       (c) =>
         c.delivery_id ===
-        idDaEntrega("evt-atribuicao", RULE_ASSIGNMENT_OPTIN, 0, [
+        deliveryId("evt-atribuicao", RULE_ASSIGNMENT_OPTIN, 0, [
           { type: "call_webhook", config: { url, include_owner: true } },
         ]),
     );

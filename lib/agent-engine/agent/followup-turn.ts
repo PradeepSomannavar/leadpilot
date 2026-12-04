@@ -43,7 +43,7 @@ import { runBeforeSend } from '../guardrails/before-send';
 import { definicaoNaConexao } from '@/lib/channels/linha-do-espelho';
 import { estadoDaJanela } from '@/lib/channels/janela';
 import { renderTemplateBody } from '@/lib/channels/meta/render-template';
-import { contextoDoContato, renderizarTextoDeFollowup } from '@/lib/automation/texto-do-followup';
+import { contactContext, renderFollowupText } from '@/lib/automation/texto-do-followup';
 import { classificarMidiaComLegenda, type TipoDeMidiaComLegenda } from '@/lib/messaging/media/midia-com-legenda';
 import { isStatusSendable } from '@/lib/channels/meta/template-binding';
 import { deriveTemplateContract } from '@/lib/channels/meta/template-contract';
@@ -66,9 +66,9 @@ import {
   type LeadCheckpointRow,
 } from './inbound-turn';
 import { isLeadInHandoff } from './human-handoff';
-import { AgendaPuladoError, MOTIVO_DO_PULO, decidirNoEnvio } from '@/lib/agenda/escolha-no-envio';
-import { escolhaDoFluxoPg } from '@/lib/agenda/escolha-no-envio-leitura';
-import { protecaoAgendaPg } from '@/lib/agenda/protecao-followup';
+import { CalendarSkipError, MOTIVO_DO_PULO, decideAtSend } from '@/lib/agenda/escolha-no-envio';
+import { flowChoicePg } from '@/lib/agenda/escolha-no-envio-leitura';
+import { calendarProtectionPg } from '@/lib/agenda/protecao-followup';
 import { aplicarPessoaNoComandoAoTurno } from '@/lib/followup/pessoa-no-comando-no-turno';
 import { liberaEnvioComODono } from '@/lib/followup/envio-com-o-dono';
 import { fusoDaOrganizacao } from './fuso-da-org';
@@ -729,10 +729,10 @@ async function runFlowDrivenTurn(
 
 
 
-    const selectionFromCalendar = await escolhaDoFluxoPg(pool, target.tenantId, enrollmentId);
+    const selectionFromCalendar = await flowChoicePg(pool, target.tenantId, enrollmentId);
     if (selectionFromCalendar === 'nao_enviar') {
-      const decisionFromCalendar = decidirNoEnvio(
-        await protecaoAgendaPg(pool, target.tenantId, target.leadId, clock()),
+      const decisionFromCalendar = decideAtSend(
+        await calendarProtectionPg(pool, target.tenantId, target.leadId, clock()),
         selectionFromCalendar,
       );
       if (decisionFromCalendar.acao === 'pular') {
@@ -815,7 +815,7 @@ async function runFlowDrivenTurn(
 
 
 
-        if (!(err instanceof AgendaPuladoError)) throw err;
+        if (!(err instanceof CalendarSkipError)) throw err;
         runLog.info('passo do fluxo pulado na guarda do envio — o contato tem horário marcado', {
           motivo: MOTIVO_DO_PULO,
           appointment_id: err.protection.appointment_id,
@@ -1056,7 +1056,7 @@ function interpolateReturnOfPayload(
     index === undefined || total === undefined
       ? text
       : text.replaceAll('{{volta}}', String(index)).replaceAll('{{voltas}}', String(total));
-  return contextLocal ? renderizarTextoDeFollowup(withReturn, contextLocal) : withReturn;
+  return contextLocal ? renderFollowupText(withReturn, contextLocal) : withReturn;
 }
 
 
@@ -1137,7 +1137,7 @@ async function resolveFlowSendBody(
   const body = rows[0]?.body;
   if (body !== undefined && body.length > 0) {
 
-    const contextLocal2 = await contextoDoContato(pool, tenantId, contactId);
+    const contextLocal2 = await contactContext(pool, tenantId, contactId);
     return { tipo: 'texto', body: interpolateReturnOfPayload(body, input.voltaIndex, input.voltaTotal, contextLocal2) };
   }
 

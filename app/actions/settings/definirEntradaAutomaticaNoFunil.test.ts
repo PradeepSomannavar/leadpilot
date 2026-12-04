@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({
   audit: vi.fn(),
   loadAuthUser: vi.fn(),
   resolveActiveOrg: vi.fn(),
-  mfaEmDivida: vi.fn(),
+  isMfaOutstanding: vi.fn(),
   createAdminClient: vi.fn(),
 }));
 
@@ -13,7 +13,7 @@ vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
 vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: mocks.loadAuthUser,
   resolveActiveOrg: mocks.resolveActiveOrg,
-  mfaEmDivida: mocks.mfaEmDivida,
+  isMfaOutstanding: mocks.isMfaOutstanding,
 }));
 vi.mock("@/lib/impersonate/support", () => ({ supportWriteError: () => null }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.createAdminClient }));
@@ -66,7 +66,7 @@ beforeEach(() => {
   mocks.createAdminClient.mockReturnValue(mockAdmin());
   mocks.loadAuthUser.mockResolvedValue(USER);
   mocks.resolveActiveOrg.mockResolvedValue({ orgId: ORG, role: "manager" });
-  mocks.mfaEmDivida.mockResolvedValue(false);
+  mocks.isMfaOutstanding.mockResolvedValue(false);
 });
 
 describe("definirEntradaAutomaticaNoFunil", () => {

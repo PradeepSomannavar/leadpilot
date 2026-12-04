@@ -11,7 +11,7 @@ let ORG: string;
 const PLANO = "33333333-3333-4333-8333-333333333333";
 vi.mock("next/navigation", () => ({ redirect: (p: string) => { throw new Error(`REDIRECT:${p}`); } }));
 vi.mock("@/lib/auth/server", () => ({ requireAuth: async () => ({ id: USER, idioma: "pt-BR", support: h.support, is_platform_admin: h.platformAdmin, platform_admin_scope: h.scope }),
-  orgAtivaSemPortao: async () => ({ orgId: ORG, role: h.role, name: "Empresa de teste" }), exigirProvaDeMfa: h.mfa }));
+  activeOrganizationWithoutGate: async () => ({ orgId: ORG, role: h.role, name: "Empresa de teste" }), requireMfaProof: h.mfa }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => h.banco.cliente }));
 vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: async () => true }));
 vi.mock("@/lib/cobranca/configuracao", () => ({ provedorDaInstalacao: async () => "asaas" }));

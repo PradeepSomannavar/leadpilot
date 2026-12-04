@@ -6,14 +6,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { PainelDeMarcacao } from "@/components/agenda/PainelDeMarcacao";
 import type { Pessoa } from "@/components/agenda/tipos";
 import {
-  CAMPOS_DA_LISTA,
-  PAPEL_MINIMO_DA_LISTA,
-  motivoDaFalhaNaLista,
+  PEOPLE_LIST_FIELDS,
+  MIN_PEOPLE_LIST_ROLE,
+  peopleListFailureReason,
 } from "@/lib/agenda/lista-de-pessoas";
-import { resolverResponsavelDoPainel } from "@/lib/agenda/responsavel-do-painel";
+import { resolveDashboardOwner } from "@/lib/agenda/responsavel-do-painel";
 import {
-  MENSAGEM_UNICA_QUE_NAO_DISTINGUIA,
-  mensagemDoDiaSemJanela,
+  OLD_GENERIC_NO_SLOTS_MESSAGE,
+  dayWithoutWindowMessage,
 } from "@/lib/agenda/o-que-falta-no-dia";
 
 afterEach(cleanup);
@@ -27,7 +27,7 @@ describe("(a) 'You' belongs to those who are logged in, not those who failed to 
   it("without the team list, the owner's journey does NOT become 'You'", () => {
 
 
-    const person = resolverResponsavelDoPainel({
+    const person = resolveDashboardOwner({
       pessoas: [],
       donoId: OWNER.id,
       usuarioId: ATTENDANT,
@@ -38,7 +38,7 @@ describe("(a) 'You' belongs to those who are logged in, not those who failed to 
   });
 
   it("the agenda itself keeps saying 'You'", () => {
-    const person = resolverResponsavelDoPainel({
+    const person = resolveDashboardOwner({
       pessoas: [],
       donoId: ATTENDANT,
       usuarioId: ATTENDANT,
@@ -48,7 +48,7 @@ describe("(a) 'You' belongs to those who are logged in, not those who failed to 
   });
 
   it("with the list in hand, the name is that of the owner of the agenda", () => {
-    const person = resolverResponsavelDoPainel({
+    const person = resolveDashboardOwner({
       pessoas: [OWNER, { id: ATTENDANT, nome: "Bruno", trilha: 2 }],
       donoId: OWNER.id,
       usuarioId: ATTENDANT,
@@ -58,7 +58,7 @@ describe("(a) 'You' belongs to those who are logged in, not those who failed to 
   });
 
   it("no defined owner, the agenda belongs to whoever is logged in", () => {
-    const person = resolverResponsavelDoPainel({
+    const person = resolveDashboardOwner({
       pessoas: [OWNER, { id: ATTENDANT, nome: "Bruno", trilha: 2 }],
       donoId: null,
       usuarioId: ATTENDANT,
@@ -72,7 +72,7 @@ describe("(a) 'You' belongs to those who are logged in, not those who failed to 
       <PainelDeMarcacao
         ancora={NOW}
         agora={NOW}
-        responsavel={resolverResponsavelDoPainel({
+        responsavel={resolveDashboardOwner({
           pessoas: [],
           donoId: OWNER.id,
           usuarioId: ATTENDANT,
@@ -108,20 +108,20 @@ function build(about: Props = {}) {
 
 describe("(b) time off and non-existent work require different things", () => {
   it("the time off INSIDE the journey says that the day is outside of it", () => {
-    const slack = mensagemDoDiaSemJanela(true);
+    const slack = dayWithoutWindowMessage(true);
 
     expect(slack).toContain("This day is outside the published schedule (day off or no office hours).");
 
 
-    expect(slack).not.toBe(MENSAGEM_UNICA_QUE_NAO_DISTINGUIA);
+    expect(slack).not.toBe(OLD_GENERIC_NO_SLOTS_MESSAGE);
   });
 
   it("those who have never published a day hear the other case, not the one about time off", () => {
-    const withoutJourney = mensagemDoDiaSemJanela(false);
+    const withoutJourney = dayWithoutWindowMessage(false);
 
     expect(withoutJourney).toContain("No schedule published yet — no day opens.");
     expect(withoutJourney).not.toContain("fora da jornada publicada");
-    expect(withoutJourney).not.toBe(mensagemDoDiaSemJanela(true));
+    expect(withoutJourney).not.toBe(dayWithoutWindowMessage(true));
   });
 
   it("the panel says the case of slack without repeating the phrase that did not distinguish", () => {
@@ -132,7 +132,7 @@ describe("(b) time off and non-existent work require different things", () => {
 
     const text = screen.getByTestId("painel-de-marcacao").textContent ?? "";
 
-    expect(text).not.toContain(MENSAGEM_UNICA_QUE_NAO_DISTINGUIA);
+    expect(text).not.toContain(OLD_GENERIC_NO_SLOTS_MESSAGE);
   });
 
   it("without any journey, the screen doesn't pretend it's just the day that is empty", () => {
@@ -152,7 +152,7 @@ describe("(b) time off and non-existent work require different things", () => {
   it("the phrase about the day off appears LITERALLY on the screen — `t(variável)` escaped the guard", () => {
     const screenLocal = source("components/agenda/PainelDeMarcacao.tsx");
 
-    expect(screenLocal).toContain(`t(${JSON.stringify(mensagemDoDiaSemJanela(true))})`);
+    expect(screenLocal).toContain(`t(${JSON.stringify(dayWithoutWindowMessage(true))})`);
   });
 });
 
@@ -164,19 +164,19 @@ function source(rel: string): string {
 
 describe("(c) the Attendant reads the list of people on the agenda", () => {
   it("the minimum role on the list is that of the Attendant, not that of the person who reads the team", () => {
-    expect(PAPEL_MINIMO_DA_LISTA).toBe("agent");
+    expect(MIN_PEOPLE_LIST_ROLE).toBe("agent");
   });
 
   it("the exposed list is minimal: calendar label, no separate email or last access", () => {
-    expect([...CAMPOS_DA_LISTA]).toEqual(["user_id", "role", "full_name", "display_label"]);
-    expect(CAMPOS_DA_LISTA).not.toContain("email");
-    expect(CAMPOS_DA_LISTA).not.toContain("last_sign_in_at");
+    expect([...PEOPLE_LIST_FIELDS]).toEqual(["user_id", "role", "full_name", "display_label"]);
+    expect(PEOPLE_LIST_FIELDS).not.toContain("email");
+    expect(PEOPLE_LIST_FIELDS).not.toContain("last_sign_in_at");
   });
 
   it("the list route uses the minimum role and only selects what the bar uses", () => {
     const route = source("app/api/v1/agenda/pessoas/route.ts");
 
-    expect(route).toContain("requireRole(PAPEL_MINIMO_DA_LISTA");
+    expect(route).toContain("requireRole(MIN_PEOPLE_LIST_ROLE");
     expect(route).toContain('.select("user_id, role")');
     expect(route).not.toContain("selectedEmail");
     expect(route).not.toContain('select("user_id, role, email');
@@ -190,7 +190,7 @@ describe("(c) the Attendant reads the list of people on the agenda", () => {
   });
 
   it("when the list does not appear, the screen says WHAT permission it is", () => {
-    const notice = motivoDaFalhaNaLista(403);
+    const notice = peopleListFailureReason(403);
 
     expect(notice).toContain("Seeing someone else's calendar requires reading the team list (agent role or above), and your role doesn't allow it.");
     expect(notice).toContain("Seeing someone else's calendar requires reading the team list (agent role or above), and your role doesn't allow it.");
@@ -199,7 +199,7 @@ describe("(c) the Attendant reads the list of people on the agenda", () => {
     expect(notice).not.toContain("You don't have permission for this action");
 
     const hook = source("hooks/agenda/usePessoasDaAgenda.ts");
-    expect(hook).toContain("motivoDaFalhaNaLista");
+    expect(hook).toContain("peopleListFailureReason");
   });
 });
 

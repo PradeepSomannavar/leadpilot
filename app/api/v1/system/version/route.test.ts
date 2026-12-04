@@ -8,8 +8,8 @@ import { audit } from "@/lib/audit";
 
 vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: vi.fn(),
-  mfaEmDivida: vi.fn(async () => false),
-  mfaEmDividaEstrita: vi.fn(async () => false),
+  isMfaOutstanding: vi.fn(async () => false),
+  isMfaOutstandingStrict: vi.fn(async () => false),
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 const pa = vi.hoisted(() => ({ row: null as Record<string, unknown> | null }));

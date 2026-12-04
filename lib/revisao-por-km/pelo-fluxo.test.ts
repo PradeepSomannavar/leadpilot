@@ -6,7 +6,7 @@ vi.mock("@/lib/revisao-por-km/modulo", () => ({
 }));
 
 import { armarProximaRevisaoPeloFluxo } from "@/lib/revisao-por-km/pelo-fluxo";
-import { casaNaData } from "@/lib/automation/gatilho-de-data-do-funil";
+import { matchesDate } from "@/lib/automation/gatilho-de-data-do-funil";
 
 const FIELDS_OF_PIPELINE = [
   { key: "data_retirada", label: "Data da retirada", type: "date" },
@@ -74,7 +74,7 @@ describe("Schedule next review through the flow", () => {
     const writing = callsLocal.find((c) => c.sql.includes("fn_lead_anotar_campos"));
     expect(writing).toBeDefined();
     expect(writing!.params).toEqual(["org-1", "lead-1", JSON.stringify({ proxima_revisao: "2026-10-28" })]);
-    expect(casaNaData("2026-10-28", "2026-09-28", 30)).toBe(true);
+    expect(matchesDate("2026-10-28", "2026-09-28", 30)).toBe(true);
   });
 
   it("A nonmileage reply neither recalculates nor rearms", async () => {

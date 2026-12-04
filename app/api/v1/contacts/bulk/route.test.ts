@@ -171,7 +171,7 @@ vi.mock("@/lib/auth/require-role", () => ({
         },
   ),
   // The individual GET route resolves the SESSION org here, never from the body.
-  orgAtivaDaApi: vi.fn(async () => ({ ok: true, org: { orgId: ORG_A } })),
+  apiActiveOrganization: vi.fn(async () => ({ ok: true, org: { orgId: ORG_A } })),
 }));
 vi.mock("@/lib/auth/server", () => ({ loadAuthUser: vi.fn(async () => ({ idioma: "pt-BR" })) }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));

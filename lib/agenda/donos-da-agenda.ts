@@ -2,7 +2,7 @@ import { isServiceRoleConfigured } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
-export async function donosDaAgenda(
+export async function calendarOwners(
   organizationId: string,
 ): Promise<{ donos: string[]; erro: string | null }> {
   const client = isServiceRoleConfigured() ? createAdminClient() : await createClient();

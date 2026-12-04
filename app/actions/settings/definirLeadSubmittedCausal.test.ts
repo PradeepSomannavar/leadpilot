@@ -17,9 +17,9 @@ vi.mock("@/lib/audit", () => ({ audit: deps.audit }));
 vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: deps.user,
   resolveActiveOrg: deps.org,
-  mfaEmDivida: deps.mfa,
+  isMfaOutstanding: deps.mfa,
 }));
-vi.mock("@/lib/auth/pode-administrar-empresa", () => ({ podeAdministrarEmpresa: deps.pode }));
+vi.mock("@/lib/auth/pode-administrar-empresa", () => ({ canManageCompany: deps.pode }));
 vi.mock("@/lib/impersonate/support", () => ({ supportWriteError: deps.suporte }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ rpc: deps.rpc }) }));
 

@@ -11,7 +11,7 @@ import { ehVersaoPublicada, textoDaRodadaDoBanco } from "@/lib/system/update-run
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";
-import { irAoDesafioDeMfa } from "@/lib/auth/ir-ao-desafio-de-mfa";
+import { goToMfaChallenge } from "@/lib/auth/ir-ao-desafio-de-mfa";
 
 // Sem `cd <pasta>`: o instalador não fixa o nome da pasta do clone
 // (REPO_DIR é configurável, default "deskcommcrm" minúsculo) — quem tem …
@@ -97,7 +97,7 @@ export function UpdatePanel() {
     onError: (err) => {
       // O código desta sessão venceu (ou nunca foi provado): "tente de novo"
       // não resolve, e entrar de novo não o pede a quem confiou no dispositivo.
-      if (err instanceof ApiError && err.code === "mfa_required") return irAoDesafioDeMfa();
+      if (err instanceof ApiError && err.code === "mfa_required") return goToMfaChallenge();
       // 409 é estado de negócio ("já tem um run rodando" / "já está em dia"),
       // não falha técnica — mostra a mensagem que a API já escreveu em …
       const mensagem =
@@ -117,7 +117,7 @@ export function UpdatePanel() {
       queryClient.invalidateQueries({ queryKey: ["system-version"] });
     },
     onError: (err) => {
-      if (err instanceof ApiError && err.code === "mfa_required") return irAoDesafioDeMfa();
+      if (err instanceof ApiError && err.code === "mfa_required") return goToMfaChallenge();
       const mensagem =
         err instanceof ApiError && err.status === 409
           ? t(err.message)
@@ -135,7 +135,7 @@ export function UpdatePanel() {
       queryClient.invalidateQueries({ queryKey: ["system-version"] });
     },
     onError: (err) => {
-      if (err instanceof ApiError && err.code === "mfa_required") return irAoDesafioDeMfa();
+      if (err instanceof ApiError && err.code === "mfa_required") return goToMfaChallenge();
       const mensagem =
         err instanceof ApiError && err.status === 409
           ? t(err.message)

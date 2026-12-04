@@ -1,4 +1,4 @@
-import { protecaoAgendaSupabase, type ProtecaoAgenda } from "@/lib/agenda/protecao-followup";
+import { calendarProtectionSupabase, type CalendarProtection } from "@/lib/agenda/protecao-followup";
 import { buscaEmLotes } from "@/lib/supabase/em-lotes";
 import type { Role } from "@/lib/auth/types";
 
@@ -43,7 +43,7 @@ export interface AtRiskLead {
   next_followup_at: string | null;
   conversation_id: string | null;
   pipeline_id: string;
-  agenda?: ProtecaoAgenda;
+  agenda?: CalendarProtection;
 }
 
 
@@ -229,7 +229,7 @@ export async function carregaRadarDeRisco(
     }
   }
 
-  const calendar = await protecaoAgendaSupabase(admin, organizationId, contactIds, now);
+  const calendar = await calendarProtectionSupabase(admin, organizationId, contactIds, now);
   if ([...calendar.values()].some(p => p.motivo === "leitura_indisponivel")) throw new Error("radar_agenda_indisponivel");
   const radar: AtRiskLead[] = [];
   const counts: Record<RiskBucket, number> = { critico: 0, em_risco: 0, em_voo: 0, em_dia: 0 };

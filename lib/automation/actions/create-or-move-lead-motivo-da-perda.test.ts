@@ -10,7 +10,7 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 
 import { getAction } from "@/lib/automation/actions";
 import "@/lib/automation/actions/create-or-move-lead";
-import { resultadoParaRecibo } from "@/lib/automation/resultado-para-recibo";
+import { resultForReceipt } from "@/lib/automation/resultado-para-recibo";
 import type { ActionCtx } from "@/lib/automation/types";
 import { ORG_ID, PIPE, etapa, funilRow, makeDb, negocio } from "@/tests/helpers/stages-db-double";
 
@@ -126,7 +126,7 @@ describe("(b) an OLD rule without a reason does not move and the receipt shows t
     expect(result.error).toBe("lost_reason_required");
 
 
-    expect(resultadoParaRecibo(result).error).toBe("lost_reason_required");
+    expect(resultForReceipt(result).error).toBe("lost_reason_required");
 
     const row = db.tabelas.crm_leads.find((l) => l.id === "lead-1");
     expect(row?.stage_id).toBe("novo");

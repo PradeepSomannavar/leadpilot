@@ -12,7 +12,7 @@ const deps = vi.hoisted(() => ({
 }));
 
 // The action uses escritaDeAdminOuRecusa, which calls this helper.
-vi.mock("@/lib/auth/requirePlatformAdmin", () => ({ requirePlatformAdminEscrita: () => deps.escrita() }));
+vi.mock("@/lib/auth/requirePlatformAdmin", () => ({ requirePlatformAdminWrite: () => deps.escrita() }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("next/cache", () => ({ revalidatePath: deps.revalidar }));
 vi.mock("@/lib/audit", () => ({ audit: deps.audit }));
@@ -46,7 +46,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-import { EscritaDePlatformAdminNegada } from "@/lib/auth/recusa-de-escrita-de-admin";
+import { PlatformAdminWriteDenied } from "@/lib/auth/recusa-de-escrita-de-admin";
 import { updateMoldeDeIa } from "./updateMoldeDeIa";
 
 const TEMPLATE = "5727bccd-60cc-4a2c-8979-9378cb204904";
@@ -148,7 +148,7 @@ describe("updateMoldeDeIa", () => {
   it.each(["forbidden_scope", "mfa_required"] as const)(
     "a write rejection (%s) COMES BACK as a result and nothing is read, saved, or audited",
     async (codigo) => {
-      deps.escrita.mockRejectedValue(new EscritaDePlatformAdminNegada(codigo));
+      deps.escrita.mockRejectedValue(new PlatformAdminWriteDenied(codigo));
       expect(await updateMoldeDeIa({ molde_de_ia_org_id: TEMPLATE })).toEqual({ ok: false, error: codigo });
       expect(deps.upsert).not.toHaveBeenCalled();
       expect(deps.audit).not.toHaveBeenCalled();

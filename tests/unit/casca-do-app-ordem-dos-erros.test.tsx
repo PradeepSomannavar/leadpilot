@@ -13,7 +13,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/lib/channels/health", () => ({ listarConexoesCaidas: vi.fn(async () => []) }));
 vi.mock("@/lib/instalacao/modulos", () => ({ modulosLigados: async () => [] }));
-vi.mock("@/lib/auth/vinculo-revogado", () => ({ acessoFoiRevogado: async () => false }));
+vi.mock("@/lib/auth/vinculo-revogado", () => ({ wasAccessRevoked: async () => false }));
 vi.mock("@/lib/branding/instalacao", () => ({ marcaDaInstalacao: async () => ({}) }));
 vi.mock("@/lib/branding/organizacao", () => ({
   resolverMarcaDaOrganizacao: () => ({ name: "x", logoUrl: null, cor: "#000000",
@@ -84,7 +84,7 @@ describe("/app shell: parallel reads do not change the order of errors or leave 
   it("Mfa requirement: non-admin without org does not read anything; admin with org read both", async () => {
     const p1: string[] = [];
     vi.mocked(createAdminClient).mockReturnValue(customer(p1, {}) as never);
-    const { exigenciaDeMfa: exigenciaOfMfa } = await import("@/lib/auth/server");
+    const { mfaRequirement: exigenciaOfMfa } = await import("@/lib/auth/server");
     await exigenciaOfMfa("agent", false, U, undefined);
     expect(p1).toEqual([]);
     const p2: string[] = [];
@@ -107,7 +107,7 @@ describe("/app shell: parallel reads do not change the order of errors or leave 
         loadAuthUser: async () => ({ id: U, idioma: "pt-BR", is_platform_admin: false, support: null, organizations: [] }),
         resolveActiveOrg: async () => ({ orgId: O, role: "admin", interface_settings: null }),
         isMfaEnrolled: async () => true,
-        exigirProvaDeMfa: async () => {},
+        requireMfaProof: async () => {},
         requiresMfa: async () => false,
       }));
       const { default: AppLayout } = await import("@/app/app/layout");

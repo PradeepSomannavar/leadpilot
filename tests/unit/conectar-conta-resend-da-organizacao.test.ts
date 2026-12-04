@@ -20,11 +20,11 @@ import { conectarContaResendDaOrganizacao, desconectarContaResendDaOrganizacao }
 import { decryptKey, byteaToBuffer } from "@/lib/crypto/aes_gcm";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { loadAuthUser, mfaEmDivida, resolveActiveOrg } from "@/lib/auth/server";
-import { podeAdministrarEmpresa } from "@/lib/auth/pode-administrar-empresa";
+import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
+import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 
-vi.mock("@/lib/auth/server", () => ({ loadAuthUser: vi.fn(), resolveActiveOrg: vi.fn(), mfaEmDivida: vi.fn() }));
-vi.mock("@/lib/auth/pode-administrar-empresa", () => ({ podeAdministrarEmpresa: vi.fn() }));
+vi.mock("@/lib/auth/server", () => ({ loadAuthUser: vi.fn(), resolveActiveOrg: vi.fn(), isMfaOutstanding: vi.fn() }));
+vi.mock("@/lib/auth/pode-administrar-empresa", () => ({ canManageCompany: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ supportWriteError: vi.fn(() => false) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => {}) }));
@@ -51,8 +51,8 @@ beforeEach(() => {
 
   vi.mocked(loadAuthUser).mockResolvedValue({ id: "user-1", support: null } as never);
   vi.mocked(resolveActiveOrg).mockResolvedValue({ orgId: "org-1", role: "admin" } as never);
-  vi.mocked(podeAdministrarEmpresa).mockReturnValue(true as never);
-  vi.mocked(mfaEmDivida).mockResolvedValue(false as never);
+  vi.mocked(canManageCompany).mockReturnValue(true as never);
+  vi.mocked(isMfaOutstanding).mockResolvedValue(false as never);
 });
 
 describe("conectarContaResendDaOrganizacao", () => {
@@ -130,14 +130,14 @@ describe("conectarContaResendDaOrganizacao", () => {
   });
 
   it("no admin role is `forbidden_role`, and nothing is recorded", async () => {
-    vi.mocked(podeAdministrarEmpresa).mockReturnValue(false as never);
+    vi.mocked(canManageCompany).mockReturnValue(false as never);
     const r = await conectarContaResendDaOrganizacao(INPUT);
     expect(r).toEqual({ ok: false, error: "forbidden_role" });
     expect(upsertMock).not.toHaveBeenCalled();
   });
 
   it("MFA in debt is `mfa_required`", async () => {
-    vi.mocked(mfaEmDivida).mockResolvedValue(true as never);
+    vi.mocked(isMfaOutstanding).mockResolvedValue(true as never);
     const r = await conectarContaResendDaOrganizacao(INPUT);
     expect(r).toEqual({ ok: false, error: "mfa_required" });
     expect(upsertMock).not.toHaveBeenCalled();

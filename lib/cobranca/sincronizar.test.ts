@@ -4,9 +4,9 @@ import { argumentos, bancoFalso, filtros, operacao, type BancoFalso, type Cadeia
 
 import type { AdaptadorDeCobranca, Situacao } from "@/lib/cobranca/provedores/contrato";
 
-const h = vi.hoisted(() => ({ audit: vi.fn(), invalidarOrg: vi.fn() }));
+const h = vi.hoisted(() => ({ audit: vi.fn(), invalidateOrganization: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
-vi.mock("@/lib/auth/cache-curto", () => ({ invalidarOrg: h.invalidarOrg }));
+vi.mock("@/lib/auth/cache-curto", () => ({ invalidateOrganization: h.invalidateOrganization }));
 vi.mock("@/lib/cobranca/provedores", () => ({
   adaptador: () => {
     throw new Error("use deps.adaptador no teste");
@@ -228,7 +228,7 @@ describe("Synchronize", () => {
     expect(filtros(closed!)).toEqual([["eq", "organization_id", ORG], ["eq", "kind", "cobranca"], ["is", "ref_kind", null], ["eq", "status", "open"]]);
     expect(rpcs("fn_reativar_organizacao")[0]?.args).toEqual({ p_org: ORG, p_kind_exigido: "cobranca", p_ator: null });
     expect(actions()).toEqual(["cobranca.estado_mudou", "cobranca.org_reativada"]);
-    expect(h.invalidarOrg).toHaveBeenCalledWith(ORG);
+    expect(h.invalidateOrganization).toHaveBeenCalledWith(ORG);
   });
 
   it("Past limit with 49 h final notice and fresh read suspends, records suspension and audits", async () => {
@@ -239,7 +239,7 @@ describe("Synchronize", () => {
     expect(rpcs("fn_suspender_organizacao")).toEqual([]);
     expect(rpcs("fn_cobranca_registrar_aviso")[0]?.args).toMatchObject({ p_aviso: "suspensa", p_severidade: "critical" });
     expect(actions()).toContain("cobranca.org_suspensa");
-    expect(h.invalidarOrg).toHaveBeenCalledWith(ORG);
+    expect(h.invalidateOrganization).toHaveBeenCalledWith(ORG);
   });
 
   it("⭐ Payment between decision and suspension causes SQL rejection without suspension, audit or email", async () => {

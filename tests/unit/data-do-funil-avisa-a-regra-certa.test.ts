@@ -27,7 +27,7 @@ import "@/lib/automation/actions/register-all";
 import { runAutomationForEvent } from "@/lib/automation/engine";
 import {
   GATILHO_DE_DATA_DO_FUNIL,
-  chaveDeDisparo,
+  triggerKey,
 } from "@/lib/automation/gatilho-de-data-do-funil";
 import { env } from "@/lib/env";
 import { ENTIDADE_ESPERADA_POR_GATILHO } from "@/lib/schemas/webhooks";
@@ -513,6 +513,6 @@ describe("the engine respects the driven event", () => {
   });
 
   it("the key to the lock is rule+lead, not just the lead", () => {
-    expect(chaveDeDisparo(RULE_240, LEAD_ATELIE)).toBe(`${RULE_240}:${LEAD_ATELIE}`);
+    expect(triggerKey(RULE_240, LEAD_ATELIE)).toBe(`${RULE_240}:${LEAD_ATELIE}`);
   });
 });

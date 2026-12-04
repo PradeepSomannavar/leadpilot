@@ -8,11 +8,11 @@ import {
 import { carregarComportamentoDaInstalacao } from "@/lib/instalacao/comportamento-servidor";
 import { esquecerComportamento, invalidarComportamento } from "@/lib/instalacao/comportamento";
 import {
-  esquecerModoDeCadastro,
-  invalidarModoDeCadastro,
-  modoDeCadastro,
+  forgetSignupMode,
+  invalidateSignupMode,
+  signupMode,
 } from "@/lib/auth/politica-de-cadastro";
-import { configuracaoDoGoogle, invalidarCredencialDoGoogle } from "@/lib/agenda/google/config";
+import { googleConfig, invalidateGoogleCredential } from "@/lib/agenda/google/config";
 import { appDaMeta, invalidarAppDaMeta } from "@/lib/channels/meta/app";
 
 
@@ -124,8 +124,8 @@ const MEMOS: Memo[] = [
     tabela: "platform_settings",
     antes: { signup_mode: "aberto" },
     depois: { signup_mode: "so_convite" },
-    ler: modoDeCadastro,
-    invalidar: invalidarModoDeCadastro,
+    ler: signupMode,
+    invalidar: invalidateSignupMode,
     esperado: "so_convite",
   },
   {
@@ -133,8 +133,8 @@ const MEMOS: Memo[] = [
     tabela: "platform_google_oauth",
     antes: null,
     depois: { client_id: "id-gravado-pela-tela", client_secret_encrypted: "c1" },
-    ler: async () => (await configuracaoDoGoogle("https://crm.exemplo.com"))?.clientId ?? null,
-    invalidar: invalidarCredencialDoGoogle,
+    ler: async () => (await googleConfig("https://crm.exemplo.com"))?.clientId ?? null,
+    invalidar: invalidateGoogleCredential,
     esperado: "id-gravado-pela-tela",
   },
   {
@@ -155,7 +155,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", fetchHowNext);
   for (const memo of MEMOS) memo.invalidar();
   esquecerComportamento();
-  esquecerModoDeCadastro();
+  forgetSignupMode();
 });
 
 afterEach(() => {

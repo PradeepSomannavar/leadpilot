@@ -30,7 +30,7 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 
-const { loadAuthUser, ehSessaoAusente: isSessionAusente } = await import("@/lib/auth/server");
+const { loadAuthUser, isMissingSession: isSessionAusente } = await import("@/lib/auth/server");
 
 beforeEach(() => {
   errors.length = 0;

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { podeCriarPessoaComSenha } from "@/lib/auth/criar-pessoa-com-senha";
+import { canCreateUserWithPassword } from "@/lib/auth/criar-pessoa-com-senha";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { ROLE_RANK } from "@/lib/auth/types";
@@ -42,7 +42,7 @@ export default async function TeamPage({
   const isAdmin = !!activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.admin;
   const isManager = !!activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.manager;
   // A porta de "criar com senha" só aparece onde a rota aceitaria (doc 310 A).
-  const criaComSenha = isAdmin && (await podeCriarPessoaComSenha(user, createAdminClient()));
+  const criaComSenha = isAdmin && (await canCreateUserWithPassword(user, createAdminClient()));
 
   return (
     <div className="flex h-full flex-col gap-6 md:p-6">

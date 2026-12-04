@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checarGuardasDeContato } from "@/lib/automation/guarda-do-contato";
+import { checkContactGuards } from "@/lib/automation/guarda-do-contato";
 import type { ActionCtx } from "@/lib/automation/types";
 
 function ctxWithContact(contact: unknown): ActionCtx {
@@ -16,38 +16,38 @@ function ctxWithContact(contact: unknown): ActionCtx {
 
 describe("checarGuardasDeContato", () => {
   it("no contact in context: no_contact", () => {
-    const r = checarGuardasDeContato(ctxWithContact(undefined));
+    const r = checkContactGuards(ctxWithContact(undefined));
     expect(r).toEqual({ ok: false, reason: "no_contact" });
   });
 
   it("blocked contact: contact_blocked", () => {
-    const r = checarGuardasDeContato(
+    const r = checkContactGuards(
       ctxWithContact({ id: "c1", is_blocked: true, phone_number: "+5511999999999" }),
     );
     expect(r).toEqual({ ok: false, reason: "contact_blocked" });
   });
 
   it("no phone: no_phone", () => {
-    const r = checarGuardasDeContato(ctxWithContact({ id: "c1", phone_number: null }));
+    const r = checkContactGuards(ctxWithContact({ id: "c1", phone_number: null }));
     expect(r).toEqual({ ok: false, reason: "no_phone" });
   });
 
   it("no consent object: PASSES — a default-created contact is not a refusal", () => {
-    const r = checarGuardasDeContato(
+    const r = checkContactGuards(
       ctxWithContact({ id: "c1", phone_number: "+5511999999999" }),
     );
     expect(r).toEqual({ ok: true, contact: { id: "c1", phone_number: "+5511999999999" } });
   });
 
   it("missing consent.marketing: PASSES", () => {
-    const r = checarGuardasDeContato(
+    const r = checkContactGuards(
       ctxWithContact({ id: "c1", phone_number: "+5511999999999", consent: {} }),
     );
     expect(r).toEqual({ ok: true, contact: { id: "c1", phone_number: "+5511999999999" } });
   });
 
   it("null granted_at WITHOUT declined_at: PASSES — exactly the column default", () => {
-    const r = checarGuardasDeContato(
+    const r = checkContactGuards(
       ctxWithContact({
         id: "c1",
         phone_number: "+5511999999999",
@@ -58,7 +58,7 @@ describe("checarGuardasDeContato", () => {
   });
 
   it("recorded declined_at: consent_declined — the person answered NO", () => {
-    const r = checarGuardasDeContato(
+    const r = checkContactGuards(
       ctxWithContact({
         id: "c1",
         phone_number: "+5511999999999",
@@ -71,7 +71,7 @@ describe("checarGuardasDeContato", () => {
   it("refusal overrides an older grant: declined_at blocks even with granted_at filled", () => {
 
 
-    const r = checarGuardasDeContato(
+    const r = checkContactGuards(
       ctxWithContact({
         id: "c1",
         phone_number: "+5511999999999",
@@ -84,7 +84,7 @@ describe("checarGuardasDeContato", () => {
   });
 
   it("consent granted, all valid: ok, returns the narrowed contact", () => {
-    const r = checarGuardasDeContato(
+    const r = checkContactGuards(
       ctxWithContact({
         id: "c1",
         is_blocked: false,
@@ -100,7 +100,7 @@ describe("checarGuardasDeContato", () => {
   it("guard order: missing contact takes precedence over every other reason", () => {
 
 
-    const r = checarGuardasDeContato(ctxWithContact(null));
+    const r = checkContactGuards(ctxWithContact(null));
     expect(r).toEqual({ ok: false, reason: "no_contact" });
   });
 
@@ -128,7 +128,7 @@ describe("checarGuardasDeContato", () => {
         },
       },
     };
-    const r = checarGuardasDeContato(ctx);
+    const r = checkContactGuards(ctx);
     expect(r).toEqual({ ok: true, contact: { id: "c1", phone_number: "+5511999999999" } });
   });
 });

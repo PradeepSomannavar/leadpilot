@@ -11,10 +11,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
-import { irAoDesafioDeMfa } from "@/lib/auth/ir-ao-desafio-de-mfa";
+import { goToMfaChallenge } from "@/lib/auth/ir-ao-desafio-de-mfa";
 import {
-  MENSAGEM_DA_RECUSA_DE_ESCRITA,
-  ehRecusaDeEscrita,
+  WRITE_REJECTION_MESSAGE,
+  isWriteRejection,
 } from "@/lib/auth/recusa-de-escrita-de-admin";
 
 /**
@@ -84,11 +84,11 @@ export function PainelDeLoginCodex({
         setCodigo("");
         return;
       }
-      if (r.error === "mfa_required") return irAoDesafioDeMfa();
+      if (r.error === "mfa_required") return goToMfaChallenge();
       setError(
         t(
-          ehRecusaDeEscrita(r.error)
-            ? MENSAGEM_DA_RECUSA_DE_ESCRITA[r.error]
+          isWriteRejection(r.error)
+            ? WRITE_REJECTION_MESSAGE[r.error]
             : (OUR_MESSAGES[r.error] ?? "We couldn't connect. Try again in a moment."),
         ),
       );
@@ -103,7 +103,7 @@ export function PainelDeLoginCodex({
         setJustConnected(false);
         return;
       }
-      if (r.error === "mfa_required") return irAoDesafioDeMfa();
+      if (r.error === "mfa_required") return goToMfaChallenge();
       setError(t(OUR_MESSAGES[r.error] ?? "We couldn't disconnect. Try again in a moment."));
     });
   }

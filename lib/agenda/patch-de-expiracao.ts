@@ -1,4 +1,4 @@
-export function patchDeExpiracao(now: Date) {
+export function expirationPatch(now: Date) {
   return {
     status: "cancelled" as const,
     cancelled_at: now.toISOString(),

@@ -104,7 +104,7 @@ if (typeof createObjectURL === "function") {
 }
 
 const { beforeEach } = await import("vitest");
-const { esquecerTudo: forgetEverything } = await import("@/lib/auth/cache-curto");
+const { clearAll: forgetEverything } = await import("@/lib/auth/cache-curto");
 beforeEach(() => {
   forgetEverything();
 });

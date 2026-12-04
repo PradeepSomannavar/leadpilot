@@ -12,7 +12,7 @@ const deps = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/auth/requirePlatformAdmin", () => ({
-  requirePlatformAdminEscrita: deps.escrita,
+  requirePlatformAdminWrite: deps.escrita,
 }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/lib/audit", () => ({ audit: deps.audit }));

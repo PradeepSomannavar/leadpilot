@@ -1,4 +1,4 @@
-import { protecaoAgendaSupabase } from "@/lib/agenda/protecao-followup";
+import { calendarProtectionSupabase } from "@/lib/agenda/protecao-followup";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { buscaEmLotes } from "@/lib/supabase/em-lotes";
@@ -95,7 +95,7 @@ async function collectEClassify(
     }
   }
 
-  const calendar = await protecaoAgendaSupabase(admin, organizationId, contactIds, now);
+  const calendar = await calendarProtectionSupabase(admin, organizationId, contactIds, now);
   if ([...calendar.values()].some(p => p.motivo === "leitura_indisponivel")) throw new Error("risk_agenda_indisponivel");
   const states: EstadoCalculado[] = [];
   let withoutClock = 0;

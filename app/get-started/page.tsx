@@ -4,8 +4,8 @@ import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { createClient } from "@/lib/supabase/server";
 import { marcaDaSaida } from "@/lib/branding/saida";
 import { RecoverOrganizationForm } from "@/components/auth/RecoverOrganizationForm";
-import { modoDeCadastro } from "@/lib/auth/politica-de-cadastro";
-import { estadoDoPedido } from "@/lib/auth/registration-requests";
+import { signupMode } from "@/lib/auth/politica-de-cadastro";
+import { requestState } from "@/lib/auth/registration-requests";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 import { lerCadastroNaTela, planoInicialDoSeletor } from "@/lib/cobranca/cadastro";
@@ -38,8 +38,8 @@ export default async function GetStartedPage() {
 
   // COM APROVAÇÃO (migration 0383): a mesma tela vira o pedido. A tabela só é
   // lida nesse modo — com a chave desligada, esta tela faz exatamente o que …
-  const comAprovacao = (await modoDeCadastro()) === "com_aprovacao";
-  const pedido = comAprovacao ? await estadoDoPedido(user.id) : null;
+  const comAprovacao = (await signupMode()) === "com_aprovacao";
+  const pedido = comAprovacao ? await requestState(user.id) : null;
   const aguardando = pedido === "pending" || pedido === "rejected";
 
   // O nome em texto vem do resolvedor do BANCO (`marcaDaSaida`), não do

@@ -9,7 +9,7 @@ import type { NextRequest } from "next/server";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { mfaEmDivida } from "@/lib/auth/server";
+import { isMfaOutstanding } from "@/lib/auth/server";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { vocabularioDeTagsSchema, type LinhaDeVocabulario } from "@/lib/schemas/tags";
 import { createClient } from "@/lib/supabase/server";
@@ -20,7 +20,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const auth = await requireRole("manager", { requestId, resource: "settings_tags" });
   if (!auth.ok) return auth.response;
-  if (await mfaEmDivida())
+  if (await isMfaOutstanding())
     return fail("mfa_required", "Confirm two-step verification.", 403, { requestId });
 
   if (req.nextUrl.searchParams.has("page") || req.nextUrl.searchParams.has("busca")) {
@@ -67,7 +67,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   // (`fn_role_at_least(p_org, 'manager')`, which does not recognize platform admins), and …
   const auth = await requireRole("manager", { requestId, resource: "settings_tags" });
   if (!auth.ok) return auth.response;
-  if (await mfaEmDivida())
+  if (await isMfaOutstanding())
     return fail("mfa_required", "Confirm two-step verification.", 403, { requestId });
 
   const parsed = vocabularioDeTagsSchema.safeParse(await req.json().catch(() => null));

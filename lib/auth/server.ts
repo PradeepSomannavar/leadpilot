@@ -11,27 +11,27 @@ import { combinarInterfaces } from "@/lib/navigation/interface";
 import type { SupportContext } from "@/lib/impersonate/support";
 import { readSupportContext } from "@/lib/impersonate/support";
 import {
-  comCacheCurto,
-  etiquetaDeOrg,
-  etiquetaDeSessao,
-  etiquetaDeUsuario,
-  sessaoDosCookies,
-  type SessaoDosCookies,
+  withShortCache,
+  organizationTag,
+  sessionTag,
+  userTag,
+  cookieSession,
+  type SessionFromCookies,
 } from "@/lib/auth/cache-curto";
 import { cookies, headers } from "next/headers";
-import { agindoPeloPoderDePlataforma } from "@/lib/auth/poder-de-plataforma";
+import { isActingWithPlatformAuthority } from "@/lib/auth/poder-de-plataforma";
 import { redirect } from "next/navigation";
 import { safeNext } from "@/lib/auth/safe-next";
-import { senhaProvisoriaPendente } from "@/lib/auth/senha-provisoria";
+import { hasPendingTemporaryPassword } from "@/lib/auth/senha-provisoria";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
-  empresaExigeMfa,
-  avaliaPoliticaDeMfa,
-  politicaDaEmpresa,
-  type ExigenciaDeMfa,
-  type PapelMinimoDeMfa,
+  companyRequiresMfa,
+  evaluateMfaPolicy,
+  companyPolicy,
+  type MfaRequirement,
+  type MinimumMfaRole,
 } from "@/lib/auth/politica-mfa";
 import { normalizarIdioma } from "@/lib/i18n/idiomas";
 import { STATUS_OPERANTE, ehOperante } from "@/lib/organizacao/operante";
@@ -120,14 +120,14 @@ function chooseActiveMember(
  * - platform_admins: only platform admins read (so non-admins get null — correct)
  */
 
-export function ehSessaoAusente(error: { name?: string } | null | undefined): boolean {
+export function isMissingSession(error: { name?: string } | null | undefined): boolean {
   return error?.name === "AuthSessionMissingError";
 }
 
 
-async function requestCookieSession(): Promise<SessaoDosCookies | null> {
+async function requestCookieSession(): Promise<SessionFromCookies | null> {
   try {
-    return sessaoDosCookies((await cookies()).getAll());
+    return cookieSession((await cookies()).getAll());
   } catch {
 
 
@@ -157,13 +157,13 @@ const requestSession = cache(async () => {
    */
   const response =
     session && session.expiraEm !== null
-      ? await comCacheCurto({
+      ? await withShortCache({
           chave: `sessao:${session.chave}`,
-          etiquetas: [etiquetaDeSessao(session.chave)],
+          etiquetas: [sessionTag(session.chave)],
           // A identidade também derruba a sessão: `invalidarUsuario` (sair de
           // todos os aparelhos, MFA novo, revogação) alcança as OUTRAS sessões
           // da pessoa, cujo cookie esta requisição não conhece.
-          etiquetasDoValor: (r) => (r.data?.user ? [etiquetaDeUsuario(r.data.user.id)] : []),
+          etiquetasDoValor: (r) => (r.data?.user ? [userTag(r.data.user.id)] : []),
           ate: session.expiraEm,
           guardar: (r) => !r.error && !!r.data?.user,
           carregar: () => supabase.auth.getUser(),
@@ -292,13 +292,13 @@ const userPermissions = cache(
     userId: string,
     supabase: Awaited<ReturnType<typeof createClient>>,
   ): Promise<ResolvedPermissions> =>
-    comCacheCurto({
+    withShortCache({
       chave: `permissoes:${userId}`,
-      etiquetas: [etiquetaDeUsuario(userId)],
+      etiquetas: [userTag(userId)],
 
 
 
-      etiquetasDoValor: (p) => p.memberships.map((m) => etiquetaDeOrg(m.organization_id)),
+      etiquetasDoValor: (p) => p.memberships.map((m) => organizationTag(m.organization_id)),
       guardar: (p) => p.paRow === null,
       carregar: () => readPermissions(supabase, userId),
     }),
@@ -308,15 +308,15 @@ const userPermissions = cache(
 const sessionSupport = cache(
   async (
     userId: string,
-    session: SessaoDosCookies | null,
+    session: SessionFromCookies | null,
     supabase: Awaited<ReturnType<typeof createClient>>,
   ): Promise<SupportContext | null> => {
 
 
     if (!session) return readSupportContext(supabase);
-    return comCacheCurto({
+    return withShortCache({
       chave: `suporte:${userId}:${session.chave}`,
-      etiquetas: [etiquetaDeUsuario(userId), etiquetaDeSessao(session.chave)],
+      etiquetas: [userTag(userId), sessionTag(session.chave)],
 
 
       guardar: (context) => context === null,
@@ -372,7 +372,7 @@ export const loadAuthUser = cache(async (): Promise<AuthUser | null> => {
 
 
 
-  if (error && !ehSessaoAusente(error)) {
+  if (error && !isMissingSession(error)) {
 
 
 
@@ -441,7 +441,7 @@ export const loadAuthUser = cache(async (): Promise<AuthUser | null> => {
 });
 
 
-export const metadadosDaSessao = cache(async (): Promise<Record<string, unknown>> => {
+export const sessionMetadata = cache(async (): Promise<Record<string, unknown>> => {
   const {
     resposta: {
       data: { user },
@@ -454,7 +454,7 @@ export const metadadosDaSessao = cache(async (): Promise<Record<string, unknown>
 });
 
 
-export const orgAtivaSemPortao = cache(async (authUser: AuthUser): Promise<ActiveOrg | null> => {
+export const activeOrganizationWithoutGate = cache(async (authUser: AuthUser): Promise<ActiveOrg | null> => {
   if (authUser.support) {
     if (authUser.support.status !== "active") redirect("/support-ended");
 
@@ -500,11 +500,11 @@ export const orgAtivaSemPortao = cache(async (authUser: AuthUser): Promise<Activ
 
 
 export const resolveActiveOrg = cache(async (authUser: AuthUser): Promise<ActiveOrg | null> => {
-  const org = await orgAtivaSemPortao(authUser);
+  const org = await activeOrganizationWithoutGate(authUser);
 
 
 
-  if (org && senhaProvisoriaPendente(authUser)) redirect("/trocar-senha");
+  if (org && hasPendingTemporaryPassword(authUser)) redirect("/trocar-senha");
   if (org && !ehOperante(org.org_status)) redirect("/account-suspended");
   return org;
 });
@@ -529,13 +529,13 @@ export const isMfaEnrolled = cache(async (): Promise<boolean> => {
 });
 
 
-export const exigenciaDeMfa = cache(
+export const mfaRequirement = cache(
   async (
     role: Role | undefined,
     isPlatformAdmin: boolean,
     userId?: string,
     orgId?: string,
-  ): Promise<ExigenciaDeMfa> => {
+  ): Promise<MfaRequirement> => {
     const admin = createAdminClient();
 
 
@@ -559,14 +559,14 @@ export const exigenciaDeMfa = cache(
     }
 
     let companyRequires = false;
-    let minimumRole: PapelMinimoDeMfa | null = null;
+    let minimumRole: MinimumMfaRole | null = null;
     let graceDays = 0;
     let changedIn: Date | null = null;
     let acceptedAt: string | null = null;
     if (orgId && companyRow) {
       const { data } = companyRow;
-      companyRequires = empresaExigeMfa(data?.settings);
-      const cfg = politicaDaEmpresa(data?.settings);
+      companyRequires = companyRequiresMfa(data?.settings);
+      const cfg = companyPolicy(data?.settings);
       minimumRole = cfg.papelMinimo;
       graceDays = cfg.diasDeCarencia;
       changedIn = cfg.mudouEm;
@@ -582,7 +582,7 @@ export const exigenciaDeMfa = cache(
       }
     }
 
-    return avaliaPoliticaDeMfa({
+    return evaluateMfaPolicy({
       role,
       isPlatformAdmin,
       plataformaExige: platformRequires,
@@ -602,7 +602,7 @@ export const requiresMfa = cache(
     isPlatformAdmin: boolean,
     userId?: string,
     orgId?: string,
-  ): Promise<boolean> => (await exigenciaDeMfa(role, isPlatformAdmin, userId, orgId)).bloqueia,
+  ): Promise<boolean> => (await mfaRequirement(role, isPlatformAdmin, userId, orgId)).bloqueia,
 );
 
 
@@ -616,7 +616,7 @@ export async function sessionAal(): Promise<"aal1" | "aal2" | null> {
 }
 
 
-export async function mfaEmDivida(): Promise<boolean> {
+export async function isMfaOutstanding(): Promise<boolean> {
 
 
 
@@ -625,7 +625,7 @@ export async function mfaEmDivida(): Promise<boolean> {
 
   if (!(await isMfaEnrolled())) return false;
   if ((await sessionAal()) === "aal2") return false;
-  if (await agindoPeloPoderDePlataforma()) return true;
+  if (await isActingWithPlatformAuthority()) return true;
 
 
 
@@ -637,13 +637,13 @@ export async function mfaEmDivida(): Promise<boolean> {
 }
 
 
-export async function mfaEmDividaEstrita(): Promise<boolean> {
+export async function isMfaOutstandingStrict(): Promise<boolean> {
   if (!(await isMfaEnrolled())) return false;
   return (await sessionAal()) !== "aal2";
 }
 
 
-export async function exigirProvaDeMfa(rule: () => Promise<boolean> = mfaEmDivida): Promise<void> {
+export async function requireMfaProof(rule: () => Promise<boolean> = isMfaOutstanding): Promise<void> {
   if (!(await rule())) return;
 
 

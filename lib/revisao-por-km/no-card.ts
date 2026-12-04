@@ -1,4 +1,4 @@
-import { diaLocal, fusoDaOrganizacao } from "@/lib/automation/cron-de-data";
+import { localDay, organizationTimeZone } from "@/lib/automation/cron-de-data";
 import { configuracaoDeRevisaoPorKm } from "@/lib/revisao-por-km/conta";
 import { armarProximaRevisao, type ResultadoDaArmacao } from "@/lib/revisao-por-km/decisao";
 import { revisaoPorKmLigada } from "@/lib/revisao-por-km/modulo";
@@ -35,7 +35,7 @@ export async function armarProximaRevisaoNoCard(args: {
       settings: args.settings,
       campos: args.campos,
       camposAnteriores: args.camposAnteriores,
-      hoje: diaLocal(args.agora ?? new Date(), fusoDaOrganizacao(timezone)),
+      hoje: localDay(args.agora ?? new Date(), organizationTimeZone(timezone)),
     },
     args.portas.gravarCampos,
   );

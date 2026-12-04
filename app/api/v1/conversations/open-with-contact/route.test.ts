@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { openSharedContactConversation } from "@/lib/messaging/open-shared-contact-conversation";
 import { audit } from "@/lib/audit";
@@ -63,7 +63,7 @@ function request(): NextRequest {
 }
 
 const mResolve = vi.mocked(resolveAuthDual);
-const mockedCap = vi.mocked(tetoDeEscritaDoToken);
+const mockedCap = vi.mocked(tokenWriteLimit);
 const mockedSupport = vi.mocked(requireSupportWrite);
 const mockedOpen = vi.mocked(openSharedContactConversation);
 
@@ -76,7 +76,7 @@ beforeEach(() => {
 
 vi.mock("@/lib/api/auth-dual", () => ({
   resolveAuthDual: vi.fn(),
-  tetoDeEscritaDoToken: vi.fn(),
+  tokenWriteLimit: vi.fn(),
 }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));

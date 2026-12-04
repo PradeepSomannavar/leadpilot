@@ -8,18 +8,18 @@ import { ApiError } from "@/lib/api/types";
 import {
   CODIGO_ORG_DIVERGENTE,
   HEADER_ORG_DA_ABA,
-  definirOrgDaAba,
+  setTabOrganization,
 } from "@/lib/auth/org-da-aba";
 import { requireRole } from "@/lib/auth/require-role";
-import { loadAuthUser, orgAtivaSemPortao } from "@/lib/auth/server";
+import { loadAuthUser, activeOrganizationWithoutGate } from "@/lib/auth/server";
 import { createClient } from "@/lib/supabase/server";
 import type { AuthUser, Role } from "@/lib/auth/types";
 
 vi.mock("next/headers", () => ({ headers: vi.fn() }));
 vi.mock("@/lib/auth/server", () => ({
-  mfaEmDivida: vi.fn(async () => false),
+  isMfaOutstanding: vi.fn(async () => false),
   loadAuthUser: vi.fn(),
-  orgAtivaSemPortao: vi.fn(),
+  activeOrganizationWithoutGate: vi.fn(),
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
@@ -45,7 +45,7 @@ const user = {
 
 
 function request(opts: { cookie: string | null; aba?: string | null }) {
-  vi.mocked(orgAtivaSemPortao).mockResolvedValue(
+  vi.mocked(activeOrganizationWithoutGate).mockResolvedValue(
     opts.cookie
       ? {
           orgId: opts.cookie,
@@ -70,7 +70,7 @@ function answer(status: number, bodyLocal: unknown): Response {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  definirOrgDaAba({ orgId: ORG_OF_TAB, nome: "A", idioma: "en" });
+  setTabOrganization({ orgId: ORG_OF_TAB, nome: "A", idioma: "en" });
   vi.mocked(loadAuthUser).mockResolvedValue(user);
   vi.mocked(createClient).mockResolvedValue({
     rpc: vi.fn(async () => ({ data: "admin", error: null })),
@@ -79,7 +79,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  definirOrgDaAba(null);
+  setTabOrganization(null);
   vi.unstubAllGlobals();
 });
 

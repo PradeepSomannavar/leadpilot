@@ -2,8 +2,8 @@ import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
-import { chaveDaRequisicao, comIdempotencia } from "@/lib/api/idempotency";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
+import { requestKey, withIdempotency } from "@/lib/api/idempotency";
 import { ApiError } from "@/lib/api/types";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
@@ -47,7 +47,7 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
   // The token branch has no language, so use the product default.
   const t = (text: string) => traduzir(text, authz.idioma ?? IDIOMA_PADRAO);
 
-  const writeLimit = await tetoDeEscritaDoToken(authz, "drafts", requestId);
+  const writeLimit = await tokenWriteLimit(authz, "drafts", requestId);
   if (writeLimit) return writeLimit;
 
   const { id } = await ctx.params;
@@ -82,7 +82,7 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
 
   // If present, Idempotency-Key must be a UUID, following `message-templates`
   // and the contract (spec 01 §7.3).
-  const idempotencyKey = chaveDaRequisicao(req);
+  const idempotencyKey = requestKey(req);
   if (idempotencyKey !== null && !z.string().uuid().safeParse(idempotencyKey).success) {
     return fail("validation_error", "Idempotency-Key deve ser UUID", 400, { requestId });
   }
@@ -137,7 +137,7 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
     const outcome =
       idempotencyKey === null
         ? ({ tipo: "executou", resposta: await create(), status: 201 } as const)
-        : await comIdempotencia({
+        : await withIdempotency({
             db: supabase,
             organizationId,
             endpoint: ENDPOINT,

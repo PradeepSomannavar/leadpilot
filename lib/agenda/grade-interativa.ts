@@ -1,27 +1,27 @@
 
-import { partesNoFuso } from "@/lib/agenda/fuso";
+import { partsInTimeZone } from "@/lib/agenda/fuso";
 
-export const PASSO_DA_CELULA_MIN = 30;
+export const CELL_STEP_MIN = 30;
 
-export interface HorarioPublicado {
+export interface PublishedSlot {
   instante: string;
   rotulo: string;
 }
 
-export type MotivoDaGradeTravada = "sem-jornada" | "erro" | "sem-vaga";
+export type ScheduleLockReason = "sem-jornada" | "erro" | "sem-vaga";
 
 function minuteOfDay(iso: string, timezone: string): number {
-  const p = partesNoFuso(new Date(iso), timezone);
+  const p = partsInTimeZone(new Date(iso), timezone);
   return p.hora * 60 + p.minuto;
 }
 
-export function horarioNaCelula(
-  published: readonly HorarioPublicado[],
+export function slotAtCell(
+  published: readonly PublishedSlot[],
   minuteCell: number,
   timezone: string,
-  stepMin: number = PASSO_DA_CELULA_MIN,
-): HorarioPublicado | null {
-  let chosen: HorarioPublicado | null = null;
+  stepMin: number = CELL_STEP_MIN,
+): PublishedSlot | null {
+  let chosen: PublishedSlot | null = null;
   let best = Number.POSITIVE_INFINITY;
   for (const h of published) {
     const m = minuteOfDay(h.instante, timezone);
@@ -34,13 +34,13 @@ export function horarioNaCelula(
   return chosen;
 }
 
-export function alvoDoArraste(
-  published: readonly HorarioPublicado[],
+export function dragTarget(
+  published: readonly PublishedSlot[],
   targetMinute: number,
   timezone: string,
-  toleranceMin: number = PASSO_DA_CELULA_MIN,
-): HorarioPublicado | null {
-  let chosen: HorarioPublicado | null = null;
+  toleranceMin: number = CELL_STEP_MIN,
+): PublishedSlot | null {
+  let chosen: PublishedSlot | null = null;
   let best = Number.POSITIVE_INFINITY;
   for (const h of published) {
     const distance = Math.abs(minuteOfDay(h.instante, timezone) - targetMinute);
@@ -53,13 +53,13 @@ export function alvoDoArraste(
   return chosen;
 }
 
-export function publicadoVizinho(
-  published: readonly HorarioPublicado[],
+export function adjacentPublishedSlot(
+  published: readonly PublishedSlot[],
   currentMinute: number,
   direction: 1 | -1,
   timezone: string,
-): HorarioPublicado | null {
-  let chosen: HorarioPublicado | null = null;
+): PublishedSlot | null {
+  let chosen: PublishedSlot | null = null;
   let best = Number.POSITIVE_INFINITY;
   for (const h of published) {
     const distance = (minuteOfDay(h.instante, timezone) - currentMinute) * direction;
@@ -72,8 +72,8 @@ export function publicadoVizinho(
   return chosen;
 }
 
-export function razaoDoBloco(entry: {
-  motivo: MotivoDaGradeTravada | null;
+export function blockRatio(entry: {
+  motivo: ScheduleLockReason | null;
   ocupado: boolean;
   passado: boolean;
 }): string {
@@ -84,7 +84,7 @@ export function razaoDoBloco(entry: {
   return "outside the hours you published";
 }
 
-export function minutoSobY(entry: {
+export function minuteAtY(entry: {
   y: number;
   alturaDaHoraPx: number;
   primeiraHora: number;
@@ -92,9 +92,9 @@ export function minutoSobY(entry: {
   return entry.primeiraHora * 60 + (entry.y / entry.alturaDaHoraPx) * 60;
 }
 
-export function celulaQueContem(
+export function containingCell(
   minute: number,
-  stepMin: number = PASSO_DA_CELULA_MIN,
+  stepMin: number = CELL_STEP_MIN,
 ): number {
   return Math.floor(minute / stepMin) * stepMin;
 }

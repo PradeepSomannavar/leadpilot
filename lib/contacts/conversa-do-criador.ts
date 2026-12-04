@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Actor } from "@/lib/api/handlers/types";
-import { somenteOProprio, type VisibilityMode } from "@/lib/auth/types";
+import { selfOnly, type VisibilityMode } from "@/lib/auth/types";
 import { assumirConversaComEfeitos } from "@/lib/inbox/assumir-conversa";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -9,7 +9,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export function donoDaConversaDoCadastro(actorLocal: Actor, mode: unknown): string | null {
   if (actorLocal.type !== "user") return null;
   if (actorLocal.role !== "agent") return null;
-  if (!somenteOProprio(mode)) return null;
+  if (!selfOnly(mode)) return null;
   return actorLocal.id;
 }
 

@@ -10,14 +10,14 @@ import { ok, fail, noContent } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import {
-  MENSAGEM_CAMPO_DE_DATA_DO_CONTATO,
-  campoDoGatilhoDeDataEhDoContato,
+  CONTACT_DATE_FIELD_MESSAGE,
+  isDateTriggerFieldOnContact,
 } from "@/lib/automation/campo-do-gatilho-de-data";
 import {
-  CAMPO_DO_MOTIVO_DA_PERDA,
-  acoesDePerdaSemMotivo,
-  lerEtapasDasAcoes,
-  mensagemDaEtapaDePerdaSemMotivo,
+  LOSS_REASON_FIELD,
+  lossActionsWithoutReason,
+  readActionStages,
+  lostStageWithoutReasonMessage,
 } from "@/lib/automation/motivo-da-perda-na-acao";
 import { autoriaDaMudanca } from "@/lib/operacao/autoria";
 import type { Conditions } from "@/lib/automation/conditions";
@@ -104,15 +104,15 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   // Same check as POST, and only when the PATCH INCLUDES actions: a legacy rule pointing
   // to a loss stage without a reason continues to be saved when what …
   if (parsed.data.actions !== undefined) {
-    const stagesByRuleAction = await lerEtapasDasAcoes(supabase, activeOrg.orgId, parsed.data.actions);
+    const stagesByRuleAction = await readActionStages(supabase, activeOrg.orgId, parsed.data.actions);
     if ("erro" in stagesByRuleAction) return fail("internal_error", stagesByRuleAction.erro, 500, { requestId });
-    const missingLossReason = acoesDePerdaSemMotivo(parsed.data.actions, stagesByRuleAction.etapas);
+    const missingLossReason = lossActionsWithoutReason(parsed.data.actions, stagesByRuleAction.etapas);
     if (missingLossReason.length > 0) {
       return fail(
         "invalid_request",
-        t(mensagemDaEtapaDePerdaSemMotivo(missingLossReason.map((finding) => finding.etapa), authz.user.idioma)),
+        t(lostStageWithoutReasonMessage(missingLossReason.map((finding) => finding.etapa), authz.user.idioma)),
         422,
-        { requestId, details: { campo: CAMPO_DO_MOTIVO_DA_PERDA } },
+        { requestId, details: { campo: LOSS_REASON_FIELD } },
       );
     }
   }
@@ -137,7 +137,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     parsed.data.trigger_config !== undefined ||
     parsed.data.is_active === true
   ) {
-    const dateField = await campoDoGatilhoDeDataEhDoContato(
+    const dateField = await isDateTriggerFieldOnContact(
       supabase,
       activeOrg.orgId,
       parsed.data.trigger_event ?? existingRule.trigger_event,
@@ -145,7 +145,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     );
     if ("erro" in dateField) return fail("internal_error", dateField.erro, 500, { requestId });
     if (dateField.doContato) {
-      return fail("invalid_request", t(MENSAGEM_CAMPO_DE_DATA_DO_CONTATO), 422, { requestId });
+      return fail("invalid_request", t(CONTACT_DATE_FIELD_MESSAGE), 422, { requestId });
     }
   }
 

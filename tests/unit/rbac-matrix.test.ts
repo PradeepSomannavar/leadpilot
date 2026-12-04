@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
-import { loadAuthUser, orgAtivaSemPortao, resolveActiveOrg } from "@/lib/auth/server";
+import { loadAuthUser, activeOrganizationWithoutGate, resolveActiveOrg } from "@/lib/auth/server";
 import { audit } from "@/lib/audit";
 import { createClient } from "@/lib/supabase/server";
 import type { AuthUser, Role } from "@/lib/auth/types";
@@ -9,10 +9,10 @@ import type { AuthUser, Role } from "@/lib/auth/types";
 vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: vi.fn(),
   resolveActiveOrg: vi.fn(),
-  orgAtivaSemPortao: vi.fn(),
+  activeOrganizationWithoutGate: vi.fn(),
 
 
-  mfaEmDivida: vi.fn(async () => false),
+  isMfaOutstanding: vi.fn(async () => false),
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
@@ -74,7 +74,7 @@ function session(role: Role | null, tables: Record<string, unknown> = {}) {
   vi.mocked(resolveActiveOrg).mockResolvedValue(
     role ? { orgId: ORG_ID, name: "Org", role } : null,
   );
-  vi.mocked(orgAtivaSemPortao).mockResolvedValue(
+  vi.mocked(activeOrganizationWithoutGate).mockResolvedValue(
     role ? { orgId: ORG_ID, name: "Org", role, org_status: "active" } : null,
   );
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

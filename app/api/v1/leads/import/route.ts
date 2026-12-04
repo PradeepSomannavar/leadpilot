@@ -7,8 +7,8 @@ import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
 import { ApiError } from "@/lib/api/types";
-import { comIdDaRequisicao, fail, ok } from "@/lib/api/wrappers";
-import { lerCorpoComTeto } from "@/lib/api/corpo-com-teto";
+import { withRequestId, fail, ok } from "@/lib/api/wrappers";
+import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { contatosDonosDosExtras } from "@/lib/channels/contato-por-telefone";
@@ -42,7 +42,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const t = (text: string) => traduzir(text, authz.user.idioma);
 
   // 64 KB of slack for the multipart envelope; CSV size is checked below.
-  const body = await lerCorpoComTeto(req, CSV_MAX_BYTES + 64 * 1024, {
+  const body = await readSizeLimitedBody(req, CSV_MAX_BYTES + 64 * 1024, {
     requestId,
     idioma: authz.user.idioma,
     acimaDoTeto: t("File larger than ") + `${Math.floor(CSV_MAX_BYTES / 1024 / 1024)}MB.`,
@@ -305,7 +305,7 @@ export async function GET(): Promise<Response> {
     'Plano anual,Bruno Lima,(21) 97777-6666,,"1.200,00",site,,Veio pelo formulario',
   ].join("\n");
 
-  return comIdDaRequisicao(new Response(`﻿${template}\n`, {
+  return withRequestId(new Response(`﻿${template}\n`, {
     headers: {
       "content-type": "text/csv; charset=utf-8",
       "content-disposition": 'attachment; filename="modelo-leads.csv"',

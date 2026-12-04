@@ -1,47 +1,47 @@
 
-export const ESCOPOS_OBRIGATORIOS: readonly string[] = [
+export const REQUIRED_SCOPES: readonly string[] = [
   "https://www.googleapis.com/auth/calendar.events",
   "https://www.googleapis.com/auth/calendar.readonly",
 ];
 
-export const ESCOPOS_OPCIONAIS: readonly string[] = [
+export const OPTIONAL_SCOPES: readonly string[] = [
   "https://www.googleapis.com/auth/meetings.space.created",
 ];
 
-export const ESCOPO_MEET_ESPACO_ABERTO: string = ESCOPOS_OPCIONAIS[0]!;
+export const MEET_OPEN_SPACE_SCOPE: string = OPTIONAL_SCOPES[0]!;
 
-export function temEscopoDeEspacoAberto(granted: string[] | string | null | undefined): boolean {
+export function hasOpenSpaceScope(granted: string[] | string | null | undefined): boolean {
   const list =
     typeof granted === "string"
       ? granted.split(/\s+/).filter(Boolean)
       : Array.isArray(granted)
         ? granted.filter((s): s is string => typeof s === "string")
         : [];
-  return list.map((s) => s.trim()).includes(ESCOPO_MEET_ESPACO_ABERTO);
+  return list.map((s) => s.trim()).includes(MEET_OPEN_SPACE_SCOPE);
 }
 
-export function deveCriarEspacoAberto(option: { ligada: boolean }, grantedScopes: string[] | string | null | undefined): boolean {
-  return option.ligada && temEscopoDeEspacoAberto(grantedScopes);
+export function shouldCreateOpenSpace(option: { ligada: boolean }, grantedScopes: string[] | string | null | undefined): boolean {
+  return option.ligada && hasOpenSpaceScope(grantedScopes);
 }
 
-export const ENDERECO_DE_CONSENTIMENTO = "https://accounts.google.com/o/oauth2/v2/auth";
-export const ENDERECO_DE_TOKEN = "https://oauth2.googleapis.com/token";
+export const CONSENT_URL = "https://accounts.google.com/o/oauth2/v2/auth";
+export const TOKEN_URL = "https://oauth2.googleapis.com/token";
 
-export const FORMATO_DO_CLIENT_SECRET = /^[A-Za-z0-9_-]+$/;
+export const CLIENT_SECRET_FORMAT = /^[A-Za-z0-9_-]+$/;
 
-export function clientSecretTemFormato(secret: string): boolean {
-  return FORMATO_DO_CLIENT_SECRET.test(secret.trim());
+export function hasValidClientSecretFormat(secret: string): boolean {
+  return CLIENT_SECRET_FORMAT.test(secret.trim());
 }
 
-export const FOLGA_DE_RENOVACAO_MS = 60_000;
+export const TOKEN_REFRESH_BUFFER_MS = 60_000;
 
-export interface AppDoGoogle {
+export interface GoogleApp {
   clientId: string;
   redirectUri: string;
 }
 
-export function montarUrlDeConsentimento(
-  app: AppDoGoogle,
+export function buildConsentUrl(
+  app: GoogleApp,
   options: { state: string; contaSugerida?: string | null; escoposOpcionais?: readonly string[] },
 ): string {
   const clientId = app.clientId?.trim();
@@ -54,7 +54,7 @@ export function montarUrlDeConsentimento(
     client_id: clientId,
     redirect_uri: redirectUri,
     response_type: "code",
-    scope: [...ESCOPOS_OBRIGATORIOS, ...(options.escoposOpcionais ?? [])].join(" "),
+    scope: [...REQUIRED_SCOPES, ...(options.escoposOpcionais ?? [])].join(" "),
     access_type: "offline",
     prompt: "consent select_account",
     state: options.state,
@@ -63,10 +63,10 @@ export function montarUrlDeConsentimento(
   const account = options.contaSugerida?.trim();
   if (account) parameters.set("login_hint", account);
 
-  return `${ENDERECO_DE_CONSENTIMENTO}?${parameters.toString()}`;
+  return `${CONSENT_URL}?${parameters.toString()}`;
 }
 
-export interface TokenDoGoogle {
+export interface GoogleToken {
   access_token: string;
   refresh_token: string | null;
   scope: string[];
@@ -74,20 +74,20 @@ export interface TokenDoGoogle {
   expira_em: string;
 }
 
-export type MotivoDeTokenIlegivel = "resposta_invalida" | "erro_do_google" | "sem_access_token";
+export type UnreadableTokenReason = "resposta_invalida" | "erro_do_google" | "sem_access_token";
 
-export type LeituraDeToken =
-  | { ok: true; token: TokenDoGoogle }
-  | { ok: false; motivo: MotivoDeTokenIlegivel; detalhe: string; status: number | null };
+export type TokenRead =
+  | { ok: true; token: GoogleToken }
+  | { ok: false; motivo: UnreadableTokenReason; detalhe: string; status: number | null };
 
 function text(v: unknown): string | null {
   return typeof v === "string" && v.trim() ? v.trim() : null;
 }
 
-export function lerRespostaDeToken(
+export function readTokenResponse(
   raw: unknown,
   options: { agora: Date; status?: number | null },
-): LeituraDeToken {
+): TokenRead {
   const status = options.status ?? null;
   if (typeof raw !== "object" || raw === null) {
     return { ok: false, motivo: "resposta_invalida", detalhe: `response isn't an object: ${typeof raw}`, status };
@@ -126,7 +126,7 @@ export function lerRespostaDeToken(
   };
 }
 
-export function fundirTokens(current: TokenDoGoogle | null | undefined, newValue: TokenDoGoogle): TokenDoGoogle {
+export function mergeTokens(current: GoogleToken | null | undefined, newValue: GoogleToken): GoogleToken {
   return {
     access_token: newValue.access_token,
     refresh_token: newValue.refresh_token ?? current?.refresh_token ?? null,
@@ -136,7 +136,7 @@ export function fundirTokens(current: TokenDoGoogle | null | undefined, newValue
   };
 }
 
-export function escoposFaltando(granted: string[] | string | null | undefined): string[] {
+export function missingScopes(granted: string[] | string | null | undefined): string[] {
   const list =
     typeof granted === "string"
       ? granted.split(/\s+/).filter(Boolean)
@@ -144,13 +144,13 @@ export function escoposFaltando(granted: string[] | string | null | undefined): 
         ? granted.filter((s): s is string => typeof s === "string")
         : [];
   const has = new Set(list.map((s) => s.trim()));
-  return ESCOPOS_OBRIGATORIOS.filter((required) => !has.has(required));
+  return REQUIRED_SCOPES.filter((required) => !has.has(required));
 }
 
-export function precisaRenovar(
+export function needsRefresh(
   expiresAt: string | Date | null | undefined,
   now: Date,
-  slackMs: number = FOLGA_DE_RENOVACAO_MS,
+  slackMs: number = TOKEN_REFRESH_BUFFER_MS,
 ): boolean {
   if (expiresAt === null || expiresAt === undefined || expiresAt === "") return true;
   const dueDate = expiresAt instanceof Date ? expiresAt : new Date(expiresAt);

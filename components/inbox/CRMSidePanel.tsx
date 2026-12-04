@@ -55,7 +55,7 @@ import { useEditLead } from "@/hooks/kanban/useUpdateLead";
 import { useBulkAction } from "@/hooks/kanban/useBulkAction";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { PROXIMO_PASSO_DA_MENSAGEM_NOVA } from "@/lib/atendimento/proximo-passo-padrao";
+import { NEW_MESSAGE_NEXT_STEP } from "@/lib/atendimento/proximo-passo-padrao";
 import { rotuloParaAEquipe } from "@/lib/contacts/rotulo-do-contato";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
 import { AtalhosDoNegocio } from "@/components/kanban/AtalhosDoCard";
@@ -1024,8 +1024,8 @@ export function CRMSidePanel({
                     </span>
                   </div>
                   <div className={cn("mt-0.5", withoutStep ? "font-medium" : "text-muted-foreground")}>
-                    {d.proximo_passo === PROXIMO_PASSO_DA_MENSAGEM_NOVA
-                      ? t(PROXIMO_PASSO_DA_MENSAGEM_NOVA)
+                    {d.proximo_passo === NEW_MESSAGE_NEXT_STEP
+                      ? t(NEW_MESSAGE_NEXT_STEP)
                       : (d.proximo_passo ?? t("No next step set"))}
                   </div>
                   {d.id === conversation.current_demanda_id && <Badge variant="outline">{t("Active case in this channel")}</Badge>}

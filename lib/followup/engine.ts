@@ -1,11 +1,11 @@
 import type { VariaveisDoModelo } from "@/lib/channels/meta/variaveis-do-fluxo";
 import type { JobClaim } from "@/lib/agent-engine/queue/claim";
-import { assertAgendaEffectSupabase } from "@/lib/agenda/efeito";
-import { AgendaPuladoError } from "@/lib/agenda/escolha-no-envio";
-import { escolhaDoFluxo } from "@/lib/agenda/escolha-no-envio-leitura";
-import { AgendaDeferredError } from "@/lib/agenda/protecao-followup";
+import { assertCalendarEffectSupabase } from "@/lib/agenda/efeito";
+import { CalendarSkipError } from "@/lib/agenda/escolha-no-envio";
+import { flowChoice } from "@/lib/agenda/escolha-no-envio-leitura";
+import { CalendarDeferredError } from "@/lib/agenda/protecao-followup";
 import type { ServiceBoundary } from "@/lib/atendimento/fronteira";
-import { isFollowupCasRecusado, StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
+import { isFollowupCasRejected, StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
 import { assertServiceBoundarySupabase } from "@/lib/atendimento/origem";
 /**
  * Follow-up flow engine — worker tick (Task 4.1). Orchestrates DB access
@@ -60,7 +60,7 @@ import { getAction } from "@/lib/automation/actions";
 
 
 import "@/lib/automation/actions/add-tag";
-import { renderizarTextoDeFollowup } from "@/lib/automation/texto-do-followup";
+import { renderFollowupText } from "@/lib/automation/texto-do-followup";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import { quandoDoRetornoVivo, reavaliarDepoisDoRetorno } from "./retorno-segura-o-fluxo";
 import { triggerConfigSchema } from "./api-schemas";
@@ -316,7 +316,7 @@ function interpolateReturn(
   const withReturn = volta
     ? texto.replaceAll("{{volta}}", String(volta.index)).replaceAll("{{voltas}}", String(volta.total))
     : texto;
-  return contextLocal ? renderizarTextoDeFollowup(withReturn, contextLocal) : withReturn;
+  return contextLocal ? renderFollowupText(withReturn, contextLocal) : withReturn;
 }
 
 
@@ -801,11 +801,11 @@ async function processEnrollment(
         await db.assertAgenda?.(enrollment);
       } catch (calendarErr) {
 
-        if (!(calendarErr instanceof AgendaPuladoError)) throw calendarErr;
+        if (!(calendarErr instanceof CalendarSkipError)) throw calendarErr;
       }
     }
   } catch (error) {
-    if(error instanceof AgendaDeferredError){
+    if(error instanceof CalendarDeferredError){
       if(error.protection.motivo === "leitura_indisponivel") throw error;
       await db.updateEnrollment(enrollment.id,enrollment.organization_id,{next_eval_at:error.protection.reavaliar_em,claimed_until:null,last_error:error.message});
       return;
@@ -1121,8 +1121,8 @@ export function createSupabaseAdminClient(admin: SupabaseClient): AdminClient {
     async assertAgenda(enrollment){
 
 
-      const selection = await escolhaDoFluxo(admin, enrollment.organization_id, enrollment.id);
-      await assertAgendaEffectSupabase(admin,{organizationId:enrollment.organization_id,contactId:enrollment.contact_id,enrollmentId:enrollment.id,nodeId:enrollment.current_node_id,escolhaNoEnvio:selection});
+      const selection = await flowChoice(admin, enrollment.organization_id, enrollment.id);
+      await assertCalendarEffectSupabase(admin,{organizationId:enrollment.organization_id,contactId:enrollment.contact_id,enrollmentId:enrollment.id,nodeId:enrollment.current_node_id,escolhaNoEnvio:selection});
     },
     async claimDueEnrollments(limit, leaseSeconds) {
       const { data, error } = await admin.rpc("fn_claim_due_followup_enrollments", {
@@ -1266,14 +1266,14 @@ export function createSupabaseAdminClient(admin: SupabaseClient): AdminClient {
       const revision=revisions.get(id);if(revision===undefined) throw new StaleServiceBoundaryError();
       const {data,error}=await admin.rpc("fn_followup_apply_step",{p_org:orgId,p_id:id,p_revision:revision,p_patch:patch,p_event:event});
       if(error?.code==="23505") return;
-      if(isFollowupCasRecusado(error)) throw new StaleServiceBoundaryError();
+      if(isFollowupCasRejected(error)) throw new StaleServiceBoundaryError();
       if(error) throw error;revisions.set(id,Number(data));
     },
     async updateEnrollment(id, orgId, patch) {
       const revision=revisions.get(id);
       if(revision===undefined) throw new StaleServiceBoundaryError();
       const {data,error}=await admin.rpc("fn_followup_patch",{p_org:orgId,p_id:id,p_revision:revision,p_patch:patch});
-      if(isFollowupCasRecusado(error)) throw new StaleServiceBoundaryError();
+      if(isFollowupCasRejected(error)) throw new StaleServiceBoundaryError();
       if(error) throw erroDoPatch(error);
       revisions.set(id,Number(data));
     },

@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { getAction } from "@/lib/automation/actions";
 import "@/lib/automation/actions/register-all";
-import { resultadoParaRecibo } from "@/lib/automation/resultado-para-recibo";
-import { statusDoRun } from "@/lib/automation/engine";
+import { resultForReceipt } from "@/lib/automation/resultado-para-recibo";
+import { runStatus } from "@/lib/automation/engine";
 import type { ActionCtx } from "@/lib/automation/types";
 
 const key = (t: string) => t.trim().toLowerCase();
@@ -135,8 +135,8 @@ describe("remove_tag", () => {
   it("the nothing-to-remove reason survives the receipt without failing the run", async () => {
     const { admin } = database({ "lead-1": ["vip"] });
     const r = await removeTag().execute(ctx(admin, { lead: { id: "lead-1" } }), { tags: ["outra"] });
-    expect(resultadoParaRecibo(r)).toEqual(r);
-    expect(statusDoRun([r])).toBe("success");
+    expect(resultForReceipt(r)).toEqual(r);
+    expect(runStatus([r])).toBe("success");
   });
 
   describe("⭐ rule longer than 40 characters, contact target", () => {

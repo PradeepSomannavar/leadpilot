@@ -6,7 +6,7 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
-import { respostaDeRecusa } from "@/lib/api/recusa";
+import { rejectionResponse } from "@/lib/api/recusa";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import {
@@ -37,7 +37,7 @@ export async function GET(): Promise<Response> {
     });
     return ok(entries, { requestId });
   } catch (err) {
-    return respostaDeRecusa(err, requestId);
+    return rejectionResponse(err, requestId);
   }
 }
 
@@ -99,6 +99,6 @@ export async function POST(req: NextRequest): Promise<Response> {
     });
     return ok(createdRecord, { requestId, status: 201 });
   } catch (err) {
-    return respostaDeRecusa(err, requestId);
+    return rejectionResponse(err, requestId);
   }
 }

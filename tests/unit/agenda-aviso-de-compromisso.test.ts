@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import type { ResultadoDaConsulta } from "@/lib/agenda/consulta";
+import type { AvailabilityQueryResult } from "@/lib/agenda/consulta";
 import { ENTIDADE_DO_AGENDAMENTO } from "@/lib/agenda/tipos";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 
@@ -13,14 +13,14 @@ vi.mock("@/lib/audit", () => ({
 
 vi.mock("@/lib/agenda/consulta", async (original) => {
   const real = await original<typeof import("@/lib/agenda/consulta")>();
-  return { ...real, horariosLivresDaOrg: vi.fn() };
+  return { ...real, organizationAvailableSlots: vi.fn() };
 });
 
 vi.mock("@/lib/logger", () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 
-const { horariosLivresDaOrg: timesFreeOfOrg } = await import("@/lib/agenda/consulta");
+const { organizationAvailableSlots: timesFreeOfOrg } = await import("@/lib/agenda/consulta");
 const { marcarAgendamentoHandler: markAppointmentHandler, alterarAgendamentoHandler: changeAppointmentHandler } = await import(
   "@/app/api/v1/agenda/agendamentos/_handler"
 );
@@ -154,7 +154,7 @@ function trigger(): { event_type: string; payload: Row } {
   return { event_type: row.p_event_type as string, payload: row.p_payload as Row };
 }
 
-function coletaOk(): ResultadoDaConsulta {
+function coletaOk(): AvailabilityQueryResult {
   const start = new Date(SCHEDULE);
   return {
     ok: true,

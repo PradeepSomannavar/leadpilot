@@ -2,7 +2,7 @@
  * Shared helpers for onboarding Server Actions: resolve auth + active org +
  * admin client (we use service-role here because we do narrow targeted …
  */
-import { invalidarOrg } from "@/lib/auth/cache-curto";
+import { invalidateOrganization } from "@/lib/auth/cache-curto";
 import { permanentAccessError, supportWriteError } from "@/lib/impersonate/support";
 import { loadAuthUser, resolveActiveOrg } from "@/lib/auth/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -113,7 +113,7 @@ export async function patchOnboardingState(
   try {
     await writeOnboardingPatch(admin, orgId, state, patch, extra, options);
   } finally {
-    invalidarOrg(orgId);
+    invalidateOrganization(orgId);
   }
 }
 

@@ -7,7 +7,7 @@ import { GET, HEAD, POST } from "./route";
 const mocks = vi.hoisted(() => ({ rpc: vi.fn(), falha: vi.fn(), limitado: vi.fn(), audit: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ rpc: mocks.rpc }) }));
-vi.mock("@/lib/auth/rate-limit", () => ({ tokenFailureLimited: mocks.limitado, registrarFalhaDeToken: mocks.falha }));
+vi.mock("@/lib/auth/rate-limit", () => ({ tokenFailureLimited: mocks.limitado, recordTokenFailure: mocks.falha }));
 vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn() } }));
 
 const recipient = { destinatario_id: "00000000-0000-4000-8000-000000000001" };

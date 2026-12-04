@@ -8,7 +8,7 @@ import {
   type LlmDoMolde,
   type ResumoDoMolde,
 } from "@/lib/ai/molde-de-ia";
-import { semearLinhaDaInstalacao } from "@/lib/auth/politica-de-cadastro";
+import { seedInstallationRow } from "@/lib/auth/politica-de-cadastro";
 import { logger } from "@/lib/logger";
 import { ehOperante, STATUS_OPERANTE } from "@/lib/organizacao/operante";
 
@@ -95,7 +95,7 @@ export async function gravarMoldeDeIa(
   try {
 
 
-    if (!(await semearLinhaDaInstalacao())) return false;
+    if (!(await seedInstallationRow())) return false;
     const { error } = await db
       .from("platform_settings")
       .upsert({ id: 1, molde_de_ia_org_id: templateId, updated_by: actorUserId }, { onConflict: "id" });

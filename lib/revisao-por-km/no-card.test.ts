@@ -6,7 +6,7 @@ vi.mock("@/lib/revisao-por-km/modulo", () => ({
 }));
 
 import { armarProximaRevisaoNoCard } from "@/lib/revisao-por-km/no-card";
-import { casaNaData } from "@/lib/automation/gatilho-de-data-do-funil";
+import { matchesDate } from "@/lib/automation/gatilho-de-data-do-funil";
 
 const FIELDS_OF_PIPELINE = [
   { key: "data_retirada", label: "Data da retirada", type: "date" },
@@ -56,7 +56,7 @@ describe("Schedule next review on card", () => {
 
     expect(result).toMatchObject({ status: "armada", data: "2026-10-25", campo: "proxima_revisao" });
     expect(storedItemsLocal).toEqual([{ proxima_revisao: "2026-10-25" }]);
-    expect(casaNaData("2026-10-25", "2026-09-25", 30)).toBe(true);
+    expect(matchesDate("2026-10-25", "2026-09-25", 30)).toBe(true);
   });
 
   it("Unreadable timezone uses the product default without blocking the date write", async () => {

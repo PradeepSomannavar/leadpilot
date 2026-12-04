@@ -3,11 +3,11 @@
 export const GATILHO_DE_DATA_DO_FUNIL = "lead.date_field_due";
 
 
-export const DIAS_MIN = -3650;
-export const DIAS_MAX = 3650;
+export const MIN_DAYS = -3650;
+export const MAX_DAYS = 3650;
 
 
-export interface ConfigDoGatilhoDeData {
+export interface DateTriggerConfig {
 
   pipeline_id: string;
 
@@ -52,7 +52,7 @@ function validDate(year: string, month: string, day: string): string | null {
 }
 
 
-export function somarDias(day: string, days: number): string {
+export function addDays(day: string, days: number): string {
   const target = dateOfValue(day);
   if (!target || !Number.isInteger(days)) return "";
 
@@ -63,12 +63,12 @@ export function somarDias(day: string, days: number): string {
 }
 
 
-export function diaAlvo(todayLocal: string, days: number): string {
-  return somarDias(todayLocal, days);
+export function targetDay(todayLocal: string, days: number): string {
+  return addDays(todayLocal, days);
 }
 
 
-export function diaBrasileiro(day: string): string {
+export function brazilianDay(day: string): string {
   const target = dateOfValue(day);
   if (!target) return "";
   const [year, month, d] = target.split("-");
@@ -76,47 +76,47 @@ export function diaBrasileiro(day: string): string {
 }
 
 
-export function casaNaData(value: unknown, todayLocal: string, days: number): boolean {
+export function matchesDate(value: unknown, todayLocal: string, days: number): boolean {
   const today = dateOfValue(todayLocal);
   const data = dateOfValue(value);
   if (!today || !data || !Number.isInteger(days)) return false;
 
-  return diaAlvo(today, days) === data;
+  return targetDay(today, days) === data;
 }
 
 
-export function regraDoEvento(payload: unknown): string | null {
+export function eventRule(payload: unknown): string | null {
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) return null;
   const id = (payload as Record<string, unknown>).rule_id;
   return typeof id === "string" && id.trim() ? id.trim() : null;
 }
 
 
-export function chaveDeDisparo(ruleId: string, leadId: string): string {
+export function triggerKey(ruleId: string, leadId: string): string {
   return `${ruleId}:${leadId}`;
 }
 
 
-export function chaveDeDisparoComValor(ruleId: string, leadId: string, value: unknown): string {
-  return `${ruleId}:${leadId}:${valorNormalizado(value)}`;
+export function triggerKeyWithValue(ruleId: string, leadId: string, value: unknown): string {
+  return `${ruleId}:${leadId}:${normalizedValue(value)}`;
 }
 
 
-export function valorNormalizado(value: unknown): string {
-  return typeof value === "string" ? somarDias(value, 0) : "";
+export function normalizedValue(value: unknown): string {
+  return typeof value === "string" ? addDays(value, 0) : "";
 }
 
 
-export function naoDisparados(
+export function notTriggered(
   leads: readonly string[],
   alreadyIssued: ReadonlySet<string>,
   ruleId: string,
 ): string[] {
-  return leads.filter((lead) => !alreadyIssued.has(chaveDeDisparo(ruleId, lead)));
+  return leads.filter((lead) => !alreadyIssued.has(triggerKey(ruleId, lead)));
 }
 
 
-export function configDoGatilhoDeData(raw: unknown): ConfigDoGatilhoDeData | null {
+export function dateTriggerConfig(raw: unknown): DateTriggerConfig | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
 
   const { pipeline_id: pipelineId, campo: field, dias: days } = raw as Record<string, unknown>;
@@ -125,7 +125,7 @@ export function configDoGatilhoDeData(raw: unknown): ConfigDoGatilhoDeData | nul
   if (!Number.isInteger(days)) return null;
 
   const n = days as number;
-  if (n < DIAS_MIN || n > DIAS_MAX) return null;
+  if (n < MIN_DAYS || n > MAX_DAYS) return null;
 
   return { pipeline_id: pipelineId.trim(), campo: field.trim(), dias: n };
 }

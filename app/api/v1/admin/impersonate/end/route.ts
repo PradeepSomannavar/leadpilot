@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { invalidarSessao, invalidarUsuario, sessaoDosCookies } from "@/lib/auth/cache-curto";
+import { invalidateSession, invalidateUser, cookieSession } from "@/lib/auth/cache-curto";
 import { cookieSecure } from "@/lib/supabase/cookie-secure";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
@@ -23,9 +23,9 @@ export async function POST() {
   const store = await cookies();
   // #3696: ending support is a REVOCATION — invalidate the cached support
   // context for this identity/session immediately, so the next request no longer uses it.
-  invalidarUsuario(user.id);
-  const currentSession = sessaoDosCookies(store.getAll());
-  if (currentSession) invalidarSessao(currentSession.chave);
+  invalidateUser(user.id);
+  const currentSession = cookieSession(store.getAll());
+  if (currentSession) invalidateSession(currentSession.chave);
   store.delete(IMPERSONATE_COOKIE_NAME);
   if (session?.previous_organization_id) store.set("active_org", session.previous_organization_id,
     { httpOnly: true, secure: cookieSecure(), sameSite: "strict", path: "/", maxAge: 60*60*24*30 });

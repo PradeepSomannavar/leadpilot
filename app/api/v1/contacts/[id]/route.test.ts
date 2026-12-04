@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
-import { orgAtivaDaApi } from "@/lib/auth/require-role";
+import { apiActiveOrganization } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { getContactHandler } from "../_handler";
 
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/auth/require-role", () => ({
-  orgAtivaDaApi: vi.fn(),
+  apiActiveOrganization: vi.fn(),
   requireRole: vi.fn(),
 }));
 vi.mock("@/lib/auth/server", () => ({ loadAuthUser: vi.fn(async () => null) }));
@@ -85,7 +85,7 @@ function reqGet() {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(orgAtivaDaApi).mockResolvedValue({
+  vi.mocked(apiActiveOrganization).mockResolvedValue({
     ok: true,
     org: { orgId: ORG, name: "Org", role: "agent" },
   } as never);

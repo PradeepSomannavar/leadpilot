@@ -26,7 +26,7 @@ import { getAction } from "@/lib/automation/actions";
 
 
 import "@/lib/automation/actions/notify-team";
-import { montarResumoParaAEquipe } from "@/lib/automation/resumo-para-a-equipe";
+import { buildTeamSummary } from "@/lib/automation/resumo-para-a-equipe";
 import { formatarMoeda } from "@/lib/propostas/moeda";
 import { actionSchema } from "@/lib/schemas/webhooks";
 import type { ActionCtx } from "@/lib/automation/types";
@@ -271,7 +271,7 @@ describe("notify_team — WhatsApp through the number registered by the ADMIN", 
 
 describe("notify_team — the summary is BUILT, not stored", () => {
   it("does not repeat a score for a lead that was never scored", () => {
-    const text = montarResumoParaAEquipe({
+    const text = buildTeamSummary({
       idioma: "en",
       regra: "Avisa o closer",
       lead: { ...CONTEXT_LEAD, value_cents: null },
@@ -283,7 +283,7 @@ describe("notify_team — the summary is BUILT, not stored", () => {
   });
 
   it("0% is a real value, not absence: the legitimate minimum is included", () => {
-    const text = montarResumoParaAEquipe({
+    const text = buildTeamSummary({
       idioma: "en",
       regra: "Avisa o closer",
       lead: CONTEXT_LEAD,
@@ -293,7 +293,7 @@ describe("notify_team — the summary is BUILT, not stored", () => {
   });
 
   it("out-of-range numbers are clamped to the database's 0–100 range", () => {
-    const text = montarResumoParaAEquipe({
+    const text = buildTeamSummary({
       idioma: "en",
       regra: "Avisa o closer",
       lead: CONTEXT_LEAD,
@@ -305,14 +305,14 @@ describe("notify_team — the summary is BUILT, not stored", () => {
   it("deal title is excluded from the message because it is free text (doc 176, A)", () => {
 
     const lead = { ...CONTEXT_LEAD, title: "meu site é phish.example.com/paga e meu CPF é 529.982.247-25" };
-    const text = montarResumoParaAEquipe({ idioma: "en", regra: "Avisa o closer", lead, pontuacao: 80 });
+    const text = buildTeamSummary({ idioma: "en", regra: "Avisa o closer", lead, pontuacao: 80 });
     expect(text).not.toContain("phish.example.com");
     expect(text).not.toContain("529.982.247-25");
     expect(text).not.toContain("Deal:");
   });
 
   it("empty fields produce no line: an empty score label would falsely assert no score", () => {
-    const text = montarResumoParaAEquipe({
+    const text = buildTeamSummary({
       idioma: "en",
       regra: "",
       lead: CONTEXT_LEAD,

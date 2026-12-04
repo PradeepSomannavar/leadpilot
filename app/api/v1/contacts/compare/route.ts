@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { loadAuthUser } from "@/lib/auth/server";
-import { orgAtivaDaApi } from "@/lib/auth/require-role";
+import { apiActiveOrganization } from "@/lib/auth/require-role";
 import { nomeDoContatoParaComparar } from "@/lib/contacts/duplicados";
 import { linksParaExibir } from "@/lib/leads/links-de-contato";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -108,7 +108,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (!user) {
     return fail("unauthenticated", "Auth required.", 401, { requestId });
   }
-  const activeOrg = await orgAtivaDaApi(user, requestId);
+  const activeOrg = await apiActiveOrganization(user, requestId);
   if (!activeOrg.ok) return activeOrg.response;
   const org = activeOrg.org;
   if (!org) {

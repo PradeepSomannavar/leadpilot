@@ -15,7 +15,7 @@ vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => n
 vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: async () => true }));
 vi.mock("@/lib/audit", () => ({ audit: async () => undefined }));
 vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
-vi.mock("@/lib/auth/rate-limit", () => ({ tokenFailureLimited: async () => false, registrarFalhaDeToken: async () => undefined }));
+vi.mock("@/lib/auth/rate-limit", () => ({ tokenFailureLimited: async () => false, recordTokenFailure: async () => undefined }));
 
 const CAD = "ca173802-0000-4000-8000-000000000001";
 const LEAD = "ca173802-0000-4000-8000-0000000000a1";

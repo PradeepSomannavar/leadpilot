@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { conferenceSchema, meetVideoUrl } from "./meet";
-import type { EventoDoGoogle } from "./evento";
+import type { GoogleEvent } from "./evento";
 import type { SyncCursor } from "./sync-model";
 
 const endpoint = "https://www.googleapis.com/calendar/v3";
@@ -69,11 +69,11 @@ export function googleTransport(accessToken: string, transport: GoogleFetch = fe
   const path = (calendar: string, event?: string) =>
     `/calendars/${encodeURIComponent(calendar)}/events${event ? `/${encodeURIComponent(event)}` : ""}`;
   return {
-    async get(calendar: string, event: string): Promise<EventoDoGoogle | null> {
+    async get(calendar: string, event: string): Promise<GoogleEvent | null> {
       try {
         const parsed = eventSchema.parse(await request(path(calendar, event)));
         if (parsed.id !== event) throw new Error("Google returned another event identity.");
-        return parsed as EventoDoGoogle;
+        return parsed as GoogleEvent;
       } catch (e) {
         if (e instanceof GoogleHttpError && (e.status === 404 || e.status === 410)) {
           await queriesCalendar(calendar);
@@ -89,7 +89,7 @@ export function googleTransport(accessToken: string, transport: GoogleFetch = fe
       body: Record<string, unknown> | undefined,
       etag: string | null,
       sendUpdates: "all" | "none" = "all",
-    ): Promise<EventoDoGoogle | null> {
+    ): Promise<GoogleEvent | null> {
       if (method !== "POST" && !etag) throw new Error("Write without a remote version refused.");
       try {
         const result = await request(
@@ -101,7 +101,7 @@ export function googleTransport(accessToken: string, transport: GoogleFetch = fe
         if (result === null) return null;
         const parsed = eventSchema.parse(result);
         if (parsed.id !== event) throw new Error("Google returned another event identity.");
-        return parsed as EventoDoGoogle;
+        return parsed as GoogleEvent;
       } catch (e) {
         if (method === "DELETE" && e instanceof GoogleHttpError && [404, 410].includes(e.status)) {
           await queriesCalendar(calendar);

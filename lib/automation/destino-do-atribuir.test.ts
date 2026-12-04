@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  resolverDestinoDoAtribuir,
-  type DestinoResolvido,
+  resolveAssignmentDestination,
+  type ResolvedDestination,
 } from "@/lib/automation/destino-do-atribuir";
 
 
@@ -25,18 +25,18 @@ const destinationWith = (fallback: unknown) => ({ modo: "destino", destinos: DES
 const FALLBACK_FIXED = { modo: "fixo", user_id: FIXED };
 const FALLBACK_ROTATION = { modo: "rodizio", fila: [{ user_id: X, pausado: false }] };
 
-const linksDiscarded = (resolved: DestinoResolvido) =>
+const linksDiscarded = (resolved: ResolvedDestination) =>
   resolved.descartes.map((d) => `${d.elo}:${d.motivo}`);
 
 describe("resolverDestinoDoAtribuir — destination chain (#3804)", () => {
   it("the deal assignee is the destination when the card has an owner", () => {
-    const r = resolverDestinoDoAtribuir(WITH_ASSIGNEE, CONTACT_WITH_PORTFOLIO, destinationWith(FALLBACK_FIXED));
+    const r = resolveAssignmentDestination(WITH_ASSIGNEE, CONTACT_WITH_PORTFOLIO, destinationWith(FALLBACK_FIXED));
 
     expect(r).toEqual({ user_id: X, motivo: "responsavel_do_negocio", descartes: [] });
   });
 
   it("without a deal assignee, the contact portfolio owner receives with an explanation", () => {
-    const r = resolverDestinoDoAtribuir(WITHOUT_ASSIGNEE, CONTACT_WITH_PORTFOLIO, destinationWith(FALLBACK_FIXED));
+    const r = resolveAssignmentDestination(WITHOUT_ASSIGNEE, CONTACT_WITH_PORTFOLIO, destinationWith(FALLBACK_FIXED));
 
     expect(r.user_id).toBe(Y);
     expect(r.motivo).toBe("dono_da_carteira");
@@ -45,7 +45,7 @@ describe("resolverDestinoDoAtribuir — destination chain (#3804)", () => {
   });
 
   it("without either owner, uses the FIXED PERSON fallback", () => {
-    const r = resolverDestinoDoAtribuir(
+    const r = resolveAssignmentDestination(
       WITHOUT_ASSIGNEE,
       CONTACT_WITHOUT_PORTFOLIO,
       destinationWith(FALLBACK_FIXED),
@@ -60,7 +60,7 @@ describe("resolverDestinoDoAtribuir — destination chain (#3804)", () => {
   });
 
   it("without either owner, uses the ROUND-ROBIN fallback and lets the database choose", () => {
-    const r = resolverDestinoDoAtribuir(
+    const r = resolveAssignmentDestination(
       WITHOUT_ASSIGNEE,
       CONTACT_WITHOUT_PORTFOLIO,
       destinationWith(FALLBACK_ROTATION),
@@ -81,7 +81,7 @@ describe("resolverDestinoDoAtribuir — destination chain (#3804)", () => {
     const deal = { id: "lead-1", owner_user_id: 4321, owner_kind: "user" };
     const contact = { id: "contato-1", carteira_user_id: "sem-dono" };
 
-    const r = resolverDestinoDoAtribuir(deal, contact, destinationWith(FALLBACK_FIXED));
+    const r = resolveAssignmentDestination(deal, contact, destinationWith(FALLBACK_FIXED));
 
     expect(r.user_id).toBe(FIXED);
     expect(r.motivo).toBe("fallback_fixo");
@@ -94,7 +94,7 @@ describe("resolverDestinoDoAtribuir — destination chain (#3804)", () => {
   it("a destination pointing to a nonexistent user rejected by the caller also uses fallback", () => {
 
 
-    const r = resolverDestinoDoAtribuir(WITH_ASSIGNEE, CONTACT_WITHOUT_PORTFOLIO, destinationWith(FALLBACK_FIXED), [
+    const r = resolveAssignmentDestination(WITH_ASSIGNEE, CONTACT_WITHOUT_PORTFOLIO, destinationWith(FALLBACK_FIXED), [
       X,
     ]);
 
@@ -109,7 +109,7 @@ describe("resolverDestinoDoAtribuir — destination chain (#3804)", () => {
   it("AI card owner (owner_kind 'agent') is not a human destination: the chain continues", () => {
     const deal = { id: "lead-1", owner_user_id: X, owner_kind: "agent" };
 
-    const r = resolverDestinoDoAtribuir(deal, CONTACT_WITH_PORTFOLIO, destinationWith(FALLBACK_FIXED));
+    const r = resolveAssignmentDestination(deal, CONTACT_WITH_PORTFOLIO, destinationWith(FALLBACK_FIXED));
 
     expect(r.user_id).toBe(Y);
     expect(r.motivo).toBe("dono_da_carteira");
@@ -123,7 +123,7 @@ describe("resolverDestinoDoAtribuir — destination chain (#3804)", () => {
       fallback: FALLBACK_FIXED,
     };
 
-    const r = resolverDestinoDoAtribuir(WITH_ASSIGNEE, CONTACT_WITH_PORTFOLIO, inverted);
+    const r = resolveAssignmentDestination(WITH_ASSIGNEE, CONTACT_WITH_PORTFOLIO, inverted);
 
     expect(r.user_id).toBe(Y);
     expect(r.motivo).toBe("dono_da_carteira");
@@ -132,7 +132,7 @@ describe("resolverDestinoDoAtribuir — destination chain (#3804)", () => {
   it("incomplete configuration assigns nobody and explains why", () => {
     const withoutFallback = { modo: "destino", destinos: DESTINATIONS };
 
-    const r = resolverDestinoDoAtribuir(WITHOUT_ASSIGNEE, CONTACT_WITHOUT_PORTFOLIO, withoutFallback);
+    const r = resolveAssignmentDestination(WITHOUT_ASSIGNEE, CONTACT_WITHOUT_PORTFOLIO, withoutFallback);
 
     expect(r).toEqual({
       user_id: null,
@@ -145,7 +145,7 @@ describe("resolverDestinoDoAtribuir — destination chain (#3804)", () => {
   });
 
   it("malformed input (null deal/contact, unknown mode) returns sem_destino instead of crashing", () => {
-    expect(resolverDestinoDoAtribuir(null, null, { modo: "destino", destinos: DESTINATIONS })).toEqual({
+    expect(resolveAssignmentDestination(null, null, { modo: "destino", destinos: DESTINATIONS })).toEqual({
       user_id: null,
       motivo: "sem_destino",
       descartes: [
@@ -153,12 +153,12 @@ describe("resolverDestinoDoAtribuir — destination chain (#3804)", () => {
         { elo: "dono_da_carteira", motivo: "ausente" },
       ],
     });
-    expect(resolverDestinoDoAtribuir(undefined, undefined, { modo: "outra-coisa" })).toEqual({
+    expect(resolveAssignmentDestination(undefined, undefined, { modo: "outra-coisa" })).toEqual({
       user_id: null,
       motivo: "sem_destino",
       descartes: [],
     });
-    expect(resolverDestinoDoAtribuir(WITH_ASSIGNEE, null, null)).toEqual({
+    expect(resolveAssignmentDestination(WITH_ASSIGNEE, null, null)).toEqual({
       user_id: null,
       motivo: "sem_destino",
       descartes: [{ elo: "pessoa_fixa", motivo: "ausente" }],
@@ -176,7 +176,7 @@ describe("resolverDestinoDoAtribuir — conversation link required by notice #38
   const CONVERSATION_WITH_OWNER = { assigned_to_user_id: FIXED, assignee_kind: "human" };
 
   it("conversation assignee precedes deal and portfolio", () => {
-    const r = resolverDestinoDoAtribuir(
+    const r = resolveAssignmentDestination(
       WITH_ASSIGNEE,
       CONTACT_WITH_PORTFOLIO,
       ofNotice,
@@ -190,7 +190,7 @@ describe("resolverDestinoDoAtribuir — conversation link required by notice #38
   });
 
   it("conversation without an owner: chain continues with discard reason `ausente`", () => {
-    const r = resolverDestinoDoAtribuir(
+    const r = resolveAssignmentDestination(
       WITH_ASSIGNEE,
       CONTACT_WITH_PORTFOLIO,
       ofNotice,
@@ -204,7 +204,7 @@ describe("resolverDestinoDoAtribuir — conversation link required by notice #38
   });
 
   it("AI-assigned conversation (`assignee_kind = 'agent'`) is not human: discarded as absent", () => {
-    const r = resolverDestinoDoAtribuir(WITH_ASSIGNEE, CONTACT_WITH_PORTFOLIO, ofNotice, [], {
+    const r = resolveAssignmentDestination(WITH_ASSIGNEE, CONTACT_WITH_PORTFOLIO, ofNotice, [], {
       assigned_to_user_id: FIXED,
       assignee_kind: "agent",
     });
@@ -215,7 +215,7 @@ describe("resolverDestinoDoAtribuir — conversation link required by notice #38
 
   it("the twentieth link still works when no conversation is passed by the #3804 caller", () => {
 
-    const withoutConversation = resolverDestinoDoAtribuir(WITH_ASSIGNEE, CONTACT_WITH_PORTFOLIO, ofNotice);
+    const withoutConversation = resolveAssignmentDestination(WITH_ASSIGNEE, CONTACT_WITH_PORTFOLIO, ofNotice);
     expect(withoutConversation.motivo).toBe("responsavel_do_negocio");
     expect(linksDiscarded(withoutConversation)).toEqual(["responsavel_da_conversa:ausente"]);
   });
@@ -223,7 +223,7 @@ describe("resolverDestinoDoAtribuir — conversation link required by notice #38
 
 describe("resolverDestinoDoAtribuir — existing modes remain unchanged", () => {
   it("fixed person: the ID chosen in the rule, reason 'fixo'", () => {
-    const r = resolverDestinoDoAtribuir(WITH_ASSIGNEE, CONTACT_WITH_PORTFOLIO, {
+    const r = resolveAssignmentDestination(WITH_ASSIGNEE, CONTACT_WITH_PORTFOLIO, {
       user_id: FIXED,
       contato: true,
     });
@@ -232,7 +232,7 @@ describe("resolverDestinoDoAtribuir — existing modes remain unchanged", () => 
   });
 
   it("rotation: the database chooses, so resolution selects nobody", () => {
-    const r = resolverDestinoDoAtribuir(WITH_ASSIGNEE, CONTACT_WITH_PORTFOLIO, {
+    const r = resolveAssignmentDestination(WITH_ASSIGNEE, CONTACT_WITH_PORTFOLIO, {
       modo: "rodizio",
       fila: [{ user_id: X, pausado: false }],
     });

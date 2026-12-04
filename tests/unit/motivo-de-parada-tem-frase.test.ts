@@ -2,7 +2,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { erroTecnicoConhecido } from "@/lib/automation/resultado-para-recibo";
+import { knownTechnicalError } from "@/lib/automation/resultado-para-recibo";
 
 import {
   cobrarFrases,
@@ -183,7 +183,7 @@ describe("the phrase map and the code that emits the reasons cannot diverge", ()
       ...scan.literais,
       ...ORIGENS.flatMap((o) => (o.produtor ? literaisDoProdutor(ROOT, o.produtor.arquivo) : [])),
     ];
-    const deleted = emitidos.filter((o) => map.has(o.motivo) && !erroTecnicoConhecido(o.motivo));
+    const deleted = emitidos.filter((o) => map.has(o.motivo) && !knownTechnicalError(o.motivo));
     expect(
       deleted.length,
       `${deleted.length} motivo(s) com frase que o recibo troca por internal_error:\n` +

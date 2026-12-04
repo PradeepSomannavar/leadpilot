@@ -9,7 +9,7 @@ let errorOfReading: { code: string; message: string } | null = null;
 const recordings: Record<string, unknown>[] = [];
 
 vi.mock("@/lib/auth/requirePlatformAdmin", () => ({
-  requirePlatformAdminEscrita: async () => ({ user: { id: USER } }),
+  requirePlatformAdminWrite: async () => ({ user: { id: USER } }),
 }));
 
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));

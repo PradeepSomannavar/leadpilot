@@ -31,7 +31,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-const { orgAtivaSemPortao: orgActiveWithoutPortao, resolveActiveOrg } = await import("@/lib/auth/server");
+const { activeOrganizationWithoutGate: orgActiveWithoutPortao, resolveActiveOrg } = await import("@/lib/auth/server");
 
 const ACTIVE = "aaaaaaaa-0000-4000-8000-000000000001";
 const SUSPENDED = "aaaaaaaa-0000-4000-8000-000000000002";

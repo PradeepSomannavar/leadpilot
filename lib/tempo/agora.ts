@@ -1,5 +1,5 @@
 
-import { partesNoFuso, diaDaSemanaLocal, offsetEmMinutos } from "@/lib/agenda/fuso";
+import { partsInTimeZone, localDayOfWeek, offsetInMinutes } from "@/lib/agenda/fuso";
 import { FUSO_PADRAO, fusoValido } from "@/lib/tempo/fusos";
 
 const DAYS_OF_WEEK = [
@@ -16,8 +16,8 @@ const twoDigits = (n: number): string => String(n).padStart(2, "0");
 
 export function renderAgora(now: Date, timezone: string): string {
   const timezoneInEffect = fusoValido(timezone) ? timezone : FUSO_PADRAO;
-  const p = partesNoFuso(now, timezoneInEffect);
-  const dayOfWeek = DAYS_OF_WEEK[diaDaSemanaLocal(now, timezoneInEffect)] ?? "";
+  const p = partsInTimeZone(now, timezoneInEffect);
+  const dayOfWeek = DAYS_OF_WEEK[localDayOfWeek(now, timezoneInEffect)] ?? "";
 
   return [
     "## Agora",
@@ -30,8 +30,8 @@ export function renderAgora(now: Date, timezone: string): string {
 
 export function isoLocalComOffset(instant: Date, timezoneLocal: string): string {
   const timezoneInEffectLocal = fusoValido(timezoneLocal) ? timezoneLocal : FUSO_PADRAO;
-  const p = partesNoFuso(instant, timezoneInEffectLocal);
-  const offsetMin = Math.round(offsetEmMinutos(instant, timezoneInEffectLocal));
+  const p = partsInTimeZone(instant, timezoneInEffectLocal);
+  const offsetMin = Math.round(offsetInMinutes(instant, timezoneInEffectLocal));
   const signal = offsetMin < 0 ? "-" : "+";
   const abs = Math.abs(offsetMin);
   const offsetHours = twoDigits(Math.floor(abs / 60));
@@ -56,7 +56,7 @@ export function instanteDoBanco(value: unknown): string | null {
 
 export function rotuloLocal(instant: Date, timezoneLocal2: string): string {
   const timezoneInEffectLocal2 = fusoValido(timezoneLocal2) ? timezoneLocal2 : FUSO_PADRAO;
-  const p = partesNoFuso(instant, timezoneInEffectLocal2);
+  const p = partsInTimeZone(instant, timezoneInEffectLocal2);
   const dayOfWeekLocal = DAYS_OF_WEEK[new Date(Date.UTC(p.ano, p.mes - 1, p.dia)).getUTCDay()] ?? "";
   return `${dayOfWeekLocal} ${twoDigits(p.dia)}/${twoDigits(p.mes)} às ${twoDigits(p.hora)}:${twoDigits(p.minuto)}`;
 }

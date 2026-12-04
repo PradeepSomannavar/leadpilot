@@ -28,7 +28,7 @@ vi.mock("@/lib/auth/server", () => ({
     idioma: h.idioma,
   }),
   resolveActiveOrg: async () => ({ orgId: ORG, role: h.papel }),
-  mfaEmDivida: async () => false,
+  isMfaOutstanding: async () => false,
 }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({

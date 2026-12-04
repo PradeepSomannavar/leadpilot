@@ -9,11 +9,11 @@ import { z } from "zod";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit, hashEmail } from "@/lib/audit";
 import {
-  falhaDaEscritaDePlatformAdmin,
-  requirePlatformAdminEscrita,
+  platformAdminWriteFailure,
+  requirePlatformAdminWrite,
   type PlatformAdminContext,
 } from "@/lib/auth/requirePlatformAdmin";
-import { invalidarUsuario } from "@/lib/auth/cache-curto";
+import { invalidateUser } from "@/lib/auth/cache-curto";
 import { marcaDaSaida } from "@/lib/branding/saida";
 import { sendEmail } from "@/lib/email/roteador";
 import { buildAvisoDeTrocaDeEmail } from "@/lib/email/templates/aviso-de-troca-de-email";
@@ -55,9 +55,9 @@ export async function PATCH(
 
   let adminCtx: PlatformAdminContext;
   try {
-    adminCtx = await requirePlatformAdminEscrita();
+    adminCtx = await requirePlatformAdminWrite();
   } catch (err) {
-    return falhaDaEscritaDePlatformAdmin(err, requestId);
+    return platformAdminWriteFailure(err, requestId);
   }
 
   let email: string;
@@ -166,7 +166,7 @@ export async function PATCH(
     email_confirm: true,
   });
   // #3696: the user's `getUser` result is cached briefly; otherwise the old email persists for up to 30 seconds.
-  invalidarUsuario(userId);
+  invalidateUser(userId);
   if (error) {
     // Rollback: the alerts said the change happened, but it did not.
     const { error: rollbackError } = await admin

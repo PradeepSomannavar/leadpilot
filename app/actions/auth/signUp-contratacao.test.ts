@@ -3,7 +3,7 @@ const h = vi.hoisted(() => ({ signup: vi.fn(), audit: vi.fn(), plano: "11111111-
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ origin: "https://crm.example.test" }) }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ auth: { signUp: h.signup } }) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
-vi.mock("@/lib/auth/politica-de-cadastro", () => ({ modoDeCadastro: async () => "aberto" }));
+vi.mock("@/lib/auth/politica-de-cadastro", () => ({ signupMode: async () => "aberto" }));
 vi.mock("@/lib/auth/rate-limit", () => ({ authRateLimited: async () => false, AUTH_LIMITS: { signup: {} } }));
 vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: async () => true }));
 vi.mock("@/lib/cobranca/cadastro", () => ({ cadastroExigeEscolhaDePlano: () => false,

@@ -5,7 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { loadAuthUser } from "@/lib/auth/server";
-import { orgAtivaDaApi } from "@/lib/auth/require-role";
+import { apiActiveOrganization } from "@/lib/auth/require-role";
 import {
   encontrarContatosDuplicados,
   encontrarParecidosPorNome,
@@ -59,7 +59,7 @@ export async function GET(): Promise<Response> {
   if (!user) {
     return fail("unauthenticated", "Auth required.", 401, { requestId });
   }
-  const activeOrganization = await orgAtivaDaApi(user, requestId);
+  const activeOrganization = await apiActiveOrganization(user, requestId);
   if (!activeOrganization.ok) return activeOrganization.response;
   const org = activeOrganization.org;
   if (!org) {

@@ -4,7 +4,7 @@ import type { NextRequest } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ok, fail } from "@/lib/api/wrappers";
-import { estaPresente } from "@/lib/atendimento/presenca";
+import { isPresent } from "@/lib/atendimento/presenca";
 import { isServiceRoleConfigured } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { carregarRosterDeAtendimento } from "@/lib/escalacao/atendentes";
@@ -84,7 +84,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
         sector_id: (sectorsByUser.get(r.user_id) ?? [])[0] ?? null,
         // PRESENCE is derived here, not in the client: the signal timeout lives in
         // `lib/atendimento/presenca.ts`, and a screen recalculating it …
-        present: estaPresente(r.last_heartbeat_at, now),
+        present: isPresent(r.last_heartbeat_at, now),
       })),
       { requestId },
     );

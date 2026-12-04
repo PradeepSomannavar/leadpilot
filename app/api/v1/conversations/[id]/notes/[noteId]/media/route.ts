@@ -5,7 +5,7 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 
-import { comIdDaRequisicao, fail } from "@/lib/api/wrappers";
+import { withRequestId, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -66,7 +66,7 @@ export async function GET(_req: NextRequest, ctx: RouteContext): Promise<Respons
     return fail("internal_error", t("Error opening the file."), 500, { requestId });
   }
 
-  const response = comIdDaRequisicao(NextResponse.redirect(signed.signedUrl, 302), requestId);
+  const response = withRequestId(NextResponse.redirect(signed.signedUrl, 302), requestId);
   response.headers.set("X-Request-Id", requestId);
   // `private` because the redirect points to a signed 60-second link: caching
   // it in browser memory beyond the TTL would effectively make the short-lived link long-lived.

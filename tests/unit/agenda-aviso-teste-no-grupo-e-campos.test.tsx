@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ResultadoDoTesteDeAgendamento } from "@/hooks/agenda/useAvisoDeAgendamento";
-import type { EstadoDaTelaDoAvisoDeAgendamento } from "@/lib/agenda/tela-do-aviso-de-agendamento";
+import type { AppointmentNoticeScreenState } from "@/lib/agenda/tela-do-aviso-de-agendamento";
 
 const { consulta: query, testar: sendTest, toast, resultado: result } = vi.hoisted(() => ({
   consulta: vi.fn(),
@@ -30,7 +30,7 @@ import { AvisoDeAgendamento } from "@/app/app/agenda/avisos/_components/AvisoDeA
 const CONNECTION = "11111111-1111-4111-8111-111111111111";
 const GROUP = "120363000000000001@g.us";
 
-function state(config: Partial<NonNullable<EstadoDaTelaDoAvisoDeAgendamento["config"]>> | null = {}) {
+function state(config: Partial<NonNullable<AppointmentNoticeScreenState["config"]>> | null = {}) {
   return {
     config:
       config === null
@@ -48,10 +48,10 @@ function state(config: Partial<NonNullable<EstadoDaTelaDoAvisoDeAgendamento["con
     conexoes: [{ id: CONNECTION, nome: "Calendar", status: "WORKING", aceitaMensagemLivre: true }],
     entregas: [],
     fuso: "America/Sao_Paulo",
-  } as EstadoDaTelaDoAvisoDeAgendamento;
+  } as AppointmentNoticeScreenState;
 }
 
-function build(e: EstadoDaTelaDoAvisoDeAgendamento = state()) {
+function build(e: AppointmentNoticeScreenState = state()) {
   query.mockReturnValue({ data: e, isLoading: false, error: null });
   return render(
     <QueryClientProvider client={new QueryClient()}>

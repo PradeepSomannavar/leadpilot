@@ -16,7 +16,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/hooks/i18n/useT";
 import { caminhoDaPorta, ondeOModuloAparece } from "@/lib/navigation/onde-o-modulo-aparece";
-import { MENSAGEM_DA_RECUSA_DE_ESCRITA, ehRecusaDeEscrita } from "@/lib/auth/recusa-de-escrita-de-admin";
+import { WRITE_REJECTION_MESSAGE, isWriteRejection } from "@/lib/auth/recusa-de-escrita-de-admin";
 import type {
   ChaveDeOrcamentoDaInstalacao,
   ComportamentoDaInstalacao,
@@ -71,7 +71,7 @@ export function FormularioDeComportamento({
       const r = await updateComportamento({ ...values, [fieldKey]: value });
       if (!r.ok) {
         setValues(previous);
-        setError(t(ehRecusaDeEscrita(r.error) ? MENSAGEM_DA_RECUSA_DE_ESCRITA[r.error] : "Couldn't save. Try again in a moment."));
+        setError(t(isWriteRejection(r.error) ? WRITE_REJECTION_MESSAGE[r.error] : "Couldn't save. Try again in a moment."));
       }
     });
   }
@@ -509,8 +509,8 @@ export function FormularioDeModulos({
         toggle(!value);
         setError(
           t(
-            ehRecusaDeEscrita(r.error)
-              ? MENSAGEM_DA_RECUSA_DE_ESCRITA[r.error]
+            isWriteRejection(r.error)
+              ? WRITE_REJECTION_MESSAGE[r.error]
               : r.error === "liberacao_falhou"
                 ? "Billing stays on: we couldn't release the companies suspended for non-payment, and nothing was changed. Try turning it off again in a moment."
                 : "Couldn't save. Try again in a moment.",

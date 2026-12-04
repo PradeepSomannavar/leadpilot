@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 
 import { createClient } from "@/lib/supabase/server";
 import { audit } from "@/lib/audit";
-import { esquecerDispositivosConfiaveis as esquecer } from "@/lib/auth/dispositivo-confiavel";
+import { forgetTrustedDevices as esquecer } from "@/lib/auth/dispositivo-confiavel";
 
 /**
  * "Forget all devices": the next login in any browser will ask for

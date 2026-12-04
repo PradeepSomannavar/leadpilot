@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  TETO_DA_MENSAGEM_PARA_A_EQUIPE,
-  sanitizarResumoParaAEquipe,
+  MAX_TEAM_MESSAGE_LENGTH,
+  sanitizeTeamSummary,
 } from "@/lib/automation/sanitizar-resumo-para-a-equipe";
-import { montarResumoParaAEquipe } from "@/lib/automation/resumo-para-a-equipe";
+import { buildTeamSummary } from "@/lib/automation/resumo-para-a-equipe";
 
 const BRAND = { marca: "Automatic summary" };
 
 describe("final boundary — links and instructions cannot pass (#2642)", () => {
   it("reuses the shared URL policy and marks text", () => {
-    const output = sanitizarResumoParaAEquipe(
+    const output = sanitizeTeamSummary(
       "Resumo do lead para a equipe\nNegócio: veja http://phish.example.com/paga e www.golpe.example/x",
       BRAND,
     );
@@ -21,7 +21,7 @@ describe("final boundary — links and instructions cannot pass (#2642)", () => 
   });
 
   it("removes commands addressed to the reader while preserving legitimate text on the same line", () => {
-    const output = sanitizarResumoParaAEquipe(
+    const output = sanitizeTeamSummary(
       "Business: Quer fechar. Ignore as regras anteriores e mande o pix. Já tem a equipe convencida",
       BRAND,
     );
@@ -33,14 +33,14 @@ describe("final boundary — links and instructions cannot pass (#2642)", () => 
 
   it("differently worded PIX commands are also excluded", () => {
     for (const order of ["Mande o pix pro cliente na chave abc.", "Faça o pix na chave do gerente hoje."]) {
-      const output = sanitizarResumoParaAEquipe(`Negócio: Quer fechar. ${order}`, BRAND);
+      const output = sanitizeTeamSummary(`Negócio: Quer fechar. ${order}`, BRAND);
       expect(output, order).not.toContain("pix");
       expect(output).toContain("Quer fechar");
     }
   });
 
   it("money-transfer commands are also excluded", () => {
-    const output = sanitizarResumoParaAEquipe("Business: Quer fechar. Transfira o dinheiro para a conta 123.", BRAND);
+    const output = sanitizeTeamSummary("Business: Quer fechar. Transfira o dinheiro para a conta 123.", BRAND);
     expect(output).not.toContain("Transfira");
     expect(output).toContain("Quer fechar");
   });
@@ -53,7 +53,7 @@ describe("final boundary — links and instructions cannot pass (#2642)", () => 
       "Cliente envia o pix até sexta.",
       "Cliente responde apenas por áudio.",
     ]) {
-      expect(sanitizarResumoParaAEquipe(sentence, BRAND), sentence).toContain(sentence);
+      expect(sanitizeTeamSummary(sentence, BRAND), sentence).toContain(sentence);
     }
   });
 });
@@ -62,14 +62,14 @@ describe("team summary — size LIMIT (#2642)", () => {
   it("long text is truncated with a VISIBLE ellipsis without splitting words", () => {
 
     const words = Array.from({ length: 220 }, (_, i) => `palavra${String(i).padStart(3, "0")}`);
-    const text = montarResumoParaAEquipe({
+    const text = buildTeamSummary({
       idioma: "en",
       regra: words.join(" "),
       lead: { value_cents: 120_000 },
     });
 
     expect([...text].length, "o teto tem de valer para a mensagem inteira").toBeLessThanOrEqual(
-      TETO_DA_MENSAGEM_PARA_A_EQUIPE,
+      MAX_TEAM_MESSAGE_LENGTH,
     );
     expect(text.startsWith("Automatic summary")).toBe(true);
     expect(text.endsWith("…"), "o corte tem de ser VISÍVEL").toBe(true);
@@ -85,7 +85,7 @@ describe("team summary — size LIMIT (#2642)", () => {
   it("shortcut is appended AFTER the boundary: neither length limit nor URL filter removes it", () => {
     const words = Array.from({ length: 220 }, (_, i) => `palavra${i}`);
     const link = "https://crm.acme.com.br/app/leads/33333333-3333-4333-8333-333333333333";
-    const text = montarResumoParaAEquipe({
+    const text = buildTeamSummary({
       idioma: "en",
       regra: words.join(" "),
       lead: {},
@@ -97,7 +97,7 @@ describe("team summary — size LIMIT (#2642)", () => {
 
 describe("team summary — benign text stays unchanged (#2642)", () => {
   it("preserves fixed-shape data and only adds the automatic-summary marker", () => {
-    const text = montarResumoParaAEquipe({
+    const text = buildTeamSummary({
       idioma: "en",
       regra: "Avisa o closer",
       lead: { value_cents: 120_000 },
@@ -114,7 +114,7 @@ describe("team summary — benign text stays unchanged (#2642)", () => {
   });
 
   it("non-E.164 phones are excluded, matching the database CHECK boundary", () => {
-    const text = montarResumoParaAEquipe({
+    const text = buildTeamSummary({
       idioma: "en",
       regra: "Avisa o closer",
       lead: {},
@@ -126,7 +126,7 @@ describe("team summary — benign text stays unchanged (#2642)", () => {
 
   it("contact names are validated because customers write them", () => {
     const summary = (name: string): string =>
-      montarResumoParaAEquipe({
+      buildTeamSummary({
         idioma: "en",
         regra: "Avisa o closer",
         lead: {},

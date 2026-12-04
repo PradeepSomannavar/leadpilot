@@ -10,7 +10,7 @@ import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { apiClient } from "@/lib/api/client";
-import type { ResumoDaSatisfacao } from "@/lib/atendimento/satisfacao";
+import type { SatisfactionSummary } from "@/lib/atendimento/satisfacao";
 import { traduzir } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
@@ -24,7 +24,7 @@ export function PesquisaDeSatisfacao({
   ligada: boolean;
   janelaHoras: number;
   /** `null` quando a leitura falhou: a tela diz isso em vez de mostrar zero. */
-  resumo: ResumoDaSatisfacao | null;
+  resumo: SatisfactionSummary | null;
   idioma: Idioma;
   /** Espelha o `admin` que a rota cobra. Cortesia, não autorização. */
   podeMudar: boolean;

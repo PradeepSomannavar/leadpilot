@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { automationRulesHandler } from "./engine.handler";
-import { gatilhoDaTransicao } from "@/lib/agenda/laco";
+import { transitionTrigger } from "@/lib/agenda/laco";
 import { ENTIDADE_ESPERADA_POR_GATILHO, TRIGGER_EVENTS } from "@/lib/schemas/webhooks";
 
 describe("automation triggers", () => {
@@ -31,7 +31,7 @@ describe("automation triggers", () => {
           ["confirmed", "no_show"],
         ] as const
       )
-        .map(([from, to]) => gatilhoDaTransicao(from, to))
+        .map(([from, to]) => transitionTrigger(from, to))
         .filter((g): g is string => g !== null),
     );
 

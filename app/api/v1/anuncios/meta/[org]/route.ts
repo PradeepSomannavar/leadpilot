@@ -16,7 +16,7 @@ import {
 } from "@/lib/plataformas-de-anuncio/pagina-de-captura";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { comIdDaRequisicao } from "@/lib/api/wrappers";
+import { withRequestId } from "@/lib/api/wrappers";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +36,7 @@ export async function GET(req: NextRequest, ctx: RouteContext): Promise<Response
     if (!limit.allowed) {
       // 429 without marketing text: exceeding this limit on a real click is abuse,
       // not legitimate use.
-      return comIdDaRequisicao(new NextResponse(null, { status: 429, headers: { "Retry-After": String(WINDOW_SECONDS) } }), req);
+      return withRequestId(new NextResponse(null, { status: 429, headers: { "Retry-After": String(WINDOW_SECONDS) } }), req);
     }
   }
 

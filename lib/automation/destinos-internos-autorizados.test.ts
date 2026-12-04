@@ -3,11 +3,11 @@ import { lookup } from "node:dns/promises";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  destinosInternosAutorizados,
-  entradaDeDestinoValida,
-  esquecerDestinosInternos,
-  estadoDosDestinosInternos,
-  motivoDaRecusaDeDestino,
+  authorizedInternalDestinations,
+  isDestinationEntryValid,
+  forgetInternalDestinations,
+  internalDestinationsState,
+  destinationRejectionReason,
 } from "./destinos-internos-autorizados";
 
 
@@ -56,7 +56,7 @@ const lookupMock = vi.mocked(lookup);
 
 beforeEach(() => {
   vi.clearAllMocks();
-  esquecerDestinosInternos();
+  forgetInternalDestinations();
   minimumOfEnv.valor = "";
   database.lista = null;
   database.erro = null;
@@ -65,15 +65,15 @@ beforeEach(() => {
 
 describe("list source: database takes precedence, .env is the fallback (#1004, item 1)", () => {
   it("without screen configuration or .env, nothing is authorized", async () => {
-    await expect(destinosInternosAutorizados()).resolves.toEqual([]);
+    await expect(authorizedInternalDestinations()).resolves.toEqual([]);
   });
 
   it("without screen configuration, .env applies and the screen identifies that source", async () => {
     minimumOfEnv.valor = " 10.1.2.7 , 10.9.0.0/16 ";
 
-    await expect(destinosInternosAutorizados()).resolves.toEqual(["10.1.2.7", "10.9.0.0/16"]);
-    esquecerDestinosInternos();
-    await expect(estadoDosDestinosInternos()).resolves.toMatchObject({
+    await expect(authorizedInternalDestinations()).resolves.toEqual(["10.1.2.7", "10.9.0.0/16"]);
+    forgetInternalDestinations();
+    await expect(internalDestinationsState()).resolves.toMatchObject({
       lista: ["10.1.2.7", "10.9.0.0/16"],
       vemDoPiso: true,
     });
@@ -83,21 +83,21 @@ describe("list source: database takes precedence, .env is the fallback (#1004, i
     minimumOfEnv.valor = "10.1.2.7";
     database.lista = [];
 
-    await expect(destinosInternosAutorizados()).resolves.toEqual([]);
-    esquecerDestinosInternos();
+    await expect(authorizedInternalDestinations()).resolves.toEqual([]);
+    forgetInternalDestinations();
 
 
-    await expect(estadoDosDestinosInternos()).resolves.toMatchObject({ vemDoPiso: false });
+    await expect(internalDestinationsState()).resolves.toMatchObject({ vemDoPiso: false });
   });
 
   it("database silence does not restore .env: the last successful read remains in effect", async () => {
     minimumOfEnv.valor = "10.1.2.7";
     database.lista = [];
-    await expect(destinosInternosAutorizados()).resolves.toEqual([]);
+    await expect(authorizedInternalDestinations()).resolves.toEqual([]);
 
     database.erro = { code: "57P01", message: "conexão caiu" };
     forgetMemoKeepingKnown();
-    await expect(destinosInternosAutorizados()).resolves.toEqual([]);
+    await expect(authorizedInternalDestinations()).resolves.toEqual([]);
   });
 });
 
@@ -105,7 +105,7 @@ describe("the six cases from decision 22-d (#1004, item 7)", () => {
   it("1. internal address NOT listed → rejected", async () => {
     database.lista = [];
 
-    await expect(motivoDaRecusaDeDestino("http://10.1.2.7:8080/v1", "instalacao")).resolves.toBe(
+    await expect(destinationRejectionReason("http://10.1.2.7:8080/v1", "instalacao")).resolves.toBe(
       "unsafe_url:private_host",
     );
   });
@@ -113,7 +113,7 @@ describe("the six cases from decision 22-d (#1004, item 7)", () => {
   it("2. listed and configured by the INSTALLATION → accepted", async () => {
     database.lista = ["10.1.0.0/16"];
 
-    await expect(motivoDaRecusaDeDestino("http://10.1.2.7:8080/v1", "instalacao")).resolves.toBeNull();
+    await expect(destinationRejectionReason("http://10.1.2.7:8080/v1", "instalacao")).resolves.toBeNull();
   });
 
   it("3. listed but configured by an ORGANIZATION → rejected", async () => {
@@ -121,7 +121,7 @@ describe("the six cases from decision 22-d (#1004, item 7)", () => {
 
 
 
-    await expect(motivoDaRecusaDeDestino("http://10.1.2.7:8080/v1", "organizacao")).resolves.toBe(
+    await expect(destinationRejectionReason("http://10.1.2.7:8080/v1", "organizacao")).resolves.toBe(
       "unsafe_url:private_host",
     );
   });
@@ -130,24 +130,24 @@ describe("the six cases from decision 22-d (#1004, item 7)", () => {
     database.lista = ["10.1.0.0/16", "0.0.0.0/0"];
 
 
-    await expect(motivoDaRecusaDeDestino("file:///etc/passwd", "instalacao")).resolves.toBe(
+    await expect(destinationRejectionReason("file:///etc/passwd", "instalacao")).resolves.toBe(
       "unsafe_url:scheme",
     );
-    await expect(motivoDaRecusaDeDestino("gopher://10.1.2.7/v1", "instalacao")).resolves.toBe(
+    await expect(destinationRejectionReason("gopher://10.1.2.7/v1", "instalacao")).resolves.toBe(
       "unsafe_url:scheme",
     );
 
     const before = process.env.NODE_ENV;
     vi.stubEnv("NODE_ENV", "production");
     try {
-      await expect(motivoDaRecusaDeDestino("http://10.1.2.7:8080/v1", "instalacao")).resolves.toBe(
+      await expect(destinationRejectionReason("http://10.1.2.7:8080/v1", "instalacao")).resolves.toBe(
         "unsafe_url:https_required",
       );
     } finally {
       vi.stubEnv("NODE_ENV", before ?? "test");
     }
 
-    await expect(motivoDaRecusaDeDestino("http://[::1]:8080/v1", "instalacao")).resolves.toBe(
+    await expect(destinationRejectionReason("http://[::1]:8080/v1", "instalacao")).resolves.toBe(
       "unsafe_url:ipv6_literal",
     );
   });
@@ -159,7 +159,7 @@ describe("the six cases from decision 22-d (#1004, item 7)", () => {
     dns.resposta = [{ address: "10.9.9.9", family: 4 }];
 
     await expect(
-      motivoDaRecusaDeDestino("https://coletor.interno.exemplo/v1", "instalacao"),
+      destinationRejectionReason("https://coletor.interno.exemplo/v1", "instalacao"),
     ).resolves.toBe("unsafe_url:private_ip");
     expect(lookupMock, "decidiu pelo nome, sem resolver").toHaveBeenCalled();
   });
@@ -168,18 +168,18 @@ describe("the six cases from decision 22-d (#1004, item 7)", () => {
     database.lista = ["10.1.0.0/16"];
     dns.resposta = [{ address: "10.1.2.3", family: 4 }];
     await expect(
-      motivoDaRecusaDeDestino("https://coletor.interno.exemplo/v1", "instalacao"),
+      destinationRejectionReason("https://coletor.interno.exemplo/v1", "instalacao"),
     ).resolves.toBeNull();
 
 
 
-    esquecerDestinosInternos();
+    forgetInternalDestinations();
     dns.resposta = [
       { address: "10.1.2.3", family: 4 },
       { address: "10.9.9.9", family: 4 },
     ];
     await expect(
-      motivoDaRecusaDeDestino("https://coletor.interno.exemplo/v1", "instalacao"),
+      destinationRejectionReason("https://coletor.interno.exemplo/v1", "instalacao"),
     ).resolves.toBe("unsafe_url:private_ip");
   });
 });
@@ -188,24 +188,24 @@ describe("controls: the list is not a wildcard and preserves existing behavior",
   it("public addresses still pass for both callers, with or without a list", async () => {
     database.lista = [];
     await expect(
-      motivoDaRecusaDeDestino("https://api.groq.com/openai/v1", "organizacao"),
+      destinationRejectionReason("https://api.groq.com/openai/v1", "organizacao"),
     ).resolves.toBeNull();
-    esquecerDestinosInternos();
+    forgetInternalDestinations();
     database.lista = ["10.1.0.0/16"];
     await expect(
-      motivoDaRecusaDeDestino("https://api.groq.com/openai/v1", "instalacao"),
+      destinationRejectionReason("https://api.groq.com/openai/v1", "instalacao"),
     ).resolves.toBeNull();
   });
 
   it("malformed entries do not authorize access, and a NAME is never a valid entry", () => {
-    expect(entradaDeDestinoValida("10.1.2.7")).toBe(true);
-    expect(entradaDeDestinoValida("10.1.0.0/16")).toBe(true);
-    expect(entradaDeDestinoValida("coletor.interno.exemplo")).toBe(false);
-    expect(entradaDeDestinoValida("*")).toBe(false);
-    expect(entradaDeDestinoValida("10.1.2.7:11434")).toBe(false);
-    expect(entradaDeDestinoValida("https://10.1.2.7")).toBe(false);
-    expect(entradaDeDestinoValida("10.1.0.0/33")).toBe(false);
-    expect(entradaDeDestinoValida("[::1]")).toBe(false);
+    expect(isDestinationEntryValid("10.1.2.7")).toBe(true);
+    expect(isDestinationEntryValid("10.1.0.0/16")).toBe(true);
+    expect(isDestinationEntryValid("coletor.interno.exemplo")).toBe(false);
+    expect(isDestinationEntryValid("*")).toBe(false);
+    expect(isDestinationEntryValid("10.1.2.7:11434")).toBe(false);
+    expect(isDestinationEntryValid("https://10.1.2.7")).toBe(false);
+    expect(isDestinationEntryValid("10.1.0.0/33")).toBe(false);
+    expect(isDestinationEntryValid("[::1]")).toBe(false);
   });
 
   it("dirty database lists do not open the network: non-ranges are ignored", async () => {
@@ -215,9 +215,9 @@ describe("controls: the list is not a wildcard and preserves existing behavior",
     dns.resposta = [{ address: "10.1.2.3", family: 4 }];
 
     await expect(
-      motivoDaRecusaDeDestino("https://coletor.interno.exemplo/v1", "instalacao"),
+      destinationRejectionReason("https://coletor.interno.exemplo/v1", "instalacao"),
     ).resolves.toBe("unsafe_url:private_ip");
-    await expect(motivoDaRecusaDeDestino("http://10.1.2.3:8080/v1", "instalacao")).resolves.toBe(
+    await expect(destinationRejectionReason("http://10.1.2.3:8080/v1", "instalacao")).resolves.toBe(
       "unsafe_url:private_host",
     );
   });
@@ -225,7 +225,7 @@ describe("controls: the list is not a wildcard and preserves existing behavior",
   it("unreadable addresses are rejected, not authorized", async () => {
     database.lista = ["10.1.0.0/16"];
 
-    await expect(motivoDaRecusaDeDestino("isso não é um endereço", "instalacao")).resolves.toBe(
+    await expect(destinationRejectionReason("isso não é um endereço", "instalacao")).resolves.toBe(
       "unsafe_url:invalid",
     );
   });

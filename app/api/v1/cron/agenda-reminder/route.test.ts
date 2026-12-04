@@ -11,44 +11,44 @@ import {
 } from "@/lib/channels/capabilities";
 import { canalAceitaTextoLivreAgora } from "@/lib/channels/janela";
 
-import { decidirRemetenteDoLembrete } from "@/lib/agenda/remetente-do-lembrete";
-import { degrausPendentes, estaNaHora, montarLembrete } from "./route";
+import { decideReminderSender } from "@/lib/agenda/remetente-do-lembrete";
+import { degrausPendentes, isDue, montarLembrete } from "./route";
 
 const MIN = 60_000;
 
-describe("estaNaHora", () => {
+describe("isDue", () => {
   const now = new Date("2026-08-31T12:00:00Z");
 
   it("does not notify too early", () => {
     // appointment in 3h, 60 min of lead time: not yet.
     const startsAt = new Date(now.getTime() + 180 * MIN);
-    expect(estaNaHora(now, startsAt, 60)).toBe(false);
+    expect(isDue(now, startsAt, 60)).toBe(false);
   });
 
   it("notifies when the lead time is reached", () => {
     const startsAt = new Date(now.getTime() + 59 * MIN);
-    expect(estaNaHora(now, startsAt, 60)).toBe(true);
+    expect(isDue(now, startsAt, 60)).toBe(true);
   });
 
   it("notifies at the exact boundary instant", () => {
     const startsAt = new Date(now.getTime() + 60 * MIN);
-    expect(estaNaHora(now, startsAt, 60)).toBe(true);
+    expect(isDue(now, startsAt, 60)).toBe(true);
   });
 
   it("does NOT notify an appointment that already started", () => {
     // Reminding at 15h about a 14h pickup isn't a reminder, it's noise.
     const startsAt = new Date(now.getTime() - 1 * MIN);
-    expect(estaNaHora(now, startsAt, 1440)).toBe(false);
+    expect(isDue(now, startsAt, 1440)).toBe(false);
   });
 
   it("does NOT notify an appointment that starts exactly now", () => {
-    expect(estaNaHora(now, new Date(now.getTime()), 1440)).toBe(false);
+    expect(isDue(now, new Date(now.getTime()), 1440)).toBe(false);
   });
 
   it("a long lead time does not bring forward what is still far away", () => {
     // 30 days of lead time (the column cap) with the appointment in 31 days.
     const startsAt = new Date(now.getTime() + 31 * 24 * 60 * MIN);
-    expect(estaNaHora(now, startsAt, 43_200)).toBe(false);
+    expect(isDue(now, startsAt, 43_200)).toBe(false);
   });
 });
 
@@ -265,7 +265,7 @@ describe("the cron canNOT filter by reminder_sent_at", () => {
   it("reads the text PER step — otherwise the extra goes out with the main one's sentence", () => {
     const source = readFileSync(join(__dirname, "route.ts"), "utf8");
     expect(source).toMatch(/reminder_bodies/);
-    expect(source).toMatch(/moldeDoDegrau/);
+    expect(source).toMatch(/reminderStepTemplate/);
   });
 });
 
@@ -359,37 +359,37 @@ describe("escolherCanalDoLembrete — outside the 24 h window it does not become
   const freeChannel = { status: "WORKING", archived_at: null, id: "canal-livre", provider: DEFAULT_CHANNEL_PROVIDER, lastInboundAt: null };
 
   it("(a) a hetero-restricted channel outside the window: NOT chosen — the step stays pending", () => {
-    const choice = decidirRemetenteDoLembrete([social], null, now);
+    const choice = decideReminderSender([social], null, now);
     expect(choice.canal).toBeNull();
     expect(choice.motivo).toBe("canal_fora_da_janela_24h");
   });
 
   it("(a2) a customer who NEVER wrote on this channel is also outside the window", () => {
-    const choice = decidirRemetenteDoLembrete([{ ...social, lastInboundAt: null }], null, now);
+    const choice = decideReminderSender([{ ...social, lastInboundAt: null }], null, now);
     expect(choice.canal).toBeNull();
     expect(choice.motivo).toBe("canal_fora_da_janela_24h");
   });
 
   it("(b) the SAME channel with the customer inside the window: sends normally", () => {
-    const choice = decidirRemetenteDoLembrete([{ ...social, lastInboundAt: anHourAgo }], null, now);
+    const choice = decideReminderSender([{ ...social, lastInboundAt: anHourAgo }], null, now);
     expect(choice.canal?.id).toBe("canal-social");
     expect(choice.motivo).toBeNull();
   });
 
   it("(c) a channel that may send free text (freeformOutsideWindow: true) goes on as today, with no inbound recorded", () => {
-    const choice = decidirRemetenteDoLembrete([freeChannel], null, now);
+    const choice = decideReminderSender([freeChannel], null, now);
     expect(choice.canal?.id).toBe("canal-livre");
     expect(choice.motivo).toBeNull();
   });
 
   it("(d) with no candidate at all the reason is sem_canal — the skip is never silent", () => {
-    const choice = decidirRemetenteDoLembrete([], null, now);
+    const choice = decideReminderSender([], null, now);
     expect(choice.canal).toBeNull();
     expect(choice.motivo).toBe("sem_canal");
   });
 
   it("the SOCIAL one outside the window yields to the NEXT WORKING channel that can", () => {
-    const choice = decidirRemetenteDoLembrete([social, freeChannel], null, now);
+    const choice = decideReminderSender([social, freeChannel], null, now);
     expect(choice.canal?.id).toBe("canal-livre");
     expect(choice.motivo).toBeNull();
   });
@@ -403,7 +403,7 @@ describe("the route chooses the channel BEFORE the stamp and records the skip (#
   const source = readFileSync(join(__dirname, "route.ts"), "utf8");
 
   it("the choice comes BEFORE reminder_sent_at — outside the window the step is not consumed", () => {
-    const choiceIndex = source.indexOf("const escolha = await resolverRemetenteDoLembrete");
+    const choiceIndex = source.indexOf("const escolha = await resolveReminderSender");
     const stampIndex = source.indexOf("reminder_sent_at: new Date()");
     expect(choiceIndex).toBeGreaterThan(-1);
     expect(stampIndex).toBeGreaterThan(-1);

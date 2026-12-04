@@ -20,7 +20,7 @@ vi.mock("@/lib/auth/server", () => ({
     support: null,
   }),
   resolveActiveOrg: async () => ({ orgId: ORG, role: h.papel }),
-  mfaEmDivida: async () => false,
+  isMfaOutstanding: async () => false,
 }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({

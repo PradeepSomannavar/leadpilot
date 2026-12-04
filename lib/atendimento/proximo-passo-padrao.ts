@@ -1,2 +1,2 @@
 
-export const PROXIMO_PASSO_DA_MENSAGEM_NOVA = "Responder à nova mensagem do cliente";
+export const NEW_MESSAGE_NEXT_STEP = "Responder à nova mensagem do cliente";

@@ -4,11 +4,11 @@ import * as React from "react";
 
 import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
-import { lerEscolhaNoEnvio, type EscolhaNoEnvio } from "@/lib/agenda/escolha-no-envio";
+import { readSendChoice, type SendChoice } from "@/lib/agenda/escolha-no-envio";
 
 /** #3813 — AS TRÊS RESPOSTAS PARA "E SE O CONTATO TIVER HORÁRIO MARCADO?". */
 export const ESCOLHAS_DA_AGENDA: Array<{
-  valor: EscolhaNoEnvio;
+  valor: SendChoice;
   rotulo: string;
   ajuda: string;
 }> = [
@@ -37,9 +37,9 @@ export function EscolhaQuandoHaCompromisso({
   onChange,
   disabled,
 }: {
-  /** O valor JÁ lido com `lerEscolhaNoEnvio` — quem chama não reimplementa a leitura. */
-  escolha: EscolhaNoEnvio;
-  onChange: (escolha: EscolhaNoEnvio) => void;
+  /** O valor JÁ lido com `readSendChoice` — quem chama não reimplementa a leitura. */
+  escolha: SendChoice;
+  onChange: (escolha: SendChoice) => void;
   /**
    * Desligado quando o dono do envio está desligado (follow-up parado, por
    * exemplo): oferecer a escolha ali prometeria um efeito que não acontece.
@@ -87,4 +87,4 @@ export function EscolhaQuandoHaCompromisso({
  * Reexporta a leitura para quem já importa o componente e precisa do valor
  * tolerante (a chave ausente vale `adiar`):
  */
-export { lerEscolhaNoEnvio };
+export { readSendChoice };

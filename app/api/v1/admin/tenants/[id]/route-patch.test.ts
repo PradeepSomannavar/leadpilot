@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const h = vi.hoisted(() => ({
   ator: "aaaaaaaa-0000-4000-8000-000000000001",
   linhaDoAdmin: null as Record<string, unknown> | null,
-  mfaEmDivida: vi.fn(async () => false),
+  isMfaOutstanding: vi.fn(async () => false),
   erroNoUpdate: null as { code?: string; message: string } | null,
   updates: [] as unknown[],
   audit: vi.fn(),
@@ -15,7 +15,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
-vi.mock("@/lib/auth/server", () => ({ mfaEmDividaEstrita: h.mfaEmDivida }));
+vi.mock("@/lib/auth/server", () => ({ isMfaOutstandingStrict: h.isMfaOutstanding }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
@@ -75,7 +75,7 @@ const admin = (scope: string) => ({ user_id: h.ator, scope, mfa_required: false,
 beforeEach(() => {
   vi.clearAllMocks();
   h.linhaDoAdmin = admin("full");
-  h.mfaEmDivida.mockResolvedValue(false);
+  h.isMfaOutstanding.mockResolvedValue(false);
   h.erroNoUpdate = null;
   h.updates = [];
 });
@@ -90,7 +90,7 @@ describe("PATCH /admin/tenants/[id]", () => {
   });
 
   it("user with an enrolled factor at aal1: 403 mfa_required without writing", async () => {
-    h.mfaEmDivida.mockResolvedValue(true);
+    h.isMfaOutstanding.mockResolvedValue(true);
     const res = await PATCH(requestBody(REGISTRATION), ctx);
     expect(res.status).toBe(403);
     expect((await res.json()).error.code).toBe("mfa_required");

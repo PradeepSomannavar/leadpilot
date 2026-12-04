@@ -12,11 +12,11 @@ const h = vi.hoisted(() => ({
   banco: undefined as unknown as BancoFalso,
 }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
-vi.mock("@/lib/auth/server", () => ({ mfaEmDivida: async () => false, loadAuthUser: async () => null }));
+vi.mock("@/lib/auth/server", () => ({ isMfaOutstanding: async () => false, loadAuthUser: async () => null }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/auth/requirePlatformAdmin", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/auth/requirePlatformAdmin")>()),
-  requirePlatformAdminEscrita: h.escrita,
+  requirePlatformAdminWrite: h.escrita,
 }));
 vi.mock("@/lib/instalacao/modulos", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/instalacao/modulos")>()),

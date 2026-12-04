@@ -5,11 +5,11 @@ import type { NextResponse } from "next/server";
 import { fail, type ApiError } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { CODIGO_ORG_DIVERGENTE, HEADER_ORG_DA_ABA } from "@/lib/auth/org-da-aba";
-import { loadAuthUser, mfaEmDivida, mfaEmDividaEstrita, orgAtivaSemPortao } from "@/lib/auth/server";
+import { loadAuthUser, isMfaOutstanding, isMfaOutstandingStrict, activeOrganizationWithoutGate } from "@/lib/auth/server";
 import {
   CODIGO_SENHA_PROVISORIA,
-  MENSAGEM_SENHA_PROVISORIA,
-  senhaProvisoriaPendente,
+  TEMPORARY_PASSWORD_MESSAGE,
+  hasPendingTemporaryPassword,
 } from "@/lib/auth/senha-provisoria";
 import { ROLE_RANK, type ActiveOrg, type AuthUser, type Role } from "@/lib/auth/types";
 import { traduzir } from "@/lib/i18n/dicionario";
@@ -51,22 +51,22 @@ function suspendedOrg(user: AuthUser, requestId?: string): NextResponse<ApiError
 
 
 function stillTemporaryPassword(user: AuthUser, orgId: string, requestId?: string): NextResponse<ApiError> {
-  return fail(CODIGO_SENHA_PROVISORIA, traduzir(MENSAGEM_SENHA_PROVISORIA, user.idioma), 403, {
+  return fail(CODIGO_SENHA_PROVISORIA, traduzir(TEMPORARY_PASSWORD_MESSAGE, user.idioma), 403, {
     requestId,
     details: { organization_id: orgId },
   });
 }
 
-export type OrgDaApi =
+export type ApiOrganization =
   | { ok: true; org: ActiveOrg | null }
   | { ok: false; response: NextResponse<ApiError> };
 
 
-export async function orgAtivaDaApi(user: AuthUser | null, requestId?: string): Promise<OrgDaApi> {
-  const org = user ? await orgAtivaSemPortao(user) : null;
+export async function apiActiveOrganization(user: AuthUser | null, requestId?: string): Promise<ApiOrganization> {
+  const org = user ? await activeOrganizationWithoutGate(user) : null;
   // A rota fora do `requireRole` também não serve a quem ainda deve a troca de
   // senha (#3876) — a mesma recusa, o mesmo código.
-  if (user && org && senhaProvisoriaPendente(user)) {
+  if (user && org && hasPendingTemporaryPassword(user)) {
     return { ok: false, response: stillTemporaryPassword(user, org.orgId, requestId) };
   }
   if (user && org && !ehOperante(org.org_status)) {
@@ -133,7 +133,7 @@ export async function requireRole(min: Role, opts: RequireRoleOpts = {}): Promis
         ? { orgId: organizationId, name: "—", role: "viewer", org_status: null }
         : null;
   } else {
-    org = await orgAtivaSemPortao(user);
+    org = await activeOrganizationWithoutGate(user);
   }
   if (!org) {
     return {
@@ -143,7 +143,7 @@ export async function requireRole(min: Role, opts: RequireRoleOpts = {}): Promis
   }
 
 
-  if (senhaProvisoriaPendente(user)) {
+  if (hasPendingTemporaryPassword(user)) {
     return { ok: false, response: stillTemporaryPassword(user, org.orgId, requestId) };
   }
 
@@ -152,7 +152,7 @@ export async function requireRole(min: Role, opts: RequireRoleOpts = {}): Promis
   const tab = await headerTabOrg();
   if (tab) {
 
-    const cookieOrg = organizationId ? await orgAtivaSemPortao(user) : org;
+    const cookieOrg = organizationId ? await activeOrganizationWithoutGate(user) : org;
     if (cookieOrg && cookieOrg.orgId !== tab) {
       return {
         ok: false,
@@ -183,7 +183,7 @@ export async function requireRole(min: Role, opts: RequireRoleOpts = {}): Promis
     if (user.platform_admin_scope === "full") {
       // O alvo pode vir do path (`organizationId`), não do cookie:
       const byPlatformAuthority = ROLE_RANK[org.role] < ROLE_RANK.admin;
-      if (byPlatformAuthority ? await mfaEmDividaEstrita() : await mfaEmDivida()) {
+      if (byPlatformAuthority ? await isMfaOutstandingStrict() : await isMfaOutstanding()) {
         void audit({
           action: "authz.denied",
           actorUserId: user.id,
@@ -203,7 +203,7 @@ export async function requireRole(min: Role, opts: RequireRoleOpts = {}): Promis
   const supabase = await createClient();
 
 
-  const mfaPending = mfaEmDivida().then(
+  const mfaPending = isMfaOutstanding().then(
     (required) => ({ required }),
     (error: unknown) => ({ error }),
   );

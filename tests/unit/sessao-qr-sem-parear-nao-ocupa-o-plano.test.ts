@@ -210,14 +210,14 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => b.admin }));
 
 
 vi.mock("@/lib/auth/server", () => ({
-  mfaEmDivida: vi.fn(async () => false),
+  isMfaOutstanding: vi.fn(async () => false),
   requireAuth: vi.fn(async () => ({ user: { id: "user-1" } })),
   loadAuthUser: vi.fn(async () => ({ id: "user-1", idioma: "pt-BR" })),
-  orgAtivaSemPortao: vi.fn(async () => ({ orgId: ORG })),
+  activeOrganizationWithoutGate: vi.fn(async () => ({ orgId: ORG })),
 }));
 vi.mock("@/lib/auth/require-role", async (original) => ({
   ...(await original<Record<string, unknown>>()),
-  orgAtivaDaApi: vi.fn(async () => ({ ok: true, org: { orgId: ORG } })),
+  apiActiveOrganization: vi.fn(async () => ({ ok: true, org: { orgId: ORG } })),
   requireRole: vi.fn(async () => ({ ok: true, org: { orgId: ORG }, user: { id: "user-1" } })),
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn(async () => b.admin) }));

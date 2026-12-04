@@ -11,14 +11,14 @@ import { Button } from "@/components/ui/button";
 import { useHorariosLivres } from "@/hooks/agenda/useHorariosLivres";
 import { useHorariosLivresPorPessoa } from "@/hooks/agenda/useHorariosLivresPorPessoa";
 import { useRemarcarAgendamento } from "@/hooks/agenda/useRemarcarAgendamento";
-import type { FechamentoDaGrade } from "@/lib/agenda/fechamentos-na-grade";
-import type { MotivoDaGradeTravada } from "@/lib/agenda/grade-interativa";
+import type { ScheduleClosure } from "@/lib/agenda/fechamentos-na-grade";
+import type { ScheduleLockReason } from "@/lib/agenda/grade-interativa";
 import { cn } from "@/lib/utils";
 
 import { GradeDaAgenda, JANELA_DA_GRADE } from "./GradeDaAgenda";
 import { QuadroPorProfissional } from "./QuadroPorProfissional";
 import type { Agendamento, Pessoa, VisaoDaAgenda } from "./tipos";
-import { dataDeParede, diaLocalISO } from "@/lib/agenda/fuso";
+import { wallDate, localDayISO } from "@/lib/agenda/fuso";
 
 /**
  * A AGENDA QUE RESPONDE — o que liga a grade à disponibilidade real e ao
@@ -54,7 +54,7 @@ export function AgendaInterativa({
   pessoas: Pessoa[];
   agendamentos: Agendamento[];
   /** As faixas de "Dias fora da rotina", repassadas à grade como vieram. */
-  fechamentos?: FechamentoDaGrade[];
+  fechamentos?: ScheduleClosure[];
   /** A MESMA janela que a grade desenha — vem de quem já a calcula, sem recontá-la. */
   recorte: { de: string; ate: string };
   /**
@@ -116,9 +116,9 @@ export function AgendaInterativa({
       const d = new Date(s.inicio);
       // Chave E rótulo no fuso da ORGANIZAÇÃO: a grade da ao lado já desenha
       // nessa régua, e um `format(d, ...)` aqui anuncia "às 09:00" para um …
-      (mapa[diaLocalISO(d, fuso)] ??= []).push({
+      (mapa[localDayISO(d, fuso)] ??= []).push({
         instante: s.inicio,
-        rotulo: format(dataDeParede(d, fuso), "HH:mm"),
+        rotulo: format(wallDate(d, fuso), "HH:mm"),
       });
     }
     return mapa;
@@ -129,7 +129,7 @@ export function AgendaInterativa({
    * propósito:
    */
   const estadosDoQuadro = Object.values(livresDoQuadro);
-  const motivo: MotivoDaGradeTravada | null = ehQuadro
+  const motivo: ScheduleLockReason | null = ehQuadro
     ? !tipo || estadosDoQuadro.length === 0
       ? null
       : estadosDoQuadro.some((e) => e.falhou)
@@ -200,7 +200,7 @@ export function AgendaInterativa({
       setRecusa(
         t("The reschedule wasn't accepted — the appointment reverted to {data}.").replace(
           "{data}",
-          format(dataDeParede(new Date(antes.comeca), fuso), t("EEEE, MMMM d, HH:mm"), {
+          format(wallDate(new Date(antes.comeca), fuso), t("EEEE, MMMM d, HH:mm"), {
             locale: localeDaData,
           }),
         ),
@@ -290,7 +290,7 @@ export function AgendaInterativa({
           <p className="text-xs leading-4 text-text">
             {t("Reschedule")} <span className="font-semibold">{nomeDoPendente}</span> {t("to")}{" "}
             <span className="font-semibold">
-              {format(dataDeParede(new Date(pendente.instante), fuso), t("EEEE, MMMM d, HH:mm"), {
+              {format(wallDate(new Date(pendente.instante), fuso), t("EEEE, MMMM d, HH:mm"), {
                 locale: localeDaData,
               })}
             </span>
@@ -336,7 +336,7 @@ export function AgendaInterativa({
               p.id,
               livresDoQuadro[p.id]?.slots?.map((s) => ({
                 instante: s.inicio,
-                rotulo: format(dataDeParede(new Date(s.inicio), fuso), "HH:mm"),
+                rotulo: format(wallDate(new Date(s.inicio), fuso), "HH:mm"),
               })),
             ]),
           )}

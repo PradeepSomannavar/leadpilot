@@ -10,8 +10,8 @@ import * as React from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { DURACAO_MAXIMA_MIN, DURACAO_MINIMA_MIN, duracaoEscolhidaValida } from "@/lib/agenda/duracao-escolhida";
-import { dataDeParede, instanteDe } from "@/lib/agenda/fuso";
+import { MAX_DURATION_MIN, MIN_DURATION_MIN, isSelectedDurationValid } from "@/lib/agenda/duracao-escolhida";
+import { wallDate, instantFor } from "@/lib/agenda/fuso";
 import { ApiError } from "@/lib/api/types";
 import { CaretLeft, CaretRight, CheckCircle, Clock, MapPin, Warning } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
@@ -154,7 +154,7 @@ export function PainelDeMarcacao({
    */
   const [duracaoTexto, setDuracaoTexto] = React.useState(() => String(duracaoMin));
   const duracaoDigitada = Number(duracaoTexto.trim());
-  const duracaoOk = duracaoEscolhidaValida(duracaoDigitada);
+  const duracaoOk = isSelectedDurationValid(duracaoDigitada);
   /** O que foi confirmado — o resumo não pode dizer "30" de um bloco de 90. */
   const [duracaoConfirmada, setDuracaoConfirmada] = React.useState<number | null>(null);
 
@@ -174,7 +174,7 @@ export function PainelDeMarcacao({
     setDuracaoTexto(texto);
     setHorario(null);
     const valor = Number(texto.trim());
-    if (duracaoEscolhidaValida(valor)) onDuracaoMudar?.(valor);
+    if (isSelectedDurationValid(valor)) onDuracaoMudar?.(valor);
   };
   // O que a pessoa DIGITOU sobrevive a "Voltar", à troca de dia e à recusa do
   // servidor: quem ouviu "ocupado" quer corrigir dez minutos, não redigitar.
@@ -200,7 +200,7 @@ export function PainelDeMarcacao({
    */
   /** A data de parede no fuso que o painel EXIBE. */
   const parede = (iso: string): Date =>
-    fuso ? dataDeParede(new Date(iso), fuso) : new Date(iso);
+    fuso ? wallDate(new Date(iso), fuso) : new Date(iso);
 
   const instanteInicial = horarioInicial?.instante;
   React.useEffect(() => {
@@ -360,7 +360,7 @@ export function PainelDeMarcacao({
    */
   const usarHoraDoEncaixe = () => {
     if (!dia || !fuso || !partesDaHora) return;
-    const instante = instanteDe(
+    const instante = instantFor(
       {
         ano: dia.getFullYear(),
         mes: dia.getMonth() + 1,
@@ -583,8 +583,8 @@ export function PainelDeMarcacao({
               data-testid="duracao-do-atendimento"
               type="number"
               inputMode="numeric"
-              min={DURACAO_MINIMA_MIN}
-              max={DURACAO_MAXIMA_MIN}
+              min={MIN_DURATION_MIN}
+              max={MAX_DURATION_MIN}
               step={5}
               value={duracaoTexto}
               onChange={(e) => mudarDuracao(e.target.value)}

@@ -2,8 +2,8 @@
 import { createServer, type Server, type ServerResponse } from "node:http";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { googleTransport, GoogleHttpError } from "@/lib/agenda/google/transport";
-import { classificarErroDoGoogle } from "@/lib/agenda/google/erros";
-import { mensagemDaRecusaDePublicacao } from "@/lib/agenda/google/sync-executor";
+import { classifyGoogleError } from "@/lib/agenda/google/erros";
+import { publicationRejectionMessage } from "@/lib/agenda/google/sync-executor";
 
 let server: Server;
 let base: string;
@@ -69,7 +69,7 @@ describe("Google's refusal to publish: the reason goes back to the persisted phr
       res.end(JSON.stringify(BODY_OF_REFUSAL));
     };
     const error = await refusalOfPublication();
-    const message = mensagemDaRecusaDePublicacao(error, "PATCH");
+    const message = publicationRejectionMessage(error, "PATCH");
     expect(message).toContain("invalid");
     expect(message).toContain("HTTP 400");
   });
@@ -80,7 +80,7 @@ describe("Google's refusal to publish: the reason goes back to the persisted phr
       res.statusCode = 400;
       res.end(JSON.stringify(BODY_OF_REFUSAL));
     };
-    const message = mensagemDaRecusaDePublicacao(await refusalOfPublication(), "PATCH");
+    const message = publicationRejectionMessage(await refusalOfPublication(), "PATCH");
     expect(message).not.toContain("maria.souza@exemplo.test");
     expect(message).not.toContain("Invalid attendee");
     expect(message).not.toContain("Consulta de rotina");
@@ -102,8 +102,8 @@ describe("Google's refusal to publish: the reason goes back to the persisted phr
       );
     };
     const error = await refusalOfPublication();
-    expect(classificarErroDoGoogle(error, "atualizar").desfecho).toBe("recuar");
-    expect(mensagemDaRecusaDePublicacao(error, "PATCH").toLowerCase()).toContain("ratelimitexceeded");
+    expect(classifyGoogleError(error, "atualizar").desfecho).toBe("recuar");
+    expect(publicationRejectionMessage(error, "PATCH").toLowerCase()).toContain("ratelimitexceeded");
   });
 
   it("classify the error thrown by the transport sees status and reason", async () => {
@@ -114,7 +114,7 @@ describe("Google's refusal to publish: the reason goes back to the persisted phr
     };
     const error = await refusalOfPublication();
     expect(error).toBeInstanceOf(GoogleHttpError);
-    expect(classificarErroDoGoogle(error, "atualizar")).toMatchObject({
+    expect(classifyGoogleError(error, "atualizar")).toMatchObject({
       desfecho: "permanente",
       status: 400,
       motivo: "invalid",
@@ -129,10 +129,10 @@ describe("Google's refusal to publish: the reason goes back to the persisted phr
     };
     const error = await refusalOfPublication();
     expect(error).toBeInstanceOf(GoogleHttpError);
-    const message = mensagemDaRecusaDePublicacao(error, "PATCH");
+    const message = publicationRejectionMessage(error, "PATCH");
     expect(message).toContain("HTTP 502");
     expect(message).not.toContain("Bad gateway");
-    expect(classificarErroDoGoogle(error, "atualizar").desfecho).toBe("transitorio");
+    expect(classifyGoogleError(error, "atualizar").desfecho).toBe("transitorio");
   });
 
   it("Non-Google JSON body does not carry free text for persisted phrase", async () => {
@@ -147,7 +147,7 @@ describe("Google's refusal to publish: the reason goes back to the persisted phr
         res.statusCode = 400;
         res.end(JSON.stringify(body));
       };
-      const message = mensagemDaRecusaDePublicacao(await refusalOfPublication(), "PATCH");
+      const message = publicationRejectionMessage(await refusalOfPublication(), "PATCH");
       expect(message).toContain("HTTP 400");
       expect(message).not.toContain("@");
     }
@@ -162,10 +162,10 @@ describe("Google's refusal to publish: the reason goes back to the persisted phr
     const reading = await api()
       .get("primary/calendar@example.test", "event /exact")
       .then(() => null, (e: unknown) => e);
-    expect(mensagemDaRecusaDePublicacao(reading, "PATCH")).toContain("the Google calendar no longer exists, or the account lost access to it");
+    expect(publicationRejectionMessage(reading, "PATCH")).toContain("the Google calendar no longer exists, or the account lost access to it");
     const clear = await api()
       .write("primary/calendar@example.test", "event /exact", "DELETE", undefined, '"v1"')
       .then(() => null, (e: unknown) => e);
-    expect(mensagemDaRecusaDePublicacao(clear, "DELETE")).toContain("the Google calendar no longer exists, or the account lost access to it");
+    expect(publicationRejectionMessage(clear, "DELETE")).toContain("the Google calendar no longer exists, or the account lost access to it");
   });
 });

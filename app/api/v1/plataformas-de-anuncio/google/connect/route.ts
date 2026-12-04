@@ -8,7 +8,7 @@ import { z } from "zod";
 import { authenticatedSessionId, requireSupportWrite } from "@/lib/impersonate/support";
 import { NextResponse, type NextRequest } from "next/server";
 
-import { assinarVinculo, NOME_DO_VINCULO, VALIDADE_DO_VINCULO_S } from "@/lib/agenda/google/vinculo";
+import { signBinding, NOME_DO_VINCULO, BINDING_TTL_S } from "@/lib/agenda/google/vinculo";
 
 import { requireRole } from "@/lib/auth/require-role";
 import { env } from "@/lib/env";
@@ -16,13 +16,13 @@ import { CAMINHO_DO_CALLBACK, configuracaoDoGoogleAds } from "@/lib/plataformas-
 import { emitirEstado } from "@/lib/plataformas-de-anuncio/google/estado";
 import { montarUrlDeConsentimento } from "@/lib/plataformas-de-anuncio/google/oauth";
 import { cookieSecure } from "@/lib/supabase/cookie-secure";
-import { comIdDaRequisicao } from "@/lib/api/wrappers";
+import { withRequestId } from "@/lib/api/wrappers";
 
 export const dynamic = "force-dynamic";
 
 function redirectWithError(resultCode: string, req: NextRequest): NextResponse {
   const base = env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
-  return comIdDaRequisicao(NextResponse.redirect(new URL(`/app/settings/conversoes?erro=${resultCode}`, base)), req);
+  return withRequestId(NextResponse.redirect(new URL(`/app/settings/conversoes?erro=${resultCode}`, base)), req);
 }
 
 export async function GET(req: NextRequest): Promise<NextResponse> {
@@ -63,15 +63,15 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   // With a developer token, the same authorization allows creating conversion actions and
   // reading campaigns via the Google Ads API (0436).
   const includeGoogleAds = Boolean(env.GOOGLE_ADS_DEVELOPER_TOKEN?.trim());
-  const resultResponse = comIdDaRequisicao(NextResponse.redirect(montarUrlDeConsentimento(app, { state, api, incluirGoogleAds: includeGoogleAds })), requestId);
+  const resultResponse = withRequestId(NextResponse.redirect(montarUrlDeConsentimento(app, { state, api, incluirGoogleAds: includeGoogleAds })), requestId);
   // `lax` and `cookieSecure()` for the same reasons as the Calendar connect route: strict
   // cookies are not sent on the return from Google, and `secure:
-  resultResponse.cookies.set(NOME_DO_VINCULO, assinarVinculo(nonce, env.INTERNAL_SECRET), {
+  resultResponse.cookies.set(NOME_DO_VINCULO, signBinding(nonce, env.INTERNAL_SECRET), {
     httpOnly: true,
     sameSite: "lax",
     secure: cookieSecure(),
     path: CAMINHO_DO_CALLBACK,
-    maxAge: VALIDADE_DO_VINCULO_S,
+    maxAge: BINDING_TTL_S,
   });
   return resultResponse;
 }

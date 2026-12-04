@@ -7,7 +7,7 @@ import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { mfaEmDivida } from "@/lib/auth/server";
+import { isMfaOutstanding } from "@/lib/auth/server";
 import { marcaDaSaida } from "@/lib/branding/saida";
 import {
   ErroDaConexaoUmClique,
@@ -55,7 +55,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const authz = await requireRole("admin", { requestId, resource: "channels_partner" });
   if (!authz.ok) return authz.response;
   const t = (text: string) => traduzir(text, authz.user.idioma);
-  if (await mfaEmDivida()) {
+  if (await isMfaOutstanding()) {
     return fail("mfa_required", t("Confirm two-step verification."), 403, {
       requestId,
       headers,

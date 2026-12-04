@@ -43,7 +43,7 @@ import { logger } from "@/lib/logger";
 import { validarParProvedorModelo } from "@/lib/ai/par-provedor-modelo";
 import { reagirAConclusaoDeDerivacao } from "@/lib/escalacao/handoff-tecnico";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { motivoDaRecusaDeDestino } from "@/lib/automation/destinos-internos-autorizados";
+import { destinationRejectionReason } from "@/lib/automation/destinos-internos-autorizados";
 import { DETALHE_TECNICO } from "@/lib/event-log/aviso-de-evento-morto";
 import { MENSAGEM_REDIGIDA } from "@/lib/lgpd/cascata";
 import { lerPessoalDaConversa } from "@/lib/contacts/contato-pessoal";
@@ -548,7 +548,7 @@ function buildDeriveDeps(
       return MARCADOR_NAO_LIDA;
     }
     if (baseUrlOfView) {
-      const refusal = await motivoDaRecusaDeDestino(baseUrlOfView, "organizacao");
+      const refusal = await destinationRejectionReason(baseUrlOfView, "organizacao");
       if (refusal) {
         await warnMediaNotRead(
           orgId,
@@ -663,7 +663,7 @@ function buildDeriveDeps(
     transcribe: async (audio, mime) => {
       const addressDoService = env.TRANSCRIPTION_BASE_URL;
       const refusal = addressDoService
-        ? await motivoDaRecusaDeDestino(addressDoService, "instalacao")
+        ? await destinationRejectionReason(addressDoService, "instalacao")
         : null;
       if (refusal) {
         await warnMediaNotRead(

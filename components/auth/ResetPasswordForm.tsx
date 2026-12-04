@@ -7,7 +7,7 @@ import { useState } from "react";
 import { useT } from "@/hooks/i18n/useT";
 import {
   resetPasswordSchema,
-  SENHA_LONGA_DEMAIS,
+  PASSWORD_TOO_LONG,
   type ResetPasswordInput,
 } from "@/lib/auth/schemas";
 import { Button } from "@/components/ui/button";
@@ -56,7 +56,7 @@ export function ResetPasswordForm() {
       } else if (res.error === "same_password") {
         setServerError(t("The new password must be different from the current one."));
       } else if (res.error === "password_too_long") {
-        setServerError(t(SENHA_LONGA_DEMAIS));
+        setServerError(t(PASSWORD_TOO_LONG));
       } else if (res.error === "validation_error") {
         setServerError(t("Invalid data. Check the fields."));
       } else {

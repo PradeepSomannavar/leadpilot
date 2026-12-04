@@ -42,7 +42,7 @@ vi.mock("@/lib/auth/server", () => ({
   }),
   // The SESSION check (the `loadAuthUser` embed) is what the layout's `resolveActiveOrg`
   // uses; `statusNaSessao` only differs from the database in the mismatch case.
-  orgAtivaSemPortao: async () => scenario.semOrgAtiva ? null : ({
+  activeOrganizationWithoutGate: async () => scenario.semOrgAtiva ? null : ({
     orgId: scenario.B, name: "Empresa B", role: scenario.papel,
     org_status: scenario.statusNaSessao ?? scenario.status[scenario.B],
   }),

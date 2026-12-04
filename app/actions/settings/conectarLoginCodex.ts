@@ -19,10 +19,10 @@ import {
   lerRetornoColado,
   trocarCodigoPorTokens,
 } from "@/lib/ai/pontos/pkce-da-assinatura";
-import { verificarEstado } from "@/lib/agenda/google/estado";
+import { verifyState } from "@/lib/agenda/google/estado";
 import { audit } from "@/lib/audit";
-import { podeAdministrarEmpresa } from "@/lib/auth/pode-administrar-empresa";
-import { loadAuthUser, mfaEmDivida, resolveActiveOrg } from "@/lib/auth/server";
+import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
+import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
 import { env } from "@/lib/env";
 import { ipDoCliente } from "@/lib/http/ip-do-cliente";
 import { supportWriteError } from "@/lib/impersonate/support";
@@ -43,10 +43,10 @@ export async function conectarLoginCodex(
   if (!authUser) return { ok: false, error: "unauthenticated" };
   const activeOrg = await resolveActiveOrg(authUser);
   if (!activeOrg) return { ok: false, error: "forbidden_tenant" };
-  if (!podeAdministrarEmpresa(authUser, activeOrg)) return { ok: false, error: "forbidden_role" };
+  if (!canManageCompany(authUser, activeOrg)) return { ok: false, error: "forbidden_role" };
   // Read-only or ended support sessions cannot write or delete the company account.
   if (supportWriteError(authUser.support)) return { ok: false, error: "somente_leitura" };
-  if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
+  if (await isMfaOutstanding()) return { ok: false, error: "mfa_required" };
 
   const parsed = entradaSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid_input" };
@@ -55,9 +55,9 @@ export async function conectarLoginCodex(
   if (!retorno) return { ok: false, error: "retorno_sem_estado" };
   if (retorno.error === "access_denied") return { ok: false, error: "consentimento_recusado" };
   if (!retorno.code) return { ok: false, error: "retorno_sem_estado" };
-  let state: ReturnType<typeof verificarEstado> = null;
+  let state: ReturnType<typeof verifyState> = null;
   try {
-    state = verificarEstado(retorno.state, { segredo: env.INTERNAL_SECRET, agora: new Date() });
+    state = verifyState(retorno.state, { segredo: env.INTERNAL_SECRET, agora: new Date() });
   } catch {
     // Missing or short secret: reject because the callback cannot be verified without it.
     state = null;
@@ -186,10 +186,10 @@ export async function desconectarLoginCodexAgora(): Promise<DesconectarLoginCode
   if (!authUser) return { ok: false, error: "unauthenticated" };
   const activeOrg = await resolveActiveOrg(authUser);
   if (!activeOrg) return { ok: false, error: "forbidden_tenant" };
-  if (!podeAdministrarEmpresa(authUser, activeOrg)) return { ok: false, error: "forbidden_role" };
+  if (!canManageCompany(authUser, activeOrg)) return { ok: false, error: "forbidden_role" };
   // Read-only or ended support sessions cannot write or delete the company account.
   if (supportWriteError(authUser.support)) return { ok: false, error: "somente_leitura" };
-  if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
+  if (await isMfaOutstanding()) return { ok: false, error: "mfa_required" };
 
   const admin = createAdminClient();
   const { data: row } = await admin

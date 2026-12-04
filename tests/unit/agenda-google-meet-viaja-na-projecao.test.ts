@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  type AgendamentoParaGoogle,
-  paraEventoDoGoogle,
+  type AppointmentForGoogle,
+  toGoogleEvent,
 } from "@/lib/agenda/google/evento";
 import {
   checkpoint,
@@ -13,7 +13,7 @@ import {
 
 const LINK = "https://meet.google.com/abc-defg-hij";
 
-function appointment(overwrites: Partial<AgendamentoParaGoogle> = {}): AgendamentoParaGoogle {
+function appointment(overwrites: Partial<AppointmentForGoogle> = {}): AppointmentForGoogle {
   return {
     id: "22222222-2222-4222-8222-222222222222",
     organization_id: "11111111-1111-4111-8111-111111111111",
@@ -28,13 +28,13 @@ function appointment(overwrites: Partial<AgendamentoParaGoogle> = {}): Agendamen
   };
 }
 
-const local = (a: Partial<AgendamentoParaGoogle>) => paraEventoDoGoogle(appointment(a)).location;
+const local = (a: Partial<AppointmentForGoogle>) => toGoogleEvent(appointment(a)).location;
 
 describe("event location — google_meet branch (#2063)", () => {
   it("without the marker, the Calendar Meet link DOES NOT enter the projection", () => {
 
-    expect(paraEventoDoGoogle(appointment({ meeting_url: LINK }))).toEqual(
-      paraEventoDoGoogle(appointment({ meeting_url: null })),
+    expect(toGoogleEvent(appointment({ meeting_url: LINK }))).toEqual(
+      toGoogleEvent(appointment({ meeting_url: null })),
     );
     expect(local({ meeting_url: LINK })).toBe("Atendimento online");
   });
@@ -60,7 +60,7 @@ describe("event location — google_meet branch (#2063)", () => {
   });
 
   it("controls: no link and no details, there is no location", () => {
-    expect(paraEventoDoGoogle(appointment({ meeting_url: null, location_details: null }))).not.toHaveProperty(
+    expect(toGoogleEvent(appointment({ meeting_url: null, location_details: null }))).not.toHaveProperty(
       "location",
     );
   });

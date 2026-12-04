@@ -2,7 +2,7 @@
 import { createHash } from "node:crypto";
 
 import type { Actor } from "@/lib/api/handlers/types";
-import { registrarFalhaDeToken, tokenFailureLimited } from "@/lib/auth/rate-limit";
+import { recordTokenFailure, tokenFailureLimited } from "@/lib/auth/rate-limit";
 import type { Role } from "@/lib/auth/types";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { ehOperante } from "@/lib/organizacao/operante";
@@ -173,7 +173,7 @@ export async function validateBearerToken(
   const plaintext = extractBearer(authHeader);
   if (!plaintext) {
 
-    await registrarFalhaDeToken(null);
+    await recordTokenFailure(null);
     throw new McpAuthError(-32001, 401, "Missing or malformed Authorization header.");
   }
 
@@ -195,7 +195,7 @@ export async function validateBearerToken(
       }
       if (err.reason !== "lookup_failed") {
 
-        await registrarFalhaDeToken(plaintext, {
+        await recordTokenFailure(plaintext, {
           contaNoIp: err.reason === "malformed" || err.reason === "not_found",
         });
       }

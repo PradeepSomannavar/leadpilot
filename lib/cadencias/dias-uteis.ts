@@ -1,6 +1,6 @@
 
 import { HOLIDAYS_BR_ISO } from "../lgpd/holidays-br";
-import { instanteDe, partesNoFuso } from "@/lib/agenda/fuso";
+import { instantFor, partsInTimeZone } from "@/lib/agenda/fuso";
 
 const HOLIDAYS = new Set(HOLIDAYS_BR_ISO);
 
@@ -18,7 +18,7 @@ function isBusinessDay(d: Date): boolean {
 export function avancarDiasUteis(from: Date, days: number, timezone = "UTC"): Date {
   let remaining = Math.max(0, Math.trunc(days));
   if (remaining === 0) return new Date(from.getTime());
-  const wallTime = partesNoFuso(from, timezone);
+  const wallTime = partsInTimeZone(from, timezone);
 
 
   const cursor = new Date(Date.UTC(wallTime.ano, wallTime.mes - 1, wallTime.dia));
@@ -26,7 +26,7 @@ export function avancarDiasUteis(from: Date, days: number, timezone = "UTC"): Da
     cursor.setUTCDate(cursor.getUTCDate() + 1);
     if (isBusinessDay(cursor)) remaining--;
   }
-  const result = instanteDe({
+  const result = instantFor({
     ...wallTime,
     ano: cursor.getUTCFullYear(),
     mes: cursor.getUTCMonth() + 1,

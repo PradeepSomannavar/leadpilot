@@ -76,7 +76,7 @@ vi.mock("@/hooks/agenda/usePessoasDaAgenda", () => ({
 
 const recordBondOfRoute = vi.fn(() => false);
 vi.mock("@/lib/agenda/vinculo-da-marcacao", () => ({
-  useVinculoDaMarcacao: () => ({
+  useBookingLink: () => ({
     vinculo: { contact: null, conversation: null },
     registrarRota: recordBondOfRoute,
     reiniciar: vi.fn(),

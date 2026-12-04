@@ -5,13 +5,13 @@ import { NextRequest } from "next/server";
 import { fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import type { AuthUser } from "@/lib/auth/types";
-import { listaTiposDeAtendimento } from "@/lib/agenda/consulta";
+import { listServiceTypes } from "@/lib/agenda/consulta";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-vi.mock("@/lib/agenda/consulta", () => ({ listaTiposDeAtendimento: vi.fn() }));
+vi.mock("@/lib/agenda/consulta", () => ({ listServiceTypes: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -402,7 +402,7 @@ describe("GET /api/v1/agenda/tipos", () => {
   it("returns the reminder state — without it, the screen can request changes but cannot read the state", async () => {
     authOk();
     makeAdmin([]);
-    vi.mocked(listaTiposDeAtendimento).mockResolvedValue({
+    vi.mocked(listServiceTypes).mockResolvedValue({
       ok: true,
       tipos: [
         {

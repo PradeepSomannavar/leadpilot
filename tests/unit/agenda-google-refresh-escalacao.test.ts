@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { classificarErroDoGoogle, estadoDaConexaoApos } from "@/lib/agenda/google/erros";
+import { classifyGoogleError, resultingConnectionState } from "@/lib/agenda/google/erros";
 import { audit } from "@/lib/audit";
 import { decryptWebhookSecret, encryptWebhookSecret } from "@/lib/webhooks/secrets";
 
@@ -95,11 +95,11 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("classifyErroDoGoogle — `invalid_grant` with description", () => {
   it("refusal to renew with `error_description` requests RECONNECT", () => {
-    const c = classificarErroDoGoogle({ error: REFUSAL_WITH_DESCRIPTION }, "token");
+    const c = classifyGoogleError({ error: REFUSAL_WITH_DESCRIPTION }, "token");
     expect(c.desfecho).toBe("reautenticar");
 
 
-    expect(estadoDaConexaoApos(c.desfecho)).toBe("token_expired");
+    expect(resultingConnectionState(c.desfecho)).toBe("token_expired");
 
     expect(c.mensagem).toContain("the Google calendar lost authorization — it needs reconnecting");
     expect(c.mensagem).toContain("invalid_grant");
@@ -108,11 +108,11 @@ describe("classifyErroDoGoogle — `invalid_grant` with description", () => {
   it("without description, and with the tab without text, the SAME outcome — no regression", () => {
 
 
-    expect(classificarErroDoGoogle({ error: "invalid_grant" }, "token").desfecho).toBe("reautenticar");
-    expect(classificarErroDoGoogle({ error: "invalid_grant:" }, "token").desfecho).toBe("reautenticar");
-    expect(classificarErroDoGoogle({ error: "invalid_grant: " }, "token").desfecho).toBe("reautenticar");
+    expect(classifyGoogleError({ error: "invalid_grant" }, "token").desfecho).toBe("reautenticar");
+    expect(classifyGoogleError({ error: "invalid_grant:" }, "token").desfecho).toBe("reautenticar");
+    expect(classifyGoogleError({ error: "invalid_grant: " }, "token").desfecho).toBe("reautenticar");
 
-    expect(classificarErroDoGoogle({ code: 400, error: REFUSAL_WITH_DESCRIPTION }, "token").desfecho).toBe(
+    expect(classifyGoogleError({ code: 400, error: REFUSAL_WITH_DESCRIPTION }, "token").desfecho).toBe(
       "reautenticar",
     );
   });
@@ -120,13 +120,13 @@ describe("classifyErroDoGoogle — `invalid_grant` with description", () => {
   it("code embedded in another word DOES NOT match — the prefix must end in a separator", () => {
 
 
-    const c = classificarErroDoGoogle({ error: "invalid_grantante: texto livre" }, "token");
+    const c = classifyGoogleError({ error: "invalid_grantante: texto livre" }, "token");
     expect(c.desfecho).toBe("transitorio");
     expect(c.desfecho).not.toBe("reautenticar");
   });
 
   it("Wrong OAuth app with description remains PERMANENT — reconnecting doesn't fix it", () => {
-    expect(classificarErroDoGoogle({ error: "invalid_client: Client secret not found." }, "token").desfecho).toBe(
+    expect(classifyGoogleError({ error: "invalid_client: Client secret not found." }, "token").desfecho).toBe(
       "permanente",
     );
   });
@@ -141,23 +141,23 @@ describe("classifyErroDoGoogle — `invalid_grant` with description", () => {
       { error: "no response from Google: fetch failed" },
       { error: "HTTP 400 with unreadable body" },
     ]) {
-      const c = classificarErroDoGoogle(error, "token");
+      const c = classifyGoogleError(error, "token");
       expect(c.desfecho).toBe("transitorio");
-      expect(estadoDaConexaoApos(c.desfecho)).toBeNull();
+      expect(resultingConnectionState(c.desfecho)).toBeNull();
     }
   });
 
   it("refuses WITHOUT recognized reason: status decides — HTTP 400 is `permanente`, no status is `transitorio` (#2393)", () => {
 
 
-    const withStatus = classificarErroDoGoogle({ error: "algo_desconhecido", status: 400 }, "token");
+    const withStatus = classifyGoogleError({ error: "algo_desconhecido", status: 400 }, "token");
     expect(withStatus.desfecho).toBe("permanente");
-    expect(estadoDaConexaoApos(withStatus.desfecho)).toBe("error");
+    expect(resultingConnectionState(withStatus.desfecho)).toBe("error");
     expect(withStatus.mensagem).toContain("HTTP 400");
 
-    const withoutStatus = classificarErroDoGoogle({ error: "no response from Google: fetch failed" }, "token");
+    const withoutStatus = classifyGoogleError({ error: "no response from Google: fetch failed" }, "token");
     expect(withoutStatus.desfecho).toBe("transitorio");
-    expect(estadoDaConexaoApos(withoutStatus.desfecho)).toBeNull();
+    expect(resultingConnectionState(withoutStatus.desfecho)).toBeNull();
     expect(withoutStatus.mensagem).toContain("without a reply");
   });
 });

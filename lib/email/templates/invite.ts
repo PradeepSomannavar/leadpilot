@@ -1,4 +1,4 @@
-import { rotuloDoPapel } from "@/lib/auth/types";
+import { roleLabel } from "@/lib/auth/types";
 import { NEUTROS_DE_SAIDA, type MarcaDeSaida } from "@/lib/branding/saida";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { IDIOMA_PADRAO, type Idioma } from "@/lib/i18n/idiomas";
@@ -35,7 +35,7 @@ export function buildInviteEmail(opts: InviteEmailOptions): {
     marca: brand,
   });
 
-  const roleLocal = traduzir(rotuloDoPapel(opts.role), language);
+  const roleLocal = traduzir(roleLabel(opts.role), language);
 
   const html = estruturaDeEmail(
     opts.marca,

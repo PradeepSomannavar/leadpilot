@@ -11,7 +11,7 @@ import { audit } from "@/lib/audit";
 import { ok, fail } from "@/lib/api/wrappers";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { editarAgendamentoSchema, horarioNoFuturo } from "@/lib/agendamento-mensagem/schema";
+import { editScheduledMessageSchema, isTimeInFuture } from "@/lib/agendamento-mensagem/schema";
 
 export const dynamic = "force-dynamic";
 
@@ -45,7 +45,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
   const { id } = await ctx.params;
   if (!z.uuid().safeParse(id).success) return fail("validation_failed", "invalid id.", 422, { requestId });
 
-  const parsed = editarAgendamentoSchema.safeParse(await req.json().catch(() => null));
+  const parsed = editScheduledMessageSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return fail("validation_failed", "Check the scheduling fields.", 422, {
       requestId,
@@ -53,7 +53,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     });
   }
   const v = parsed.data;
-  if (!horarioNoFuturo(v.scheduled_at)) {
+  if (!isTimeInFuture(v.scheduled_at)) {
     return fail("validation_failed", "Choose a time in the future.", 422, { requestId, details: { motivo: "horario_no_passado" } });
   }
 

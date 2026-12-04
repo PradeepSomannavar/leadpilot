@@ -18,7 +18,7 @@ import {
   canalElegivelParaPausa,
   canalElegivelParaRetomada,
 } from "@/lib/channels/agenda-de-pausa";
-import { instanteDe } from "@/lib/agenda/fuso";
+import { instantFor } from "@/lib/agenda/fuso";
 import { aplicarAgendas, GET } from "@/app/api/v1/cron/channel-pause-scheduler/route";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
@@ -354,8 +354,8 @@ describe("organization spindle in the window (criterion 7)", () => {
 
 
   const TIMEZONE = "America/Sao_Paulo";
-  const start = instanteDe({ ano: 2018, mes: 11, dia: 3, hora: 23, minuto: 30 }, TIMEZONE);
-  const end = instanteDe({ ano: 2018, mes: 11, dia: 4, hora: 2, minuto: 30 }, TIMEZONE);
+  const start = instantFor({ ano: 2018, mes: 11, dia: 3, hora: 23, minuto: 30 }, TIMEZONE);
+  const end = instantFor({ ano: 2018, mes: 11, dia: 4, hora: 2, minuto: 30 }, TIMEZONE);
 
   it("the final instant is that of that time zone and not that of reading the time as UTC", () => {
 

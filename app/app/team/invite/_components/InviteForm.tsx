@@ -21,7 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ROLES, type Role } from "@/lib/schemas/team";
-import { rotuloDoPapel } from "@/lib/auth/types";
+import { roleLabel } from "@/lib/auth/types";
 import { descreverMotivoDaFalha } from "./motivo-da-falha";
 import { ApiError } from "@/lib/api/types";
 
@@ -95,7 +95,7 @@ export function InviteForm() {
             <SelectContent>
               {ROLES.map((r) => (
                 <SelectItem key={r} value={r}>
-                  {t(rotuloDoPapel(r))}
+                  {t(roleLabel(r))}
                 </SelectItem>
               ))}
             </SelectContent>

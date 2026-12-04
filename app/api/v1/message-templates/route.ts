@@ -8,7 +8,7 @@ import { type NextRequest } from "next/server";
 import { z } from "zod";
 
 import { audit } from "@/lib/audit";
-import { chaveDaRequisicao, comIdempotencia } from "@/lib/api/idempotency";
+import { requestKey, withIdempotency } from "@/lib/api/idempotency";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { roleAtLeast } from "@/lib/auth/types";
@@ -76,7 +76,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
   // Idempotency-Key, when present, must be a UUID — same rule as
   // `admin/tenants` and the contract (spec 01 §7.3).
-  const idempotencyKey = chaveDaRequisicao(req);
+  const idempotencyKey = requestKey(req);
   if (idempotencyKey !== null && !z.string().uuid().safeParse(idempotencyKey).success) {
     return fail("validation_error", "Idempotency-Key deve ser UUID", 400, { requestId });
   }
@@ -161,7 +161,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   try {
-    const outcome = await comIdempotencia({
+    const outcome = await withIdempotency({
       db: supabase,
       organizationId: org.orgId,
       endpoint: ENDPOINT,

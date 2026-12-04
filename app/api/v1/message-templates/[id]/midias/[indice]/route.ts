@@ -5,7 +5,7 @@
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
-import { comIdDaRequisicao, fail } from "@/lib/api/wrappers";
+import { withRequestId, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -62,7 +62,7 @@ export async function GET(_req: NextRequest, { params }: RouteParams): Promise<R
   }
 
   const body = await object.arrayBuffer();
-  return comIdDaRequisicao(new Response(body, {
+  return withRequestId(new Response(body, {
     status: 200,
     headers: {
       "Content-Type": mimeDaMidia(media.storage_path),

@@ -274,7 +274,7 @@ function databaseOfTick(errorOfStores: unknown) {
 
 describe("the tick in front of the jump through the agenda (#3813)", () => {
   it("`nao_enviar` (ScheduleSkippedError): follow the step — don’t cancel, don’t reschedule", async () => {
-    const { AgendaPuladoError: CalendarSkippedError } = await import("@/lib/agenda/escolha-no-envio");
+    const { CalendarSkipError: CalendarSkippedError } = await import("@/lib/agenda/escolha-no-envio");
     const error = new CalendarSkippedError({
       adiar: true,
       motivo: "agendado",
@@ -298,7 +298,7 @@ describe("the tick in front of the jump through the agenda (#3813)", () => {
   });
 
   it("`adiar` (AgendaDeferredError): continues rescheduling as always", async () => {
-    const { AgendaDeferredError: CalendarDeferredError } = await import("@/lib/agenda/protecao-followup");
+    const { CalendarDeferredError: CalendarDeferredError } = await import("@/lib/agenda/protecao-followup");
     const error = new CalendarDeferredError({
       adiar: true,
       motivo: "agendado",

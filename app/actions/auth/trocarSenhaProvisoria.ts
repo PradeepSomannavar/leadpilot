@@ -7,10 +7,10 @@ import { ipDoCliente } from "@/lib/http/ip-do-cliente";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { resetPasswordSchema, type ResetPasswordInput } from "@/lib/auth/schemas";
-import { invalidarUsuario } from "@/lib/auth/cache-curto";
+import { invalidateUser } from "@/lib/auth/cache-curto";
 import { loadAuthUser } from "@/lib/auth/server";
 import { permanentAccessError } from "@/lib/impersonate/support";
-import { organizacoesComSenhaProvisoria } from "@/lib/auth/senha-provisoria";
+import { organizationsWithTemporaryPassword } from "@/lib/auth/senha-provisoria";
 import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
 
@@ -41,7 +41,7 @@ export async function trocarSenhaProvisoria(
   // shared rule); support users have no temporary password in this organization.
   if (permanentAccessError(user.support)) return { ok: false, error: "not_required" };
 
-  const orgs = organizacoesComSenhaProvisoria(user);
+  const orgs = organizationsWithTemporaryPassword(user);
   // Already changed (double click or stale tab): not an error, and do not
   // write the password again — a second write with the same value would fail in GoTrue.
   if (orgs.length === 0) return { ok: false, error: "not_required" };
@@ -103,7 +103,7 @@ export async function trocarSenhaProvisoria(
 
   // The snapshot lasts 30 s; without this, the user returns to the password
   // change screen on the next navigation.
-  invalidarUsuario(user.id);
+  invalidateUser(user.id);
 
   redirect("/app");
 }

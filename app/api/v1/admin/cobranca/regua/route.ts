@@ -10,8 +10,8 @@ import { z } from "zod";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import {
-  falhaDaEscritaDePlatformAdmin,
-  requirePlatformAdminEscrita,
+  platformAdminWriteFailure,
+  requirePlatformAdminWrite,
   type PlatformAdminContext,
 } from "@/lib/auth/requirePlatformAdmin";
 import { TOLERANCIA_MAXIMA_DIAS, TOLERANCIA_MINIMA_DIAS, toleranciaDias } from "@/lib/cobranca/configuracao";
@@ -32,9 +32,9 @@ export async function PATCH(req: NextRequest) {
   const requestId = randomUUID();
   let ctx: PlatformAdminContext;
   try {
-    ctx = await requirePlatformAdminEscrita();
+    ctx = await requirePlatformAdminWrite();
   } catch (err) {
-    return falhaDaEscritaDePlatformAdmin(err, requestId);
+    return platformAdminWriteFailure(err, requestId);
   }
   if (!(await moduloLigado(createAdminClient(), "cobranca"))) return fail("not_found", "Not found", 404, { requestId });
   const body = bodySchema.safeParse(await req.json().catch(() => null));

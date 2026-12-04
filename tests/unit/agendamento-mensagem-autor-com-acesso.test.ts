@@ -1,13 +1,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
-import { autorAindaTemAcesso, type AgendamentoParaEnvio } from "@/lib/agendamento-mensagem/envio";
+import { doesAuthorStillHaveAccess, type ScheduledMessageToSend } from "@/lib/agendamento-mensagem/envio";
 import {
-  LIMITE_MAXIMO,
-  LIMITE_PADRAO,
-  listarAgendamentosVisiveis,
-  paginaDaConsulta,
-  temMaisPagina,
-  type AgendamentoDaLista,
+  MAX_LIMIT,
+  DEFAULT_LIMIT,
+  listVisibleScheduledMessages,
+  queryPage,
+  hasMorePages,
+  type ListedScheduledMessage,
 } from "@/lib/agendamento-mensagem/lista";
 
 function adminWith(bond: { role: string } | null, error: { message: string } | null = null) {
@@ -22,7 +22,7 @@ function adminWith(bond: { role: string } | null, error: { message: string } | n
   return { admin: admin as unknown as SupabaseClient, filtros: filters };
 }
 
-const AG: AgendamentoParaEnvio = {
+const AG: ScheduledMessageToSend = {
   id: "a",
   organization_id: "org-1",
   contact_id: "c",
@@ -34,31 +34,31 @@ const AG: AgendamentoParaEnvio = {
 describe("autorAindaTemAcesso", () => {
   it("asks for this person's ACTIVE membership in this organization", async () => {
     const { admin, filtros: filters } = adminWith({ role: "agent" });
-    await autorAindaTemAcesso(admin, AG);
+    await doesAuthorStillHaveAccess(admin, AG);
     expect(filters).toEqual(["from user_organizations", "organization_id=org-1", "user_id=u-1", "revoked_at is null"]);
   });
 
   it("attendant, manager and admin continue sending", async () => {
     for (const role of ["agent", "manager", "admin"]) {
-      expect(await autorAindaTemAcesso(adminWith({ role }).admin, AG)).toBe(true);
+      expect(await doesAuthorStillHaveAccess(adminWith({ role }).admin, AG)).toBe(true);
     }
   });
 
   it("without active employment (left the company) or read-only, does not send", async () => {
-    expect(await autorAindaTemAcesso(adminWith(null).admin, AG)).toBe(false);
-    expect(await autorAindaTemAcesso(adminWith({ role: "viewer" }).admin, AG)).toBe(false);
+    expect(await doesAuthorStillHaveAccess(adminWith(null).admin, AG)).toBe(false);
+    expect(await doesAuthorStillHaveAccess(adminWith({ role: "viewer" }).admin, AG)).toBe(false);
   });
 
   it("deleted account (null created_by) does not send", async () => {
-    expect(await autorAindaTemAcesso(adminWith({ role: "admin" }).admin, { ...AG, created_by_user_id: null })).toBe(false);
+    expect(await doesAuthorStillHaveAccess(adminWith({ role: "admin" }).admin, { ...AG, created_by_user_id: null })).toBe(false);
   });
 
   it("failed reading does not become 'has access' — launches and the round tries again", async () => {
-    await expect(autorAindaTemAcesso(adminWith(null, { message: "boom" }).admin, AG)).rejects.toThrow("leitura_do_vinculo_falhou");
+    await expect(doesAuthorStillHaveAccess(adminWith(null, { message: "boom" }).admin, AG)).rejects.toThrow("leitura_do_vinculo_falhou");
   });
 });
 
-type RowCrua = AgendamentoDaLista & { organization_id: string; created_by_user_id: string | null };
+type RowCrua = ListedScheduledMessage & { organization_id: string; created_by_user_id: string | null };
 
 const OTHER_ATTENDANT = "u-outro";
 const MANAGER = "u-gestor";
@@ -152,9 +152,9 @@ const VISIBLE_OF_MANAGER = new Set(["conv-do-gestor", "conv-do-outro-atendente"]
 describe("listVisible Schedules — 'Show all' crosses the company through the conversation", () => {
   it("the manager sees the shipment that ANOTHER attendant scheduled in a team conversation", async () => {
     const { sessao: session } = sessionWithRls([SEND_OF_MANAGER, SEND_OF_OTHER], VISIBLE_OF_MANAGER);
-    const { linhas: rows } = await listarAgendamentosVisiveis(session, {
+    const { linhas: rows } = await listVisibleScheduledMessages(session, {
       organizationId: "org-1",
-      limite: LIMITE_PADRAO,
+      limite: DEFAULT_LIMIT,
       deslocamento: 0,
     });
     expect(rows.map((l) => l.id)).toContain("ag-do-outro");
@@ -168,9 +168,9 @@ describe("listVisible Schedules — 'Show all' crosses the company through the c
       [SEND_OF_MANAGER, SEND_OF_OTHER, SEND_OUT_OF_SCOPE],
       VISIBLE_OF_MANAGER,
     );
-    const { linhas: rows, total } = await listarAgendamentosVisiveis(session, {
+    const { linhas: rows, total } = await listVisibleScheduledMessages(session, {
       organizationId: "org-1",
-      limite: LIMITE_PADRAO,
+      limite: DEFAULT_LIMIT,
       deslocamento: 0,
     });
     expect(rows.map((l) => l.id)).not.toContain("ag-fora");
@@ -179,13 +179,13 @@ describe("listVisible Schedules — 'Show all' crosses the company through the c
 
   it("does not filter by author: it is the RLS of the conversation that decides, not the `created_by_user_id`", async () => {
     const { sessao: session, pedidos: orders } = sessionWithRls([SEND_OF_MANAGER, SEND_OF_OTHER], VISIBLE_OF_MANAGER);
-    await listarAgendamentosVisiveis(session, { organizationId: "org-1", limite: LIMITE_PADRAO, deslocamento: 0 });
+    await listVisibleScheduledMessages(session, { organizationId: "org-1", limite: DEFAULT_LIMIT, deslocamento: 0 });
     expect(orders.some((p) => p.startsWith("created_by_user_id="))).toBe(false);
   });
 
   it("page with explicit limit and counts the total BEFORE cutting the page", async () => {
     const { sessao: session, pedidos: orders } = sessionWithRls([SEND_OF_MANAGER, SEND_OF_OTHER], VISIBLE_OF_MANAGER);
-    const first = await listarAgendamentosVisiveis(session, { organizationId: "org-1", limite: 1, deslocamento: 0 });
+    const first = await listVisibleScheduledMessages(session, { organizationId: "org-1", limite: 1, deslocamento: 0 });
     expect(orders).toContain("range 0..0");
     expect(orders).toContain("select count=exact");
     expect(first.total).toBe(2);
@@ -194,10 +194,10 @@ describe("listVisible Schedules — 'Show all' crosses the company through the c
     expect(orders).toContain("order scheduled_at desc");
     expect(first.linhas.map((l) => l.id)).toEqual(["ag-do-outro"]);
 
-    const second = await listarAgendamentosVisiveis(session, { organizationId: "org-1", limite: 1, deslocamento: 1 });
+    const second = await listVisibleScheduledMessages(session, { organizationId: "org-1", limite: 1, deslocamento: 1 });
     expect(orders).toContain("range 1..1");
     expect(second.linhas.map((l) => l.id)).toEqual(["ag-do-gestor"]);
-    expect(temMaisPagina(1, second.linhas.length, second.total, 1)).toBe(false);
+    expect(hasMorePages(1, second.linhas.length, second.total, 1)).toBe(false);
   });
 });
 
@@ -205,18 +205,18 @@ describe("pageDaConsulta — the limit ceiling is up to the server", () => {
   const params = (q: Record<string, string>) => ({ get: (name: string) => q[name] ?? null });
 
   it("The standard applies when the order does not have a limit", () => {
-    expect(paginaDaConsulta(params({}))).toEqual({ limite: LIMITE_PADRAO, deslocamento: 0 });
+    expect(queryPage(params({}))).toEqual({ limite: DEFAULT_LIMIT, deslocamento: 0 });
   });
 
   it("the limit does not go beyond the ceiling, and garbage/zero/negative falls into the pattern", () => {
-    expect(paginaDaConsulta(params({ limit: "999" })).limite).toBe(LIMITE_MAXIMO);
-    expect(paginaDaConsulta(params({ limit: "0" })).limite).toBe(LIMITE_PADRAO);
-    expect(paginaDaConsulta(params({ limit: "-3" })).limite).toBe(LIMITE_PADRAO);
-    expect(paginaDaConsulta(params({ limit: "abc" })).limite).toBe(LIMITE_PADRAO);
+    expect(queryPage(params({ limit: "999" })).limite).toBe(MAX_LIMIT);
+    expect(queryPage(params({ limit: "0" })).limite).toBe(DEFAULT_LIMIT);
+    expect(queryPage(params({ limit: "-3" })).limite).toBe(DEFAULT_LIMIT);
+    expect(queryPage(params({ limit: "abc" })).limite).toBe(DEFAULT_LIMIT);
   });
 
   it("negative offset becomes 0 and valid offset passes", () => {
-    expect(paginaDaConsulta(params({ offset: "-7" })).deslocamento).toBe(0);
-    expect(paginaDaConsulta(params({ offset: "7" })).deslocamento).toBe(7);
+    expect(queryPage(params({ offset: "-7" })).deslocamento).toBe(0);
+    expect(queryPage(params({ offset: "7" })).deslocamento).toBe(7);
   });
 });

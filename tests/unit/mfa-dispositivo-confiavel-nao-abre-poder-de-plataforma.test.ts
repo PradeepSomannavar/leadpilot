@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { agindoPeloPoderDePlataforma } from "@/lib/auth/poder-de-plataforma";
-import { mfaEmDivida } from "@/lib/auth/server";
+import { isActingWithPlatformAuthority } from "@/lib/auth/poder-de-plataforma";
+import { isMfaOutstanding } from "@/lib/auth/server";
 import { createClient } from "@/lib/supabase/server";
 
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
-vi.mock("@/lib/auth/poder-de-plataforma", () => ({ agindoPeloPoderDePlataforma: vi.fn() }));
+vi.mock("@/lib/auth/poder-de-plataforma", () => ({ isActingWithPlatformAuthority: vi.fn() }));
 
 function sessionAal1WithFactorRecognizedByDatabase() {
   return {
@@ -32,14 +32,14 @@ beforeEach(() => {
   );
 });
 
-describe("mfaEmDivida — trusted device and platform power", () => {
+describe("isMfaOutstanding — trusted device and platform power", () => {
   it("CONTROL: outside of the platform power, the session that the bank recognizes should not code", async () => {
-    vi.mocked(agindoPeloPoderDePlataforma).mockResolvedValue(false);
-    expect(await mfaEmDivida()).toBe(false);
+    vi.mocked(isActingWithPlatformAuthority).mockResolvedValue(false);
+    expect(await isMfaOutstanding()).toBe(false);
   });
 
   it("acting by platform power, the same session MUST code", async () => {
-    vi.mocked(agindoPeloPoderDePlataforma).mockResolvedValue(true);
-    expect(await mfaEmDivida()).toBe(true);
+    vi.mocked(isActingWithPlatformAuthority).mockResolvedValue(true);
+    expect(await isMfaOutstanding()).toBe(true);
   });
 });

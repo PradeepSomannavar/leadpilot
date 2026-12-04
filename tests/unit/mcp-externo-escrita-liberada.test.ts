@@ -12,7 +12,7 @@ vi.hoisted(() => {
   process.env.AI_CRED_AES_KEY = "iBc1Z2gYaAH4rEHs1dHQ2dvNQ6t4OfrdE1/Y6OSvtZY=";
 });
 
-import { assertDestinoResolvidoSeguro } from "@/lib/automation/outbound-ip";
+import { assertSafeResolvedDestination } from "@/lib/automation/outbound-ip";
 import { assertSafeOutboundUrl } from "@/lib/automation/outbound-url";
 import { pickToolsFromMcp } from "@/lib/ai/runtime/tools";
 import type { McpAuthResult } from "@/lib/mcp/auth";
@@ -170,7 +170,7 @@ function fetchStub() {
       if (!url.startsWith(base)) assertSafeOutboundUrl(url);
     },
     conferirIp: async (host) => {
-      if (host !== "127.0.0.1") await assertDestinoResolvidoSeguro(host);
+      if (host !== "127.0.0.1") await assertSafeResolvedDestination(host);
     },
   });
 }

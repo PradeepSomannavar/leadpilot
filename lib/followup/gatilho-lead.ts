@@ -3,7 +3,7 @@ import { serviceForEvent } from "@/lib/atendimento/origem";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { eventoDaIaNoAssistido } from "@/lib/automation/parada-no-assistido";
+import { aiEventInAssistedMode } from "@/lib/automation/parada-no-assistido";
 import { ORIGEM_DA_PLANILHA } from "@/lib/leads/planilha";
 import { normalizarTag } from "@/lib/contacts/tag-normalizada";
 import { flowGraphSchema } from "./graph-schema";
@@ -142,7 +142,7 @@ export async function aplicaGatilhoDeLead(
   const contactIdLocal = cardLocal.contactId;
 
 
-  if (eventoDaIaNoAssistido(row)) {
+  if (aiEventInAssistedMode(row)) {
     summary.parados_no_assistido = armed.length;
     return summary;
   }

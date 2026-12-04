@@ -1,14 +1,14 @@
 
 
 
-export type CandidatoDoDestino =
+export type DestinationCandidate =
   | "responsavel_da_conversa"
   | "responsavel_do_negocio"
   | "dono_da_carteira";
 
 
-export type MotivoDoDestino =
-  | CandidatoDoDestino
+export type DestinationReason =
+  | DestinationCandidate
   | "fixo"
   | "fallback_fixo"
   | "rodizio"
@@ -16,31 +16,31 @@ export type MotivoDoDestino =
   | "sem_destino";
 
 
-export type MotivoDoDescarte = "ausente" | "id_invalido" | "recusado";
+export type DiscardReason = "ausente" | "id_invalido" | "recusado";
 
-export type EloDoDestino = CandidatoDoDestino | "pessoa_fixa" | "fallback_fixo";
+export type DestinationLink = DestinationCandidate | "pessoa_fixa" | "fallback_fixo";
 
 
-export type Descarte = { elo: EloDoDestino; motivo: MotivoDoDescarte };
+export type Discard = { elo: DestinationLink; motivo: DiscardReason };
 
-export type DestinoResolvido = {
+export type ResolvedDestination = {
 
   user_id: string | null;
-  motivo: MotivoDoDestino;
-  descartes: Descarte[];
+  motivo: DestinationReason;
+  descartes: Discard[];
 };
 
 
-export type NegocioDoDestino = { owner_user_id?: unknown; owner_kind?: unknown } | null | undefined;
+export type DestinationDeal = { owner_user_id?: unknown; owner_kind?: unknown } | null | undefined;
 
-export type ContatoDoDestino = { carteira_user_id?: unknown } | null | undefined;
+export type DestinationContact = { carteira_user_id?: unknown } | null | undefined;
 
-export type ConversaDoDestino =
+export type DestinationConversation =
   | { assigned_to_user_id?: unknown; assignee_kind?: unknown }
   | null
   | undefined;
 
-export type ConfigDoDestino = Record<string, unknown> | null | undefined;
+export type DestinationConfig = Record<string, unknown> | null | undefined;
 
 
 const ID_OF_USER = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -64,39 +64,39 @@ function record(value: unknown): Record<string, unknown> | null {
 }
 
 
-function dealAssignee(deal: NegocioDoDestino): unknown {
+function dealAssignee(deal: DestinationDeal): unknown {
   const row = record(deal);
   if (!row) return null;
   return text(row.owner_kind) === "agent" ? null : row.owner_user_id;
 }
 
 
-function conversationAssignee(conversation: ConversaDoDestino): unknown {
+function conversationAssignee(conversation: DestinationConversation): unknown {
   const row = record(conversation);
   if (!row) return null;
   return text(row.assignee_kind) === "agent" ? null : row.assigned_to_user_id;
 }
 
 
-function ownerOfPortfolio(contact: ContatoDoDestino): unknown {
+function ownerOfPortfolio(contact: DestinationContact): unknown {
   return record(contact)?.carteira_user_id ?? null;
 }
 
 
-export function resolverDestinoDoAtribuir(
-  deal: NegocioDoDestino,
-  contact: ContatoDoDestino,
-  config: ConfigDoDestino,
+export function resolveAssignmentDestination(
+  deal: DestinationDeal,
+  contact: DestinationContact,
+  config: DestinationConfig,
   refused: readonly string[] = [],
 
-  conversation: ConversaDoDestino = null,
-): DestinoResolvido {
-  const discarded: Descarte[] = [];
+  conversation: DestinationConversation = null,
+): ResolvedDestination {
+  const discarded: Discard[] = [];
   const refusedLocal = new Set(refused);
   const ofConfig = record(config);
 
 
-  const accept = (link: EloDoDestino, value: unknown): string | null => {
+  const accept = (link: DestinationLink, value: unknown): string | null => {
 
 
     const empty = value === null || value === undefined || (typeof value === "string" && value.trim() === "");
@@ -135,7 +135,7 @@ export function resolverDestinoDoAtribuir(
 
 
       if (typeof request !== "string" || !CANDIDATES.includes(request)) continue;
-      const link = request as CandidatoDoDestino;
+      const link = request as DestinationCandidate;
       const value =
         link === "responsavel_da_conversa"
           ? conversationAssignee(conversation)

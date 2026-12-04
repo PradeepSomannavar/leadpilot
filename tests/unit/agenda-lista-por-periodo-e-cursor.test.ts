@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { codificarCursorDaLista, listaAgendamentos } from "@/lib/agenda/consulta";
+import { encodeListCursor, listAppointments } from "@/lib/agenda/consulta";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 
@@ -79,7 +79,7 @@ describe("the `de`/`ate` window (issue #1744)", () => {
 
     const { supabase, consultas: queries } = db();
 
-    const r = await listaAgendamentos(supabase, ORG, {
+    const r = await listAppointments(supabase, ORG, {
       de: "2026-01-01T00:00:00Z",
       ate: "2026-04-01T00:00:00Z",
       limite: 20,
@@ -101,7 +101,7 @@ describe("the `de`/`ate` window (issue #1744)", () => {
   it("the 62-day window is ACCEPTED — the ceiling is from the ceiling, not a minor pass", async () => {
     const { supabase, consultas: queries } = db({ linhas: [] });
 
-    const r = await listaAgendamentos(supabase, ORG, {
+    const r = await listAppointments(supabase, ORG, {
       de: "2026-01-01T00:00:00Z",
       ate: "2026-03-04T00:00:00Z",
       limite: 20,
@@ -115,7 +115,7 @@ describe("the `de`/`ate` window (issue #1744)", () => {
 
     const { supabase } = db();
 
-    const r = await listaAgendamentos(supabase, ORG, {
+    const r = await listAppointments(supabase, ORG, {
       de: "2026-03-01T00:00:00Z",
       ate: "2026-01-01T00:00:00Z",
       limite: 20,
@@ -132,7 +132,7 @@ describe("the `de`/`ate` window (issue #1744)", () => {
 
     const { supabase } = db();
 
-    const r = await listaAgendamentos(supabase, ORG, { de: "2026-09-01T00:00:00Z", limite: 20 });
+    const r = await listAppointments(supabase, ORG, { de: "2026-09-01T00:00:00Z", limite: 20 });
 
     expect(r.ok).toBe(false);
     if (r.ok) return;
@@ -143,7 +143,7 @@ describe("the `de`/`ate` window (issue #1744)", () => {
   it("⭐ with both, the ENTIRE organization is listed — no further clippings are requested", async () => {
     const { supabase, consultas: queries } = db({ linhas: [] });
 
-    const r = await listaAgendamentos(supabase, ORG, {
+    const r = await listAppointments(supabase, ORG, {
       de: "2026-09-01T00:00:00Z",
       ate: "2026-09-08T00:00:00Z",
       limite: 50,
@@ -165,7 +165,7 @@ describe("the `dia` is from the ORGANIZATION zone (issue #1744)", () => {
   it("⭐ 12/09 in São Paulo cuts from 03:00Z to 03:00Z — the 10pm no longer disappears", async () => {
     const { supabase, consultas: queries } = db({ fuso: "America/Sao_Paulo", linhas: [] });
 
-    const r = await listaAgendamentos(supabase, ORG, { dia: "2026-09-12", limite: 20 });
+    const r = await listAppointments(supabase, ORG, { dia: "2026-09-12", limite: 20 });
 
     expect(r.ok).toBe(true);
     expect(limits(queries, "gte")).toEqual(["2026-09-12T03:00:00.000Z"]);
@@ -177,7 +177,7 @@ describe("the `dia` is from the ORGANIZATION zone (issue #1744)", () => {
 
     const { supabase, consultas: queries } = db({ fuso: "Asia/Tokyo", linhas: [] });
 
-    await listaAgendamentos(supabase, ORG, { dia: "2026-09-12", limite: 20 });
+    await listAppointments(supabase, ORG, { dia: "2026-09-12", limite: 20 });
 
     expect(limits(queries, "gte")).toEqual(["2026-09-11T15:00:00.000Z"]);
     expect(limits(queries, "lt")).toEqual(["2026-09-12T15:00:00.000Z"]);
@@ -188,7 +188,7 @@ describe("the `dia` is from the ORGANIZATION zone (issue #1744)", () => {
 
     const { supabase, consultas: queries } = db({ fuso: null, linhas: [] });
 
-    await listaAgendamentos(supabase, ORG, { dia: "2026-09-12", limite: 20 });
+    await listAppointments(supabase, ORG, { dia: "2026-09-12", limite: 20 });
 
     expect(limits(queries, "gte")).toEqual(["2026-09-12T00:00:00Z"]);
     expect(limits(queries, "lt")).toEqual(["2026-09-12T23:59:59.999Z"]);
@@ -197,7 +197,7 @@ describe("the `dia` is from the ORGANIZATION zone (issue #1744)", () => {
   it("the time zone is only read when `dia` comes — anyone who asks for a period does not pay for the consultation", async () => {
     const { supabase, consultas: queries } = db({ fuso: "America/Sao_Paulo", linhas: [] });
 
-    await listaAgendamentos(supabase, ORG, {
+    await listAppointments(supabase, ORG, {
       de: "2026-09-01T00:00:00Z",
       ate: "2026-09-08T00:00:00Z",
       limite: 20,
@@ -214,10 +214,10 @@ describe("pagination by cursor `depois_de` (issue #1744)", () => {
   it("⭐ the cursor becomes the predicate (starts_at, id) — with the tiebreaker, otherwise tied, repeat", async () => {
     const { supabase, consultas: queries } = db({ linhas: [] });
 
-    const r = await listaAgendamentos(supabase, ORG, {
+    const r = await listAppointments(supabase, ORG, {
       de: "2026-09-01T00:00:00Z",
       ate: "2026-09-08T00:00:00Z",
-      depoisDe: codificarCursorDaLista({ inicio: START, id: ID }),
+      depoisDe: encodeListCursor({ inicio: START, id: ID }),
       limite: 20,
     });
 
@@ -232,7 +232,7 @@ describe("pagination by cursor `depois_de` (issue #1744)", () => {
   it("sorting takes `id` as the second key — without it the cursor does not determine anything", async () => {
     const { supabase, consultas: queries } = db({ linhas: [] });
 
-    await listaAgendamentos(supabase, ORG, { contactId: ID, limite: 20 });
+    await listAppointments(supabase, ORG, { contactId: ID, limite: 20 });
 
     const orders = callsOf(queries, "calendar_appointments").filter(
       (c) => c.metodo === "order",
@@ -243,7 +243,7 @@ describe("pagination by cursor `depois_de` (issue #1744)", () => {
   it("cursor that this listing did not issue is refusal `cursor_invalido`, not exception", async () => {
     const { supabase, consultas: queries } = db({ linhas: [] });
 
-    const r = await listaAgendamentos(supabase, ORG, {
+    const r = await listAppointments(supabase, ORG, {
       contactId: ID,
       depoisDe: "isto-nao-e-cursor",
       limite: 20,
@@ -264,7 +264,7 @@ describe("pagination by cursor `depois_de` (issue #1744)", () => {
       ],
     });
 
-    const r = await listaAgendamentos(supabase, ORG, { contactId: ID, limite: 1 });
+    const r = await listAppointments(supabase, ORG, { contactId: ID, limite: 1 });
 
     expect(r.ok).toBe(true);
     if (!r.ok) return;
@@ -287,7 +287,7 @@ describe("pagination by cursor `depois_de` (issue #1744)", () => {
       ],
     });
 
-    const r = await listaAgendamentos(supabase, ORG, { contactId: ID, limite: 1 });
+    const r = await listAppointments(supabase, ORG, { contactId: ID, limite: 1 });
 
     expect(r.ok).toBe(true);
     if (!r.ok) return;
@@ -317,7 +317,7 @@ describe("What does the answer bring to a calendar design (issue #1744)", () => 
   it("⭐ item with contact, type and location — what the calendar shows", async () => {
     const { supabase } = db({ linhas: [row] });
 
-    const r = await listaAgendamentos(supabase, ORG, { de: "2026-09-01T00:00:00Z", ate: "2026-09-08T00:00:00Z", limite: 20 });
+    const r = await listAppointments(supabase, ORG, { de: "2026-09-01T00:00:00Z", ate: "2026-09-08T00:00:00Z", limite: 20 });
 
     expect(r.ok).toBe(true);
     if (!r.ok) return;
@@ -332,7 +332,7 @@ describe("What does the answer bring to a calendar design (issue #1744)", () => 
   it("commitment WITHOUT type (Google blocking) returns `tipo: null`, never a made-up one", async () => {
     const { supabase } = db({ linhas: [{ ...row, calendar_event_types: null, location_kind: null, location_details: null }] });
 
-    const r = await listaAgendamentos(supabase, ORG, { de: "2026-09-01T00:00:00Z", ate: "2026-09-08T00:00:00Z", limite: 20 });
+    const r = await listAppointments(supabase, ORG, { de: "2026-09-01T00:00:00Z", ate: "2026-09-08T00:00:00Z", limite: 20 });
 
     expect(r.ok).toBe(true);
     if (!r.ok) return;
@@ -346,7 +346,7 @@ describe("What does the answer bring to a calendar design (issue #1744)", () => 
       vinculos: [{ lead_id: "33333333-3333-4333-8333-333333333333", target_id: row.id }],
     });
 
-    const r = await listaAgendamentos(supabase, ORG, {
+    const r = await listAppointments(supabase, ORG, {
       de: "2026-09-01T00:00:00Z",
       ate: "2026-09-08T00:00:00Z",
       comLeadIds: true,
@@ -364,7 +364,7 @@ describe("What does the answer bring to a calendar design (issue #1744)", () => 
 
     const { supabase, consultas: queries } = db({ linhas: [row] });
 
-    await listaAgendamentos(supabase, ORG, {
+    await listAppointments(supabase, ORG, {
       de: "2026-09-01T00:00:00Z",
       ate: "2026-09-08T00:00:00Z",
       limite: 20,
@@ -377,7 +377,7 @@ describe("What does the answer bring to a calendar design (issue #1744)", () => 
 
 
     const { supabase } = db({ linhas: [row] });
-    const r = await listaAgendamentos(supabase, ORG, { de: "2026-09-01T00:00:00Z", ate: "2026-09-08T00:00:00Z", limite: 20 });
+    const r = await listAppointments(supabase, ORG, { de: "2026-09-01T00:00:00Z", ate: "2026-09-08T00:00:00Z", limite: 20 });
     expect(r.ok && r.agendamentos.length).toBeGreaterThan(0);
   });
 });

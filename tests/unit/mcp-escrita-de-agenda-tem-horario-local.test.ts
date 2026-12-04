@@ -8,7 +8,7 @@ vi.mock("@/app/api/v1/agenda/agendamentos/_handler", () => ({
 }));
 vi.mock("@/lib/agenda/consulta", async (original) => ({
   ...(await original<typeof import("@/lib/agenda/consulta")>()),
-  idDoTipoPorSlug: vi.fn(),
+  typeIdBySlug: vi.fn(),
 }));
 const h = await import("@/app/api/v1/agenda/agendamentos/_handler");
 const query = await import("@/lib/agenda/consulta");
@@ -32,7 +32,7 @@ beforeEach(() => {
   vi.mocked(h.alterarAgendamentoHandler).mockResolvedValue({ ...r });
   vi.mocked(h.cancelarAgendamentoHandler).mockResolvedValue({ ...r, status: "cancelled" });
   vi.mocked(h.marcarAgendamentoHandler).mockResolvedValue({ ...r });
-  vi.mocked(query.idDoTipoPorSlug).mockResolvedValue({
+  vi.mocked(query.typeIdBySlug).mockResolvedValue({
     id,
     name: "Consultation",
     slug: "consulta",

@@ -1,24 +1,24 @@
 
-export const MENSAGEM_DA_RECUSA_DE_ESCRITA = {
+export const WRITE_REJECTION_MESSAGE = {
   forbidden_scope: "Your access to platform administration is read-only.",
   mfa_required: "Confirm two-step verification in this session.",
 } as const;
 
 
-export type CodigoDaRecusaDeEscrita = keyof typeof MENSAGEM_DA_RECUSA_DE_ESCRITA;
+export type WriteRejectionCode = keyof typeof WRITE_REJECTION_MESSAGE;
 
 
-export type RecusaDeEscritaDeAdmin = { ok: false; error: CodigoDaRecusaDeEscrita };
+export type AdminWriteRejection = { ok: false; error: WriteRejectionCode };
 
-export function ehRecusaDeEscrita(code: unknown): code is CodigoDaRecusaDeEscrita {
-  return typeof code === "string" && Object.hasOwn(MENSAGEM_DA_RECUSA_DE_ESCRITA, code);
+export function isWriteRejection(code: unknown): code is WriteRejectionCode {
+  return typeof code === "string" && Object.hasOwn(WRITE_REJECTION_MESSAGE, code);
 }
 
 
-export class EscritaDePlatformAdminNegada extends Error {
+export class PlatformAdminWriteDenied extends Error {
   constructor(
-    readonly code: CodigoDaRecusaDeEscrita,
-    message: string = MENSAGEM_DA_RECUSA_DE_ESCRITA[code],
+    readonly code: WriteRejectionCode,
+    message: string = WRITE_REJECTION_MESSAGE[code],
   ) {
     super(message);
     this.name = "EscritaDePlatformAdminNegada";

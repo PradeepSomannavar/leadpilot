@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { podeAdministrarEmpresa } from "@/lib/auth/pode-administrar-empresa";
+import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import type { ActiveOrg, Role } from "@/lib/auth/types";
 import type { SupportContext } from "@/lib/impersonate/support";
 
@@ -30,7 +30,7 @@ function support(accessMode: SupportContext["access_mode"]): SupportContext {
 describe("podeAdministrarEmpresa", () => {
   it("allows platform super-admin outside a support session", () => {
     expect(
-      podeAdministrarEmpresa({ is_platform_admin: true, platform_admin_scope: "full", support: null }, org("viewer")),
+      canManageCompany({ is_platform_admin: true, platform_admin_scope: "full", support: null }, org("viewer")),
     ).toBe(true);
   });
 
@@ -38,7 +38,7 @@ describe("podeAdministrarEmpresa", () => {
     for (const scope of ["support_readonly", null] as const) {
       for (const role of ["viewer", "agent", "ai_operator", "manager"] as Role[]) {
         expect(
-          podeAdministrarEmpresa(
+          canManageCompany(
             { is_platform_admin: true, platform_admin_scope: scope, support: null },
             org(role),
           ),
@@ -46,7 +46,7 @@ describe("podeAdministrarEmpresa", () => {
         ).toBe(false);
       }
       expect(
-        podeAdministrarEmpresa(
+        canManageCompany(
           { is_platform_admin: true, platform_admin_scope: scope, support: null },
           org("admin"),
         ),
@@ -58,7 +58,7 @@ describe("podeAdministrarEmpresa", () => {
   it("denies anyone who is neither platform admin nor org admin", () => {
     for (const role of ["viewer", "agent", "ai_operator", "manager"] as Role[]) {
       expect(
-        podeAdministrarEmpresa({ is_platform_admin: false, support: null }, org(role)),
+        canManageCompany({ is_platform_admin: false, support: null }, org(role)),
         `role=${role}`,
       ).toBe(false);
     }
@@ -66,18 +66,18 @@ describe("podeAdministrarEmpresa", () => {
 
   it("allows tenant admin even without platform admin status", () => {
     expect(
-      podeAdministrarEmpresa({ is_platform_admin: false, support: null }, org("admin")),
+      canManageCompany({ is_platform_admin: false, support: null }, org("admin")),
     ).toBe(true);
   });
 
   it("support sessions cannot use the platform shortcut: use effective role", () => {
 
     expect(
-      podeAdministrarEmpresa({ is_platform_admin: true, platform_admin_scope: "full", support: support("full") }, org("admin")),
+      canManageCompany({ is_platform_admin: true, platform_admin_scope: "full", support: support("full") }, org("admin")),
     ).toBe(true);
 
     expect(
-      podeAdministrarEmpresa(
+      canManageCompany(
         { is_platform_admin: true, platform_admin_scope: "full", support: support("full") },
         org("viewer"),
       ),
@@ -88,7 +88,7 @@ describe("podeAdministrarEmpresa", () => {
 
 
     expect(
-      podeAdministrarEmpresa(
+      canManageCompany(
         { is_platform_admin: true, platform_admin_scope: "full", support: support("support_readonly") },
         org("viewer"),
       ),

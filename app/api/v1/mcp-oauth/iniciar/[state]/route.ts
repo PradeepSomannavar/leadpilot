@@ -9,7 +9,7 @@ import { moduloLigado } from "@/lib/instalacao/modulos";
 import { ipDoCliente } from "@/lib/http/ip-do-cliente";
 import { iniciarAutorizacao, paginaDoDesfecho } from "@/lib/mcp/servidor-externo/do-agente/retorno";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { comIdDaRequisicao } from "@/lib/api/wrappers";
+import { withRequestId } from "@/lib/api/wrappers";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +18,7 @@ const WINDOW_SECONDS = 60;
 
 function renderPage(status: number, outcome: Parameters<typeof paginaDoDesfecho>[0], req: NextRequest): NextResponse {
   // #4107: the outcome page is also a response under /api/ and carries the ID.
-  return comIdDaRequisicao(
+  return withRequestId(
     new NextResponse(paginaDoDesfecho(outcome), {
       status,
       headers: {
@@ -35,10 +35,10 @@ export async function GET(req: NextRequest, context: { params: Promise<{ state: 
   const ip = ipDoCliente(req.headers) ?? "sem-ip";
   const rateLimit = await checkRateLimit(`mcp-oauth-iniciar:${ip}`, LIMIT_PER_IP, WINDOW_SECONDS);
   if (!rateLimit.allowed) {
-    return comIdDaRequisicao(new NextResponse(null, { status: 429, headers: { "Retry-After": String(WINDOW_SECONDS) } }), req);
+    return withRequestId(new NextResponse(null, { status: 429, headers: { "Retry-After": String(WINDOW_SECONDS) } }), req);
   }
   const admin = createAdminClient();
-  if (!(await moduloLigado(admin, "mcp_por_agente"))) return comIdDaRequisicao(new NextResponse(null, { status: 404 }), req);
+  if (!(await moduloLigado(admin, "mcp_por_agente"))) return withRequestId(new NextResponse(null, { status: 404 }), req);
   const { state } = await context.params;
   const outcome = await iniciarAutorizacao(admin, state);
   if (!outcome.ok) {
@@ -48,7 +48,7 @@ export async function GET(req: NextRequest, context: { params: Promise<{ state: 
       req,
     );
   }
-  return comIdDaRequisicao(new NextResponse(null, {
+  return withRequestId(new NextResponse(null, {
     status: 302,
     headers: { Location: outcome.destino, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" },
   }), req);

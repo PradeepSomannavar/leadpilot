@@ -9,7 +9,7 @@ import { lerGuardarHistorico } from "@/lib/channels/acervo-do-historico";
 import { nomeDaSessaoCabeNoWaha, podeRenomearSessaoDoWaha } from "@/lib/channels/nome-da-sessao";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sincronizarRecebimentoDeGrupos } from "@/lib/grupos/sincronizar-filtro";
-import { mfaEmDivida } from "@/lib/auth/server";
+import { isMfaOutstanding } from "@/lib/auth/server";
 import { audit } from "@/lib/audit";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
@@ -50,7 +50,7 @@ export async function POST(
   if (!authz.ok) return authz.response;
   const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user, org: activeOrg } = authz;
-  if (await mfaEmDivida()) return fail("mfa_required", "Confirm two-step verification.", 403, { requestId });
+  if (await isMfaOutstanding()) return fail("mfa_required", "Confirm two-step verification.", 403, { requestId });
 
   const supabase = await createClient();
   const querySession = (columns: string) =>

@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 
-export function chaveDaRequisicao(req: Request): string | null {
+export function requestKey(req: Request): string | null {
   return req.headers.get("Idempotency-Key") ?? req.headers.get("idempotency-key");
 }
 
@@ -12,9 +12,9 @@ export function chaveDaRequisicao(req: Request): string | null {
 export const TTL_MS = 24 * 60 * 60 * 1000;
 
 
-export const JANELA_DA_RESERVA_MS = 60 * 1000;
+export const RESERVATION_WINDOW_MS = 60 * 1000;
 
-export type Recibo = {
+export type Receipt = {
 
   request_hash: unknown;
 
@@ -23,13 +23,13 @@ export type Recibo = {
 };
 
 
-type KeyRow = Recibo & { id: string; expires_at: string };
+type KeyRow = Receipt & { id: string; expires_at: string };
 
 /**
  * Hash do corpo da requisição. É o que distingue "mesma operação" de "mesma
  * chave, operação diferente" — e a única coisa que autoriza devolver a …
  */
-export function hashDoCorpo(body: unknown): string {
+export function bodyHash(body: unknown): string {
   return createHash("sha256")
     .update(JSON.stringify(sort(body)))
     .digest("hex");
@@ -48,12 +48,12 @@ function sort(value: unknown): unknown {
 }
 
 
-export function hashDaColuna(hashHex: string): string {
+export function columnHash(hashHex: string): string {
   return `\\x${hashHex}`;
 }
 
 
-export function hashLido(value: unknown): string | null {
+export function parsedHash(value: unknown): string | null {
   if (typeof value === "string") {
     return (value.startsWith("\\x") ? value.slice(2) : value).toLowerCase();
   }
@@ -61,7 +61,7 @@ export function hashLido(value: unknown): string | null {
   return null;
 }
 
-export type DesfechoIdempotente<T> =
+export type IdempotentOutcome<T> =
   | { tipo: "executou"; resposta: T; status: number }
   /** A resposta gravada da primeira execução, devolvida sem reexecutar. */
   | { tipo: "replay"; resposta: T; status: number }
@@ -74,7 +74,7 @@ export type DesfechoIdempotente<T> =
    */
   | { tipo: "em_curso" };
 
-export type EntradaDaIdempotencia<T> = {
+export type IdempotencyInput<T> = {
   /** Cliente Supabase com sessão. A policy `idempotency_tenant` cobre a org. */
   db: SupabaseClient;
   organizationId: string;
@@ -91,12 +91,12 @@ export type EntradaDaIdempotencia<T> = {
 
 const COLUMNS = "id, request_hash, status_code, response_body, expires_at";
 
-export async function comIdempotencia<T>(
-  input: EntradaDaIdempotencia<T>,
-): Promise<DesfechoIdempotente<T>> {
+export async function withIdempotency<T>(
+  input: IdempotencyInput<T>,
+): Promise<IdempotentOutcome<T>> {
   const { db, organizationId, endpoint, chave: key, corpo: body, executar: execute } = input;
   const now = input.agora ?? (() => new Date());
-  const hash = hashDoCorpo(body);
+  const hash = bodyHash(body);
 
 
   const readRow = async (liveOnly: boolean): Promise<KeyRow | null> => {
@@ -114,8 +114,8 @@ export async function comIdempotencia<T>(
   };
 
 
-  const classify = (row: KeyRow): DesfechoIdempotente<T> => {
-    if (hashLido(row.request_hash) !== hash) return { tipo: "conflito" };
+  const classify = (row: KeyRow): IdempotentOutcome<T> => {
+    if (parsedHash(row.request_hash) !== hash) return { tipo: "conflito" };
     if (row.status_code === null) return { tipo: "em_curso" };
     return { tipo: "replay", resposta: row.response_body as T, status: row.status_code };
   };
@@ -123,12 +123,12 @@ export async function comIdempotencia<T>(
   const previous = await readRow(true);
   if (previous) return classify(previous);
 
-  const expiresAt = new Date(now().getTime() + JANELA_DA_RESERVA_MS).toISOString();
+  const expiresAt = new Date(now().getTime() + RESERVATION_WINDOW_MS).toISOString();
   const { error: fallbackError } = await db.from("idempotency_keys").insert({
     organization_id: organizationId,
     key: key,
     endpoint,
-    request_hash: hashDaColuna(hash),
+    request_hash: columnHash(hash),
     status_code: null,
     response_body: null,
     expires_at: expiresAt,
@@ -149,7 +149,7 @@ export async function comIdempotencia<T>(
     const { data: tookOwnership } = await db
       .from("idempotency_keys")
       .update({
-        request_hash: hashDaColuna(hash),
+        request_hash: columnHash(hash),
         status_code: null,
         response_body: null,
         expires_at: expiresAt,
@@ -172,7 +172,7 @@ export async function comIdempotencia<T>(
       .eq("organization_id", organizationId)
       .eq("key", key)
       .eq("endpoint", endpoint)
-      .eq("request_hash", hashDaColuna(hash));
+      .eq("request_hash", columnHash(hash));
     throw error;
   }
   const { resposta: response, status } = effect;
@@ -189,7 +189,7 @@ export async function comIdempotencia<T>(
     .eq("organization_id", organizationId)
     .eq("key", key)
     .eq("endpoint", endpoint)
-    .eq("request_hash", hashDaColuna(hash));
+    .eq("request_hash", columnHash(hash));
 
   return { tipo: "executou", resposta: response, status };
 }

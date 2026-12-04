@@ -6,7 +6,7 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
 
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -61,7 +61,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const t = (text: string) => traduzir(text, authz.idioma ?? "en");
   const { organizationId, actor, apiTokenId, supabase } = authz;
 
-  const cap = await tetoDeEscritaDoToken(authz, "followup_flows", requestId);
+  const cap = await tokenWriteLimit(authz, "followup_flows", requestId);
   if (cap) return cap;
 
   let raw: unknown;

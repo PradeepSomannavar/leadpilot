@@ -3,13 +3,13 @@ import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
-import { patchDeExpiracao } from "@/lib/agenda/patch-de-expiracao";
+import { expirationPatch } from "@/lib/agenda/patch-de-expiracao";
 import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
 import { agendaSettingsSchema } from "@/lib/schemas/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { aposVagaLiberada, varrerOfertasVencidas } from "@/lib/agenda/encaixe-supabase";
-import { autorizaCron } from "@/lib/auth/cron-auth";
+import { afterSlotReleased, sweepExpiredOffers } from "@/lib/agenda/encaixe-supabase";
+import { authorizeCron } from "@/lib/auth/cron-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +19,7 @@ const SWEEP_LIMIT = 500;
 async function handle(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
 
-  if (!autorizaCron(req)) {
+  if (!authorizeCron(req)) {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
@@ -28,7 +28,7 @@ async function handle(req: NextRequest): Promise<Response> {
 
   // The slot-fit offer has its own deadline, shorter than the pending one. With the
   // module off this call doesn't touch the table.
-  const encaixes = await varrerOfertasVencidas(admin, { agora: now });
+  const encaixes = await sweepExpiredOffers(admin, { agora: now });
 
   // The deadline is PER ORGANIZATION, so the sweep can't use a single `created_at`
   // cut in SQL.
@@ -93,7 +93,7 @@ async function handle(req: NextRequest): Promise<Response> {
   // here, the UPDATE doesn't reach the row — and that is what we want.
   const { data: efetivados, error: updateError } = await admin
     .from("calendar_appointments")
-    .update(patchDeExpiracao(now))
+    .update(expirationPatch(now))
     .in("id", expired)
     .eq("status", "pending")
     .select("id");
@@ -113,7 +113,7 @@ async function handle(req: NextRequest): Promise<Response> {
   // waitlist also falls here if the organization's deadline is shorter than the offer's.
   for (const { id } of efetivados ?? []) {
     const organizationId = rows.find((l) => l.id === id)?.organization_id;
-    if (organizationId) await aposVagaLiberada({ organizationId, appointmentId: id, agora: now });
+    if (organizationId) await afterSlotReleased({ organizationId, appointmentId: id, agora: now });
   }
 
   // A run that expired nothing is NOT a mutation and doesn't audit — the law is in

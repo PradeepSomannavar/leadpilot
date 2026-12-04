@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { headers } from "next/headers";
 import { audit } from "@/lib/audit";
-import { escritaDeAdminOuRecusa } from "@/lib/auth/escritaDeAdminOuRecusa";
+import { requireAdminWriteOrReject } from "@/lib/auth/escritaDeAdminOuRecusa";
 import { checkSmtpConfiguration } from "@/lib/email/smtp";
 import {
   FORMATO_DO_ENDERECO_DE_SERVIDOR,
@@ -34,7 +34,7 @@ const schema = z.object({
 });
 
 export async function updateSmtp(input: z.input<typeof schema>) {
-  const writeCheck = await escritaDeAdminOuRecusa();
+  const writeCheck = await requireAdminWriteOrReject();
   if (!writeCheck.ok) return writeCheck;
   const { user } = writeCheck.ctx;
   const parsed = schema.safeParse(input);
@@ -83,7 +83,7 @@ export async function updateSmtp(input: z.input<typeof schema>) {
 }
 
 export async function checkSmtp() {
-  const writeCheck = await escritaDeAdminOuRecusa();
+  const writeCheck = await requireAdminWriteOrReject();
   if (!writeCheck.ok) return writeCheck;
   return checkSmtpConfiguration();
 }

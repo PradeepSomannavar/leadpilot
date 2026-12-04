@@ -4,7 +4,7 @@
 import { revalidatePath } from "next/cache";
 
 import { audit } from "@/lib/audit";
-import { invalidarUsuario } from "@/lib/auth/cache-curto";
+import { invalidateUser } from "@/lib/auth/cache-curto";
 import { loadAuthUser } from "@/lib/auth/server";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
@@ -47,7 +47,7 @@ export async function updateTaskReminderPrefs(
     data: { [CHAVE_DA_PREFERENCIA]: parsed.data },
   });
   // #3696: `getUser` is briefly cached; another session for the same user would read stale metadata.
-  invalidarUsuario(authUser.id);
+  invalidateUser(authUser.id);
   if (error) {
     logger.error("[task-reminder-prefs] updateUser falhou", {
       user_id: authUser.id,

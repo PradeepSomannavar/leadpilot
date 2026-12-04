@@ -26,7 +26,7 @@ const h = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/auth/requirePlatformAdmin", async (importOriginal) => ({
   ...(await importOriginal<typeof RequirePlatformAdmin>()),
-  requirePlatformAdminEscrita: h.escrita,
+  requirePlatformAdminWrite: h.escrita,
 }));
 vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: async () => h.ligada }));
 vi.mock("@/lib/cobranca/url", () => ({ urlDoWebhookDaCobranca: () => h.url }));

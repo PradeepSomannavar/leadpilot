@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/select";
 import { sendOnboardingInvites } from "@/app/actions/onboarding/sendOnboardingInvites";
 import { ROLES, type Role } from "@/lib/schemas/team";
-import { ROTULO_DO_PAPEL } from "@/lib/auth/types";
+import { ROLE_LABEL } from "@/lib/auth/types";
 
 export function InviteTeamForm() {
   const t = useT();
@@ -95,7 +95,7 @@ export function InviteTeamForm() {
             */}
             {ROLES.map((r) => (
               <SelectItem key={r} value={r}>
-                {t(ROTULO_DO_PAPEL[r])}
+                {t(ROLE_LABEL[r])}
               </SelectItem>
             ))}
           </SelectContent>

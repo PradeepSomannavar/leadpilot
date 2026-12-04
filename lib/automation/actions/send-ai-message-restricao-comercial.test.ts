@@ -18,7 +18,7 @@ vi.mock("@/app/api/v1/messages/_handler", () => ({
   sendMessageHandler: (...args: unknown[]) => sendMessageHandler(...args),
 }));
 vi.mock("@/lib/automation/throttle", () => ({
-  espacarEnvio: (...args: unknown[]) => spaceSending(...args),
+  spaceOutSend: (...args: unknown[]) => spaceSending(...args),
   checkDailyLimit: vi.fn(async () => ({ allowed: true })),
 }));
 vi.mock("@/lib/ai/handoff/orchestrator", () => ({

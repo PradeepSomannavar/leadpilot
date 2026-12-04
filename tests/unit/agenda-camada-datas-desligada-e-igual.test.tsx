@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AgendaClient } from "@/app/app/agenda/_client";
-import type { FunilComDatas } from "@/lib/agenda/datas-dos-negocios";
+import type { PipelineWithDates } from "@/lib/agenda/datas-dos-negocios";
 
 
 
@@ -77,7 +77,7 @@ vi.mock("@/hooks/agenda/usePessoasDaAgenda", () => ({
 }));
 
 vi.mock("@/lib/agenda/vinculo-da-marcacao", () => ({
-  useVinculoDaMarcacao: () => ({
+  useBookingLink: () => ({
     vinculo: { contact: null, conversation: null },
     registrarRota: vi.fn(() => false),
     reiniciar: vi.fn(),
@@ -97,7 +97,7 @@ const TYPES = [
   },
 ];
 
-const PIPELINES: FunilComDatas[] = [
+const PIPELINES: PipelineWithDates[] = [
   {
     id: "p-viagens",
     nome: "Viagens",
@@ -108,7 +108,7 @@ const PIPELINES: FunilComDatas[] = [
   },
 ];
 
-function build(pipelinesWithDates?: FunilComDatas[]) {
+function build(pipelinesWithDates?: PipelineWithDates[]) {
   const customer = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });

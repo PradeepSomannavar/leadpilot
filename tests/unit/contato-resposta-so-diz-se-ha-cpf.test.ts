@@ -158,7 +158,7 @@ vi.mock("@/lib/auth/require-role", () => ({
         }
       : { ok: false, response: new Response(null, { status: 403 }) },
   ),
-  orgAtivaDaApi: vi.fn(async () => ({
+  apiActiveOrganization: vi.fn(async () => ({
     ok: true,
     org: { orgId: ORG, name: "Org", role: state.papel },
   })),

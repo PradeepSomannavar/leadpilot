@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { updateUserMock } = vi.hoisted(() => ({ updateUserMock: vi.fn() }));
 
 vi.mock("@/lib/auth/server", () => ({ loadAuthUser: vi.fn() }));
-vi.mock("@/lib/auth/cache-curto", () => ({ invalidarUsuario: vi.fn() }));
+vi.mock("@/lib/auth/cache-curto", () => ({ invalidateUser: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ supportWriteError: vi.fn(() => null) }));
 vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 vi.mock("@/lib/supabase/server", () => ({
@@ -12,7 +12,7 @@ vi.mock("@/lib/supabase/server", () => ({
 
 import { definirCamadaDatasDosNegocios } from "@/app/actions/settings/definirCamadaDatasDosNegocios";
 import { CHAVE_DA_CAMADA } from "@/lib/agenda/preferencia-da-camada";
-import { invalidarUsuario } from "@/lib/auth/cache-curto";
+import { invalidateUser } from "@/lib/auth/cache-curto";
 import { loadAuthUser } from "@/lib/auth/server";
 import { supportWriteError } from "@/lib/impersonate/support";
 
@@ -40,7 +40,7 @@ describe("defineCamadaDatasDosNegocios — the choice goes to the person’s met
     expect(updateUserMock).toHaveBeenCalledWith({ data: { [CHAVE_DA_CAMADA]: CHOICE } });
 
 
-    expect(invalidarUsuario).toHaveBeenCalledWith("user-1");
+    expect(invalidateUser).toHaveBeenCalledWith("user-1");
   });
 
   it("also records the OFF layer with the funnel and field — turning off does not forget the choice", async () => {

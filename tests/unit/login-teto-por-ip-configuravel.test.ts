@@ -23,7 +23,7 @@ describe("ceiling per login IP", () => {
 
   it("WITHOUT env, the production default applies (the guard that prevents the default from leaking)", async () => {
     const m = await loadsLimits(undefined);
-    expect(m.AUTH_LIMITS.login.ip).toBe(m.__LOGIN_IP_DEFAULT_PARA_TESTE);
+    expect(m.AUTH_LIMITS.login.ip).toBe(m.__LOGIN_IP_DEFAULT_FOR_TEST);
     expect(m.AUTH_LIMITS.login.ip, "o default de produção mudou sem alguém decidir").toBe(60);
   });
 

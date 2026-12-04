@@ -17,7 +17,7 @@ vi.mock("@/lib/agenda/google/sync-executor", () => ({
   tokenForConnection: vi.fn(),
 }));
 vi.mock("@/lib/agenda/google/membros", () => ({
-  apenasDeMembrosAtivos: vi.fn(async (dbLocal, rows) => rows),
+  onlyFromActiveMembers: vi.fn(async (dbLocal, rows) => rows),
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 

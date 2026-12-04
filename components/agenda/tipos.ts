@@ -4,7 +4,7 @@
 export type VisaoDaAgenda = "dia" | "semana" | "mes" | "quadro";
 
 /** Índice da trilha de cor, 1..8 — casa com `--agenda-pessoa-N` no globals.css. */
-export type TrilhaDeCor = TrilhaDaAgenda;
+export type TrilhaDeCor = CalendarTrack;
 
 export type Pessoa = {
   id: string;
@@ -14,9 +14,9 @@ export type Pessoa = {
 };
 
 /** O VOCABULÁRIO DE BANCO NÃO MORA AQUI — é importado. */
-export type { OrigemDoAgendamento, SituacaoDoAgendamento } from "@/lib/agenda/tipos";
+export type { AppointmentOrigin, AppointmentState } from "@/lib/agenda/tipos";
 
-import type { OrigemDoAgendamento, SituacaoDoAgendamento, TrilhaDaAgenda } from "@/lib/agenda/tipos";
+import type { AppointmentOrigin, AppointmentState, CalendarTrack } from "@/lib/agenda/tipos";
 
 export type Agendamento = {
   revision?:number;
@@ -35,8 +35,8 @@ export type Agendamento = {
   /** `calendar_event_types.id` — remarcar segue o tipo DO compromisso. Ausente no Google. */
   tipoId?: string | null;
   local?: string;
-  origem: OrigemDoAgendamento;
-  situacao: SituacaoDoAgendamento;
+  origem: AppointmentOrigin;
+  situacao: AppointmentState;
 };
 
 /** Um horário oferecido pelo painel de marcação. */

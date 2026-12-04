@@ -12,9 +12,9 @@ vi.mock("@/lib/env", () => ({ env: { INTERNAL_SECRET: SECRET } }));
 vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: vi.fn(async () => ({ id: PERSON, support: null })),
   resolveActiveOrg: vi.fn(async () => ({ orgId: ORG, role: "admin" })),
-  mfaEmDivida: vi.fn(async () => false),
+  isMfaOutstanding: vi.fn(async () => false),
 }));
-vi.mock("@/lib/auth/pode-administrar-empresa", () => ({ podeAdministrarEmpresa: () => true }));
+vi.mock("@/lib/auth/pode-administrar-empresa", () => ({ canManageCompany: () => true }));
 vi.mock("@/lib/impersonate/support", () => ({ supportWriteError: () => null }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => {}) }));
 
@@ -73,13 +73,13 @@ vi.mock("@/lib/ai/pontos/pkce-da-assinatura", async (importOriginal) => ({
 import { conectarLoginCodex } from "@/app/actions/settings/conectarLoginCodex";
 import { audit } from "@/lib/audit";
 import { lerLoginCodex } from "@/lib/ai/credenciais/login-codex";
-import { emitirEstado } from "@/lib/agenda/google/estado";
+import { issueState } from "@/lib/agenda/google/estado";
 import { CLIENTE_DINAMICO_SIWC, lerRetornoColado } from "@/lib/ai/pontos/pkce-da-assinatura";
 
 const VERIFIER = "v".repeat(60);
 
 function stateTo(organizationId: string, userId: string, secret = SECRET): string {
-  return emitirEstado({ organizationId, userId, authSessionId: CLIENTE_DINAMICO_SIWC }, { segredo: secret, agora: new Date(), nonce: "nonce-test" });
+  return issueState({ organizationId, userId, authSessionId: CLIENTE_DINAMICO_SIWC }, { segredo: secret, agora: new Date(), nonce: "nonce-test" });
 }
 
 function returnValue(code: string, state: string): string {
@@ -144,7 +144,7 @@ describe("connectLoginCodex checks the state before changing the code", () => {
 });
 
 function stateWithCustomer(authSessionId: string): string {
-  return emitirEstado(
+  return issueState(
     { organizationId: ORG, userId: PERSON, authSessionId },
     { segredo: SECRET, agora: new Date(), nonce: "nonce-test" },
   );

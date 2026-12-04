@@ -5,8 +5,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { PainelDeMarcacao } from "@/components/agenda/PainelDeMarcacao";
 import type { HorarioLivre } from "@/components/agenda/tipos";
-import { janelaDoMesVisivel } from "@/lib/agenda/janela-do-mes-visivel";
-import { ancoraLocalDoDia } from "@/lib/agenda/semana-semente";
+import { visibleMonthWindow } from "@/lib/agenda/janela-do-mes-visivel";
+import { localDayAnchor } from "@/lib/agenda/semana-semente";
 
 afterEach(() => {
   cleanup();
@@ -35,14 +35,14 @@ function timesOfSeed(now: Date, ofValue: Date, until: Date): Record<string, Hora
 }
 
 function Calendar({ hoje: today, publicou = true }: { hoje: string; publicou?: boolean }) {
-  const ancora = ancoraLocalDoDia(today);
+  const ancora = localDayAnchor(today);
   const [monthOfPanel, setMonthOfPanel] = React.useState(() => startOfMonth(ancora));
   const onMonthVisible = React.useCallback((month: Date) => {
     const next = startOfMonth(month);
     setMonthOfPanel((current) => (current.getTime() === next.getTime() ? current : next));
   }, []);
   const now = new Date();
-  const { de: ofValue, ate: until } = janelaDoMesVisivel(monthOfPanel, now);
+  const { de: ofValue, ate: until } = visibleMonthWindow(monthOfPanel, now);
   return (
     <PainelDeMarcacao
       ancora={ancora}
@@ -71,14 +71,14 @@ const acesos = () =>
 
 function Switch({ hoje: today, temJornada: hasJourney, nomes: names }: { hoje: string; temJornada: [boolean, boolean]; nomes: [string, string] }) {
   const [i, setI] = React.useState(0);
-  const ancora = ancoraLocalDoDia(today);
+  const ancora = localDayAnchor(today);
   const [monthOfPanel, setMonthOfPanel] = React.useState(() => startOfMonth(ancora));
   const onMonthVisible = React.useCallback((month: Date) => {
     const next = startOfMonth(month);
     setMonthOfPanel((current) => (current.getTime() === next.getTime() ? current : next));
   }, []);
   const now = new Date();
-  const { de: ofValue, ate: until } = janelaDoMesVisivel(monthOfPanel, now);
+  const { de: ofValue, ate: until } = visibleMonthWindow(monthOfPanel, now);
   const publicou = hasJourney[i];
   return (
     <>

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { isFollowupCasRecusado } from "@/lib/atendimento/fronteira";
+import { isFollowupCasRejected } from "@/lib/atendimento/fronteira";
 
 const ROOT = join(__dirname, "../..");
 const BASELINE = readFileSync(join(ROOT, "supabase/baseline.sql"), "utf8");
@@ -22,8 +22,8 @@ describe("followup_stale is not serialization retry", () => {
   });
 
   it("the engine treats P0001 and 40001 as the same permanent resource", () => {
-    expect(isFollowupCasRecusado({ code: "P0001", message: "followup_stale" })).toBe(true);
-    expect(isFollowupCasRecusado({ code: "40001" })).toBe(true);
-    expect(isFollowupCasRecusado({ code: "23505" })).toBe(false);
+    expect(isFollowupCasRejected({ code: "P0001", message: "followup_stale" })).toBe(true);
+    expect(isFollowupCasRejected({ code: "40001" })).toBe(true);
+    expect(isFollowupCasRejected({ code: "23505" })).toBe(false);
   });
 });

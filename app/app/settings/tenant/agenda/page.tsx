@@ -1,5 +1,5 @@
 import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
-import { tituloDaAgenda } from "@/lib/agenda/apresentacao";
+import { calendarTitle } from "@/lib/agenda/apresentacao";
 import { redirect } from "next/navigation";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
@@ -9,10 +9,10 @@ import { createClient } from "@/lib/supabase/server";
 import { clientePelaAgendaLigado, colegasPodemMexerNaAgendaLigado, meetAbertoLigado } from "@/lib/schemas/settings";
 import { listSelectableChannels } from "@/lib/channels/selectable";
 import { rotuloDoEstadoDoCanal } from "@/lib/channels/estado";
-import { rotulosDosResponsaveisDaAgenda } from "@/lib/agenda/rotulos-dos-responsaveis";
-import { rotuloDoResponsavel } from "@/lib/agenda/identidade-do-responsavel";
-import { modelosQueOLembreteEnvia } from "@/lib/agenda/lembrete-por-modelo";
-import { COLUNAS_DO_TIPO_DE_AGENDAMENTO } from "@/lib/agenda/consulta";
+import { calendarOwnerLabels } from "@/lib/agenda/rotulos-dos-responsaveis";
+import { ownerLabel } from "@/lib/agenda/identidade-do-responsavel";
+import { reminderSendTemplates } from "@/lib/agenda/lembrete-por-modelo";
+import { APPOINTMENT_TYPE_COLUMNS } from "@/lib/agenda/consulta";
 
 import { TiposDeAgendamentoClient, type TipoRow } from "./_client";
 
@@ -41,7 +41,7 @@ export default async function TiposDeAgendamentoPage() {
   ] = await Promise.all([
     supabase
       .from("calendar_event_types")
-      .select(COLUNAS_DO_TIPO_DE_AGENDAMENTO)
+      .select(APPOINTMENT_TYPE_COLUMNS)
       .eq("organization_id", activeOrg.orgId)
       .order("is_active", { ascending: false })
       .order("name"),
@@ -60,7 +60,7 @@ export default async function TiposDeAgendamentoPage() {
         error: { message: error instanceof Error ? error.message : String(error) },
       })),
     // Os modelos aprovados que o lembrete consegue mandar fora da janela de 24 h.
-    modelosQueOLembreteEnvia(supabase, activeOrg.orgId)
+    reminderSendTemplates(supabase, activeOrg.orgId)
       .then((data) => ({ data, error: null }))
       .catch((error: unknown) => ({
         data: [],
@@ -70,11 +70,11 @@ export default async function TiposDeAgendamentoPage() {
 
   // A consulta acima já restringiu os IDs à organização ativa e a membros não revogados.
   // Nome válido primeiro; sem nome, e-mail do mesmo usuário. Não chamar a rota ampla da equipe.
-  const identidades = await rotulosDosResponsaveisDaAgenda((pessoas ?? []).map((p) => String(p.user_id)), t);
+  const identidades = await calendarOwnerLabels((pessoas ?? []).map((p) => String(p.user_id)), t);
 
   return (
     <div className="flex h-full flex-col gap-6 p-6">
-      <CabecalhoDaSubTela titulo={tituloDaAgenda(org?.settings) ?? t("Appointments")} idioma={user.idioma}>
+      <CabecalhoDaSubTela titulo={calendarTitle(org?.settings) ?? t("Appointments")} idioma={user.idioma}>
         <p className="mt-1 text-sm text-text-muted">
           {t(
             "What can be booked, how long it takes, and who attends. This is what the booking screen and the AI agent offer the client.",
@@ -82,7 +82,7 @@ export default async function TiposDeAgendamentoPage() {
         </p>
       </CabecalhoDaSubTela>
       <TiposDeAgendamentoClient
-        tituloDaAgenda={tituloDaAgenda(org?.settings)}
+        tituloDaAgenda={calendarTitle(org?.settings)}
         tiposIniciais={(tipos ?? []) as TipoRow[]}
         erroCanais={erroCanais ? erroCanais.message : null}
         canais={canais.map((c) => ({
@@ -102,7 +102,7 @@ export default async function TiposDeAgendamentoPage() {
           id: String(p.user_id),
           papel: String(p.role),
           nome:
-            rotuloDoResponsavel(String(p.user_id), identidades.get(String(p.user_id))?.display_label, null, t),
+            ownerLabel(String(p.user_id), identidades.get(String(p.user_id))?.display_label, null, t),
         }))}
         usuarioAtualId={user.id}
         podeConfigurarGoogle={ROLE_RANK[activeOrg.role] >= ROLE_RANK.agent}

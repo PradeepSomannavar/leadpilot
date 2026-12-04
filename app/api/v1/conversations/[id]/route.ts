@@ -9,7 +9,7 @@ import { z } from "zod";
 
 import { ApiError } from "@/lib/api/types";
 import { ok, fail } from "@/lib/api/wrappers";
-import { orgAtivaDaApi, requireRole } from "@/lib/auth/require-role";
+import { apiActiveOrganization, requireRole } from "@/lib/auth/require-role";
 import { loadAuthUser } from "@/lib/auth/server";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { patchConversationSchema, validateRequest } from "@/lib/schemas";
@@ -47,7 +47,7 @@ export async function GET(_req: NextRequest, ctx: RouteContext): Promise<Respons
 
   const authUser = await loadAuthUser();
   const t = (text: string) => traduzir(text, authUser?.idioma ?? "en");
-  const activeOrganization = await orgAtivaDaApi(authUser, requestId);
+  const activeOrganization = await apiActiveOrganization(authUser, requestId);
   if (!activeOrganization.ok) return activeOrganization.response;
   const activeOrg = activeOrganization.org;
   if (!activeOrg) {

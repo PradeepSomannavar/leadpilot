@@ -27,9 +27,9 @@ import { useSectors } from "@/hooks/team/useSectors";
 import { useDefaultPipeline } from "@/hooks/pipelines/useDefaultPipeline";
 import {
   CHAVE_DA_ESCOLHA,
-  ESCOLHA_PADRAO,
-  lerEscolhaNoEnvio,
-  type EscolhaNoEnvio,
+  DEFAULT_CHOICE,
+  readSendChoice,
+  type SendChoice,
 } from "@/lib/agenda/escolha-no-envio";
 import { EscolhaQuandoHaCompromisso } from "@/components/agenda/EscolhaQuandoHaCompromisso";
 import { camposDeDataDoNegocio, camposDoFunil } from "@/lib/leads/campos-do-funil";
@@ -45,9 +45,9 @@ import type { PlanoDeTarefas } from "@/lib/tarefas/plano";
 import { CaretDown, CaretUp, Pause, Play, X } from "@/lib/ui/icons";
 import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
 import {
-  CAMPOS_DE_ETIQUETA_GOOGLE_ADS,
-  ROTULOS_DE_ETIQUETA_GOOGLE_ADS,
-  type CampoDeEtiquetaGoogleAds,
+  GOOGLE_ADS_LABEL_FIELDS,
+  GOOGLE_ADS_LABEL_FIELD_NAMES,
+  type GoogleAdsLabelField,
 } from "@/lib/automation/etiquetas-google-ads";
 
 /**
@@ -117,7 +117,7 @@ export type ActionItem =
         template: string;
         media_url?: string | null;
         /** #3813 — o que o passo faz com quem tem horário marcado. Ausente = `adiar`. */
-        quando_ha_compromisso?: EscolhaNoEnvio;
+        quando_ha_compromisso?: SendChoice;
       };
     }
   // #2726 — o e-mail de saída: mesmo campo que a irmã de WhatsApp (`assunto`/
@@ -142,12 +142,12 @@ export type ActionItem =
         channel_session_id: string;
         instruction: string;
         /** #3813 — mesma escolha da irmã de WhatsApp. Ausente = `adiar`. */
-        quando_ha_compromisso?: EscolhaNoEnvio;
+        quando_ha_compromisso?: SendChoice;
       };
     }
   | {
       type: "add_tag";
-      config: { tags: string[]; destino?: "card" | "contato"; google_ads_fields?: CampoDeEtiquetaGoogleAds[] };
+      config: { tags: string[]; destino?: "card" | "contato"; google_ads_fields?: GoogleAdsLabelField[] };
     }
   | {
       type: "remove_tag";
@@ -249,10 +249,10 @@ interface FormProps<T> {
 }
 
 /** O CONFIG DO PASSO com a escolha nova — preservando o resto. */
-function configComEscolha<T extends object>(config: T, escolha: EscolhaNoEnvio): T {
+function configComEscolha<T extends object>(config: T, escolha: SendChoice): T {
   const { [CHAVE_DA_ESCOLHA]: _anterior, ...resto } = config as Record<string, unknown>;
   return (
-    escolha === ESCOLHA_PADRAO ? resto : { ...resto, [CHAVE_DA_ESCOLHA]: escolha }
+    escolha === DEFAULT_CHOICE ? resto : { ...resto, [CHAVE_DA_ESCOLHA]: escolha }
   ) as T;
 }
 
@@ -375,7 +375,7 @@ function SendWhatsappForm({
   channel_session_id: string;
   template: string;
   media_url?: string | null;
-  quando_ha_compromisso?: EscolhaNoEnvio;
+  quando_ha_compromisso?: SendChoice;
 }>) {
   const t = useT();
   const { data: sessions } = useChannelSessions();
@@ -460,7 +460,7 @@ function SendWhatsappForm({
       </div>
       {/* #3813 — a escolha da agenda DESTE passo. */}
       <EscolhaQuandoHaCompromisso
-        escolha={lerEscolhaNoEnvio(config)}
+        escolha={readSendChoice(config)}
         onChange={(escolha) => onChange(configComEscolha(config, escolha))}
       />
     </div>
@@ -635,7 +635,7 @@ function SendAiMessageForm({
   agent_id: string;
   channel_session_id: string;
   instruction: string;
-  quando_ha_compromisso?: EscolhaNoEnvio;
+  quando_ha_compromisso?: SendChoice;
 }>) {
   const t = useT();
   const { data: agentes } = useAgentsList();
@@ -707,7 +707,7 @@ function SendAiMessageForm({
 
       {/* #3813 — a mesma escolha da irmã de WhatsApp, no config DESTE passo. */}
       <EscolhaQuandoHaCompromisso
-        escolha={lerEscolhaNoEnvio(config)}
+        escolha={readSendChoice(config)}
         onChange={(escolha) => onChange(configComEscolha(config, escolha))}
       />
     </div>
@@ -719,7 +719,7 @@ function AddTagForm({
   config,
   onChange,
   tirar = false,
-}: FormProps<{ tags: string[]; destino?: "card" | "contato"; google_ads_fields?: CampoDeEtiquetaGoogleAds[] }> & {
+}: FormProps<{ tags: string[]; destino?: "card" | "contato"; google_ads_fields?: GoogleAdsLabelField[] }> & {
   /** `remove_tag`: a mesma tela, com as frases de quem TIRA a etiqueta. */
   tirar?: boolean;
 }) {
@@ -754,7 +754,7 @@ function AddTagForm({
             {t("Choose the source data that become tags. It only applies to deals identified as Google Ads; missing fields are ignored.")}
           </p>
           <div className="flex flex-wrap gap-x-4 gap-y-2">
-            {CAMPOS_DE_ETIQUETA_GOOGLE_ADS.map((campo) => {
+            {GOOGLE_ADS_LABEL_FIELDS.map((campo) => {
               const selecionados = config.google_ads_fields ?? [];
               const marcado = selecionados.includes(campo);
               return (
@@ -770,7 +770,7 @@ function AddTagForm({
                         : selecionados.filter((selecionado) => selecionado !== campo),
                     })}
                   />
-                  {t(ROTULOS_DE_ETIQUETA_GOOGLE_ADS[campo])}
+                  {t(GOOGLE_ADS_LABEL_FIELD_NAMES[campo])}
                 </label>
               );
             })}

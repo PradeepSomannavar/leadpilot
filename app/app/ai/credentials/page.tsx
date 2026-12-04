@@ -26,7 +26,7 @@ import { logger } from "@/lib/logger";
 import { criarSessaoPkce, gerarNonceSiwc, CLIENTE_DINAMICO_SIWC } from "@/lib/ai/pontos/pkce-da-assinatura";
 import { lerLoginCodex } from "@/lib/ai/credenciais/login-codex";
 import { lerOuCriarHostIdSiwc } from "@/lib/ai/credenciais/host-siwc";
-import { emitirEstado } from "@/lib/agenda/google/estado";
+import { issueState } from "@/lib/agenda/google/estado";
 import { env } from "@/lib/env";
 import { PROVEDOR_POR_ASSINATURA, PROVEDORES } from "@/lib/ai/pontos/provedores";
 import { moduloLigado } from "@/lib/instalacao/modulos";
@@ -85,7 +85,7 @@ export default async function CredentialsPage() {
       const clientId = tokens?.client_id;
       const nonce = gerarNonceSiwc();
       pkceSession = criarSessaoPkce(
-        emitirEstado(
+        issueState(
           {
             organizationId: activeOrg.orgId,
             userId: user.id,

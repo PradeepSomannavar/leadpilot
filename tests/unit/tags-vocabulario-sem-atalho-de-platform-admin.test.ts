@@ -25,8 +25,8 @@ vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: async () => PLATFORM_ADMIN,
   requireAuth: async () => PLATFORM_ADMIN,
   resolveActiveOrg: async () => ({ orgId: ORG, name: "Org", role: state.papelDaMembresia }),
-  orgAtivaSemPortao: async () => ({ orgId: ORG, name: "Org", role: state.papelDaMembresia, org_status: "active" }),
-  mfaEmDivida: async () => false,
+  activeOrganizationWithoutGate: async () => ({ orgId: ORG, name: "Org", role: state.papelDaMembresia, org_status: "active" }),
+  isMfaOutstanding: async () => false,
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ rpc, from }) }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));

@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { signOut } from "@/app/actions/auth/signOut";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { exigirProvaDeMfa, orgAtivaSemPortao, requireAuth } from "@/lib/auth/server";
+import { requireMfaProof, activeOrganizationWithoutGate, requireAuth } from "@/lib/auth/server";
 import { emailDeSuporte } from "@/lib/branding/saida";
 import {
   CAMINHO_DA_CONTRATACAO, lerIntencaoDeContratacao, podeContinuarContratacao, primeiroPagamentoPendente,
@@ -31,10 +31,10 @@ export default async function ContratarPage({ searchParams }: {
   searchParams: Promise<{ retomar?: string; voltou?: string }>;
 }) {
   const user = await requireAuth();
-  const ativa = await orgAtivaSemPortao(user);
+  const ativa = await activeOrganizationWithoutGate(user);
   if (!ativa) redirect("/get-started");
   if (!podeContinuarContratacao(user, ativa.role)) redirect("/account-suspended");
-  await exigirProvaDeMfa();
+  await requireMfaProof();
   const db = createAdminClient();
   if (!(await moduloLigado(db, "cobranca"))) redirect("/app");
   const t = (v: string) => traduzir(v, user.idioma);

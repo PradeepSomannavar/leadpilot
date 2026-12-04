@@ -10,8 +10,8 @@ import {
 } from "./webhooks";
 import {
   conditionsSchema,
-  RECUSAS_DA_CONDICAO_DO_CAMPO_ALTERADO,
-  validarCondicaoDoCampoAlterado,
+  CHANGED_FIELD_CONDITION_REJECTIONS,
+  validateChangedFieldCondition,
 } from "@/lib/automation/conditions";
 
 const UUID = "11111111-1111-4111-8111-111111111111";
@@ -413,19 +413,19 @@ describe("#1749: changed-field condition and deal-updated trigger", () => {
   });
 
   it("Value must be a closed-list deal field, never free text", () => {
-    expect(validarCondicaoDoCampoAlterado(changed("expected_close_date"))).toBeNull();
-    expect(validarCondicaoDoCampoAlterado(changed("custom_fields"))).toBeNull();
-    expect(validarCondicaoDoCampoAlterado(changed("data_prevista"))).toBe(
-      RECUSAS_DA_CONDICAO_DO_CAMPO_ALTERADO.campoDesconhecido,
+    expect(validateChangedFieldCondition(changed("expected_close_date"))).toBeNull();
+    expect(validateChangedFieldCondition(changed("custom_fields"))).toBeNull();
+    expect(validateChangedFieldCondition(changed("data_prevista"))).toBe(
+      CHANGED_FIELD_CONDITION_REJECTIONS.campoDesconhecido,
     );
-    expect(validarCondicaoDoCampoAlterado(changed("updated_at"))).toBe(
-      RECUSAS_DA_CONDICAO_DO_CAMPO_ALTERADO.campoDesconhecido,
+    expect(validateChangedFieldCondition(changed("updated_at"))).toBe(
+      CHANGED_FIELD_CONDITION_REJECTIONS.campoDesconhecido,
     );
-    expect(validarCondicaoDoCampoAlterado(changed("  "))).toBe(RECUSAS_DA_CONDICAO_DO_CAMPO_ALTERADO.semCampo);
-    expect(validarCondicaoDoCampoAlterado({ field: "lead.title", op: "campo_alterado", value: "title" })).toBe(
-      RECUSAS_DA_CONDICAO_DO_CAMPO_ALTERADO.campo,
+    expect(validateChangedFieldCondition(changed("  "))).toBe(CHANGED_FIELD_CONDITION_REJECTIONS.semCampo);
+    expect(validateChangedFieldCondition({ field: "lead.title", op: "campo_alterado", value: "title" })).toBe(
+      CHANGED_FIELD_CONDITION_REJECTIONS.campo,
     );
-    expect(validarCondicaoDoCampoAlterado({ field: "lead.title", op: "eq", value: "x" })).toBeNull();
+    expect(validateChangedFieldCondition({ field: "lead.title", op: "eq", value: "x" })).toBeNull();
     expect(conditionSchema.safeParse(changed("data_prevista")).success).toBe(false);
   });
 });

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { HistoricoDaAgenda, type AbaDoHistorico } from "@/components/agenda/HistoricoDaAgenda";
 import { AGENDAMENTOS, ANCORA, PESSOAS } from "@/components/agenda/dados-de-mentira";
 
-import type { Agendamento, SituacaoDoAgendamento } from "@/components/agenda/tipos";
+import type { Agendamento, AppointmentState } from "@/components/agenda/tipos";
 
 afterEach(cleanup);
 
@@ -18,7 +18,7 @@ function instante(minutesOfDifference: number): string {
 function ag(
   id: string,
   startsInMinutes: number,
-  options: { duracao?: number; situacao?: SituacaoDoAgendamento } = {},
+  options: { duracao?: number; situacao?: AppointmentState } = {},
 ): Agendamento {
   const duration = options.duracao ?? 30;
   return {

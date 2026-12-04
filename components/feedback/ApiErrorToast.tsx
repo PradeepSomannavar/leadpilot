@@ -5,7 +5,7 @@ import { useT } from "@/hooks/i18n/useT";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { idiomaAtual } from "@/lib/i18n/IdiomaProvider";
 import { ApiError } from "@/lib/api/types";
-import { tipoDeFalha } from "@/lib/api/retentativa";
+import { failureKind } from "@/lib/api/retentativa";
 
 type Variant = "error" | "warning" | "info";
 
@@ -103,7 +103,7 @@ function toastFor(err: unknown, t: (text: string) => string): void {
     return;
   }
   const requestId = requestIdOfError(err);
-  const typeLocal = tipoDeFalha(err);
+  const typeLocal = failureKind(err);
   if (typeLocal === "tempo_esgotado" || typeLocal === "sem_conexao") {
     const textLocal =
       typeLocal === "tempo_esgotado"

@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { anexarCamposDoFunil, valorComRotulo } from "@/lib/automation/campos-do-render";
+import { attachPipelineFields, valueWithLabel } from "@/lib/automation/campos-do-render";
 import { valorDoCampoDeMoeda } from "@/lib/leads/campo-de-moeda";
 import { camposDoFunil, escopoDoCampo } from "@/lib/leads/campos-do-funil";
 import type { CustomFieldDef } from "@/lib/schemas/settings";
@@ -33,7 +33,7 @@ function textOfValue(
 ): string | null {
   if (value === null || value === undefined) return null;
   if (typeof value === "boolean") return value ? "Yes" : "No";
-  const withLabel = valorComRotulo(context, field.key, value);
+  const withLabel = valueWithLabel(context, field.key, value);
   if (Array.isArray(withLabel)) return null;
   if (typeof withLabel === "number") {
     if (field.type === "currency" && currency !== null) return valorDoCampoDeMoeda(withLabel, currency);
@@ -59,7 +59,7 @@ export function camposDoCardParaResumo(
 
 
   const context: Record<string, unknown> = {};
-  anexarCamposDoFunil(context, markedItems);
+  attachPipelineFields(context, markedItems);
   const currency = options.moeda ?? null;
 
   for (const field of markedItems) {

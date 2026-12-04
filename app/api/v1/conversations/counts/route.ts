@@ -6,7 +6,7 @@ import type { NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { idsDosCanaisDesativados } from "@/lib/channels/desativado";
 import { loadAuthUser } from "@/lib/auth/server";
-import { orgAtivaDaApi } from "@/lib/auth/require-role";
+import { apiActiveOrganization } from "@/lib/auth/require-role";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { CONVERSATION_TERMINAL_STATUSES } from "@/lib/schemas";
 import { orgTemAutomatico } from "@/lib/ai/agents/org-tem-automatico";
@@ -59,7 +59,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   }
 
   const authUser = await loadAuthUser();
-  const activeOrganization = await orgAtivaDaApi(authUser, requestId);
+  const activeOrganization = await apiActiveOrganization(authUser, requestId);
   if (!activeOrganization.ok) return activeOrganization.response;
   const activeOrg = activeOrganization.org;
   if (!activeOrg) {

@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { z } from "zod";
 
 import { audit } from "@/lib/audit";
-import { escritaDeAdminOuRecusa } from "@/lib/auth/escritaDeAdminOuRecusa";
+import { requireAdminWriteOrReject } from "@/lib/auth/escritaDeAdminOuRecusa";
 import { loadAuthUser } from "@/lib/auth/server";
 import {
   CHAVE_TEMA_DA_PLATAFORMA,
@@ -20,7 +20,7 @@ export type UpdatePlatformThemeResult = { ok: true } | { ok: false; error: strin
 export async function updatePlatformTheme(input: unknown): Promise<UpdatePlatformThemeResult> {
   // Check permission BEFORE inspecting input: users who cannot write get the
   // rejection, never validator messages.
-  const writeCheck = await escritaDeAdminOuRecusa();
+  const writeCheck = await requireAdminWriteOrReject();
   if (!writeCheck.ok) {
     return {
       ok: false,

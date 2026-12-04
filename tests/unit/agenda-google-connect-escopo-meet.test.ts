@@ -2,7 +2,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
 
 import { requireRole } from "@/lib/auth/require-role";
-import { ESCOPOS_OBRIGATORIOS, ESCOPO_MEET_ESPACO_ABERTO } from "@/lib/agenda/google/oauth";
+import { REQUIRED_SCOPES, MEET_OPEN_SPACE_SCOPE } from "@/lib/agenda/google/oauth";
 import type { ActiveOrg, AuthUser } from "@/lib/auth/types";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
@@ -88,23 +88,23 @@ describe("GET /agenda/google/connect — escopo opcional do Meet (#2063)", () =>
   it("with option ON, consent asks for meetings.space.created", async () => {
     state.settings = { google_meet_acesso_aberto: true };
     const scopes = await scopesOfOrder();
-    expect(scopes).toContain(ESCOPO_MEET_ESPACO_ABERTO);
+    expect(scopes).toContain(MEET_OPEN_SPACE_SCOPE);
 
-    for (const required of ESCOPOS_OBRIGATORIOS) expect(scopes).toContain(required);
+    for (const required of REQUIRED_SCOPES) expect(scopes).toContain(required);
   });
 
   it("with the option OFF, the order is exactly as usual", async () => {
     state.settings = {};
     const withoutKey = await scopesOfOrder();
-    expect(withoutKey).toEqual([...ESCOPOS_OBRIGATORIOS]);
+    expect(withoutKey).toEqual([...REQUIRED_SCOPES]);
 
     state.settings = { google_meet_acesso_aberto: false };
     const disabled = await scopesOfOrder();
-    expect(disabled).toEqual([...ESCOPOS_OBRIGATORIOS]);
+    expect(disabled).toEqual([...REQUIRED_SCOPES]);
   });
 
   it("Failed to read settings: no scope, and without popping up the connect screen", async () => {
     state.erroDeLeitura = true;
-    await expect(scopesOfOrder()).resolves.toEqual([...ESCOPOS_OBRIGATORIOS]);
+    await expect(scopesOfOrder()).resolves.toEqual([...REQUIRED_SCOPES]);
   });
 });

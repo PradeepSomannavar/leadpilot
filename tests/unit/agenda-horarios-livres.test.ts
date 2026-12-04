@@ -1,21 +1,21 @@
 import { describe, expect, it } from "vitest";
 
-import { partesNoFuso } from "@/lib/agenda/fuso";
+import { partsInTimeZone } from "@/lib/agenda/fuso";
 import {
-  horariosLivres,
-  unirFaixas,
-  type FaixaEmMinutos,
-  type ExcecaoDeData,
-  type JornadaDaAgenda,
-  type Ocupado,
+  availableSlots,
+  mergeRanges,
+  type MinuteRange,
+  type DateException,
+  type CalendarWorkingHours,
+  type BusyTime,
   type Slot,
-  type TipoDeAgendamento,
+  type AppointmentType,
 } from "@/lib/agenda/horarios-livres";
 
 const SP = "America/Sao_Paulo";
 
 
-const JOURNEY_SALES: JornadaDaAgenda = {
+const JOURNEY_SALES: CalendarWorkingHours = {
   timezone: SP,
   windows: [1, 2, 3, 4, 5].flatMap((dow) => [
     { dow, start: "09:00", end: "12:00" },
@@ -23,7 +23,7 @@ const JOURNEY_SALES: JornadaDaAgenda = {
   ]),
 };
 
-const QUERY_OF_1_H: TipoDeAgendamento = {
+const QUERY_OF_1_H: AppointmentType = {
   duracaoMin: 60,
   bufferAntesMin: 0,
   bufferDepoisMin: 0,
@@ -34,7 +34,7 @@ const QUERY_OF_1_H: TipoDeAgendamento = {
 
 function hours(slots: Slot[], timezone = SP): string[] {
   return slots.map((s) => {
-    const p = partesNoFuso(s.inicio, timezone);
+    const p = partsInTimeZone(s.inicio, timezone);
     return `${String(p.hora).padStart(2, "0")}:${String(p.minuto).padStart(2, "0")}`;
   });
 }
@@ -42,7 +42,7 @@ function hours(slots: Slot[], timezone = SP): string[] {
 
 function daysEHours(slots: Slot[], timezone = SP): string[] {
   return slots.map((s) => {
-    const p = partesNoFuso(s.inicio, timezone);
+    const p = partsInTimeZone(s.inicio, timezone);
     const two = (n: number) => String(n).padStart(2, "0");
     return `${p.ano}-${two(p.mes)}-${two(p.dia)} ${two(p.hora)}:${two(p.minuto)}`;
   });
@@ -55,7 +55,7 @@ function dayOf(dateISO: string): { de: Date; ate: Date } {
 
 describe("the published journey is what opens the agenda", () => {
   it("day without a published window is ZERO hours — not 24/7", () => {
-    const slots = horariosLivres({
+    const slots = availableSlots({
       jornada: { timezone: SP, windows: [] },
       excecoes: [],
       ocupados: [],
@@ -67,7 +67,7 @@ describe("the published journey is what opens the agenda", () => {
   });
 
   it("Sunday has no window in the commercial day, so there is no schedule", () => {
-    const slots = horariosLivres({
+    const slots = availableSlots({
       jornada: JOURNEY_SALES,
       excecoes: [],
       ocupados: [],
@@ -79,7 +79,7 @@ describe("the published journey is what opens the agenda", () => {
   });
 
   it("lunch divides the day into two windows, and there is no time left at 12pm", () => {
-    const slots = horariosLivres({
+    const slots = availableSlots({
       jornada: JOURNEY_SALES,
       excecoes: [],
       ocupados: [],
@@ -94,7 +94,7 @@ describe("the published journey is what opens the agenda", () => {
   });
 
   it("the last slot needs to FIT in the window: 50min duration does not generate one at 17:30", () => {
-    const slots = horariosLivres({
+    const slots = availableSlots({
       jornada: { timezone: SP, windows: [{ dow: 1, start: "09:00", end: "10:30" }] },
       excecoes: [],
       ocupados: [],
@@ -107,7 +107,7 @@ describe("the published journey is what opens the agenda", () => {
   });
 
   it("grid interval is independent of duration", () => {
-    const slots = horariosLivres({
+    const slots = availableSlots({
       jornada: { timezone: SP, windows: [{ dow: 1, start: "09:00", end: "12:00" }] },
       excecoes: [],
       ocupados: [],
@@ -120,12 +120,12 @@ describe("the published journey is what opens the agenda", () => {
 });
 
 describe("what is already marked leaves the grid — with the buffers around it", () => {
-  const busyOf14: Ocupado[] = [
+  const busyOf14: BusyTime[] = [
     { inicio: new Date("2026-03-09T17:00:00Z"), fim: new Date("2026-03-09T18:00:00Z") },
   ];
 
   it("no buffering, only the appointment time disappears", () => {
-    const slots = horariosLivres({
+    const slots = availableSlots({
       jornada: JOURNEY_SALES,
       excecoes: [],
       ocupados: busyOf14,
@@ -142,7 +142,7 @@ describe("what is already marked leaves the grid — with the buffers around it"
   it("with 15 minutes of buffering on both sides, the neighbor that STOPS also leaves", () => {
 
 
-    const slots = horariosLivres({
+    const slots = availableSlots({
       jornada: JOURNEY_SALES,
       excecoes: [],
       ocupados: busyOf14,
@@ -154,7 +154,7 @@ describe("what is already marked leaves the grid — with the buffers around it"
   });
 
   it("appointment that ends exactly when the slot starts DOES NOT block (no buffering)", () => {
-    const slots = horariosLivres({
+    const slots = availableSlots({
       jornada: { timezone: SP, windows: [{ dow: 1, start: "09:00", end: "11:00" }] },
       excecoes: [],
       ocupados: [
@@ -170,7 +170,7 @@ describe("what is already marked leaves the grid — with the buffers around it"
 
 describe("the two time cuts: minimum notice and scheduling window", () => {
   it("minimum notice eats the beginning of the day", () => {
-    const slots = horariosLivres({
+    const slots = availableSlots({
       jornada: JOURNEY_SALES,
       excecoes: [],
       ocupados: [],
@@ -183,7 +183,7 @@ describe("the two time cuts: minimum notice and scheduling window", () => {
   });
 
   it("the scheduling window cuts the distant future", () => {
-    const slots = horariosLivres({
+    const slots = availableSlots({
       jornada: JOURNEY_SALES,
       excecoes: [],
       ocupados: [],
@@ -201,7 +201,7 @@ describe("the two time cuts: minimum notice and scheduling window", () => {
   });
 
   it("time that has already passed does not appear, even without minimal notice", () => {
-    const slots = horariosLivres({
+    const slots = availableSlots({
       jornada: JOURNEY_SALES,
       excecoes: [],
       ocupados: [],
@@ -215,10 +215,10 @@ describe("the two time cuts: minimum notice and scheduling window", () => {
 
 describe("exceptions by date — what the weekly journey cannot say", () => {
   it("exception that blocks the entire day resets that day, and only that day", () => {
-    const exceptions: ExcecaoDeData[] = [
+    const exceptions: DateException[] = [
       { data: "2026-03-10", indisponivel: true, inicioMinuto: 0, fimMinuto: 1440 },
     ];
-    const slots = horariosLivres({
+    const slots = availableSlots({
       jornada: JOURNEY_SALES,
       excecoes: exceptions,
       ocupados: [],
@@ -232,10 +232,10 @@ describe("exceptions by date — what the weekly journey cannot say", () => {
   });
 
   it("exception with opening hours on a Saturday that the day does not have", () => {
-    const exceptions: ExcecaoDeData[] = [
+    const exceptions: DateException[] = [
       { data: "2026-03-14", indisponivel: false, inicioMinuto: 9 * 60, fimMinuto: 12 * 60 },
     ];
-    const slots = horariosLivres({
+    const slots = availableSlots({
       jornada: JOURNEY_SALES,
       excecoes: exceptions,
       ocupados: [],
@@ -247,10 +247,10 @@ describe("exceptions by date — what the weekly journey cannot say", () => {
   });
 
   it("exception with time REPLACES the day's journey, does not add to it", () => {
-    const exceptions: ExcecaoDeData[] = [
+    const exceptions: DateException[] = [
       { data: "2026-03-09", indisponivel: false, inicioMinuto: 15 * 60, fimMinuto: 17 * 60 },
     ];
-    const slots = horariosLivres({
+    const slots = availableSlots({
       jornada: JOURNEY_SALES,
       excecoes: exceptions,
       ocupados: [],
@@ -265,10 +265,10 @@ describe("exceptions by date — what the weekly journey cannot say", () => {
   it("unavailable IN THE MIDDLE of the day it only takes away those hours — the rest of the day continues", () => {
 
 
-    const exceptions: ExcecaoDeData[] = [
+    const exceptions: DateException[] = [
       { data: "2026-03-09", indisponivel: true, inicioMinuto: 12 * 60, fimMinuto: 14 * 60 },
     ];
-    const slots = horariosLivres({
+    const slots = availableSlots({
       jornada: { timezone: SP, windows: [{ dow: 1, start: "09:00", end: "18:00" }] },
       excecoes: exceptions,
       ocupados: [],
@@ -283,10 +283,10 @@ describe("exceptions by date — what the weekly journey cannot say", () => {
   });
 
   it("subtracting in the middle splits the window into TWO, and the grid is reborn in each piece", () => {
-    const exceptions: ExcecaoDeData[] = [
+    const exceptions: DateException[] = [
       { data: "2026-03-09", indisponivel: true, inicioMinuto: 10 * 60, fimMinuto: 11 * 60 },
     ];
-    const slots = horariosLivres({
+    const slots = availableSlots({
       jornada: { timezone: SP, windows: [{ dow: 1, start: "09:00", end: "13:00" }] },
       excecoes: exceptions,
       ocupados: [],
@@ -299,11 +299,11 @@ describe("exceptions by date — what the weekly journey cannot say", () => {
   });
 
   it("available AND unavailable on the same day: the second subtracts what the first opened", () => {
-    const exceptions: ExcecaoDeData[] = [
+    const exceptions: DateException[] = [
       { data: "2026-03-09", indisponivel: false, inicioMinuto: 9 * 60, fimMinuto: 12 * 60 },
       { data: "2026-03-09", indisponivel: true, inicioMinuto: 10 * 60, fimMinuto: 11 * 60 },
     ];
-    const slots = horariosLivres({
+    const slots = availableSlots({
       jornada: JOURNEY_SALES,
       excecoes: exceptions,
       ocupados: [],
@@ -316,11 +316,11 @@ describe("exceptions by date — what the weekly journey cannot say", () => {
   });
 
   it("full-day block WINS same-day available exception — decided, not accidental", () => {
-    const exceptions: ExcecaoDeData[] = [
+    const exceptions: DateException[] = [
       { data: "2026-03-09", indisponivel: false, inicioMinuto: 9 * 60, fimMinuto: 12 * 60 },
       { data: "2026-03-09", indisponivel: true, inicioMinuto: 0, fimMinuto: 1440 },
     ];
-    const slots = horariosLivres({
+    const slots = availableSlots({
       jornada: JOURNEY_SALES,
       excecoes: exceptions,
       ocupados: [],
@@ -334,10 +334,10 @@ describe("exceptions by date — what the weekly journey cannot say", () => {
   it("ADJACENCE IS NOT OVERLAPPING: blocking that ends at 12pm does not eat the 12pm slot", () => {
 
 
-    const exceptions: ExcecaoDeData[] = [
+    const exceptions: DateException[] = [
       { data: "2026-03-09", indisponivel: true, inicioMinuto: 10 * 60, fimMinuto: 12 * 60 },
     ];
-    const slots = horariosLivres({
+    const slots = availableSlots({
       jornada: { timezone: SP, windows: [{ dow: 1, start: "12:00", end: "15:00" }] },
       excecoes: exceptions,
       ocupados: [],
@@ -350,10 +350,10 @@ describe("exceptions by date — what the weekly journey cannot say", () => {
   });
 
   it("block that touches the END of the window also does not touch it", () => {
-    const exceptions: ExcecaoDeData[] = [
+    const exceptions: DateException[] = [
       { data: "2026-03-09", indisponivel: true, inicioMinuto: 12 * 60, fimMinuto: 14 * 60 },
     ];
-    const slots = horariosLivres({
+    const slots = availableSlots({
       jornada: { timezone: SP, windows: [{ dow: 1, start: "09:00", end: "12:00" }] },
       excecoes: exceptions,
       ocupados: [],
@@ -365,11 +365,11 @@ describe("exceptions by date — what the weekly journey cannot say", () => {
   });
 
   it("two disjoint blocks on the same day remove both", () => {
-    const exceptions: ExcecaoDeData[] = [
+    const exceptions: DateException[] = [
       { data: "2026-03-09", indisponivel: true, inicioMinuto: 15 * 60, fimMinuto: 16 * 60 },
       { data: "2026-03-09", indisponivel: true, inicioMinuto: 10 * 60, fimMinuto: 11 * 60 },
     ];
-    const slots = horariosLivres({
+    const slots = availableSlots({
       jornada: { timezone: SP, windows: [{ dow: 1, start: "09:00", end: "18:00" }] },
       excecoes: exceptions,
       ocupados: [],
@@ -390,14 +390,14 @@ describe("exceptions by date — what the weekly journey cannot say", () => {
       ...dayOf("2026-03-09"),
       agora: new Date("2026-03-01T12:00:00Z"),
     };
-    const a: ExcecaoDeData = {
+    const a: DateException = {
       data: "2026-03-09", indisponivel: true, inicioMinuto: 600, fimMinuto: 720,
     };
-    const b: ExcecaoDeData = {
+    const b: DateException = {
       data: "2026-03-09", indisponivel: true, inicioMinuto: 660, fimMinuto: 780,
     };
-    const inOrder = horariosLivres({ ...common, excecoes: [a, b] });
-    const inOther = horariosLivres({ ...common, excecoes: [b, a] });
+    const inOrder = availableSlots({ ...common, excecoes: [a, b] });
+    const inOther = availableSlots({ ...common, excecoes: [b, a] });
 
     expect(hours(inOrder)).toEqual(hours(inOther));
 
@@ -409,14 +409,14 @@ describe("exceptions by date — what the weekly journey cannot say", () => {
 
 describe("time zone — where the naive schedule breaks down", () => {
   it("the change of daylight saving time does not change the day's wall time", () => {
-    const journey: JornadaDaAgenda = {
+    const journey: CalendarWorkingHours = {
       timezone: SP,
       windows: [
         { dow: 6, start: "09:00", end: "11:00" },
         { dow: 1, start: "09:00", end: "11:00" },
       ],
     };
-    const slots = horariosLivres({
+    const slots = availableSlots({
       jornada: journey,
       excecoes: [],
       ocupados: [],
@@ -438,7 +438,7 @@ describe("time zone — where the naive schedule breaks down", () => {
   });
 
   it("attendant and consultant in different time zones see the SAME instant", () => {
-    const slots = horariosLivres({
+    const slots = availableSlots({
       jornada: { timezone: SP, windows: [{ dow: 1, start: "09:00", end: "11:00" }] },
       excecoes: [],
       ocupados: [],
@@ -456,7 +456,7 @@ describe("time zone — where the naive schedule breaks down", () => {
   });
 
   it("the journey of a time zone, the commitment in UTC: the conflict is resolved instantly", () => {
-    const slots = horariosLivres({
+    const slots = availableSlots({
       jornada: { timezone: "America/Manaus", windows: [{ dow: 1, start: "09:00", end: "12:00" }] },
       excecoes: [],
       ocupados: [
@@ -474,7 +474,7 @@ describe("time zone — where the naive schedule breaks down", () => {
 
 describe("the queried range", () => {
   it("slots come in chronological order", () => {
-    const slots = horariosLivres({
+    const slots = availableSlots({
       jornada: JOURNEY_SALES,
       excecoes: [],
       ocupados: [],
@@ -489,7 +489,7 @@ describe("the queried range", () => {
   });
 
   it("`de` and `ate` cut: consulted half day returns half day of schedules", () => {
-    const slots = horariosLivres({
+    const slots = availableSlots({
       jornada: JOURNEY_SALES,
       excecoes: [],
       ocupados: [],
@@ -503,13 +503,13 @@ describe("the queried range", () => {
 });
 
 describe("the grid is anchored in the JOURNEY, not in the piece that is left", () => {
-  const DAY_WHOLE: JornadaDaAgenda = {
+  const DAY_WHOLE: CalendarWorkingHours = {
     timezone: SP,
     windows: [{ dow: 1, start: "09:00", end: "18:00" }],
   };
 
   it("off-grid blocking does not shift entire afternoon times", () => {
-    const slots = horariosLivres({
+    const slots = availableSlots({
       jornada: DAY_WHOLE,
       excecoes: [
         { data: "2026-03-09", indisponivel: true, inicioMinuto: 630, fimMinuto: 690 },
@@ -527,7 +527,7 @@ describe("the grid is anchored in the JOURNEY, not in the piece that is left", (
   it("the free end-of-day slot continues to be offered", () => {
 
 
-    const slots = horariosLivres({
+    const slots = availableSlots({
       jornada: DAY_WHOLE,
       excecoes: [
         { data: "2026-03-09", indisponivel: true, inicioMinuto: 630, fimMinuto: 690 },
@@ -549,14 +549,14 @@ describe("the grid is anchored in the JOURNEY, not in the piece that is left", (
       ...dayOf("2026-03-09"),
       agora: new Date("2026-03-01T12:00:00Z"),
     };
-    const howLock = horariosLivres({
+    const howLock = availableSlots({
       ...common,
       excecoes: [
         { data: "2026-03-09", indisponivel: true, inicioMinuto: 735, fimMinuto: 795 },
       ],
       ocupados: [],
     });
-    const howCommitment = horariosLivres({
+    const howCommitment = availableSlots({
       ...common,
       excecoes: [],
       ocupados: [
@@ -572,7 +572,7 @@ describe("the grid is anchored in the JOURNEY, not in the piece that is left", (
 
 describe("the buffer is valid against the LOCK, not only against the commitment", () => {
   it("the slot that touches the block by the buffer is not offered", () => {
-    const slots = horariosLivres({
+    const slots = availableSlots({
       jornada: { timezone: SP, windows: [{ dow: 1, start: "09:00", end: "18:00" }] },
       excecoes: [
         { data: "2026-03-09", indisponivel: true, inicioMinuto: 720, fimMinuto: 840 },
@@ -592,14 +592,14 @@ describe("the buffer is valid against the LOCK, not only against the commitment"
       ...dayOf("2026-03-09"),
       agora: new Date("2026-03-01T12:00:00Z"),
     };
-    const byLock = horariosLivres({
+    const byLock = availableSlots({
       ...common,
       excecoes: [
         { data: "2026-03-09", indisponivel: true, inicioMinuto: 720, fimMinuto: 840 },
       ],
       ocupados: [],
     });
-    const byCommitment = horariosLivres({
+    const byCommitment = availableSlots({
       ...common,
       excecoes: [],
       ocupados: [
@@ -613,7 +613,7 @@ describe("the buffer is valid against the LOCK, not only against the commitment"
   });
 
   it("asymmetric buffer protects the right side of each slot", () => {
-    const slots = horariosLivres({
+    const slots = availableSlots({
       jornada: { timezone: SP, windows: [{ dow: 1, start: "09:00", end: "18:00" }] },
       excecoes: [],
       ocupados: [
@@ -634,7 +634,7 @@ describe("the buffer is valid against the LOCK, not only against the commitment"
 
 describe("overlapping tracks cannot generate the same time twice", () => {
   it("two overlapping journey windows count as one", () => {
-    const slots = horariosLivres({
+    const slots = availableSlots({
       jornada: {
         timezone: SP,
         windows: [
@@ -652,7 +652,7 @@ describe("overlapping tracks cannot generate the same time twice", () => {
   });
 
   it("two available exceptions that overlap count as one", () => {
-    const slots = horariosLivres({
+    const slots = availableSlots({
       jornada: JOURNEY_SALES,
       excecoes: [
         { data: "2026-03-14", indisponivel: false, inicioMinuto: 540, fimMinuto: 720 },
@@ -667,7 +667,7 @@ describe("overlapping tracks cannot generate the same time twice", () => {
   });
 
   it("subtraction does NOT fix overlap by accident", () => {
-    const slots = horariosLivres({
+    const slots = availableSlots({
       jornada: {
         timezone: SP,
         windows: [
@@ -689,7 +689,7 @@ describe("overlapping tracks cannot generate the same time twice", () => {
 
 describe("in the summer time jump, two times cannot be the same instant", () => {
   it("the time that does not exist does not become a duplicate slot", () => {
-    const slots = horariosLivres({
+    const slots = availableSlots({
       jornada: {
         timezone: "America/New_York",
         windows: [{ dow: 0, start: "01:00", end: "05:00" }],
@@ -712,35 +712,35 @@ describe("in the summer time jump, two times cannot be the same instant", () => 
 });
 
 describe("uniteBands — the correction at the origin, measured without passing through the engine", () => {
-  const f = (start: number, end: number): FaixaEmMinutos => ({ inicio: start, fim: end });
+  const f = (start: number, end: number): MinuteRange => ({ inicio: start, fim: end });
 
   it("merges overlapping tracks", () => {
-    expect(unirFaixas([f(540, 720), f(600, 780)])).toEqual([f(540, 780)]);
+    expect(mergeRanges([f(540, 720), f(600, 780)])).toEqual([f(540, 780)]);
   });
 
   it("merges contiguous bands: 09:00-12:00 and 12:00-18:00 are a single block", () => {
 
 
-    expect(unirFaixas([f(540, 720), f(720, 1080)])).toEqual([f(540, 1080)]);
+    expect(mergeRanges([f(540, 720), f(720, 1080)])).toEqual([f(540, 1080)]);
   });
 
   it("DO NOT merge separate lanes — lunch keeps breaking up the day", () => {
-    expect(unirFaixas([f(540, 720), f(780, 1080)])).toEqual([f(540, 720), f(780, 1080)]);
+    expect(mergeRanges([f(540, 720), f(780, 1080)])).toEqual([f(540, 720), f(780, 1080)]);
   });
 
   it("swallows the track entirely contained in another", () => {
-    expect(unirFaixas([f(540, 1080), f(600, 660)])).toEqual([f(540, 1080)]);
+    expect(mergeRanges([f(540, 1080), f(600, 660)])).toEqual([f(540, 1080)]);
   });
 
   it("order, so the registration order does not change the result", () => {
-    expect(unirFaixas([f(780, 1080), f(540, 720)])).toEqual(unirFaixas([f(540, 720), f(780, 1080)]));
+    expect(mergeRanges([f(780, 1080), f(540, 720)])).toEqual(mergeRanges([f(540, 720), f(780, 1080)]));
   });
 
   it("discards degenerate range instead of issuing impossible time", () => {
-    expect(unirFaixas([f(600, 600), f(720, 700)])).toEqual([]);
+    expect(mergeRanges([f(600, 600), f(720, 700)])).toEqual([]);
   });
 
   it("three stripes in a chain become one", () => {
-    expect(unirFaixas([f(540, 660), f(600, 780), f(760, 900)])).toEqual([f(540, 900)]);
+    expect(mergeRanges([f(540, 660), f(600, 780), f(760, 900)])).toEqual([f(540, 900)]);
   });
 });

@@ -38,7 +38,7 @@ import type { EventRow } from "@/lib/event-log/dispatcher";
 import { applyReactivityEvent, createSupabaseReactivityClient } from "@/lib/followup/reactivity";
 import { aplicarRespostaNaCampanha } from "@/lib/campanhas/resposta";
 import { marcarConversaComMensagem } from "@/lib/channels/marcar-conversa";
-import { capturarRespostaDeSatisfacao } from "@/lib/atendimento/satisfacao";
+import { captureSatisfactionReply } from "@/lib/atendimento/satisfacao";
 
 type Admin = ReturnType<typeof createAdminClient>;
 
@@ -71,7 +71,7 @@ export async function aplicarEfeitosPosEntrada(
   await applyOptOut(admin, entry);
   await applyWithoutInterestOfProspecting(admin, entry);
 
-  const noteOfSearch = await capturarRespostaDeSatisfacao(admin, {
+  const noteOfSearch = await captureSatisfactionReply(admin, {
     organizationId: entry.organizationId,
     conversationId: entry.conversationId,
     texto: entry.texto,

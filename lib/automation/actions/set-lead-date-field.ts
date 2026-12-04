@@ -2,7 +2,7 @@
 import { registerAction } from "@/lib/automation/actions";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
 import { audit } from "@/lib/audit";
-import { diaLocal, fusoDaOrganizacao } from "@/lib/automation/cron-de-data";
+import { localDay, organizationTimeZone } from "@/lib/automation/cron-de-data";
 import { camposDeDataDoNegocio } from "@/lib/leads/campos-do-funil";
 import { negocioAbertoDoContato } from "@/lib/leads/negocio-aberto-do-contato";
 import { logger } from "@/lib/logger";
@@ -29,9 +29,9 @@ async function timezoneOfOrganization(ctx: ActionCtx): Promise<string> {
       rule_id: ctx.ruleId,
       error: error.message,
     });
-    return fusoDaOrganizacao(null);
+    return organizationTimeZone(null);
   }
-  return fusoDaOrganizacao((data as { timezone?: string | null } | null)?.timezone);
+  return organizationTimeZone((data as { timezone?: string | null } | null)?.timezone);
 }
 
 async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise<ActionResultDetail> {
@@ -56,7 +56,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
   const timezone = await timezoneOfOrganization(ctx);
   let data: string;
   try {
-    data = diaLocal(new Date(instant), timezone);
+    data = localDay(new Date(instant), timezone);
   } catch {
 
 
@@ -65,7 +65,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
       rule_id: ctx.ruleId,
       fuso: timezone,
     });
-    data = diaLocal(new Date(instant), fusoDaOrganizacao(null));
+    data = localDay(new Date(instant), organizationTimeZone(null));
   }
 
 

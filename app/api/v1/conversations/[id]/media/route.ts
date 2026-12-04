@@ -8,8 +8,8 @@ import { type NextRequest } from "next/server";
 import { z } from "zod";
 
 import { fail, ok } from "@/lib/api/wrappers";
-import { lerCorpoComTeto } from "@/lib/api/corpo-com-teto";
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
+import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { IDIOMA_PADRAO } from "@/lib/i18n/idiomas";
 import { extFromMime, MAX_MEDIA_BYTES } from "@/lib/messaging/media/types";
 import { nomeDeArquivoLimpo } from "@/lib/messaging/media/nome-de-arquivo";
@@ -42,7 +42,7 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
   if (!authz.ok) return authz.response;
   // This route accepts Bearer (PUBLIC_PATHS): requests not counted here are
   // not counted anywhere — same limit used by sibling routes …
-  const writeLimit = await tetoDeEscritaDoToken(authz, "conversation_media", requestId);
+  const writeLimit = await tokenWriteLimit(authz, "conversation_media", requestId);
   if (writeLimit) return writeLimit;
   // The token branch has no user language, so use the product default.
   const t = (text: string) => traduzir(text, authz.idioma ?? IDIOMA_PADRAO);
@@ -63,7 +63,7 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
 
   // DoS guard: the body never exceeds the limit, even without Content-Length.
   // Allow 1 MB for multipart overhead; file.size remains the authoritative check.
-  const boundedBody = await lerCorpoComTeto(req, MAX_MEDIA_BYTES + 1_048_576, {
+  const boundedBody = await readSizeLimitedBody(req, MAX_MEDIA_BYTES + 1_048_576, {
     requestId,
     idioma: authz.idioma ?? IDIOMA_PADRAO,
     acimaDoTeto: t("File over 50MB."),

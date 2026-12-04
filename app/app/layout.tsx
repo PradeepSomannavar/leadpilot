@@ -2,7 +2,7 @@ import { InterfaceRefresh } from "@/hooks/auth/InterfaceRefresh";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import {
-  exigirProvaDeMfa,
+  requireMfaProof,
   isMfaEnrolled,
   loadAuthUser,
   requiresMfa,
@@ -39,7 +39,7 @@ import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 import { listarConexoesCaidas, type ConexaoCaida } from "@/lib/channels/health";
 import { VoiceCallProvider } from "@/components/voice/VoiceCallContext";
 import { ProvedorDaOcupacaoDoRodape } from "@/lib/ui/rodape-ocupado";
-import { acessoFoiRevogado } from "@/lib/auth/vinculo-revogado";
+import { wasAccessRevoked } from "@/lib/auth/vinculo-revogado";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await loadAuthUser();
@@ -48,7 +48,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   let activeOrg = await resolveActiveOrg(user);
 
   // Sem organização ativa existem DOIS estados, e eles pedem telas opostas:
-  if (!activeOrg && !user.support && (await acessoFoiRevogado(user.id))) {
+  if (!activeOrg && !user.support && (await wasAccessRevoked(user.id))) {
     redirect("/acesso-revogado");
   }
 
@@ -189,7 +189,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   // Cadastrar e provar são perguntas diferentes: o `MfaEnrollGate` abaixo cuida
   // de quem a política obriga a cadastrar;
-  await exigirProvaDeMfa();
+  await requireMfaProof();
 
   // Read sidebar collapsed state SSR to avoid flash.
   const store = await cookies();

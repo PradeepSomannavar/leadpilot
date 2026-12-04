@@ -3,18 +3,18 @@ import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
 
-import { partesNoFuso } from "@/lib/agenda/fuso";
+import { partsInTimeZone } from "@/lib/agenda/fuso";
 import { ok, fail } from "@/lib/api/wrappers";
 import {
-  aniversarioDoAviso,
-  anoDoAniversario,
-  aniversariosAlvo,
-  configDoAniversario,
+  noticeBirthday,
+  birthdayYear,
+  targetBirthdays,
+  birthdayConfig,
 } from "@/lib/automation/aniversario-do-contato";
 import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { autorizaCron } from "@/lib/auth/cron-auth";
+import { authorizeCron } from "@/lib/auth/cron-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -37,17 +37,17 @@ export function diasDeAniversarioAgora(now: Date, timezone: string): number[] {
 
 /** The same days, for a rule with N days' notice (#3726). */
 export function diasDeAniversarioEm(now: Date, timezone: string, daysAhead: number): number[] {
-  const { ano: year, mes: month, dia: day, hora: hour } = partesNoFuso(now, timezone);
+  const { ano: year, mes: month, dia: day, hora: hour } = partsInTimeZone(now, timezone);
   if (hour !== HORA_DE_PARABENIZAR) return [];
 
   const twoDigits = (n: number) => String(n).padStart(2, "0");
-  return aniversariosAlvo(`${year}-${twoDigits(month)}-${twoDigits(day)}`, daysAhead);
+  return targetBirthdays(`${year}-${twoDigits(month)}-${twoDigits(day)}`, daysAhead);
 }
 
 async function handle(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
 
-  if (!autorizaCron(req)) {
+  if (!authorizeCron(req)) {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
@@ -93,9 +93,9 @@ async function handle(req: NextRequest): Promise<Response> {
     const org = organization.id as string;
     const timezone = (organization.timezone as string | null) ?? DEFAULT_TIMEZONE;
 
-    let parede: ReturnType<typeof partesNoFuso>;
+    let parede: ReturnType<typeof partsInTimeZone>;
     try {
-      parede = partesNoFuso(now, timezone);
+      parede = partsInTimeZone(now, timezone);
     } catch {
             // `partesNoFuso` intentionally throws for an invalid timezone. An organization
             // with a mistyped field must not bring down the scan for others.
@@ -116,7 +116,7 @@ async function handle(req: NextRequest): Promise<Response> {
       if (rule.organization_id !== org) continue;
       const ruleId = rule.id as string;
 
-      const config = configDoAniversario(rule.trigger_config);
+      const config = birthdayConfig(rule.trigger_config);
       if (!config) {
                 // Malformed row (manually populated, or from before the screen existed) matches
                 // nothing and doesn't prevent the others from running.
@@ -124,9 +124,9 @@ async function handle(req: NextRequest): Promise<Response> {
         continue;
       }
 
-      const days = aniversariosAlvo(dataLocal, config.dias_antecedencia);
-      const birthdayDate = aniversarioDoAviso(dataLocal, config.dias_antecedencia);
-      const noticeYear = anoDoAniversario(birthdayDate);
+      const days = targetBirthdays(dataLocal, config.dias_antecedencia);
+      const birthdayDate = noticeBirthday(dataLocal, config.dias_antecedencia);
+      const noticeYear = birthdayYear(birthdayDate);
       if (days.length === 0 || noticeYear === null) {
         skip("config_invalida");
         continue;

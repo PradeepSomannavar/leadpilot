@@ -4,7 +4,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { comIdDaRequisicao, fail, ok } from "@/lib/api/wrappers";
+import { withRequestId, fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { logger } from "@/lib/logger";
@@ -40,7 +40,7 @@ import {
 } from "@/lib/webhooks/captacao";
 import { ipDoClienteParaInet } from "@/lib/http/ip-do-cliente";
 import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
-import { cardAbertoQueACaptacaoReusa } from "@/lib/automation/captacao-reusa-card-aberto";
+import { openCardReusedByLeadCapture } from "@/lib/automation/captacao-reusa-card-aberto";
 import { ApiError } from "@/lib/api/types";
 import { autorizarCaptacaoParaIA, camposDaCaptacao } from "@/lib/ai/elegibilidade/formulario";
 import { autorizarContatoParaIA } from "@/lib/ai/elegibilidade/autorizacao";
@@ -277,7 +277,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
 
   const respondWithLead = (leadId: string): NextResponse => {
     if (isForm && source.redirect_to) {
-      return comIdDaRequisicao(NextResponse.redirect(source.redirect_to as string, 303), requestId);
+      return withRequestId(NextResponse.redirect(source.redirect_to as string, 303), requestId);
     }
     return ok({ lead_id: leadId }, { requestId });
   };
@@ -769,7 +769,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
    * The defect measured in v1.86.0: capture created a NEW card on every submission without
    * `external_id`, even when the matched contact (by phone or email) already …
    */
-  const openCard = await cardAbertoQueACaptacaoReusa(admin, {
+  const openCard = await openCardReusedByLeadCapture(admin, {
     opcaoDaFonteLigada: Boolean(source.reuse_open_lead_on_capture),
     organizationId: source.organization_id as string,
     contactId: contactId ?? null,

@@ -6,22 +6,22 @@ import type { NextRequest } from "next/server";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import {
-  TAMANHO_DO_LOTE,
-  TETO_POR_ORGANIZACAO,
-  diaLocal,
-  eHoraDaVarredura,
-  fusoDaOrganizacao,
+  BATCH_SIZE,
+  MAX_PER_ORGANIZATION,
+  localDay,
+  isSweepTime,
+  organizationTimeZone,
 } from "@/lib/automation/cron-de-data";
 import {
   GATILHO_DE_DATA_DO_FUNIL,
-  casaNaData,
-  chaveDeDisparo,
-  chaveDeDisparoComValor,
-  configDoGatilhoDeData,
-  diaAlvo,
-  diaBrasileiro,
+  matchesDate,
+  triggerKey,
+  triggerKeyWithValue,
+  dateTriggerConfig,
+  targetDay,
+  brazilianDay,
 } from "@/lib/automation/gatilho-de-data-do-funil";
-import { autorizaCron } from "@/lib/auth/cron-auth";
+import { authorizeCron } from "@/lib/auth/cron-auth";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -33,7 +33,7 @@ type DealFields = Record<string, unknown> | null;
 async function handle(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
 
-  if (!autorizaCron(req)) {
+  if (!authorizeCron(req)) {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
@@ -66,7 +66,7 @@ async function handle(req: NextRequest): Promise<Response> {
   const { data: organizations } = await admin
     .from("organizations")
     .select("id, timezone")
-    .in("id", orgsWithRule.slice(0, TAMANHO_DO_LOTE));
+    .in("id", orgsWithRule.slice(0, BATCH_SIZE));
 
   let emitidos = 0;
   let examinados = 0;
@@ -77,14 +77,14 @@ async function handle(req: NextRequest): Promise<Response> {
 
   for (const organization of organizations ?? []) {
     const org = organization.id as string;
-    const timezone = fusoDaOrganizacao(organization.timezone as string | null);
+    const timezone = organizationTimeZone(organization.timezone as string | null);
 
     let localToday: string;
     try {
       // `partesNoFuso` throws on a nonexistent time zone, on purpose: an organization
       // with the field typed wrong can't take down the sweep for the others.
-      if (!eHoraDaVarredura(now, timezone)) continue;
-      localToday = diaLocal(now, timezone);
+      if (!isSweepTime(now, timezone)) continue;
+      localToday = localDay(now, timezone);
     } catch {
       skip("fuso_invalido");
       continue;
@@ -93,7 +93,7 @@ async function handle(req: NextRequest): Promise<Response> {
     for (const rule of allRules) {
       if (rule.organization_id !== org) continue;
 
-      const config = configDoGatilhoDeData(rule.trigger_config);
+      const config = dateTriggerConfig(rule.trigger_config);
       if (!config) {
         // A crooked row (filled in by hand, or from before the screen existed) matches
         // nothing, and doesn't stop its sisters from running.
@@ -101,7 +101,7 @@ async function handle(req: NextRequest): Promise<Response> {
         continue;
       }
 
-      const target = diaAlvo(localToday, config.dias);
+      const target = targetDay(localToday, config.dias);
       if (!target) {
         skip("config_invalida");
         continue;
@@ -124,12 +124,12 @@ async function handle(req: NextRequest): Promise<Response> {
         // memory on every run; with it, the cap below counts what
         // matters.
         .or(
-          `custom_fields->>${config.campo}.like.*${target}*,custom_fields->>${config.campo}.like.*${diaBrasileiro(target)}*`,
+          `custom_fields->>${config.campo}.like.*${target}*,custom_fields->>${config.campo}.like.*${brazilianDay(target)}*`,
         )
         // Deterministic order: the cap drops the oldest LAST, rather than
         // in whatever order the database chooses.
         .order("created_at", { ascending: true })
-        .limit(TETO_POR_ORGANIZACAO);
+        .limit(MAX_PER_ORGANIZATION);
 
       if (error) {
         logger.error("[lead-date-field-due] consulta de negócios falhou", {
@@ -143,7 +143,7 @@ async function handle(req: NextRequest): Promise<Response> {
       }
 
       const matches = (candidates ?? []).filter((lead) =>
-        casaNaData(
+        matchesDate(
           (lead.custom_fields as DealFields)?.[config.campo],
           localToday,
           config.dias,
@@ -154,8 +154,8 @@ async function handle(req: NextRequest): Promise<Response> {
 
       // Whoever already fired THIS rule WITH THIS VALUE doesn't fire again (#1540):
       const jaEmitidos = new Set<string>();
-      for (let i = 0; i < matches.length; i += TAMANHO_DO_LOTE) {
-        const batch = matches.slice(i, i + TAMANHO_DO_LOTE).map((l) => l.id as string);
+      for (let i = 0; i < matches.length; i += BATCH_SIZE) {
+        const batch = matches.slice(i, i + BATCH_SIZE).map((l) => l.id as string);
         const { data: previousRows } = await admin
           .from("event_log")
           .select("entity_id, payload")
@@ -169,10 +169,10 @@ async function handle(req: NextRequest): Promise<Response> {
           if (value === undefined || value === null) {
             // A row older than #1540: with no value there is no way to rearm, and DESERTING
             // the old lock would re-emit the notice for every pair already notified in the …
-            jaEmitidos.add(chaveDeDisparo(rule.id, leadId));
+            jaEmitidos.add(triggerKey(rule.id, leadId));
             continue;
           }
-          jaEmitidos.add(chaveDeDisparoComValor(rule.id, leadId, value));
+          jaEmitidos.add(triggerKeyWithValue(rule.id, leadId, value));
         }
       }
 
@@ -180,13 +180,13 @@ async function handle(req: NextRequest): Promise<Response> {
         .filter(
           (lead) =>
             !jaEmitidos.has(
-              chaveDeDisparoComValor(
+              triggerKeyWithValue(
                 rule.id,
                 lead.id as string,
                 (lead.custom_fields as DealFields)?.[config.campo],
               ),
             ) &&
-            !jaEmitidos.has(chaveDeDisparo(rule.id, lead.id as string)),
+            !jaEmitidos.has(triggerKey(rule.id, lead.id as string)),
         )
         .map((lead) => ({
           id: lead.id as string,

@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  type DesfechoDoGoogle,
-  type OperacaoNoGoogle,
-  classificarErroDoGoogle,
-  deveTentarDeNovo,
-  estadoDaConexaoApos,
+  type GoogleOutcome,
+  type GoogleOperation,
+  classifyGoogleError,
+  shouldRetry,
+  resultingConnectionState,
 } from "@/lib/agenda/google/erros";
 
 
@@ -29,8 +29,8 @@ function errorOfFetch(status: number, reason?: string, headers?: Record<string, 
   };
 }
 
-const outcome = (error: unknown, operation: OperacaoNoGoogle): DesfechoDoGoogle =>
-  classificarErroDoGoogle(error, operation).desfecho;
+const outcome = (error: unknown, operation: GoogleOperation): GoogleOutcome =>
+  classifyGoogleError(error, operation).desfecho;
 
 describe("classifyGoogleError — the same 410, two opposite outcomes", () => {
   it("410 when erased is SUCCESS: the desired state is already valid", () => {
@@ -65,16 +65,16 @@ describe("classifyGoogleError — the RAW body of Google, which is what `res.jso
   });
 
   it("403 scope on the raw body gives the SAME outcome as wrapped", () => {
-    const raw = classificarErroDoGoogle(bodyRaw(403, "insufficientPermissions", "PERMISSION_DENIED"), "criar");
-    const embrulhado = classificarErroDoGoogle(errorOfFetch(403, "insufficientPermissions"), "criar");
+    const raw = classifyGoogleError(bodyRaw(403, "insufficientPermissions", "PERMISSION_DENIED"), "criar");
+    const embrulhado = classifyGoogleError(errorOfFetch(403, "insufficientPermissions"), "criar");
     expect(raw.desfecho).toBe("sem_permissao");
     expect(raw.desfecho).toBe(embrulhado.desfecho);
     expect(raw.status).toBe(403);
-    expect(deveTentarDeNovo(raw.desfecho)).toBe(false);
+    expect(shouldRetry(raw.desfecho)).toBe(false);
   });
 
   it("worst case: 410 fullSyncRequired on raw body can NOT turn 'try again'", () => {
-    const c = classificarErroDoGoogle(bodyRaw(410, "fullSyncRequired"), "sincronizar");
+    const c = classifyGoogleError(bodyRaw(410, "fullSyncRequired"), "sincronizar");
     expect(c.desfecho).toBe("ressincronizar");
     expect(c.status).toBe(410);
     expect(c.motivo).toBe("fullsyncrequired");
@@ -140,16 +140,16 @@ describe("classifyErroDoGoogle — usage limit", () => {
   });
 
   it("reads `Retry-After` when it comes, and doesn't invent it when it doesn't come", () => {
-    expect(classificarErroDoGoogle(errorOfFetch(429, undefined, { "Retry-After": "30" }), "criar").esperarSegundos).toBe(
+    expect(classifyGoogleError(errorOfFetch(429, undefined, { "Retry-After": "30" }), "criar").esperarSegundos).toBe(
       30,
     );
 
     const withHeaders = { response: { status: 429, headers: new Headers({ "retry-after": "12" }) } };
-    expect(classificarErroDoGoogle(withHeaders, "criar").esperarSegundos).toBe(12);
+    expect(classifyGoogleError(withHeaders, "criar").esperarSegundos).toBe(12);
 
     const withDate = { response: { status: 429, headers: { "retry-after": "Wed, 26 Aug 2026 12:00:00 GMT" } } };
-    expect(classificarErroDoGoogle(withDate, "criar").esperarSegundos).toBeNull();
-    expect(classificarErroDoGoogle(errorOfGoogle(429), "criar").esperarSegundos).toBeNull();
+    expect(classifyGoogleError(withDate, "criar").esperarSegundos).toBeNull();
+    expect(classifyGoogleError(errorOfGoogle(429), "criar").esperarSegundos).toBeNull();
   });
 });
 
@@ -177,7 +177,7 @@ describe("classifyGoogleError — temporary and permanent", () => {
 
 describe("classifyErroDoGoogle — what the classification returns together", () => {
   it("carries status, reason and a sentence for those who operate to read", () => {
-    const c = classificarErroDoGoogle(errorOfGoogle(403, "rateLimitExceeded"), "criar");
+    const c = classifyGoogleError(errorOfGoogle(403, "rateLimitExceeded"), "criar");
     expect(c.status).toBe(403);
     expect(c.motivo).toBe("ratelimitexceeded");
     expect(c.mensagem).toContain("HTTP 403");
@@ -185,14 +185,14 @@ describe("classifyErroDoGoogle — what the classification returns together", ()
   });
 
   it("no response from Google, the sentence says this instead of pretending to be a status", () => {
-    const c = classificarErroDoGoogle({ code: "ECONNRESET" }, "criar");
+    const c = classifyGoogleError({ code: "ECONNRESET" }, "criar");
     expect(c.status).toBeNull();
     expect(c.mensagem).toContain("without a reply");
   });
 
   it("never launches, not even with absurd entry", () => {
     for (const lixo of [null, undefined, "erro", 42, [], {}]) {
-      expect(() => classificarErroDoGoogle(lixo, "criar")).not.toThrow();
+      expect(() => classifyGoogleError(lixo, "criar")).not.toThrow();
     }
 
 
@@ -202,37 +202,37 @@ describe("classifyErroDoGoogle — what the classification returns together", ()
 
 describe("stateOfConexaoAfter — what the outcome does to the CONNECTION", () => {
   it("each outcome tells you what to do with the CONNECTION, not just the call", () => {
-    expect(estadoDaConexaoApos("reautenticar")).toBe("token_expired");
-    expect(estadoDaConexaoApos("sem_permissao")).toBe("scope_missing");
-    expect(estadoDaConexaoApos("permanente")).toBe("error");
-    expect(estadoDaConexaoApos("ja_esta_feito")).toBe("healthy");
+    expect(resultingConnectionState("reautenticar")).toBe("token_expired");
+    expect(resultingConnectionState("sem_permissao")).toBe("scope_missing");
+    expect(resultingConnectionState("permanente")).toBe("error");
+    expect(resultingConnectionState("ja_esta_feito")).toBe("healthy");
   });
 
   it("usage limit has OWN status in the bank, and is not `null`", () => {
-    expect(estadoDaConexaoApos("recuar")).toBe("rate_limited");
+    expect(resultingConnectionState("recuar")).toBe("rate_limited");
   });
 
   it("outcome of an EVENT does not affect the connection state", () => {
 
 
-    expect(estadoDaConexaoApos("evento_sumiu")).toBeNull();
-    expect(estadoDaConexaoApos("transitorio")).toBeNull();
-    expect(estadoDaConexaoApos("ressincronizar")).toBeNull();
+    expect(resultingConnectionState("evento_sumiu")).toBeNull();
+    expect(resultingConnectionState("transitorio")).toBeNull();
+    expect(resultingConnectionState("ressincronizar")).toBeNull();
   });
 
 });
 
 describe("deveTentarDeNovo", () => {
   it("only repeats what changes over time", () => {
-    expect(deveTentarDeNovo("recuar")).toBe(true);
-    expect(deveTentarDeNovo("transitorio")).toBe(true);
-    expect(deveTentarDeNovo("ressincronizar")).toBe(true);
+    expect(shouldRetry("recuar")).toBe(true);
+    expect(shouldRetry("transitorio")).toBe(true);
+    expect(shouldRetry("ressincronizar")).toBe(true);
 
 
-    expect(deveTentarDeNovo("reautenticar")).toBe(false);
-    expect(deveTentarDeNovo("sem_permissao")).toBe(false);
-    expect(deveTentarDeNovo("permanente")).toBe(false);
-    expect(deveTentarDeNovo("ja_esta_feito")).toBe(false);
-    expect(deveTentarDeNovo("evento_sumiu")).toBe(false);
+    expect(shouldRetry("reautenticar")).toBe(false);
+    expect(shouldRetry("sem_permissao")).toBe(false);
+    expect(shouldRetry("permanente")).toBe(false);
+    expect(shouldRetry("ja_esta_feito")).toBe(false);
+    expect(shouldRetry("evento_sumiu")).toBe(false);
   });
 });

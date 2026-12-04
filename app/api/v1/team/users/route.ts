@@ -9,8 +9,8 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { ApiError } from "@/lib/api/types";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { audit, isServiceRoleConfigured } from "@/lib/audit";
-import { invalidarUsuario } from "@/lib/auth/cache-curto";
-import { gerarSenhaProvisoria, podeCriarPessoaComSenha } from "@/lib/auth/criar-pessoa-com-senha";
+import { invalidateUser } from "@/lib/auth/cache-curto";
+import { generateTemporaryPassword, canCreateUserWithPassword } from "@/lib/auth/criar-pessoa-com-senha";
 import { requireRole } from "@/lib/auth/require-role";
 import {
   lerLimiteDoPlano,
@@ -56,7 +56,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
   const admin = createAdminClient();
 
-  if (!(await podeCriarPessoaComSenha(authUser, admin))) {
+  if (!(await canCreateUserWithPassword(authUser, admin))) {
     return fail(
       "invite_required",
       t("In this installation, new people join by invitation. Use Invite members."),
@@ -129,7 +129,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     });
   }
 
-  const password = gerarSenhaProvisoria();
+  const password = generateTemporaryPassword();
   const { data: created, error: criaErr } = await admin.auth.admin.createUser({
     email,
     password: password,
@@ -208,7 +208,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   // This person's permissions snapshot may have been assembled before the
   // membership existed (the same care as the invite acceptance, #3696).
-  invalidarUsuario(userId);
+  invalidateUser(userId);
 
   await audit({
     action: "member.created",

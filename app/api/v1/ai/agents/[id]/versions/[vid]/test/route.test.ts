@@ -22,7 +22,7 @@ vi.mock("@/lib/api/auth-dual", () => ({
     idioma: "en",
     via: "session",
   })),
-  tetoDeEscritaDoToken: vi.fn(async () => null),
+  tokenWriteLimit: vi.fn(async () => null),
 }));
 vi.mock("@/lib/agent-engine/agent/sandbox", () => ({
   // Each case's error is injected per test (`mockRejectedValueOnce`); the

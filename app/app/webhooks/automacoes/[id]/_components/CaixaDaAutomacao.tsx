@@ -6,9 +6,9 @@ import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import { apiClient } from "@/lib/api/client";
 import { GATILHO_DE_DATA_DO_FUNIL } from "@/lib/automation/gatilho-de-data-do-funil";
 import { GATILHO_ETAPA_PARADA, GATILHO_SILENCIO } from "@/lib/automation/gatilhos-de-tempo";
-import { OPERADORES_SEM_VALOR, rotuloDoCampoAlterado } from "@/lib/automation/conditions";
-import { CAMPOS_DE_ETIQUETA_GOOGLE_ADS, ROTULOS_DE_ETIQUETA_GOOGLE_ADS } from "@/lib/automation/etiquetas-google-ads";
-import type { DadosDaCaixa, ExtrasDaTela, TipoDeCaixa } from "@/lib/automation/desenho-da-regra";
+import { VALUELESS_OPERATORS, changedFieldLabel } from "@/lib/automation/conditions";
+import { GOOGLE_ADS_LABEL_FIELDS, GOOGLE_ADS_LABEL_FIELD_NAMES } from "@/lib/automation/etiquetas-google-ads";
+import type { BoxData, ScreenExtras, BoxKind } from "@/lib/automation/desenho-da-regra";
 import { camposDoFunil } from "@/lib/leads/campos-do-funil";
 import { cn } from "@/lib/utils";
 import { useT } from "@/hooks/i18n/useT";
@@ -20,7 +20,7 @@ import { useSectors } from "@/hooks/team/useSectors";
 import type { PlanoDeTarefas } from "@/lib/tarefas/plano";
 import { CURATED_FIELDS, OP_LABELS, type CuratedField, type Op } from "@/app/app/webhooks/_components/RuleEditor";
 import { valorDaCondicaoNaTela } from "@/app/app/webhooks/_components/CondicaoDoContato";
-import { CONDICOES_DO_CONTATO } from "@/lib/automation/conditions";
+import { CONTACT_CONDITIONS } from "@/lib/automation/conditions";
 import { ACTION_LABELS, TRIGGER_LABELS, type ActionType, type TriggerEvent } from "@/app/app/webhooks/_components/labels";
 
 import { VISUAL_DAS_CONDICOES, VISUAL_DO_GATILHO, visualDaAcao } from "./visual";
@@ -30,8 +30,8 @@ import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
  * O que o canvas põe em cada caixa: os dados da regra mais o que é só de tela —
  * `etapa` ("Quando", "Se", "Então · Ação 2") e `eventoDaRegra`, que a caixa de …
  */
-export type DadosNaTela = DadosDaCaixa & ExtrasDaTela;
-export type NoDaAutomacao = Node<DadosNaTela, TipoDeCaixa>;
+export type DadosNaTela = BoxData & ScreenExtras;
+export type NoDaAutomacao = Node<DadosNaTela, BoxKind>;
 
 const cfg = (c: Record<string, unknown>, k: string) => (typeof c[k] === "string" ? (c[k] as string) : "");
 
@@ -146,10 +146,10 @@ export function DescricaoDasEtiquetas({ tipo, config }: { tipo: string; config: 
   const t = useT();
   const tags = Array.isArray(config.tags) ? (config.tags as unknown[]).map(String) : [];
   const campos = tipo === "add_tag" && Array.isArray(config.google_ads_fields)
-    ? CAMPOS_DE_ETIQUETA_GOOGLE_ADS.filter((campo) => (config.google_ads_fields as unknown[]).includes(campo))
+    ? GOOGLE_ADS_LABEL_FIELDS.filter((campo) => (config.google_ads_fields as unknown[]).includes(campo))
     : [];
   const partes = [...tags];
-  if (campos.length) partes.push(`Google Ads: ${campos.map((campo) => t(ROTULOS_DE_ETIQUETA_GOOGLE_ADS[campo])).join(", ")}`);
+  if (campos.length) partes.push(`Google Ads: ${campos.map((campo) => t(GOOGLE_ADS_LABEL_FIELD_NAMES[campo])).join(", ")}`);
   return <>{partes.length ? partes.join(", ") : t("Write at least one tag")}</>;
 }
 
@@ -198,7 +198,7 @@ function DescricaoDaAcao({ tipo, config }: { tipo: string; config: Record<string
   return <>{tipo}</>;
 }
 
-function DescricaoDoGatilho({ dados }: { dados: Extract<DadosDaCaixa, { kind: "gatilho" }> }) {
+function DescricaoDoGatilho({ dados }: { dados: Extract<BoxData, { kind: "gatilho" }> }) {
   const t = useT();
   const { data: fontes } = useWebhookSources();
   const { data: funis } = usePipelines();
@@ -219,21 +219,21 @@ function DescricaoDoGatilho({ dados }: { dados: Extract<DadosDaCaixa, { kind: "g
   return <>{detalhe ? `${rotulo} · ${detalhe}` : rotulo}</>;
 }
 
-function DescricaoDasCondicoes({ dados, evento }: { dados: Extract<DadosDaCaixa, { kind: "condicoes" }>; evento: string }) {
+function DescricaoDasCondicoes({ dados, evento }: { dados: Extract<BoxData, { kind: "condicoes" }>; evento: string }) {
   const t = useT();
   const { data: funis } = usePipelines();
   const padrao = funis?.data?.find((p) => p.is_default) ?? funis?.data?.[0] ?? null;
   const { data: quadro } = usePipelineStages(padrao?.id ?? null);
   // `is_empty`/`is_not_empty` não pedem valor: contá-los por `value.trim()`
   // dizia "nenhuma condição completa" para uma caixa que TEM condição — e a …
-  const completas = dados.linhas.filter((l) => l.field.trim() && (OPERADORES_SEM_VALOR.has(l.op) || l.value.trim()));
+  const completas = dados.linhas.filter((l) => l.field.trim() && (VALUELESS_OPERATORS.has(l.op) || l.value.trim()));
   // O grupo do topo não é desenhável: a caixa diz o que é, em vez de mentir.
   if (dados.grupoPreservado) return <>{t("Group of conditions that this canvas does not edit")}</>;
   if (completas.length === 0) return <>{t("No complete condition: runs on every event")}</>;
   // As condições do contato (#3814) valem em qualquer gatilho:
   const campos: CuratedField[] = [
     ...(CURATED_FIELDS[evento as TriggerEvent] ?? []),
-    ...CONDICOES_DO_CONTATO,
+    ...CONTACT_CONDITIONS,
   ];
   const primeira = completas[0]!;
   const campo = campos.find((c) => c.value === primeira.field);
@@ -244,12 +244,12 @@ function DescricaoDasCondicoes({ dados, evento }: { dados: Extract<DadosDaCaixa,
       : campo?.kind === "sim_nao"
         ? valorDaCondicaoNaTela(primeira.value, t)
         : primeira.op === "campo_alterado"
-          ? t(rotuloDoCampoAlterado(primeira.value))
+          ? t(changedFieldLabel(primeira.value))
           : primeira.value;
   // `esta vazio`/`esta preenchido` não pedem valor: a frase termina no operador,
   // sem o trecho do valor — montá-lo dizia « Nome do lead está vazio “” » (#2727).
   const alvo = `${campo ? t(campo.label) : primeira.field} ${op}`;
-  const frase = OPERADORES_SEM_VALOR.has(primeira.op) ? alvo : `${alvo} “${valor}”`;
+  const frase = VALUELESS_OPERATORS.has(primeira.op) ? alvo : `${alvo} “${valor}”`;
   return <>{completas.length > 1 ? `${frase} (+${completas.length - 1})` : frase}</>;
 }
 

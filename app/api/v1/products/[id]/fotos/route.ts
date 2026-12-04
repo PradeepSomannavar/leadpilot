@@ -9,7 +9,7 @@ import { z } from "zod";
 
 import { audit } from "@/lib/audit";
 import { fail, ok } from "@/lib/api/wrappers";
-import { lerCorpoComTeto } from "@/lib/api/corpo-com-teto";
+import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
 import { requireRole } from "@/lib/auth/require-role";
 import {
   BUCKET_DAS_FOTOS,
@@ -75,7 +75,7 @@ export async function POST(
 
   // The limit also applies when the upload declares no size; file.size below
   // is still the authoritative check for the photo.
-  const body = await lerCorpoComTeto(req, TAMANHO_MAXIMO_DA_FOTO + 1_048_576, {
+  const body = await readSizeLimitedBody(req, TAMANHO_MAXIMO_DA_FOTO + 1_048_576, {
     requestId,
     idioma: authz.user.idioma,
     acimaDoTeto: t("The photo must be up to 5 MB."),

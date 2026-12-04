@@ -17,7 +17,7 @@ const h = vi.hoisted(() => ({
   statusDaRodada: {} as Record<string, string>,
 }));
 
-vi.mock("@/lib/auth/cron-auth", () => ({ autorizaCron: () => h.autoriza }));
+vi.mock("@/lib/auth/cron-auth", () => ({ authorizeCron: () => h.autoriza }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 const auditSpy = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/audit", () => ({ audit: auditSpy }));

@@ -7,18 +7,18 @@ export const GATILHO_SILENCIO = "lead.silent_for";
 export const GATILHO_ETAPA_PARADA = "lead.stage_stale";
 
 
-export const DIRECOES_DO_SILENCIO = ["da_equipe", "do_cliente", "qualquer"] as const;
-export type DirecaoDoSilencio = (typeof DIRECOES_DO_SILENCIO)[number];
+export const SILENCE_DIRECTIONS = ["da_equipe", "do_cliente", "qualquer"] as const;
+export type SilenceDirection = (typeof SILENCE_DIRECTIONS)[number];
 
 
-export const DIAS_MIN = 1;
-export const DIAS_MAX = 3650;
+export const MIN_DAYS = 1;
+export const MAX_DAYS = 3650;
 
 
-export interface ConfigDoSilencio {
+export interface SilenceConfig {
 
   dias: number;
-  direcao: DirecaoDoSilencio;
+  direcao: SilenceDirection;
 
   pipeline_id: string | null;
 
@@ -26,7 +26,7 @@ export interface ConfigDoSilencio {
 }
 
 
-export interface ConfigDaEtapaParada {
+export interface StaleStageConfig {
 
   dias: number;
   pipeline_id: string | null;
@@ -44,31 +44,31 @@ function boolean(v: unknown, defaultValue = false): boolean {
 }
 
 
-export function configDoSilencio(raw: unknown): ConfigDoSilencio | null {
+export function silenceConfig(raw: unknown): SilenceConfig | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const { dias: days, direcao: direction, pipeline_id: pipelineId, proteger_pela_agenda: protect } =
     raw as Record<string, unknown>;
   if (!Number.isInteger(days)) return null;
   const n = days as number;
-  if (n < DIAS_MIN || n > DIAS_MAX) return null;
-  if (typeof direction !== "string" || !(DIRECOES_DO_SILENCIO as readonly string[]).includes(direction)) {
+  if (n < MIN_DAYS || n > MAX_DAYS) return null;
+  if (typeof direction !== "string" || !(SILENCE_DIRECTIONS as readonly string[]).includes(direction)) {
     return null;
   }
   return {
     dias: n,
-    direcao: direction as DirecaoDoSilencio,
+    direcao: direction as SilenceDirection,
     pipeline_id: textOrNull(pipelineId),
     proteger_pela_agenda: boolean(protect),
   };
 }
 
-export function configDaEtapaParada(raw: unknown): ConfigDaEtapaParada | null {
+export function staleStageConfig(raw: unknown): StaleStageConfig | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const { dias: days, pipeline_id: pipelineId, stage_id: stageId, proteger_pela_agenda: protect } =
     raw as Record<string, unknown>;
   if (!Number.isInteger(days)) return null;
   const n = days as number;
-  if (n < DIAS_MIN || n > DIAS_MAX) return null;
+  if (n < MIN_DAYS || n > MAX_DAYS) return null;
   return {
     dias: n,
     pipeline_id: textOrNull(pipelineId),
@@ -78,7 +78,7 @@ export function configDaEtapaParada(raw: unknown): ConfigDaEtapaParada | null {
 }
 
 
-export function colunaDaDirecao(direction: DirecaoDoSilencio): string {
+export function directionColumn(direction: SilenceDirection): string {
   return direction === "da_equipe"
     ? "last_outbound_at"
     : direction === "do_cliente"
@@ -87,7 +87,7 @@ export function colunaDaDirecao(direction: DirecaoDoSilencio): string {
 }
 
 
-export function ancoraDoSilencio(
+export function silenceAnchor(
   lastMessage: string | null,
   createdAt: string,
   now: Date,
@@ -100,7 +100,7 @@ export function ancoraDoSilencio(
 }
 
 
-export function ancoraDaEtapa(
+export function stageAnchor(
   stageChangedAt: string | null,
   now: Date,
   days: number,
@@ -113,15 +113,15 @@ export function ancoraDaEtapa(
 }
 
 
-export function chaveDeDisparoTemporal(ruleId: string, leadId: string, anchor: string): string {
+export function temporalTriggerKey(ruleId: string, leadId: string, anchor: string): string {
   return `${ruleId}:${leadId}:${anchor}`;
 }
 
 
-export function naoDisparadosTemporais(
+export function notTriggeredByTime(
   candidates: ReadonlyArray<{ leadId: string; ancora: string }>,
   alreadyIssued: ReadonlySet<string>,
   ruleId: string,
 ): Array<{ leadId: string; ancora: string }> {
-  return candidates.filter((c) => !alreadyIssued.has(chaveDeDisparoTemporal(ruleId, c.leadId, c.ancora)));
+  return candidates.filter((c) => !alreadyIssued.has(temporalTriggerKey(ruleId, c.leadId, c.ancora)));
 }

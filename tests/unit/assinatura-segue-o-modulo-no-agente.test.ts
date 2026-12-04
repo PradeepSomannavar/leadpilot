@@ -59,7 +59,7 @@ vi.mock("@/lib/api/auth-dual", () => ({
     actor: { type: "user", id: "11111111-1111-4111-8111-111111111111" },
     idioma: "pt-BR",
   })),
-  tetoDeEscritaDoToken: vi.fn(async () => null),
+  tokenWriteLimit: vi.fn(async () => null),
 }));
 
 

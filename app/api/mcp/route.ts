@@ -9,7 +9,7 @@ import { McpAuthError, validateBearerToken } from "@/lib/mcp/auth";
 import { modulosLigados } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { capacidadesDaOrganizacao } from "@/lib/organizacao/capacidades";
-import { chaveDaRequisicao } from "@/lib/api/idempotency";
+import { requestKey } from "@/lib/api/idempotency";
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
@@ -46,7 +46,7 @@ async function handle(req: NextRequest): Promise<Response> {
     return jsonRpcError(-32603, msg, 500, requestId);
   }
 
-  const idempotencyKey = chaveDaRequisicao(req);
+  const idempotencyKey = requestKey(req);
   if (idempotencyKey !== null && !z.string().uuid().safeParse(idempotencyKey).success) {
     return jsonRpcError(-32602, "Idempotency-Key deve ser UUID", 400, requestId);
   }

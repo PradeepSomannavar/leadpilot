@@ -7,7 +7,7 @@ import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
 import { reconcileAppointment } from "../../lib/agenda/google/sync-executor";
 import { googlePushCandidates } from "../../lib/agenda/google/candidates";
 import { irParaASemanaSeguinte, irParaASemanaDoCompromisso } from "./helpers/agenda-semana-integra";
-import type { EventoDoGoogle } from "../../lib/agenda/google/evento";
+import type { GoogleEvent } from "../../lib/agenda/google/evento";
 const credentials = credenciaisSupabaseDeTeste();
 const db = createClient(credentials.url, credentials.serviceRole, {
   auth: { persistSession: false },
@@ -345,7 +345,7 @@ test("retry through the screen uses real PostgREST filter; conflict requires cho
 }, info) => {
   const f = await fixture(),
     id = await seedAppointment(f);
-  let remote: EventoDoGoogle | null = null,
+  let remote: GoogleEvent | null = null,
     version = 0;
   const requests: Array<{
     method: string;

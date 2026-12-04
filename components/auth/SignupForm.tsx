@@ -11,9 +11,9 @@ import { useIdioma } from "@/lib/i18n/IdiomaProvider";
 import { fusoDoNavegador } from "@/lib/tempo/fuso-do-navegador";
 import {
   signupSchema,
-  signupComConviteSchema,
+  signupWithInvitationSchema,
   type SignupInput,
-  type SignupComConviteInput,
+  type SignupWithInvitationInput,
 } from "@/lib/auth/schemas";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -56,7 +56,7 @@ export function SignupForm({
     formState: { errors },
   } = useForm<SignupInput & { full_name: string }>({
     resolver: (invitation
-      ? zodResolver(signupComConviteSchema)
+      ? zodResolver(signupWithInvitationSchema)
       : zodResolver(signupSchema)) as unknown as Resolver<SignupInput & { full_name: string }>,
     defaultValues: {
       full_name: "",
@@ -73,7 +73,7 @@ export function SignupForm({
 
   const onSubmit = (values: SignupInput & { full_name: string }) => {
     setServerError(null);
-    const entry: SignupInput | SignupComConviteInput = invitation
+    const entry: SignupInput | SignupWithInvitationInput = invitation
       ? {
           full_name: values.full_name,
           email: invitation.email,

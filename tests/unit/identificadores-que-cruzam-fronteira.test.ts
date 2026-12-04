@@ -241,7 +241,7 @@ describe("every identifier that crosses the border fits what the third party acc
     expect(names.filter((n) => !TOKEN_OF_HEADER.test(n))).toEqual([]);
 
 
-    expect(SOURCE_DO_WEBHOOK).toMatch(/const entrega = idDaEntrega\(/);
+    expect(SOURCE_DO_WEBHOOK).toMatch(/const entrega = deliveryId\(/);
     expect(SOURCE_DO_WEBHOOK).toContain('const NAMESPACE_DA_ENTREGA = "ce410f0a-ca5e-4a06-89a0-bfe57222d74f"');
     expect("ce410f0a-ca5e-4a06-89a0-bfe57222d74f").toHaveLength(36);
   });

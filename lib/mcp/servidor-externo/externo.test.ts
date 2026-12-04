@@ -35,7 +35,7 @@ import { lerEndpointMcpExterno, mesclarServidorMcpExterno } from "./registro";
 import { cifrarChaveMcpExterno } from "./segredo";
 import { toolIdRemoto } from "./ids";
 import { assertSafeOutboundUrl } from "@/lib/automation/outbound-url";
-import { assertDestinoResolvidoSeguro } from "@/lib/automation/outbound-ip";
+import { assertSafeResolvedDestination } from "@/lib/automation/outbound-ip";
 
 const ORG = "bcc12320-f555-4fef-8d90-38a0ac5950e0";
 const KEY = "chave-do-erp-123";
@@ -159,7 +159,7 @@ function fetchOfStub() {
       if (!url.startsWith(base)) assertSafeOutboundUrl(url);
     },
     conferirIp: async (host) => {
-      if (host !== "127.0.0.1") await assertDestinoResolvidoSeguro(host);
+      if (host !== "127.0.0.1") await assertSafeResolvedDestination(host);
     },
   });
 }

@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { ok, fail } from "@/lib/api/wrappers";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getSkillsPool } from "@/lib/ai/skills/db";
@@ -52,7 +52,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const t = (text: string) => traduzir(text, authz.idioma ?? "en");
   const { organizationId } = authz;
 
-  const cap = await tetoDeEscritaDoToken(authz, "ai_routers_test", requestId);
+  const cap = await tokenWriteLimit(authz, "ai_routers_test", requestId);
   if (cap) return cap;
 
   let rawBody: unknown;

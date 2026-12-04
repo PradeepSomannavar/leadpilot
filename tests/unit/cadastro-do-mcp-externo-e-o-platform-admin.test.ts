@@ -28,8 +28,8 @@ const state = vi.hoisted(() => {
 vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: vi.fn(async () => state.usuario),
   resolveActiveOrg: vi.fn(async () => state.org),
-  mfaEmDivida: vi.fn(async () => false),
-  mfaEmDividaEstrita: vi.fn(async () => false),
+  isMfaOutstanding: vi.fn(async () => false),
+  isMfaOutstandingStrict: vi.fn(async () => false),
   sessionAal: vi.fn(async () => state.aal),
 }));
 

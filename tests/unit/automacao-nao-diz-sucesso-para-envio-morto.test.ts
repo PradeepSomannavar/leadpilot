@@ -1,20 +1,20 @@
 import { describe, expect, it } from "vitest";
 
-import { desfechoDoEnvio } from "@/lib/automation/desfecho-do-envio";
+import { sendOutcome } from "@/lib/automation/desfecho-do-envio";
 import { fraseDaFalhaDeCanal } from "@/lib/channels/frases-de-falha";
 
 describe("sendoutcome — the run tells what happened to the message", () => {
   it("message sent becomes successful", () => {
-    const d = desfechoDoEnvio("send_whatsapp_message", { id: "m1", status: "sent" });
+    const d = sendOutcome("send_whatsapp_message", { id: "m1", status: "sent" });
     expect(d.status).toBe("success");
   });
 
   it.each(["delivered", "read"])("message %s is also success (the adapter has already confirmed)", (s) => {
-    expect(desfechoDoEnvio("send_whatsapp_message", { id: "m1", status: s }).status).toBe("success");
+    expect(sendOutcome("send_whatsapp_message", { id: "m1", status: s }).status).toBe("success");
   });
 
   it("THE FAULT: failed message DOES NOT become successful", () => {
-    const d = desfechoDoEnvio("send_whatsapp_message", {
+    const d = sendOutcome("send_whatsapp_message", {
       id: "m1",
       status: "failed",
       error_code: "waha_error",
@@ -24,7 +24,7 @@ describe("sendoutcome — the run tells what happened to the message", () => {
   });
 
   it("the failure comes with people's phrase, not with the adapter code", () => {
-    const d = desfechoDoEnvio("send_whatsapp_message", {
+    const d = sendOutcome("send_whatsapp_message", {
       id: "m1",
       status: "failed",
       error_code: "waha_error",
@@ -36,7 +36,7 @@ describe("sendoutcome — the run tells what happened to the message", () => {
   });
 
   it("error WITHOUT known translation still says something — never remains silent", () => {
-    const d = desfechoDoEnvio("send_whatsapp_message", {
+    const d = sendOutcome("send_whatsapp_message", {
       id: "m1",
       status: "failed",
       error_code: "codigo_que_ninguem_mapeou",
@@ -47,7 +47,7 @@ describe("sendoutcome — the run tells what happened to the message", () => {
   });
 
   it("message in the queue becomes POSTPONED, it does not fail — it can still go out", () => {
-    const d = desfechoDoEnvio("send_whatsapp_message", {
+    const d = sendOutcome("send_whatsapp_message", {
       id: "m1",
       status: "queued",
       metadata: { queued_reason: "channel_session_not_working" },
@@ -59,7 +59,7 @@ describe("sendoutcome — the run tells what happened to the message", () => {
   });
 
   it("queue WITHOUT a stated reason still explains the wait", () => {
-    const d = desfechoDoEnvio("send_whatsapp_message", { id: "m1", status: "queued" });
+    const d = sendOutcome("send_whatsapp_message", { id: "m1", status: "queued" });
     expect(d.status).toBe("postponed");
     expect(d.detail?.reason).toBe("aguardando_o_canal");
     expect(String(d.detail?.explicacao)).not.toBe("");
@@ -68,19 +68,19 @@ describe("sendoutcome — the run tells what happened to the message", () => {
   it("state UNKNOWN open failure in information — never becomes success by default", () => {
 
 
-    const d = desfechoDoEnvio("send_whatsapp_message", { id: "m1", status: "status_do_futuro" });
+    const d = sendOutcome("send_whatsapp_message", { id: "m1", status: "status_do_futuro" });
     expect(d.status).toBe("failed");
   });
 
   it("the message id travels in detail in all outcomes", () => {
     for (const status of ["sent", "failed", "queued", "status_do_futuro"]) {
-      const d = desfechoDoEnvio("x", { id: "m-abc", status });
+      const d = sendOutcome("x", { id: "m-abc", status });
       expect(d.detail?.message_id).toBe("m-abc");
     }
   });
 
   it("the action type is preserved — the screen labels by it", () => {
-    expect(desfechoDoEnvio("send_ai_message", { id: "m1", status: "sent" }).type).toBe(
+    expect(sendOutcome("send_ai_message", { id: "m1", status: "sent" }).type).toBe(
       "send_ai_message",
     );
   });

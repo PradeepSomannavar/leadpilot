@@ -1,4 +1,4 @@
-import { type Role, visibilidadeRestritaAoAtendente } from "@/lib/auth/types";
+import { type Role, isVisibilityRestrictedToAttendant } from "@/lib/auth/types";
 import { MODULOS_AINDA_NAO_LIGAVEIS, MODULOS_OPCIONAIS, MODULOS_OPCIONAIS_POR_FLAG, MODULOS_SO_DA_INSTALACAO, type ModuloOpcional } from "@/lib/instalacao/modulos";
 import { moduloDoCatalogo } from "@/lib/modulos/catalogo";
 import { NAV_CATALOG, type NavMetadata } from "@/lib/navigation/catalogo";
@@ -392,7 +392,7 @@ const OF_COMPANY: RecursoOpcional[] = [
     padrao: "desligado",
     quemDecide: "manager",
     href: "/app/settings/atendimento",
-    ler: bySettings((s) => visibilidadeRestritaAoAtendente(s.visibility_mode)),
+    ler: bySettings((s) => isVisibilityRestrictedToAttendant(s.visibility_mode)),
   },
   {
     id: "assinatura_do_emissor",

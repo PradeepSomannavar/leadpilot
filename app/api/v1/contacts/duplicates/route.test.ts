@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { loadAuthUser } from "@/lib/auth/server";
-import { orgAtivaDaApi } from "@/lib/auth/require-role";
+import { apiActiveOrganization } from "@/lib/auth/require-role";
 import { parDeContatos } from "@/lib/contacts/duplicados";
 import { createClient } from "@/lib/supabase/server";
 
@@ -11,7 +11,7 @@ const dismissals = vi.hoisted(() => ({ pares: new Set<string>(), chamadas: 0 }))
 const server = vi.hoisted(() => ({ cliente: {} as unknown }));
 
 vi.mock("@/lib/auth/server", () => ({ loadAuthUser: vi.fn() }));
-vi.mock("@/lib/auth/require-role", () => ({ orgAtivaDaApi: vi.fn() }));
+vi.mock("@/lib/auth/require-role", () => ({ apiActiveOrganization: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => server.cliente }));
 vi.mock("@/lib/contacts/dispensar-par", () => ({
@@ -171,7 +171,7 @@ beforeEach(() => {
     idioma: "pt-BR",
     organizations: [{ organization_id: ORG_ID, organization_name: "Org", role: "manager" }],
   } as never);
-  vi.mocked(orgAtivaDaApi).mockResolvedValue({ ok: true, org: { orgId: ORG_ID, name: "Org" } } as never);
+  vi.mocked(apiActiveOrganization).mockResolvedValue({ ok: true, org: { orgId: ORG_ID, name: "Org" } } as never);
 });
 
 describe("the duplicate scan reports only what it READ", () => {

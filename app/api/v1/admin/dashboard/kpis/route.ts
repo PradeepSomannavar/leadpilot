@@ -1,6 +1,6 @@
 import { type NextRequest } from "next/server";
 import { normalizarModoDeOrcamento } from "@/lib/agent-engine/edge/llm/orcamento";
-import { falhaDaEscritaDePlatformAdmin, requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
+import { platformAdminWriteFailure, requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ok } from "@/lib/api/wrappers";
 import { corteDaJanela, diasDeAtraso, prazoEmBr } from "@/lib/lgpd/sla";
@@ -48,7 +48,7 @@ export async function GET(_req: NextRequest) {
   try {
     await requirePlatformAdmin();
   } catch (err) {
-    return falhaDaEscritaDePlatformAdmin(err);
+    return platformAdminWriteFailure(err);
   }
 
   const admin = createAdminClient();

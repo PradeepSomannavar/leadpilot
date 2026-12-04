@@ -5,7 +5,7 @@ import type { NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { invalidarUsuario } from "@/lib/auth/cache-curto";
+import { invalidateUser } from "@/lib/auth/cache-curto";
 import { requireRole } from "@/lib/auth/require-role";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -76,7 +76,7 @@ export async function POST(
 
   // #3696: dropping the snapshot BEFORE the write closes the window in which a screen
   // that updates "live" (event → `router.refresh`) asks for the old value in …
-  invalidarUsuario(targetUserId);
+  invalidateUser(targetUserId);
 
   const nowIso = new Date().toISOString();
   const { error: updErr } = await supabase
@@ -86,7 +86,7 @@ export async function POST(
   if (updErr) return fail("internal_error", updErr.message, 500, { requestId });
 
   // #3696: REVOKED access must not survive the short cache.
-  invalidarUsuario(targetUserId);
+  invalidateUser(targetUserId);
 
   // The subscription belongs to the member, and `push_subscriptions` RLS only lets each one
   // touch their own:

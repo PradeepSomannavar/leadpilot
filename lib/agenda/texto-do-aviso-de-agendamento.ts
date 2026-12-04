@@ -2,11 +2,11 @@ import { primeiroNome } from "@/lib/escalacao/texto-do-aviso";
 import { traduzir } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
-import type { EventoDoAvisoDeAgendamento } from "./vocabulario-do-aviso-de-agendamento";
+import type { AppointmentNoticeEvent } from "./vocabulario-do-aviso-de-agendamento";
 
-export type OrigemDoAgendamento = "ai" | "user" | "google" | "contact" | "system";
+export type AppointmentOrigin = "ai" | "user" | "google" | "contact" | "system";
 
-const ORIGIN_LABEL: Record<OrigemDoAgendamento, string> = {
+const ORIGIN_LABEL: Record<AppointmentOrigin, string> = {
   ai: "AI",
   user: "Team",
   google: "Google Calendar",
@@ -14,19 +14,19 @@ const ORIGIN_LABEL: Record<OrigemDoAgendamento, string> = {
   system: "System",
 };
 
-export function origemDoAutor(author: unknown): OrigemDoAgendamento {
+export function authorOrigin(author: unknown): AppointmentOrigin {
   return typeof author === "string" && author in ORIGIN_LABEL
-    ? (author as OrigemDoAgendamento)
+    ? (author as AppointmentOrigin)
     : "system";
 }
 
-const EVENT_TITLE: Record<EventoDoAvisoDeAgendamento, string> = {
+const EVENT_TITLE: Record<AppointmentNoticeEvent, string> = {
   "appointment.created": "new appointment",
   "appointment.rescheduled": "appointment rescheduled",
   "appointment.cancelled": "appointment canceled",
 };
 
-const EVENT_ICON: Record<EventoDoAvisoDeAgendamento, string> = {
+const EVENT_ICON: Record<AppointmentNoticeEvent, string> = {
   "appointment.created": "📅",
   "appointment.rescheduled": "🔁",
   "appointment.cancelled": "❌",
@@ -36,7 +36,7 @@ function languageLocale(language: Idioma): string {
   return language === "en" ? "en" : language;
 }
 
-export function diaEHora(instant: Date, timezone: string, language: Idioma): string {
+export function dayAndTime(instant: Date, timezone: string, language: Idioma): string {
   const options: Intl.DateTimeFormatOptions = {
     weekday: "short",
     day: "2-digit",
@@ -52,7 +52,7 @@ export function diaEHora(instant: Date, timezone: string, language: Idioma): str
   }
 }
 
-export function soAHora(instant: Date, timezone: string, language: Idioma): string {
+export function timeOnly(instant: Date, timezone: string, language: Idioma): string {
   const options: Intl.DateTimeFormatOptions = { hour: "2-digit", minute: "2-digit", hour12: false };
   try {
     return new Intl.DateTimeFormat(languageLocale(language), { ...options, timeZone: timezone }).format(instant);
@@ -61,7 +61,7 @@ export function soAHora(instant: Date, timezone: string, language: Idioma): stri
   }
 }
 
-export function soODia(instant: Date, timezone: string, language: Idioma): string {
+export function dayOnly(instant: Date, timezone: string, language: Idioma): string {
   const options: Intl.DateTimeFormatOptions = { weekday: "short", day: "2-digit", month: "2-digit" };
   try {
     return new Intl.DateTimeFormat(languageLocale(language), { ...options, timeZone: timezone }).format(instant);
@@ -77,20 +77,20 @@ function short(v: string | null | undefined, limit = 60): string | null {
   return clean.length > limit ? `${clean.slice(0, limit - 1)}…` : clean;
 }
 
-export interface AvisoDeAgendamento {
+export interface AppointmentNotice {
   marca: string;
   idioma: Idioma;
-  evento: EventoDoAvisoDeAgendamento;
+  evento: AppointmentNoticeEvent;
   cliente: string | null;
   servico: string | null;
   inicio: Date;
   /** `organizations.timezone`. */
   fuso: string;
   profissional: string | null;
-  origem: OrigemDoAgendamento;
+  origem: AppointmentOrigin;
 }
 
-export function montarAvisoDeAgendamento(notice: AvisoDeAgendamento): string {
+export function buildAppointmentNotice(notice: AppointmentNotice): string {
   const t = (text: string): string => traduzir(text, notice.idioma);
   const rows = [
     `${EVENT_ICON[notice.evento]} ${notice.marca}: ${t(EVENT_TITLE[notice.evento])}`,
@@ -100,39 +100,39 @@ export function montarAvisoDeAgendamento(notice: AvisoDeAgendamento): string {
   if (customer) rows.push(`${t("Client")}: ${customer}`);
   const service = short(notice.servico);
   if (service) rows.push(`${t("Service")}: ${service}`);
-  rows.push(`${t("When")}: ${diaEHora(notice.inicio, notice.fuso, notice.idioma)}`);
+  rows.push(`${t("When")}: ${dayAndTime(notice.inicio, notice.fuso, notice.idioma)}`);
   const professional = primeiroNome(notice.profissional);
   if (professional) rows.push(`${t("Professional")}: ${professional}`);
   rows.push(`${t("Source")}: ${t(ORIGIN_LABEL[notice.origem])}`);
   return rows.join("\n");
 }
 
-export interface LinhaDoResumo {
+export interface SummaryRow {
   inicio: Date;
   cliente: string | null;
   servico: string | null;
   profissional: string | null;
 }
 
-export interface MudancaDaNoite {
-  evento: EventoDoAvisoDeAgendamento;
+export interface OvernightChange {
+  evento: AppointmentNoticeEvent;
   inicio: Date;
   cliente: string | null;
 }
 
-export interface ResumoDoDia {
+export interface DailySummary {
   marca: string;
   idioma: Idioma;
   fuso: string;
   dia: Date;
-  agenda: LinhaDoResumo[];
-  daNoite: MudancaDaNoite[];
+  agenda: SummaryRow[];
+  daNoite: OvernightChange[];
 }
 
-export function montarResumoDoDia(summary: ResumoDoDia): string {
+export function buildDailySummary(summary: DailySummary): string {
   const t = (text: string): string => traduzir(text, summary.idioma);
   const rows = [
-    `☀️ ${summary.marca}: ${t("today's schedule")} (${soODia(summary.dia, summary.fuso, summary.idioma)})`,
+    `☀️ ${summary.marca}: ${t("today's schedule")} (${dayOnly(summary.dia, summary.fuso, summary.idioma)})`,
     "",
   ];
 
@@ -141,7 +141,7 @@ export function montarResumoDoDia(summary: ResumoDoDia): string {
     rows.push(t("No appointments for today."));
   } else {
     for (const row of calendar) {
-      const parts = [soAHora(row.inicio, summary.fuso, summary.idioma)];
+      const parts = [timeOnly(row.inicio, summary.fuso, summary.idioma)];
       const customer = primeiroNome(row.cliente);
       if (customer) parts.push(customer);
       const service = short(row.servico, 40);
@@ -157,7 +157,7 @@ export function montarResumoDoDia(summary: ResumoDoDia): string {
     rows.push("", t("Overnight (10 p.m. to 7 a.m.):"));
     const atNight = [...summary.daNoite].sort((a, b) => a.inicio.getTime() - b.inicio.getTime());
     for (const m of atNight) {
-      const parts = [t(EVENT_TITLE[m.evento]), diaEHora(m.inicio, summary.fuso, summary.idioma)];
+      const parts = [t(EVENT_TITLE[m.evento]), dayAndTime(m.inicio, summary.fuso, summary.idioma)];
       const customer = primeiroNome(m.cliente);
       if (customer) parts.push(customer);
       rows.push(`• ${parts.join(" · ")}`);
@@ -166,7 +166,7 @@ export function montarResumoDoDia(summary: ResumoDoDia): string {
   return rows.join("\n");
 }
 
-export function montarTesteDoAvisoDeAgendamento(entry: { marca: string; idioma: Idioma }): string {
+export function buildAppointmentNoticeTest(entry: { marca: string; idioma: Idioma }): string {
   const t = (text: string): string => traduzir(text, entry.idioma);
   return [
     `📅 ${entry.marca}: ${t("appointment alert test")}`,
@@ -179,7 +179,7 @@ export function montarTesteDoAvisoDeAgendamento(entry: { marca: string; idioma: 
   ].join("\n");
 }
 
-export interface LembreteAoDono {
+export interface OwnerReminder {
   marca: string;
   idioma: Idioma;
   cliente: string | null;
@@ -203,14 +203,14 @@ function noticeLocal(stepMin: number, t: (text: string) => string): string {
   return t("in {n} minutes").replace("{n}", String(stepMin));
 }
 
-export function montarLembreteAoDono(l: LembreteAoDono): string {
+export function buildOwnerReminder(l: OwnerReminder): string {
   const t = (text: string): string => traduzir(text, l.idioma);
   const rows = [`⏰ ${l.marca}: ${t("appointment reminder")} ${noticeLocal(l.degrauMin, t)}`, ""];
   const customer = primeiroNome(l.cliente);
   if (customer) rows.push(`${t("Client")}: ${customer}`);
   const service = short(l.servico);
   if (service) rows.push(`${t("Service")}: ${service}`);
-  rows.push(`${t("When")}: ${diaEHora(l.inicio, l.fuso, l.idioma)}`);
+  rows.push(`${t("When")}: ${dayAndTime(l.inicio, l.fuso, l.idioma)}`);
   if (l.link) rows.push(`${t("Meeting link:")} ${l.link}`);
   else if (l.linkPendente) rows.push(t("The Google Meet link is still being created; it appears in the event on your Google Calendar."));
   return rows.join("\n");

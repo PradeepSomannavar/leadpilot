@@ -24,7 +24,7 @@ import {
 } from "@/components/ui/select";
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
-import { instanteDe } from "@/lib/agenda/fuso";
+import { instantFor } from "@/lib/agenda/fuso";
 import { nomeDoCanal } from "@/lib/channels/estado";
 import { useT } from "@/hooks/i18n/useT";
 import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
@@ -44,7 +44,7 @@ const ALL = "todos";
 export function paredeParaInstante(valueLocal: string, timezone: string): string | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(valueLocal);
   if (!m) return null;
-  return instanteDe(
+  return instantFor(
     { ano: Number(m[1]), mes: Number(m[2]), dia: Number(m[3]), hora: Number(m[4]), minuto: Number(m[5]) },
     timezone,
   ).toISOString();

@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { seAvisosDesligado } from "@/lib/avisos/modulo";
+import { ifNoticesDisabled } from "@/lib/avisos/modulo";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
   const requestId = randomUUID();
 
   // Module disabled (the default): the route does not exist, before any guard.
-  const disabledResponse = await seAvisosDesligado(requestId);
+  const disabledResponse = await ifNoticesDisabled(requestId);
   if (disabledResponse) return disabledResponse;
 
   // EFFECT guard for administrative support: in `support_readonly`, the

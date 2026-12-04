@@ -7,7 +7,7 @@ import type { NextRequest } from "next/server";
 
 import { audit } from "@/lib/audit";
 import { fail, ok } from "@/lib/api/wrappers";
-import { autorizaCron } from "@/lib/auth/cron-auth";
+import { authorizeCron } from "@/lib/auth/cron-auth";
 import {
   lerFeed,
   type FormatoDoFeed,
@@ -257,7 +257,7 @@ async function resolveAlert(admin: ReturnType<typeof createAdminClient>, source:
 
 async function handler(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
-  if (!autorizaCron(req)) {
+  if (!authorizeCron(req)) {
     return fail("unauthorized", "cron secret missing or invalid", 401, { requestId });
   }
 

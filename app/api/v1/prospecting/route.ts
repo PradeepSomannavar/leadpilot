@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
@@ -184,7 +184,7 @@ export async function POST(req: NextRequest) {
     scope: "mcp:write",
   });
   if (!auth.ok) return auth.response;
-  const limitResponse = await tetoDeEscritaDoToken(auth, "prospecting", requestId);
+  const limitResponse = await tokenWriteLimit(auth, "prospecting", requestId);
   if (limitResponse) return limitResponse;
 
   const parsed = prospectingInputSchema.safeParse(await req.json().catch(() => null));

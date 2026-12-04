@@ -1,5 +1,5 @@
 
-import { partesNoFuso } from "@/lib/agenda/fuso";
+import { partsInTimeZone } from "@/lib/agenda/fuso";
 import { fusoUtilizavel } from "@/lib/tempo/fusos";
 
 import { IDIOMA_PADRAO } from "./idiomas";
@@ -128,7 +128,7 @@ function partsFromDataIso(valueLocal: string, timeZoneLocal: string): { ano: num
 
   const instant = new Date(text.replace(" ", "T").replace(/([+-]\d{2})$/, "$1:00"));
   if (Number.isNaN(instant.getTime())) return { ano: yearLocal5, mes: monthLocal5, dia: dayLocal4 };
-  const inTimeZone = partesNoFuso(instant, fusoUtilizavel(timeZoneLocal));
+  const inTimeZone = partsInTimeZone(instant, fusoUtilizavel(timeZoneLocal));
   return { ano: inTimeZone.ano, mes: inTimeZone.mes, dia: inTimeZone.dia };
 }
 

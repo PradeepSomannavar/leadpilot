@@ -18,7 +18,7 @@ vi.mock("@/lib/auth/rate-limit", () => ({
   AUTH_LIMITS: { invite_accept: {} },
 }));
 vi.mock("@/lib/i18n/idiomaAnonimo", () => ({ idiomaDoVisitante: async () => visitor.idioma }));
-vi.mock("@/lib/auth/politica-de-cadastro", () => ({ modoDeCadastro: async () => "aberto" }));
+vi.mock("@/lib/auth/politica-de-cadastro", () => ({ signupMode: async () => "aberto" }));
 vi.mock("@/components/auth/LoginForm", () => ({
   LoginForm: ({ email, next }: { email?: string; next?: string }) => (
     <input data-next={next} defaultValue={email} />

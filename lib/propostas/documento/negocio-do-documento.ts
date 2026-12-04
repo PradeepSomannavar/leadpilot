@@ -2,7 +2,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { anexarCamposDoFunil, valorComRotulo } from "@/lib/automation/campos-do-render";
+import { attachPipelineFields, valueWithLabel } from "@/lib/automation/campos-do-render";
 import { semAMoeda, valorDoCampoDeMoeda } from "@/lib/leads/campo-de-moeda";
 import { camposDoFunil, camposPorEscopo } from "@/lib/leads/campos-do-funil";
 import { formatCents, parseReaisToCents } from "@/lib/money";
@@ -90,7 +90,7 @@ function textOfField(
     case "select":
     case "multiselect":
     case "searchable_select": {
-      const withLabel = valorComRotulo(context, field.key, value);
+      const withLabel = valueWithLabel(context, field.key, value);
       if (Array.isArray(withLabel)) {
         const list = withLabel.filter((item): item is string => typeof item === "string" && item.trim() !== "");
         return list.length > 0 ? list.join(", ") : null;
@@ -134,7 +134,7 @@ export function dadosDoNegocio(
   );
 
   const context: Record<string, unknown> = {};
-  anexarCamposDoFunil(context, declared);
+  attachPipelineFields(context, declared);
 
 
 

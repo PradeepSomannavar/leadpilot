@@ -5,10 +5,10 @@ import type { NextRequest } from "next/server";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { isServiceRoleConfigured } from "@/lib/audit";
-import { PAPEL_MINIMO_DA_LISTA } from "@/lib/agenda/lista-de-pessoas";
+import { MIN_PEOPLE_LIST_ROLE } from "@/lib/agenda/lista-de-pessoas";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { rotulosDosResponsaveisDaAgenda } from "@/lib/agenda/rotulos-dos-responsaveis";
+import { calendarOwnerLabels } from "@/lib/agenda/rotulos-dos-responsaveis";
 import { traduzir } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +22,7 @@ export interface PessoaDaAgenda {
 
 export async function GET(_req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
-  const authz = await requireRole(PAPEL_MINIMO_DA_LISTA, {
+  const authz = await requireRole(MIN_PEOPLE_LIST_ROLE, {
     requestId,
     resource: "agenda",
   });
@@ -45,7 +45,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
 
   const memberships = (rows ?? []) as Array<{ user_id: string; role: string }>;
 
-  const identidades = await rotulosDosResponsaveisDaAgenda(
+  const identidades = await calendarOwnerLabels(
     memberships.map((m) => m.user_id),
     (sourceText) => traduzir(sourceText, authz.user.idioma),
   );

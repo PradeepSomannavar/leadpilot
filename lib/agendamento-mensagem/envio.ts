@@ -7,7 +7,7 @@ import { roleAtLeast } from "@/lib/auth/types";
 import { OrgNaoOperanteError } from "@/lib/organizacao/operante";
 import type { SendMessageInput } from "@/lib/schemas";
 
-export interface AgendamentoParaEnvio {
+export interface ScheduledMessageToSend {
   id: string;
   organization_id: string;
   contact_id: string;
@@ -16,12 +16,12 @@ export interface AgendamentoParaEnvio {
   body: string;
 }
 
-export type DesfechoDoEnvio =
+export type SendOutcome =
   | { desfecho: "encaminhada"; message_id: string }
   | { desfecho: "falhou"; motivo: string }
   | { desfecho: "org_parada" };
 
-export async function sessaoEstaConectada(admin: SupabaseClient, organizationId: string, sessionId: string): Promise<boolean> {
+export async function isSessionConnected(admin: SupabaseClient, organizationId: string, sessionId: string): Promise<boolean> {
   const { data } = await admin
     .from("channel_sessions")
     .select("status")
@@ -31,7 +31,7 @@ export async function sessaoEstaConectada(admin: SupabaseClient, organizationId:
   return data?.status === "WORKING";
 }
 
-export async function autorAindaTemAcesso(admin: SupabaseClient, appointmentError: AgendamentoParaEnvio): Promise<boolean> {
+export async function doesAuthorStillHaveAccess(admin: SupabaseClient, appointmentError: ScheduledMessageToSend): Promise<boolean> {
   if (!appointmentError.created_by_user_id) return false;
   const { data, error } = await admin
     .from("user_organizations")
@@ -44,7 +44,7 @@ export async function autorAindaTemAcesso(admin: SupabaseClient, appointmentErro
   return roleAtLeast(data?.role, "agent");
 }
 
-export async function encaminharAgendamento(admin: SupabaseClient, appointmentError: AgendamentoParaEnvio): Promise<DesfechoDoEnvio> {
+export async function dispatchScheduledMessage(admin: SupabaseClient, appointmentError: ScheduledMessageToSend): Promise<SendOutcome> {
   try {
     const boundary = await beginServiceAtOrigin(admin, appointmentError.organization_id, appointmentError.contact_id, appointmentError.channel_session_id);
     const key = `scheduled:${appointmentError.id}`;

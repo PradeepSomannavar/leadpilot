@@ -5,8 +5,8 @@ import { headers } from "next/headers";
 import { z } from "zod";
 
 import { audit } from "@/lib/audit";
-import { loadAuthUser, mfaEmDivida, resolveActiveOrg } from "@/lib/auth/server";
-import { podeAdministrarEmpresa } from "@/lib/auth/pode-administrar-empresa";
+import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
+import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -34,8 +34,8 @@ export async function definirLeadSubmittedCausal(
   if (supportWriteError(user.support)) return { ok: false, error: "forbidden_role" };
   const org = await resolveActiveOrg(user);
   if (!org) return { ok: false, error: "forbidden_tenant" };
-  if (!podeAdministrarEmpresa(user, org)) return { ok: false, error: "forbidden_role" };
-  if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
+  if (!canManageCompany(user, org)) return { ok: false, error: "forbidden_role" };
+  if (await isMfaOutstanding()) return { ok: false, error: "mfa_required" };
 
   // The RPC updates only its own column and uses the database clock.
   // The orgId comes from the session, never from the argument sent by the browser.

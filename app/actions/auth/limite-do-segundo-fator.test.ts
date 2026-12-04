@@ -20,8 +20,8 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("@/lib/audit", () => ({ audit: async () => {} }));
 vi.mock("@/lib/auth/dispositivo-confiavel", () => ({
-  confiarNesteDispositivo: async () => {},
-  DIAS_DE_CONFIANCA: 30,
+  trustThisDevice: async () => {},
+  TRUST_DAYS: 30,
 }));
 
 let user = "";

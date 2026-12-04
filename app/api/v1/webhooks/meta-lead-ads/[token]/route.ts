@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { ApiError } from "@/lib/api/types";
-import { fail, ok, comIdDaRequisicao } from "@/lib/api/wrappers";
+import { fail, ok, withRequestId } from "@/lib/api/wrappers";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { audit } from "@/lib/audit";
 import { appDaMeta } from "@/lib/channels/meta/app";
@@ -141,7 +141,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<NextResponse
 
   // Plain text, without our API's `{data:…}` wrapper: the platform compares the
   // body with the challenge it sent, and a JSON envelope fails the URL. …
-  return comIdDaRequisicao(
+  return withRequestId(
     new NextResponse(challenge, {
       status: 200,
       headers: { "content-type": "text/plain" },

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { renderizarTextoDeFollowup } from "@/lib/automation/texto-do-followup";
+import { renderFollowupText } from "@/lib/automation/texto-do-followup";
 import { renderTemplate } from "@/lib/automation/template";
 import { renderizar } from "@/lib/campanhas/renderizador";
 import { interpolateTemplate } from "@/lib/inbox/template-vars";
@@ -38,7 +38,7 @@ function inFourScreens(phrase: string): Record<string, string> {
   return {
     inbox: interpolateTemplate(phrase, { name: "Ana Souza", displayName: null }, NOW),
     automacao: renderTemplate(phrase, { contact: CONTACT, lead: DEAL }, undefined, NOW),
-    followup: renderizarTextoDeFollowup(phrase, { contact: CONTACT, lead: DEAL }, NOW),
+    followup: renderFollowupText(phrase, { contact: CONTACT, lead: DEAL }, NOW),
     campanha: renderizar(phrase, { nome: "Ana Souza" }, { agora: MEDIUM_DAY, fuso: TIMEZONE }).texto,
   };
 }
@@ -65,7 +65,7 @@ describe("the same sentence, the same contact, the four screens", () => {
     const exits = {
       inbox: interpolateTemplate(phrase, { name: "Ana Souza" }),
       automacao: renderTemplate(phrase, { contact: CONTACT, lead: DEAL }),
-      followup: renderizarTextoDeFollowup(phrase, { contact: CONTACT, lead: DEAL }),
+      followup: renderFollowupText(phrase, { contact: CONTACT, lead: DEAL }),
       campanha: renderizar(phrase, { nome: "Ana Souza" }).texto,
     };
     expect(new Set(Object.values(exits)).size).toBe(1);
@@ -77,7 +77,7 @@ describe("the same sentence, the same contact, the four screens", () => {
     expect({
       inbox: interpolateTemplate(withoutName, { name: null }),
       automacao: renderTemplate(withoutName, { contact: { name: null } }),
-      followup: renderizarTextoDeFollowup(withoutName, { contact: { name: null } }),
+      followup: renderFollowupText(withoutName, { contact: { name: null } }),
       campanha: renderizar(withoutName, { nome: null }).texto,
     }).toEqual({
       inbox: "Oi aluno!",
@@ -121,7 +121,7 @@ describe("the opposing sides: what happens when it doesn't work out", () => {
     const phrase = "Oi, {{variavel_que_nao_existe}}!";
     const inbox = interpolateTemplate(phrase, { name: "Ana Souza" }, NOW);
     const automation = renderTemplate(phrase, { contact: CONTACT, lead: DEAL }, undefined, NOW);
-    const followUp = renderizarTextoDeFollowup(phrase, { contact: CONTACT, lead: DEAL }, NOW);
+    const followUp = renderFollowupText(phrase, { contact: CONTACT, lead: DEAL }, NOW);
     const campaign = renderizar(phrase, { nome: "Ana Souza" }, { agora: MEDIUM_DAY, fuso: TIMEZONE });
 
 
@@ -140,7 +140,7 @@ describe("the opposing sides: what happens when it doesn't work out", () => {
     const phrase = "Na {{lead.empresa}}.";
     const exits = [
       renderTemplate(phrase, withoutCompany),
-      renderizarTextoDeFollowup(phrase, withoutCompany),
+      renderFollowupText(phrase, withoutCompany),
       renderizar(phrase, { nome: "Ana Souza" }, { agora: MEDIUM_DAY, fuso: TIMEZONE }).texto,
       interpolateTemplate(phrase, { name: "Ana Souza" }),
     ];
@@ -168,7 +168,7 @@ describe("the opposing sides: what happens when it doesn't work out", () => {
     const nameWithKeys = "Ana {{primeiro_nome}} Souza";
     const contact = { contact: { name: nameWithKeys }, lead: {} };
     expect(renderTemplate("Oi, {{nome}}!", contact)).toBe("Oi, Ana {{primeiro_nome}} Souza!");
-    expect(renderizarTextoDeFollowup("Oi, {{nome}}!", contact)).toBe(
+    expect(renderFollowupText("Oi, {{nome}}!", contact)).toBe(
       "Oi, Ana {{primeiro_nome}} Souza!",
     );
     expect(renderizar("Oi, {{nome}}!", { nome: nameWithKeys }, { agora: MEDIUM_DAY, fuso: TIMEZONE }).texto).toBe(

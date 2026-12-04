@@ -3,8 +3,8 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-import { SITUACOES_QUE_OCUPAM } from "@/lib/agenda/ocupados";
-import { SITUACOES_DO_AGENDAMENTO } from "@/lib/agenda/tipos";
+import { BUSY_STATUSES } from "@/lib/agenda/ocupados";
+import { APPOINTMENT_STATES } from "@/lib/agenda/tipos";
 import { evaluateConditions } from "@/lib/automation/conditions";
 import { TAG_DE_CLIENTE } from "@/lib/contacts/cliente";
 import { funilDeEntrada, garantirLeadDaConversa } from "@/lib/leads/nascimento-do-lead";
@@ -415,12 +415,12 @@ describe("on — the transition", () => {
 
 describe("canceled and missing do not count", () => {
   it("I5 · the SQL ruler is the mirror of LIBERAM_O_HORARIO for all vocabulary status", async () => {
-    for (const s of SITUACOES_DO_AGENDAMENTO) {
+    for (const s of APPOINTMENT_STATES) {
       const { rows } = await pool.query<{ conta: boolean }>(
         "select fn_situacao_conta_como_atendimento($1) as conta",
         [s],
       );
-      expect(rows[0]!.conta, `status ${s}`).toBe(SITUACOES_QUE_OCUPAM.includes(s));
+      expect(rows[0]!.conta, `status ${s}`).toBe(BUSY_STATUSES.includes(s));
     }
   });
 

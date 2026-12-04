@@ -1,6 +1,6 @@
 import type {JobClaim} from "@/lib/agent-engine/queue/claim";
-import { assertAgendaEffectPg } from "@/lib/agenda/efeito";
-import { isFollowupCasRecusado, parseServiceBoundary, StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
+import { assertCalendarEffectPg } from "@/lib/agenda/efeito";
+import { isFollowupCasRejected, parseServiceBoundary, StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
 import { requireCurrentServiceBoundary } from "@/lib/atendimento/fronteira-server";
 
 import type pg from "pg";
@@ -11,7 +11,7 @@ import { flowGraphSchema } from "./graph-schema";
 import { EVENTO_ACAO_ADIADA, EVENTO_CLASSIFICACAO_ESPERANDO, classEdgeMatch, selectEdge, type EnrollmentRow } from "./node-handlers";
 import { coletarEsperasAdaptativas, montarTimingPlan, type PropostaDeEspera } from "./timing-plan";
 import { persistirRespostaFollowupPg } from "./persistir-resposta";
-import { contextoDoContato } from "@/lib/automation/texto-do-followup";
+import { contactContext } from "@/lib/automation/texto-do-followup";
 
 
 export interface TurnBridgeAdminClient extends AdminClient {
@@ -267,7 +267,7 @@ export function createPgAdminClient(pool: pg.Pool): TurnBridgeAdminClient {
       if(!rows[0]?.current) throw new StaleServiceBoundaryError();
     },
     async assertServiceBoundary(enrollment) { if(!revisions.has(enrollment.id)&&enrollment.revision!==undefined) revisions.set(enrollment.id,enrollment.revision); await requireCurrentServiceBoundary(pool, enrollment.service_boundary ?? null); },
-    async assertAgenda(enrollment){await assertAgendaEffectPg(pool,{organizationId:enrollment.organization_id,contactId:enrollment.contact_id,enrollmentId:enrollment.id,nodeId:enrollment.current_node_id});},
+    async assertAgenda(enrollment){await assertCalendarEffectPg(pool,{organizationId:enrollment.organization_id,contactId:enrollment.contact_id,enrollmentId:enrollment.id,nodeId:enrollment.current_node_id});},
     async claimDueEnrollments(limit, leaseSeconds) {
       const { rows } = await pool.query(`select * from fn_claim_due_followup_enrollments($1, $2)`, [
         limit,
@@ -317,7 +317,7 @@ export function createPgAdminClient(pool: pg.Pool): TurnBridgeAdminClient {
       };
     },
 
-    loadRenderContext: (orgId, contactId) => contextoDoContato(pool, orgId, contactId),
+    loadRenderContext: (orgId, contactId) => contactContext(pool, orgId, contactId),
     async loadLastInboundBody(orgId, contactId, conversationId, notBeforeOf) {
       const params: unknown[] = [orgId, contactId, conversationId ?? null];
       const since = notBeforeOf ? "and sent_at >= $4" : "";
@@ -354,7 +354,7 @@ export function createPgAdminClient(pool: pg.Pool): TurnBridgeAdminClient {
     async applyEnrollmentStep(id,orgId,patch,event){
       const revision=revisions.get(id);if(revision===undefined) throw new StaleServiceBoundaryError();
       try{const {rows}=await pool.query("select fn_followup_apply_step($1,$2,$3,$4,$5) revision",[orgId,id,revision,patch,event]);revisions.set(id,Number(rows[0].revision));}
-      catch(error){if((error as {code?:string}).code==="23505") return;if(isFollowupCasRecusado(error as {code?:string;message?:string})) throw new StaleServiceBoundaryError();throw error;}
+      catch(error){if((error as {code?:string}).code==="23505") return;if(isFollowupCasRejected(error as {code?:string;message?:string})) throw new StaleServiceBoundaryError();throw error;}
     },
     async updateEnrollment(id, orgId, patch) {
       const revision=revisions.get(id);
@@ -362,7 +362,7 @@ export function createPgAdminClient(pool: pg.Pool): TurnBridgeAdminClient {
       try {
         const {rows}=await pool.query<{revision:number}>("select fn_followup_patch($1,$2,$3,$4) as revision",[orgId,id,revision,patch]);
         revisions.set(id,Number(rows[0]!.revision));
-      } catch(error){if(isFollowupCasRecusado(error as {code?:string;message?:string})) throw new StaleServiceBoundaryError();throw error;}
+      } catch(error){if(isFollowupCasRejected(error as {code?:string;message?:string})) throw new StaleServiceBoundaryError();throw error;}
 
     },
     async loadFlowPointerName(orgId, pointerId) {

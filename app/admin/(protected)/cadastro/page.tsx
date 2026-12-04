@@ -1,8 +1,8 @@
 import { notFound } from "next/navigation";
 
 import { loadAuthUser } from "@/lib/auth/server";
-import { haAvisoDeTrocaDeModo } from "@/lib/auth/aviso-da-troca-de-modo";
-import { modoDeCadastro } from "@/lib/auth/politica-de-cadastro";
+import { hasModeSwitchNotice } from "@/lib/auth/aviso-da-troca-de-modo";
+import { signupMode } from "@/lib/auth/politica-de-cadastro";
 import { listPendingRegistrationRequests } from "@/lib/auth/registration-requests";
 import { traduzir } from "@/lib/i18n/dicionario";
 
@@ -18,16 +18,16 @@ export default async function Page() {
   if (!user?.is_platform_admin) notFound();
 
   // The queue is read only when the setting is enabled; otherwise this remains the previous screen.
-  const signupMode = await modoDeCadastro();
-  const requests = signupMode === "com_aprovacao" ? await listPendingRegistrationRequests() : null;
+  const signupModeValue = await signupMode();
+  const requests = signupModeValue === "com_aprovacao" ? await listPendingRegistrationRequests() : null;
 
   // #1668 — the kit applies the new mode to GoTrue only during `install`/`update.sh`,
   // so a change here applies immediately to the CRM rule and to DIRECT sign-up …
-  const warning = await haAvisoDeTrocaDeModo(signupMode);
+  const warning = await hasModeSwitchNotice(signupModeValue);
   // `update.sh` writes `DISABLE_SIGNUP` only when `SINGLE_SERVER=1` (the same
   // variable in the same `.env` that compose passes to the app).
   const kitSyncs = process.env.SINGLE_SERVER === "1";
-  const goTrueTarget = signupMode === "so_convite" ? "true" : "false";
+  const goTrueTarget = signupModeValue === "so_convite" ? "true" : "false";
 
   return (
     <div className="space-y-6">
@@ -71,7 +71,7 @@ export default async function Page() {
                 )}
               </p>
               <p className="mt-2">
-                {signupMode === "so_convite"
+                {signupModeValue === "so_convite"
                   ? traduzir(
                       'In the Supabase dashboard, under Authentication → Sign In / Up, turn off "Allow new users to sign up".',
                       user.idioma,
@@ -91,7 +91,7 @@ export default async function Page() {
           )}
         </div>
       )}
-      <FormularioDeCadastro modoInicial={signupMode} />
+      <FormularioDeCadastro modoInicial={signupModeValue} />
       {requests && <PedidosPendentes pedidos={requests} />}
     </div>
   );

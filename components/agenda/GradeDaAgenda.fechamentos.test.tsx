@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import type { FechamentoDaGrade } from "@/lib/agenda/fechamentos-na-grade";
+import type { ScheduleClosure } from "@/lib/agenda/fechamentos-na-grade";
 
 import { GradeDaAgenda } from "./GradeDaAgenda";
 import type { Agendamento, Pessoa } from "./tipos";
@@ -12,7 +12,7 @@ const ANA: Pessoa = { id: "ana", nome: "Ana", trilha: 1 };
 const BRUNO: Pessoa = { id: "bruno", nome: "Bruno", trilha: 2 };
 
 /** 14:00–15:30 de São Paulo na terça, 03/11. */
-const PARCIAL: FechamentoDaGrade = {
+const PARCIAL: ScheduleClosure = {
   id: "parcial",
   responsavelId: "ana",
   comeca: "2026-11-03T17:00:00.000Z",
@@ -20,7 +20,7 @@ const PARCIAL: FechamentoDaGrade = {
   motivo: "Bank",
 };
 /** A quinta, 05/11, inteira em São Paulo. */
-const DIA_TODO: FechamentoDaGrade = {
+const DIA_TODO: ScheduleClosure = {
   id: "dia-todo",
   responsavelId: "ana",
   comeca: "2026-11-05T03:00:00.000Z",
@@ -29,7 +29,7 @@ const DIA_TODO: FechamentoDaGrade = {
 };
 
 function grade(
-  fechamentos: FechamentoDaGrade[],
+  fechamentos: ScheduleClosure[],
   opcoes: { pessoas?: Pessoa[]; agendamentos?: Agendamento[]; visao?: "semana" | "mes" } = {},
 ) {
   return render(

@@ -1,4 +1,4 @@
-import type { ProtecaoAgenda } from "@/lib/agenda/protecao-followup";
+import type { CalendarProtection } from "@/lib/agenda/protecao-followup";
 
 
 export type RiskBucket = "critico" | "em_risco" | "em_voo" | "em_dia";
@@ -32,7 +32,7 @@ export interface RiskInput {
   now: Date;
 
   inFlight: boolean;
-  agenda?: ProtecaoAgenda;
+  agenda?: CalendarProtection;
 
   window: StageWindow;
 }

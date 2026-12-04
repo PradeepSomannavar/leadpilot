@@ -6,8 +6,8 @@ import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
-import { comIdDaRequisicao, fail, ok } from "@/lib/api/wrappers";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
+import { withRequestId, fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { traduzir } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
@@ -50,7 +50,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   // TOKEN LIMIT (#1999). Export is read-only and the limit is called "write",
   // but it counts calls made with Bearer; the guard applies before the query.
-  const limitResponse = await tetoDeEscritaDoToken(auth, "prospecting", requestId);
+  const limitResponse = await tokenWriteLimit(auth, "prospecting", requestId);
   if (limitResponse) return limitResponse;
 
   const { id } = await ctx.params;
@@ -119,7 +119,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     rotuloDaSituacao: (s) => traduzir(s, idioma),
   });
 
-  return comIdDaRequisicao(
+  return withRequestId(
     new Response(csv, {
       status: 200,
       headers: {

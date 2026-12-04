@@ -12,7 +12,7 @@ import type { Logger } from '@/lib/agent-engine/obs/logger';
 import type { RoleCheck } from '@/lib/auth/require-role';
 import type { AuthUser } from '@/lib/auth/types';
 
-import { registrarRespostaDeCasoObsoleto } from '@/lib/atendimento/aviso-caso-obsoleto';
+import { recordStaleCaseReply } from '@/lib/atendimento/aviso-caso-obsoleto';
 import { channelHealthTick } from '@/lib/agent-engine/health/circuit';
 import { enforceHolds } from '@/lib/agent-engine/edge/crm/session-watchdog';
 import { consultar } from '@/lib/external-db/conexao';
@@ -235,7 +235,7 @@ describe('#2624 · obsolete-case-warning.ts (registerObsoleteCaseResponse)', () 
     vi.mocked(resolveCaseFromHuman).mockRejectedValueOnce(new Error(MESSAGE));
 
     await expect(
-      registrarRespostaDeCasoObsoleto(pool, ORG, CASE_ID, USER_ID, 'respondido'),
+      recordStaleCaseReply(pool, ORG, CASE_ID, USER_ID, 'respondido'),
     ).rejects.toThrow(MESSAGE);
 
     expect(commandsOfTransaction(customer)).toEqual(['begin', 'rollback']);

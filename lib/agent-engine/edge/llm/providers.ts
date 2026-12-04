@@ -6,7 +6,7 @@ import type { LanguageModel } from 'ai';
 import { MockLanguageModelV3 } from 'ai/test';
 
 import { PROVEDOR_POR_ASSINATURA } from '@/lib/ai/pontos/provedores';
-import { fetchParaDestinoDaOrganizacao } from '@/lib/automation/destinos-internos-autorizados';
+import { fetchOrganizationDestination } from '@/lib/automation/destinos-internos-autorizados';
 
 import { allowlistedFetch, buildAllowlist } from '../egress';
 import { comCacheDaAnthropicNoOpenRouter, type CacheDaChamada } from './cache-da-openrouter';
@@ -237,7 +237,7 @@ export function createDefaultRegistry(opts?: {
       return createOpenAI({
         apiKey,
         baseURL: baseUrl,
-        fetch: fetchParaDestinoDaOrganizacao(contain(baseUrl)),
+        fetch: fetchOrganizationDestination(contain(baseUrl)),
 
 
         headers: { Accept: 'application/json' },

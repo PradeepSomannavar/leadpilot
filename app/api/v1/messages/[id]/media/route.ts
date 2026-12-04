@@ -5,9 +5,9 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
-import { comIdDaRequisicao, fail } from "@/lib/api/wrappers";
+import { withRequestId, fail } from "@/lib/api/wrappers";
 import { loadAuthUser } from "@/lib/auth/server";
-import { orgAtivaDaApi } from "@/lib/auth/require-role";
+import { apiActiveOrganization } from "@/lib/auth/require-role";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { logger } from "@/lib/logger";
 import { cabecalhoDeDownload, urlAssinadaParaDownload } from "@/lib/messaging/media/download-com-nome";
@@ -97,7 +97,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   }
   const authUser = await loadAuthUser();
   const t = (text: string) => traduzir(text, authUser?.idioma ?? "en");
-  const active = await orgAtivaDaApi(authUser, requestId);
+  const active = await apiActiveOrganization(authUser, requestId);
   if (!active.ok) return active.response;
   const activeOrg = active.org;
   if (!activeOrg) {
@@ -210,7 +210,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
         fileName ? { download: fileName } : undefined,
       );
     if (!signErr && signed?.signedUrl) {
-      const response = comIdDaRequisicao(NextResponse.redirect(
+      const response = withRequestId(NextResponse.redirect(
         fileName ? urlAssinadaParaDownload(signed.signedUrl, fileName) : signed.signedUrl,
         302,
       ), requestId);
@@ -235,7 +235,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
         // the truth ("there's nothing to serve"); 502 would accuse a failure that doesn't exist.
         return fail("not_found", t("Message has no media."), 404, { requestId });
       }
-      return comIdDaRequisicao(new Response(new Uint8Array(media.buffer), {
+      return withRequestId(new Response(new Uint8Array(media.buffer), {
         status: 200,
         headers: {
           "Content-Type": media.mime,

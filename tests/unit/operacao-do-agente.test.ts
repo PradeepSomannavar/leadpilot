@@ -20,7 +20,7 @@ import {
   execucoesDasRegras,
   listarRegrasAutomaticas,
 } from "@/lib/operacao/regras-automaticas";
-import { MENSAGEM_CAMPO_DE_DATA_DO_CONTATO } from "@/lib/automation/campo-do-gatilho-de-data";
+import { CONTACT_DATE_FIELD_MESSAGE } from "@/lib/automation/campo-do-gatilho-de-data";
 import { ORG_ID, OUTRA_ORG, PIPE, USER_ID, etapa, funilRow, makeDb } from "@/tests/helpers/stages-db-double";
 
 const AGENT: Actor = { type: "ai_agent", id: "aa11", role: "agent" };
@@ -164,7 +164,7 @@ describe("reconnecting via MCP undergoes the same refusal as the trigger by date
     const error = await refusal(() => definirRegraAtiva(deps(db, AGENT), { id: "r1", ativa: true }));
 
     expect(error.status).toBe(422);
-    expect(error.message).toBe(MENSAGEM_CAMPO_DE_DATA_DO_CONTATO);
+    expect(error.message).toBe(CONTACT_DATE_FIELD_MESSAGE);
     expect(db.escritas).toEqual([]);
   });
 

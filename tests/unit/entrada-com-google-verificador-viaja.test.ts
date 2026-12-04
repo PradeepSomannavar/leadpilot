@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { isPublicPath } from "@/lib/auth/public-paths";
-import { CAMINHO_DO_RETORNO_DO_GOOGLE, urlDeRetornoDoGoogle } from "@/lib/auth/entrada-com-google";
+import { CAMINHO_DO_RETORNO_DO_GOOGLE, googleReturnUrl } from "@/lib/auth/entrada-com-google";
 
 const SOURCE_CUSTOMER = readFileSync("lib/supabase/server.ts", "utf8");
 const SOURCE_OF_ACTION = readFileSync("app/actions/auth/signInWithGoogle.ts", "utf8");
@@ -76,26 +76,26 @@ describe("o redirectTo da ida", () => {
   const APP = "https://crm.exemplo.com.br";
 
   it("is absolute, in the installation domain, and points to the callback", () => {
-    expect(urlDeRetornoDoGoogle(APP)).toBe(`${APP}/auth/callback`);
+    expect(googleReturnUrl(APP)).toBe(`${APP}/auth/callback`);
   });
 
   it("takes the `next` request — it's the only channel that survives the jump by Google", () => {
-    const url = new URL(urlDeRetornoDoGoogle(APP, { next: "/app/inbox" }));
+    const url = new URL(googleReturnUrl(APP, { next: "/app/inbox" }));
     expect(url.searchParams.get("next")).toBe("/app/inbox");
   });
 
   it("discards external `next` — `safeNext` applies it, and the URL is ours", () => {
-    const url = new URL(urlDeRetornoDoGoogle(APP, { next: "https://evil.exemplo.com" }));
+    const url = new URL(googleReturnUrl(APP, { next: "https://evil.exemplo.com" }));
     expect(url.searchParams.get("next")).toBeNull();
     expect(url.host).toBe("crm.exemplo.com.br");
   });
 
   it("takes the invitation when there is, and nothing when there is not", () => {
     expect(
-      new URL(urlDeRetornoDoGoogle(APP, { convite: " tok " })).searchParams.get("convite"),
+      new URL(googleReturnUrl(APP, { convite: " tok " })).searchParams.get("convite"),
     ).toBe("tok");
     expect(
-      new URL(urlDeRetornoDoGoogle(APP, { convite: "   " })).searchParams.get("convite"),
+      new URL(googleReturnUrl(APP, { convite: "   " })).searchParams.get("convite"),
     ).toBeNull();
   });
 });

@@ -31,7 +31,7 @@ vi.mock("@/lib/ai/pontos/pkce-da-assinatura", () => ({
 }));
 vi.mock("@/lib/ai/credenciais/login-codex", () => ({ lerLoginCodex: async () => null }));
 vi.mock("@/lib/ai/credenciais/host-siwc", () => ({ lerOuCriarHostIdSiwc: async () => "host-1" }));
-vi.mock("@/lib/agenda/google/estado", () => ({ emitirEstado: () => "estado-assinado" }));
+vi.mock("@/lib/agenda/google/estado", () => ({ issueState: () => "estado-assinado" }));
 vi.mock("./_components/CredentialsList", () => ({ CredentialsList: () => null }));
 vi.mock("./_components/PainelDeLoginCodex", () => ({
   PainelDeLoginCodex: () => <div data-testid="painel-login-codex" />,

@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-import { comIdempotencia, hashDoCorpo, JANELA_DA_RESERVA_MS } from "@/lib/api/idempotency";
+import { withIdempotency, bodyHash, RESERVATION_WINDOW_MS } from "@/lib/api/idempotency";
 import { pgComoSupabase } from "../pg-como-supabase";
 
 const container = process.env.TEST_DB_CONTAINER;
@@ -21,7 +21,7 @@ const pool = new pg.Pool({
 const ORG = "c0115a00-0000-4000-8000-000000000778";
 const ENDPOINT = "/api/v1/message-templates";
 const BODY = { title: "corrida" };
-const HASH = hashDoCorpo(BODY);
+const HASH = bodyHash(BODY);
 
 beforeAll(async () => {
   await pool.query(
@@ -73,8 +73,8 @@ describe("idempotence — the reserve closes the race (real bank)", () => {
     const entry = { db, organizationId: ORG, endpoint: ENDPOINT, chave: key, corpo: BODY, executar: execute };
 
     const outcomes = await Promise.all([
-      comIdempotencia(entry),
-      comIdempotencia(entry),
+      withIdempotency(entry),
+      withIdempotency(entry),
     ]);
 
     expect(effects).toBe(1);
@@ -96,7 +96,7 @@ describe("idempotence — the reserve closes the race (real bank)", () => {
     };
     const entry = { db, organizationId: ORG, endpoint: ENDPOINT, chave: key, corpo: BODY, executar: execute };
 
-    expect(await comIdempotencia(entry)).toEqual({
+    expect(await withIdempotency(entry)).toEqual({
       tipo: "executou",
       resposta: { id: "t-2" },
       status: 201,
@@ -104,7 +104,7 @@ describe("idempotence — the reserve closes the race (real bank)", () => {
 
 
 
-    expect(await comIdempotencia(entry)).toEqual({
+    expect(await withIdempotency(entry)).toEqual({
       tipo: "replay",
       resposta: { id: "t-2" },
       status: 201,
@@ -121,11 +121,11 @@ describe("idempotence — the reserve closes the race (real bank)", () => {
 
   it("3. VIVA reservation of another request is not overridden: in_progress, no effect", async () => {
     const key = randomUUID();
-    await writeRow(key, null, null, `now() + interval '${JANELA_DA_RESERVA_MS / 1000} seconds'`);
+    await writeRow(key, null, null, `now() + interval '${RESERVATION_WINDOW_MS / 1000} seconds'`);
 
     const db = pgComoSupabase(pool);
     let effects = 0;
-    const outcome = await comIdempotencia({
+    const outcome = await withIdempotency({
       db,
       organizationId: ORG,
       endpoint: ENDPOINT,
@@ -147,7 +147,7 @@ describe("idempotence — the reserve closes the race (real bank)", () => {
 
     const db = pgComoSupabase(pool);
     let effects = 0;
-    const outcome = await comIdempotencia({
+    const outcome = await withIdempotency({
       db,
       organizationId: ORG,
       endpoint: ENDPOINT,
@@ -173,7 +173,7 @@ describe("idempotence — the reserve closes the race (real bank)", () => {
     await writeRow(key, 201, { id: "velho" }, "now() - interval '1 hour'");
 
     const db = pgComoSupabase(pool);
-    const outcome = await comIdempotencia({
+    const outcome = await withIdempotency({
       db,
       organizationId: ORG,
       endpoint: ENDPOINT,
@@ -194,7 +194,7 @@ describe("idempotence — the reserve closes the race (real bank)", () => {
 
     const db = pgComoSupabase(pool);
     let effects = 0;
-    const outcome = await comIdempotencia({
+    const outcome = await withIdempotency({
       db,
       organizationId: ORG,
       endpoint: ENDPOINT,

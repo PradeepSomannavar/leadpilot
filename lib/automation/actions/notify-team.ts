@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { carregarResumoParaAEquipe, leadDoContexto } from "../resumo-do-evento";
+import { loadTeamSummary, leadFromContext } from "../resumo-do-evento";
 import type { ActionCtx, ActionExecutor, ActionResultDetail } from "../types";
 import { registerAction } from "@/lib/automation/actions";
 import type { ModeloDoAviso } from "@/lib/escalacao/modelo-do-aviso";
@@ -218,10 +218,10 @@ export async function executeNotifyTeam(
     return { type: TYPE, status: "failed", detail: { reason: "canal_nao_suportado" } };
   }
 
-  const lead = leadDoContexto(ctx.context.lead);
+  const lead = leadFromContext(ctx.context.lead);
   if (lead === null) return emptySummary("sem_negocio_no_evento");
 
-  const summary = await carregarResumoParaAEquipe({
+  const summary = await loadTeamSummary({
     admin: ctx.admin,
     organizationId: ctx.organizationId,
     regra: ctx.ruleName,

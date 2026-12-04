@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ALVO_DE_VINCULO_DO_AGENDAMENTO, VINCULO_DE_AGENDAMENTO } from "@/lib/agenda/tipos";
-import type { ResultadoDaConsulta } from "@/lib/agenda/consulta";
+import type { AvailabilityQueryResult } from "@/lib/agenda/consulta";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 
 vi.mock("@/lib/audit", () => ({
@@ -13,10 +13,10 @@ vi.mock("@/lib/audit", () => ({
 
 vi.mock("@/lib/agenda/consulta", async (original) => {
   const real = await original<typeof import("@/lib/agenda/consulta")>();
-  return { ...real, horariosLivresDaOrg: vi.fn() };
+  return { ...real, organizationAvailableSlots: vi.fn() };
 });
 
-const { horariosLivresDaOrg: timesFreeOfOrg } = await import("@/lib/agenda/consulta");
+const { organizationAvailableSlots: timesFreeOfOrg } = await import("@/lib/agenda/consulta");
 const { marcarAgendamentoHandler: markAppointmentHandler, alterarAgendamentoHandler: changeAppointmentHandler, cancelarAgendamentoHandler: cancelAppointmentHandler } =
   await import("@/app/api/v1/agenda/agendamentos/_handler");
 
@@ -58,7 +58,7 @@ function dealOpen(): Row {
   };
 }
 
-function coletaOk(): ResultadoDaConsulta {
+function coletaOk(): AvailabilityQueryResult {
   const start = new Date(scheduleOfertado);
   return {
     ok: true,

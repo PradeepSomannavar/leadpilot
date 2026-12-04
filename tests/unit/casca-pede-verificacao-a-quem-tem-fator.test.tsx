@@ -59,10 +59,10 @@ vi.mock("next/navigation", () => ({
 }));
 
 
-vi.mock("@/lib/auth/poder-de-plataforma", () => ({ agindoPeloPoderDePlataforma: async () => false }));
+vi.mock("@/lib/auth/poder-de-plataforma", () => ({ isActingWithPlatformAuthority: async () => false }));
 vi.mock("@/lib/channels/health", () => ({ listarConexoesCaidas: async () => [] }));
 vi.mock("@/lib/instalacao/modulos", () => ({ modulosLigados: async () => [] }));
-vi.mock("@/lib/auth/vinculo-revogado", () => ({ acessoFoiRevogado: async () => false }));
+vi.mock("@/lib/auth/vinculo-revogado", () => ({ wasAccessRevoked: async () => false }));
 vi.mock("@/lib/branding/instalacao", () => ({ marcaDaInstalacao: async () => null }));
 vi.mock("@/lib/branding/saida", () => ({
   marcaDaSaida: async () => ({ nome: "Deskcomm", logoUrl: null }),

@@ -15,7 +15,7 @@ const deps = vi.hoisted(() => ({
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: deps.support }));
 vi.mock("@/lib/api/auth-dual", () => ({
   resolveAuthDual: deps.authz,
-  tetoDeEscritaDoToken: deps.teto,
+  tokenWriteLimit: deps.teto,
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: deps.admin }));
 vi.mock("@/lib/audit", () => ({ audit: deps.audit }));

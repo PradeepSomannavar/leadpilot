@@ -1,4 +1,4 @@
-import { escritaComMarca, marcaDoAssistido } from "@/lib/automation/parada-no-assistido";
+import { writeWithMarker, assistedModeMarker } from "@/lib/automation/parada-no-assistido";
 import { guardServiceEffect } from "@/lib/atendimento/fronteira-server";
 import { observeServiceOrigin } from "@/lib/atendimento/origem";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -314,7 +314,7 @@ function actorAuditPayload(actor: Actor): {
     return {
       actorUserId: null,
       // The INHERITED mark (doc 301 = B): the rule ran because of AI in assisted mode.
-      metadataActor: { actor_type: "webhook_source", actor_id: actor.id, ...marcaDoAssistido(actor) },
+      metadataActor: { actor_type: "webhook_source", actor_id: actor.id, ...assistedModeMarker(actor) },
     };
   }
   // SERVER TOKEN is its own case, not the `else` for `ai_agent`: without this
@@ -334,7 +334,7 @@ function actorAuditPayload(actor: Actor): {
       actor_id: actor.id,
       ...(actor.api_token_id ? { actor_api_token_id: actor.api_token_id } : {}),
       // Doc 301 = B: the AI action in assisted mode holds the automation that speaks to the customer.
-      ...marcaDoAssistido(actor),
+      ...assistedModeMarker(actor),
     },
   };
 }
@@ -1122,7 +1122,7 @@ export async function updateLeadHandler(
   await guardServiceEffect();
   // Doc 301 = B: changing the owner emits `lead.assigned` via the TRIGGER, and the
   // trigger sees the assisted-mode mark only through the header (`escritaComMarca`).
-  const { data: updated, error: updErr } = await escritaComMarca(
+  const { data: updated, error: updErr } = await writeWithMarker(
     supabase
       .from("crm_leads")
       .update(patch)
@@ -1616,7 +1616,7 @@ export async function moveLeadHandler(
   await guardServiceEffect();
   // Doc 301 = B: won/lost stages emit `lead.won`/`lead.lost` via the TRIGGER,
   // and the trigger sees the assisted-mode mark only in the header (`escritaComMarca`).
-  const { data: updated, error: updErr } = await escritaComMarca(
+  const { data: updated, error: updErr } = await writeWithMarker(
     supabase
       .from("crm_leads")
       .update({

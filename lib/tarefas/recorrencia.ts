@@ -1,8 +1,8 @@
 import { z } from "zod";
 
 import type { Db } from "@/lib/db";
-import { instanteDe, partesNoFuso } from "@/lib/agenda/fuso";
-import { fusoDaOrganizacao } from "@/lib/automation/cron-de-data";
+import { instantFor, partsInTimeZone } from "@/lib/agenda/fuso";
+import { organizationTimeZone } from "@/lib/automation/cron-de-data";
 import type { RegraDeRecorrencia } from "@/lib/tarefas/tipos";
 
 export const DIAS_DA_SEMANA = [0, 1, 2, 3, 4, 5, 6] as const;
@@ -54,12 +54,12 @@ export function proximaOcorrencia(
 ): Date | null {
   if (!ruleLocal.ativa) return null;
 
-  const today = partesNoFuso(now, timezoneLocal);
+  const today = partsInTimeZone(now, timezoneLocal);
   for (let advance = 0; advance <= 7; advance += 1) {
     const dayLocal2 = new Date(Date.UTC(today.ano, today.mes - 1, today.dia + advance));
     if (!ruleLocal.dias.includes(dayLocal2.getUTCDay())) continue;
 
-    const candidate = instanteDe(
+    const candidate = instantFor(
       { ano: dayLocal2.getUTCFullYear(), mes: dayLocal2.getUTCMonth() + 1, dia: dayLocal2.getUTCDate(), hora: ruleLocal.hora },
       timezoneLocal,
     );
@@ -83,7 +83,7 @@ export interface OcorrenciaAResolver {
 export function ocorrenciasAResolver(
   series: readonly SerieDoBanco[],
   nowLocal: Date,
-  timezoneOf: (timezone: string | null) => string = fusoDaOrganizacao,
+  timezoneOf: (timezone: string | null) => string = organizationTimeZone,
 ): OcorrenciaAResolver[] {
   const resolvedItems: OcorrenciaAResolver[] = [];
   for (const seriesLocal of series) {

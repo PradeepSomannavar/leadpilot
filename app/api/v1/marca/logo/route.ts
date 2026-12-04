@@ -6,12 +6,12 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
 import { fail, ok } from "@/lib/api/wrappers";
-import { lerCorpoComTeto } from "@/lib/api/corpo-com-teto";
+import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
 import { audit } from "@/lib/audit";
-import { EscritaDePlatformAdminNegada, requirePlatformAdminEscrita } from "@/lib/auth/requirePlatformAdmin";
-import { loadAuthUser, mfaEmDivida } from "@/lib/auth/server";
-import { orgAtivaDaApi } from "@/lib/auth/require-role";
-import { escreveComoPlatformAdmin, roleAtLeast } from "@/lib/auth/types";
+import { PlatformAdminWriteDenied, requirePlatformAdminWrite } from "@/lib/auth/requirePlatformAdmin";
+import { loadAuthUser, isMfaOutstanding } from "@/lib/auth/server";
+import { apiActiveOrganization } from "@/lib/auth/require-role";
+import { canWriteAsPlatformAdmin, roleAtLeast } from "@/lib/auth/types";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { invalidarMarcaDaInstalacao } from "@/lib/branding/instalacao";
 import {
@@ -92,9 +92,9 @@ async function resolveContext(scope: Scope): Promise<{ ctx: BrandingContext } | 
     // `requirePlatformAdminEscrita` checks the active row, `full` scope, and session
     // MFA. It REDIRECTS anyone who is not a platform admin;
     try {
-      await requirePlatformAdminEscrita();
+      await requirePlatformAdminWrite();
     } catch (err) {
-      if (err instanceof EscritaDePlatformAdminNegada) {
+      if (err instanceof PlatformAdminWriteDenied) {
         return { recusa: { codigo: err.code, mensagem: err.message, status: 403 } };
       }
       return {
@@ -108,7 +108,7 @@ async function resolveContext(scope: Scope): Promise<{ ctx: BrandingContext } | 
     return { ctx: { escopo: scope, userId: user.id, prefixo: PREFIXO_DA_INSTALACAO } };
   }
 
-  const activeContext = await orgAtivaDaApi(user);
+  const activeContext = await apiActiveOrganization(user);
   if (!activeContext.ok) {
     return {
       recusa: {
@@ -124,7 +124,7 @@ async function resolveContext(scope: Scope): Promise<{ ctx: BrandingContext } | 
       recusa: { codigo: "forbidden_tenant", mensagem: "No active organization.", status: 403 },
     };
   }
-  if (!escreveComoPlatformAdmin(user) && !roleAtLeast(org.role, "admin")) {
+  if (!canWriteAsPlatformAdmin(user) && !roleAtLeast(org.role, "admin")) {
     return {
       recusa: {
         codigo: "forbidden_role",
@@ -135,7 +135,7 @@ async function resolveContext(scope: Scope): Promise<{ ctx: BrandingContext } | 
   }
   // Deliberately AFTER the role check, as in `updateMarcaDaOrganizacao.ts`:
   // callers who lack the role get `forbidden_role`, which describes their actual denial.
-  if (await mfaEmDivida()) {
+  if (await isMfaOutstanding()) {
     return {
       recusa: {
         codigo: "mfa_required",
@@ -308,7 +308,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   // Read before the session (scope selects the context), so cap it before
   // anything else: 64 KB of headroom for the envelope above the logo limit.
-  const body = await lerCorpoComTeto(req, TAMANHO_MAXIMO_DO_LOGO + 64 * 1024, {
+  const body = await readSizeLimitedBody(req, TAMANHO_MAXIMO_DO_LOGO + 64 * 1024, {
     requestId,
     acimaDoTeto:
       "The logo needs to be up to 512 KB. A larger file goes entirely to the browser on every page.",

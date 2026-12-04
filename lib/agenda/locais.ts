@@ -1,4 +1,4 @@
-export const LOCAIS_DE_ATENDIMENTO: ReadonlyArray<{ valor: string; rotulo: string }> = [
+export const SERVICE_LOCATIONS: ReadonlyArray<{ valor: string; rotulo: string }> = [
   { valor: "in_person", rotulo: "In person" },
   { valor: "phone", rotulo: "Phone" },
   { valor: "whatsapp", rotulo: "WhatsApp" },
@@ -6,12 +6,12 @@ export const LOCAIS_DE_ATENDIMENTO: ReadonlyArray<{ valor: string; rotulo: strin
   { valor: "google_meet", rotulo: "Google Meet" },
 ];
 
-export function rotuloDoLocal(
+export function locationLabel(
   kind: string | null | undefined,
   details?: string | null,
 ): string | undefined {
   if (!kind) return undefined;
-  const base = LOCAIS_DE_ATENDIMENTO.find((l) => l.valor === kind)?.rotulo ?? kind;
+  const base = SERVICE_LOCATIONS.find((l) => l.valor === kind)?.rotulo ?? kind;
   const extra = details?.trim();
   return extra ? `${base} · ${extra}` : base;
 }

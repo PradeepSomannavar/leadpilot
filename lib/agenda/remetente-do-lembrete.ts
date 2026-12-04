@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { PROVIDERS_DE_TELEFONE, transportaMensagem } from "@/lib/channels/capabilities";
 import { canalAceitaTextoLivreAgora } from "@/lib/channels/janela";
 
-export interface CanalDoLembrete {
+export interface ReminderChannel {
   id: string;
   provider: string | null;
   status: string;
@@ -12,28 +12,28 @@ export interface CanalDoLembrete {
   lastInboundAt: string | null;
 }
 
-export type MotivoSemRemetente =
+export type MissingSenderReason =
   | "falha_ao_ler_remetente"
   | "conversa_do_compromisso_invalida"
   | "canal_indicado_indisponivel"
   | "canal_fora_da_janela_24h"
   | "sem_canal"
   | "remetente_ambiguo";
-export type RemetenteDoLembrete =
-  | { canal: CanalDoLembrete; motivo: null }
+export type ReminderSender =
+  | { canal: ReminderChannel; motivo: null }
   | {
       canal: null;
-      motivo: MotivoSemRemetente;
-      foraDaJanela?: CanalDoLembrete;
+      motivo: MissingSenderReason;
+      foraDaJanela?: ReminderChannel;
     };
 
-export function decidirRemetenteDoLembrete(
-  channels: CanalDoLembrete[],
+export function decideReminderSender(
+  channels: ReminderChannel[],
   specifiedChannelId: string | null,
   now: Date,
   contactPhone?: string | null,
-): RemetenteDoLembrete {
-  const operational = (c: CanalDoLembrete) =>
+): ReminderSender {
+  const operational = (c: ReminderChannel) =>
     c.status === "WORKING" &&
     !c.archived_at &&
     c.metadata?.disabled !== true &&
@@ -46,7 +46,7 @@ export function decidirRemetenteDoLembrete(
       : { canal: null, motivo: "canal_fora_da_janela_24h", foraDaJanela: channel };
   }
 
-  const prefer = (list: CanalDoLembrete[]) => {
+  const prefer = (list: ReminderChannel[]) => {
     if (contactPhone === undefined) return list;
     const hasPhone = Boolean(contactPhone?.trim());
     const preferred = list.filter(
@@ -68,13 +68,13 @@ export function decidirRemetenteDoLembrete(
     : { canal: null, motivo: "canal_fora_da_janela_24h" };
 }
 
-export async function resolverRemetenteDoLembrete(
+export async function resolveReminderSender(
   admin: SupabaseClient,
   compromisso: { organization_id: string; contact_id: string; conversation_id?: string | null },
   typeChannelId: string | null,
   now: Date,
   contactPhone?: string | null,
-): Promise<RemetenteDoLembrete> {
+): Promise<ReminderSender> {
   const org = compromisso.organization_id;
   let specified = typeChannelId;
   if (!specified && compromisso.conversation_id) {
@@ -101,7 +101,7 @@ export async function resolverRemetenteDoLembrete(
   if (!specified && count != null && count > (data?.length ?? 0)) {
     return { canal: null, motivo: "remetente_ambiguo" };
   }
-  const channels: CanalDoLembrete[] = (data ?? []).map((c) => ({ ...c, lastInboundAt: null }));
+  const channels: ReminderChannel[] = (data ?? []).map((c) => ({ ...c, lastInboundAt: null }));
   const restricted = channels.filter(
     (c) => transportaMensagem(c.provider) && !canalAceitaTextoLivreAgora(c.provider, null, now),
   );
@@ -127,6 +127,6 @@ export async function resolverRemetenteDoLembrete(
       }
     }
   }
-  return decidirRemetenteDoLembrete(channels, specified, now, contactPhone);
+  return decideReminderSender(channels, specified, now, contactPhone);
 }
 

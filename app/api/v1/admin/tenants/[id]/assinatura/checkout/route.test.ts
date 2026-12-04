@@ -15,11 +15,11 @@ const h = vi.hoisted(() => ({
   banco: undefined as unknown as BancoFalso,
 }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
-vi.mock("@/lib/auth/server", () => ({ mfaEmDivida: async () => false, loadAuthUser: async () => null }));
+vi.mock("@/lib/auth/server", () => ({ isMfaOutstanding: async () => false, loadAuthUser: async () => null }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/auth/requirePlatformAdmin", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/auth/requirePlatformAdmin")>()),
-  requirePlatformAdminEscrita: h.escrita,
+  requirePlatformAdminWrite: h.escrita,
 }));
 vi.mock("@/lib/instalacao/modulos", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/instalacao/modulos")>()),
@@ -32,7 +32,7 @@ vi.mock("@/lib/cobranca/configuracao", () => ({ provedorDaInstalacao: async () =
 vi.mock("@/lib/cobranca/provedores", () => ({ adaptador: () => h.ad, modoDoProvedor: async () => "teste" }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: async () => ({ allowed: h.taxaOk }) }));
 
-import { EscritaDePlatformAdminNegada } from "@/lib/auth/requirePlatformAdmin";
+import { PlatformAdminWriteDenied } from "@/lib/auth/requirePlatformAdmin";
 import { ErroDoProvedor } from "@/lib/cobranca/provedores/contrato";
 
 import { POST } from "./route";
@@ -256,8 +256,8 @@ describe("POST /admin/tenants/[id]/assinatura/checkout — generate payment link
 describe.each([
   ["módulo desligado", () => { h.ligada = false; }, TENANT, 404, "not_found"],
   ["id que não é UUID", () => {}, "x", 404, "not_found"],
-  ["support_readonly", () => { h.escrita.mockRejectedValueOnce(new EscritaDePlatformAdminNegada("forbidden_scope", "read-only")); }, TENANT, 403, "forbidden_scope"],
-  ["dívida de MFA", () => { h.escrita.mockRejectedValueOnce(new EscritaDePlatformAdminNegada("mfa_required", "prove o fator")); }, TENANT, 403, "mfa_required"],
+  ["support_readonly", () => { h.escrita.mockRejectedValueOnce(new PlatformAdminWriteDenied("forbidden_scope", "read-only")); }, TENANT, 403, "forbidden_scope"],
+  ["dívida de MFA", () => { h.escrita.mockRejectedValueOnce(new PlatformAdminWriteDenied("mfa_required", "prove o fator")); }, TENANT, 403, "mfa_required"],
 ] as const)("guard: %s", (_case, preparar, id, status, codigo) => {
   it(`${status} ${codigo}, without database queries or provider calls`, async () => {
     preparar();

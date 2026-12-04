@@ -1,40 +1,40 @@
 import { guardServiceEffect } from "@/lib/atendimento/fronteira-server";
 import { currentExecutionBoundary } from "@/lib/atendimento/fronteira-server";
-import { atualizarFontesDoServico } from "@/lib/agenda/servicos/consulta";
-import { execucaoDoServico, reciboDoServico, rpcDoServico } from "@/lib/agenda/servicos/escrita";
+import { updateServiceSources } from "@/lib/agenda/servicos/consulta";
+import { serviceExecution, serviceReceipt, serviceRpc } from "@/lib/agenda/servicos/escrita";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { randomUUID } from "node:crypto";
 import type { Json } from "@/lib/database.types";
 /** The RULE for booking, rescheduling and cancelling — outside the route, on purpose. */
 import {
-  payloadDoAviso,
-  type RecorteDoCompromisso,
-  type TipoDoAtendimento,
+  noticePayload,
+  type AppointmentSlice,
+  type AppointmentServiceType,
 } from "@/lib/agenda/aviso-do-compromisso";
-import { coletaOQueOcupa, horariosLivresDaOrg } from "@/lib/agenda/consulta";
-import { normalizarConvidadosDaEquipe, separarConvidadosDaEquipe } from "@/lib/agenda/convidados-da-equipe";
+import { collectBusyTimes, organizationAvailableSlots } from "@/lib/agenda/consulta";
+import { normalizeTeamGuests, splitTeamGuests } from "@/lib/agenda/convidados-da-equipe";
 import {
-  DURACAO_MAXIMA_MIN,
-  DURACAO_MINIMA_MIN,
-  duracaoEscolhidaValida,
+  MAX_DURATION_MIN,
+  MIN_DURATION_MIN,
+  isSelectedDurationValid,
 } from "@/lib/agenda/duracao-escolhida";
-import { aposVagaLiberada, fecharEncaixeConfirmado } from "@/lib/agenda/encaixe-supabase";
-import { colide } from "@/lib/agenda/horarios-livres";
+import { afterSlotReleased, closeConfirmedWaitlistOffer } from "@/lib/agenda/encaixe-supabase";
+import { overlaps } from "@/lib/agenda/horarios-livres";
 import {
-  atividadeDaTransicao,
-  autorParaTimeline,
-  gatilhoDaTransicao,
-  type SituacaoAnterior,
-  type Transicao,
+  transitionActivity,
+  actorForTimeline,
+  transitionTrigger,
+  type PreviousStatus,
+  type Transition,
 } from "@/lib/agenda/laco";
 import {
   ALVO_DE_VINCULO_DO_AGENDAMENTO,
   ENTIDADE_DO_AGENDAMENTO,
-  NOME_GENERICO_DO_TIPO,
+  GENERIC_TYPE_NAME,
   VINCULO_DE_AGENDAMENTO,
 } from "@/lib/agenda/tipos";
 import { ApiError } from "@/lib/api/types";
-import { comIdempotencia, hashDoCorpo } from "@/lib/api/idempotency";
+import { withIdempotency, bodyHash } from "@/lib/api/idempotency";
 import type { Actor, HandlerCtx } from "@/lib/api/handlers/types";
 import { audit } from "@/lib/audit";
 import { roleAtLeast } from "@/lib/auth/types";
@@ -53,7 +53,7 @@ async function checkedTeamGuests(
   ctx: { organization_id: string; requestId: string },
   ids: readonly string[] | null | undefined,
 ): Promise<string[]> {
-  const requested = normalizarConvidadosDaEquipe(ids);
+  const requested = normalizeTeamGuests(ids);
   if (!requested.length) return [];
   const { data, error } = await supabase
     .from("user_organizations")
@@ -62,7 +62,7 @@ async function checkedTeamGuests(
     .in("user_id", requested)
     .is("revoked_at", null);
   if (error) throw new ApiError(500, "internal_error", undefined, ctx.requestId, error.message);
-  const { aceitos: accepted, recusados: rejected } = separarConvidadosDaEquipe(
+  const { aceitos: accepted, recusados: rejected } = splitTeamGuests(
     requested,
     new Set(((data ?? []) as Array<{ user_id: string }>).map((m) => String(m.user_id).toLowerCase())),
   );
@@ -214,10 +214,10 @@ export async function marcarAgendamentoHandler(
 ): Promise<Record<string, unknown>> {
   const idempotencyKey =
     ctx.idempotencyKey ??
-    (ctx.sourceJobId ? `agent-job:${ctx.sourceJobId}:${hashDoCorpo(input)}` : null);
+    (ctx.sourceJobId ? `agent-job:${ctx.sourceJobId}:${bodyHash(input)}` : null);
   if (idempotencyKey === null) return runAppointmentCreation(supabase, ctx, input);
 
-  const outcome = await comIdempotencia({
+  const outcome = await withIdempotency({
     db: supabase,
     organizationId: ctx.organization_id,
     endpoint: CALENDAR_IDEMPOTENCY_ENDPOINT,
@@ -252,7 +252,7 @@ export async function marcarAgendamentoHandler(
     const { data: rows, error } = await supabase.from("calendar_appointments").select("*")
       .eq("organization_id", ctx.organization_id).in("id", receipts.map((r) => String(r.id)));
     if (error || !rows || rows.length !== receipts.length) throw new ApiError(409, "conflict", undefined, ctx.requestId, "The receipt changed. Check the current bookings before continuing.");
-    const current = rows.map((row) => reciboDoServico({ ...row, deduplicated: true }));
+    const current = rows.map((row) => serviceReceipt({ ...row, deduplicated: true }));
     return { ...current[0], ...(Array.isArray(outcome.resposta.appointments) ? { appointments: current } : {}) };
   }
   return outcome.resposta;
@@ -267,13 +267,13 @@ async function runAppointmentCreation(
 
   // THE DURATION CHOSEN WHEN BOOKING (issue #3709). Outside the templates' range it is a
   // NAMED refusal, not a silent swap for the default:
-  if (input.duration_minutes !== undefined && !duracaoEscolhidaValida(input.duration_minutes)) {
+  if (input.duration_minutes !== undefined && !isSelectedDurationValid(input.duration_minutes)) {
     throw new ApiError(
       422,
       "agenda_duracao_invalida",
       undefined,
       ctx.requestId,
-      `The duration must be a whole number of minutes between ${DURACAO_MINIMA_MIN} and ${DURACAO_MAXIMA_MIN}.`,
+      `The duration must be a whole number of minutes between ${MIN_DURATION_MIN} and ${MAX_DURATION_MIN}.`,
     );
   }
 
@@ -317,24 +317,24 @@ async function runAppointmentCreation(
       );
     }
     // Explicit server refresh. The human mutation below still goes through the session and the native writer.
-    await atualizarFontesDoServico(ctx.actor.type === "user" ? createAdminClient() : supabase, ctx.organization_id, eventType.id, input.owner_user_id);
+    await updateServiceSources(ctx.actor.type === "user" ? createAdminClient() : supabase, ctx.organization_id, eventType.id, input.owner_user_id);
     const booking = eventType.location_kind === "google_meet" ? ctx.meetingBooking : undefined;
     if (booking && (booking.boundary.organization_id !== ctx.organization_id || booking.boundary.contact_id !== input.contact_id || ctx.actor.type !== "ai_agent"))
       throw new ApiError(403, "forbidden", undefined, ctx.requestId, "This conversation's thread changed.");
     await guardServiceEffect();
     const serviceInput = { ...input, expected_revision: input.expected_service_revision,
-        operation_key: ctx.idempotencyKey ?? (ctx.sourceJobId ? `agent-job:${ctx.sourceJobId}:${hashDoCorpo(input)}` : randomUUID()),
+        operation_key: ctx.idempotencyKey ?? (ctx.sourceJobId ? `agent-job:${ctx.sourceJobId}:${bodyHash(input)}` : randomUUID()),
         conversation_id: currentExecutionBoundary()?.conversation_id ?? input.conversation_id ?? null,
         meeting_delivery: booking ? { state: "waiting_for_link", generation: randomUUID(), service_boundary: booking.boundary,
           source_operation_id: booking.sourceJobId, booking_claim: booking.claim, authorized_by: { kind: ctx.actor.type, id: ctx.actor.id } } : { state: "none" } };
     const raw = ctx.actor.type === "user"
-      ? await rpcDoServico(supabase, ctx, "fn_appointment_change", { p_id: null, p_revision: null, p_patch: { create_service_booking: serviceInput } }, false)
-      : await rpcDoServico(supabase, ctx, input.participants ? "fn_calendar_service_book_group" : "fn_calendar_service_book", { p_input: serviceInput, p_execution: execucaoDoServico() });
-    const rows = (Array.isArray(raw) ? raw : [raw]).map(reciboDoServico);
+      ? await serviceRpc(supabase, ctx, "fn_appointment_change", { p_id: null, p_revision: null, p_patch: { create_service_booking: serviceInput } }, false)
+      : await serviceRpc(supabase, ctx, input.participants ? "fn_calendar_service_book_group" : "fn_calendar_service_book", { p_input: serviceInput, p_execution: serviceExecution() });
+    const rows = (Array.isArray(raw) ? raw : [raw]).map(serviceReceipt);
     for (const row of rows.filter((r) => !r.deduplicated)) {
-      const transition: Transicao = row.status === "pending" ? "pending" : "confirmed";
+      const transition: Transition = row.status === "pending" ? "pending" : "confirmed";
       await closeTheLoop(supabase, ctx, { appointmentId: String(row.id), contactId: input.contact_id ?? null,
-        atividade: atividadeDaTransicao(null, transition), gatilho: gatilhoDaTransicao(null, transition), transicao: transition,
+        atividade: transitionActivity(null, transition), gatilho: transitionTrigger(null, transition), transicao: transition,
         fusoDoCompromisso: String(row.time_zone), nomeDoTipo: eventType.name });
       void audit({ action: "agenda.appointment_created", actorUserId: ctx.actor.type === "user" ? ctx.actor.id : null,
         organizationId: ctx.organization_id, resourceType: "calendar_appointment", resourceId: row.id, requestId: ctx.requestId,
@@ -444,12 +444,12 @@ async function runAppointmentCreation(
     throw new ApiError(500, "internal_error", undefined, ctx.requestId, insertError.message);
   }
 
-  const transition: Transicao = created.status === "pending" ? "pending" : "confirmed";
+  const transition: Transition = created.status === "pending" ? "pending" : "confirmed";
   await closeTheLoop(supabase, ctx, {
     appointmentId: created.id,
     contactId: input.contact_id ?? null,
-    atividade: atividadeDaTransicao(null, transition),
-    gatilho: gatilhoDaTransicao(null, transition),
+    atividade: transitionActivity(null, transition),
+    gatilho: transitionTrigger(null, transition),
     transicao: transition,
     fusoDoCompromisso: created.time_zone,
     nomeDoTipo: eventType.name,
@@ -534,16 +534,16 @@ export async function alterarAgendamentoHandler(
       input.team_guest_user_ids,
     );
   }
-  let transition: Transicao | null = null;
+  let transition: Transition | null = null;
 
   /** THE NEW DURATION (#4450) — the SAME rule as creation. */
-  if (input.duration_minutes !== undefined && !duracaoEscolhidaValida(input.duration_minutes)) {
+  if (input.duration_minutes !== undefined && !isSelectedDurationValid(input.duration_minutes)) {
     throw new ApiError(
       422,
       "agenda_duracao_invalida",
       undefined,
       ctx.requestId,
-      `The duration must be a whole number of minutes between ${DURACAO_MINIMA_MIN} and ${DURACAO_MAXIMA_MIN}.`,
+      `The duration must be a whole number of minutes between ${MIN_DURATION_MIN} and ${MAX_DURATION_MIN}.`,
     );
   }
 
@@ -592,7 +592,7 @@ export async function alterarAgendamentoHandler(
     if (!sameStart || !sameDuration) {
       // RESCHEDULING follows the same asymmetry as booking (`requireFreeTime`):
       if (atual.service_occurrence_id) {
-        await atualizarFontesDoServico(ctx.actor.type === "user" ? createAdminClient() : supabase, ctx.organization_id, eventType.id, atual.owner_user_id as string | null);
+        await updateServiceSources(ctx.actor.type === "user" ? createAdminClient() : supabase, ctx.organization_id, eventType.id, atual.owner_user_id as string | null);
         if (input.starts_at) changes.starts_at = newStart.toISOString();
       } else {
       const availability = await requireFreeTime(supabase, ctx, {
@@ -645,8 +645,8 @@ export async function alterarAgendamentoHandler(
     await closeTheLoop(supabase, ctx, {
       appointmentId: atual.id as string,
       contactId: (atual.contact_id as string | null) ?? null,
-      atividade: atividadeDaTransicao(atual.status as SituacaoAnterior, transition),
-      gatilho: gatilhoDaTransicao(atual.status as SituacaoAnterior, transition),
+      atividade: transitionActivity(atual.status as PreviousStatus, transition),
+      gatilho: transitionTrigger(atual.status as PreviousStatus, transition),
       transicao: transition,
       fusoDoCompromisso: String(saved.time_zone),
       nomeDoTipo: await appointmentTypeName(supabase, ctx, atual.event_type_id as string | null),
@@ -663,7 +663,7 @@ export async function alterarAgendamentoHandler(
   // The slot held by the waiting list can be confirmed through any calendar
   // door (screen, `crm_confirm_appointment`): the enrollment closes here, in one place.
   if (String(saved.status ?? "") === "confirmed" && String(atual.status) !== "confirmed") {
-    await fecharEncaixeConfirmado({ organizationId: ctx.organization_id, appointmentId: input.id });
+    await closeConfirmedWaitlistOffer({ organizationId: ctx.organization_id, appointmentId: input.id });
   }
 
   if (!transition) void audit({action:"agenda.appointment_updated",actorUserId:ctx.actor.type==="user"?ctx.actor.id:null,
@@ -709,8 +709,8 @@ export async function cancelarAgendamentoHandler(
   await closeTheLoop(supabase, ctx, {
     appointmentId: atual.id as string,
     contactId: (atual.contact_id as string | null) ?? null,
-    atividade: atividadeDaTransicao(atual.status as SituacaoAnterior, "cancelled"),
-    gatilho: gatilhoDaTransicao(atual.status as SituacaoAnterior, "cancelled"),
+    atividade: transitionActivity(atual.status as PreviousStatus, "cancelled"),
+    gatilho: transitionTrigger(atual.status as PreviousStatus, "cancelled"),
     transicao: "cancelled",
     fusoDoCompromisso: atual.time_zone as string,
     nomeDoTipo: await appointmentTypeName(supabase, ctx, atual.event_type_id as string | null),
@@ -728,7 +728,7 @@ export async function cancelarAgendamentoHandler(
 
   // The slot opened: with the waiting-list module on, it moves along now,
   // not in a sweep minutes later. `aposVagaLiberada` doesn't throw.
-  await aposVagaLiberada({
+  await afterSlotReleased({
     organizationId: ctx.organization_id,
     appointmentId: atual.id as string,
     agora: new Date(),
@@ -744,7 +744,7 @@ async function appointmentTypeName(
   ctx: HandlerCtx,
   eventTypeId: string | null,
 ): Promise<string> {
-  if (!eventTypeId) return NOME_GENERICO_DO_TIPO;
+  if (!eventTypeId) return GENERIC_TYPE_NAME;
   const { data } = await supabase
     .from("calendar_event_types")
     .select("name")
@@ -754,7 +754,7 @@ async function appointmentTypeName(
   const typeName = (data as { name?: string | null } | null)?.name;
   // The type deleted after the appointment is the only path here. A failed
   // read MUST NOT undo a cancellation already written.
-  return typeName?.trim() ? typeName : NOME_GENERICO_DO_TIPO;
+  return typeName?.trim() ? typeName : GENERIC_TYPE_NAME;
 }
 
 async function requireAppointment(
@@ -790,7 +790,7 @@ export function podeMarcarForaDaGrade(actor: Actor): boolean {
 function blockDuration(startISO: string, endISO: string | null, defaultMin: number): number {
   if (!endISO) return defaultMin;
   const minutes = Math.round((new Date(endISO).getTime() - new Date(startISO).getTime()) / 60_000);
-  return duracaoEscolhidaValida(minutes) ? minutes : defaultMin;
+  return isSelectedDurationValid(minutes) ? minutes : defaultMin;
 }
 
 /** Can the requested time be booked by WHOEVER is asking? */
@@ -811,7 +811,7 @@ async function requireFreeTime(
     ignorarAgendamentoId?: string;
   },
 ): Promise<{ fusoDaRegra: string }> {
-  const availability = await horariosLivresDaOrg(supabase, ctx.organization_id, {
+  const availability = await organizationAvailableSlots(supabase, ctx.organization_id, {
     eventTypeId: args.eventTypeId,
     ownerUserId: args.donoId,
     de: args.inicio,
@@ -859,7 +859,7 @@ async function requireNoOverlap(
   ctx: HandlerCtx,
   args: { donoId: string; inicio: Date; fim: Date; ignorarAgendamentoId?: string },
 ): Promise<void> {
-  const busy = await coletaOQueOcupa(supabase, ctx.organization_id, {
+  const busy = await collectBusyTimes(supabase, ctx.organization_id, {
     donoId: args.donoId,
     de: args.inicio,
     ate: args.fim,
@@ -869,7 +869,7 @@ async function requireNoOverlap(
     throw new ApiError(500, "internal_error", undefined, ctx.requestId, "Couldn't check the calendar.");
   }
   const requestedRange = { inicio: args.inicio.getTime(), fim: args.fim.getTime() };
-  const cruza = busy.ocupados.some((o) => colide(o.inicio.getTime(), o.fim.getTime(), requestedRange));
+  const cruza = busy.ocupados.some((o) => overlaps(o.inicio.getTime(), o.fim.getTime(), requestedRange));
   if (cruza) {
     throw new ApiError(
       422,
@@ -898,7 +898,7 @@ async function closeTheLoop(
     atividade: string | null;
     /** Automation trigger, or `null` when the transition isn't news for a rule. */
     gatilho: string | null;
-    transicao: Transicao;
+    transicao: Transition;
     fusoDoCompromisso: string;
     nomeDoTipo: string;
     outcome?: Record<string,unknown>;
@@ -924,7 +924,7 @@ async function closeTheLoop(
       p_event_type: args.gatilho,
       p_entity_kind: ENTIDADE_DO_AGENDAMENTO,
       p_entity_id: args.appointmentId,
-      p_payload: payloadDoAviso({
+      p_payload: noticePayload({
         appointmentId: args.appointmentId,
         contactId: args.contactId,
         transicao: args.transicao,
@@ -1004,7 +1004,7 @@ async function closeTheLoop(
     reason: `${args.nomeDoTipo} — ${args.atividade}`,
     payload: args.outcome ? {outcome:args.outcome} : {},
     // ⚠️ `sync` doesn't exist in `actor_kind`'s CHECK; `autorParaTimeline` maps it.
-    actorKind: autorParaTimeline(ctx.actor.type),
+    actorKind: actorForTimeline(ctx.actor.type),
   } as never);
 }
 
@@ -1016,14 +1016,14 @@ async function closeTheLoop(
    supabase: SB,
    ctx: HandlerCtx,
    appointmentId: string,
- ): Promise<RecorteDoCompromisso | null> {
+ ): Promise<AppointmentSlice | null> {
    const { data } = await supabase
      .from("calendar_appointments")
      .select("starts_at, ends_at, status, location_kind, event_type_id")
      .eq("organization_id", ctx.organization_id)
      .eq("id", appointmentId)
      .maybeSingle();
-   return (data as RecorteDoCompromisso | null) ?? null;
+   return (data as AppointmentSlice | null) ?? null;
  }
 
   /** The appointment TYPE — `slug` and `name` from `calendar_event_types`. */
@@ -1031,7 +1031,7 @@ async function closeTheLoop(
    supabase: SB,
    ctx: HandlerCtx,
    eventTypeId: unknown,
- ): Promise<TipoDoAtendimento | null> {
+ ): Promise<AppointmentServiceType | null> {
    if (typeof eventTypeId !== "string" || !eventTypeId) return null;
    const { data } = await supabase
      .from("calendar_event_types")
@@ -1039,7 +1039,7 @@ async function closeTheLoop(
      .eq("organization_id", ctx.organization_id)
      .eq("id", eventTypeId)
      .maybeSingle();
-   return (data as TipoDoAtendimento | null) ?? null;
+   return (data as AppointmentServiceType | null) ?? null;
  }
 
   /** The appointment's deals, in `lead_ids` (#1612). */
@@ -1094,7 +1094,7 @@ async function activeLeadForContact(
 
 async function alteraComRevisao(supabase:SB,ctx:HandlerCtx,id:string,revision:number,patch:Record<string,unknown>):Promise<Record<string,unknown>> {
   await guardServiceEffect();
-  const execution = execucaoDoServico();
+  const execution = serviceExecution();
   const {data,error}=await supabase.rpc("fn_appointment_change",{p_org:ctx.organization_id,p_id:id,p_revision:revision,p_patch:{...patch,...(execution ? {_service_execution:execution} : {})}});
   // Preserve upstream PT409 and the backward-compatible 40001 conflict mapping.
   const isConflict=error?.code === "PT409" || error?.code === "40001";
@@ -1102,5 +1102,5 @@ async function alteraComRevisao(supabase:SB,ctx:HandlerCtx,id:string,revision:nu
     isConflict ? "conflict" : error.code === "42501" ? "forbidden" : error.code === "P0002" ? "not_found" : "validation_failed",undefined,ctx.requestId,
     isConflict ? "This appointment changed. Refresh the details before confirming again." : error.message.includes("service_human_confirmation_required") ? "Confirmation of this service depends on the team. The booking keeps waiting." : "Couldn't change this appointment. Check the attendance, the time and the linked message.");
   const row = data as Record<string,unknown>;
-  return row.service_occurrence_id ? reciboDoServico(row) : row;
+  return row.service_occurrence_id ? serviceReceipt(row) : row;
 }

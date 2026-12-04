@@ -117,8 +117,8 @@ describe("the other sides", () => {
 });
 
 describe("fence: the guard's catch does not swallow the named refusal", () => {
-  const GUARDS = new Set(["requirePlatformAdmin", "requirePlatformAdminEscrita"]);
-  const TRADUTORES = new Set(["falhaDaEscritaDePlatformAdmin", "EscritaDePlatformAdminNegada"]);
+  const GUARDS = new Set(["requirePlatformAdmin", "requirePlatformAdminWrite"]);
+  const TRADUTORES = new Set(["platformAdminWriteFailure", "EscritaDePlatformAdminNegada"]);
 
   function contem(inValue: ts.Node, names: Set<string>, onlyCall: boolean): boolean {
     let found = false;

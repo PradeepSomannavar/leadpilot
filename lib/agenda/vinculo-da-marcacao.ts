@@ -2,18 +2,18 @@
 
 import * as React from "react";
 
-export type VinculoDaMarcacao = {
+export type BookingLink = {
   contact: string;
   conversation: string;
 };
 
-export const SEM_VINCULO: VinculoDaMarcacao = { contact: "", conversation: "" };
+export const NO_LINK: BookingLink = { contact: "", conversation: "" };
 
-export function useVinculoDaMarcacao() {
-  const fromRoute = React.useRef<VinculoDaMarcacao>(SEM_VINCULO);
-  const [link, setLink] = React.useState<VinculoDaMarcacao>(SEM_VINCULO);
+export function useBookingLink() {
+  const fromRoute = React.useRef<BookingLink>(NO_LINK);
+  const [link, setLink] = React.useState<BookingLink>(NO_LINK);
 
-  const registerRoute = React.useCallback((newValue: VinculoDaMarcacao) => {
+  const registerRoute = React.useCallback((newValue: BookingLink) => {
     fromRoute.current = newValue;
     if (!newValue.contact) return false;
     setLink(newValue);
@@ -22,7 +22,7 @@ export function useVinculoDaMarcacao() {
 
   const restart = React.useCallback(() => setLink(fromRoute.current), []);
 
-  const choose = React.useCallback((newValue: VinculoDaMarcacao) => setLink(newValue), []);
+  const choose = React.useCallback((newValue: BookingLink) => setLink(newValue), []);
 
   return { vinculo: link, registrarRota: registerRoute, reiniciar: restart, escolher: choose };
 }

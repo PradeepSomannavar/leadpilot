@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { InterfaceEditor } from "@/components/team/InterfaceEditor";
 import { useT } from "@/hooks/i18n/useT";
-import { irAoDesafioDeMfa } from "@/lib/auth/ir-ao-desafio-de-mfa";
+import { goToMfaChallenge } from "@/lib/auth/ir-ao-desafio-de-mfa";
 import type { Role } from "@/lib/auth/types";
 import { lerInterface, MAX_CAMPOS_DE_COMPRA, type InterfaceSettings } from "@/lib/navigation/interface";
 import type { CustomFieldDef } from "@/lib/schemas/settings";
@@ -55,7 +55,7 @@ export function InterfaceDaEmpresaForm({ initial, role, camposDeCompra = [] }: P
         toast.success(t("Company sidebar menu saved."));
         return;
       }
-      if (resultado.error === "mfa_required") return irAoDesafioDeMfa();
+      if (resultado.error === "mfa_required") return goToMfaChallenge();
       toast.error(t("Couldn't save the company menu."));
     });
   }

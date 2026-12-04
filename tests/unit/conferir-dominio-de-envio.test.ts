@@ -16,14 +16,14 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: admin }));
 vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: vi.fn(),
   resolveActiveOrg: vi.fn(),
-  mfaEmDivida: vi.fn(),
+  isMfaOutstanding: vi.fn(),
 }));
-vi.mock("@/lib/auth/pode-administrar-empresa", () => ({ podeAdministrarEmpresa: vi.fn() }));
+vi.mock("@/lib/auth/pode-administrar-empresa", () => ({ canManageCompany: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ supportWriteError: vi.fn() }));
 vi.mock("@/lib/logger", () => ({ logger: { error: loggerError } }));
 import { conferirDominioDeEnvio } from "@/app/actions/settings/conferirDominioDeEnvio";
-import { loadAuthUser, mfaEmDivida, resolveActiveOrg } from "@/lib/auth/server";
-import { podeAdministrarEmpresa } from "@/lib/auth/pode-administrar-empresa";
+import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
+import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { dominioOficial } from "@/tests/fixtures/email-dominio-oficial";
 const ACCOUNT = { apiKey: "re_fixture_apenas_unit", fromEmail: "contato@lojadaana.com" };
@@ -41,8 +41,8 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(loadAuthUser).mockResolvedValue({ id: "user-1", support: null } as never);
   vi.mocked(resolveActiveOrg).mockResolvedValue({ orgId: "org-1", role: "admin" } as never);
-  vi.mocked(podeAdministrarEmpresa).mockReturnValue(true);
-  vi.mocked(mfaEmDivida).mockResolvedValue(false);
+  vi.mocked(canManageCompany).mockReturnValue(true);
+  vi.mocked(isMfaOutstanding).mockResolvedValue(false);
   vi.mocked(supportWriteError).mockReturnValue(null);
   admin.mockReturnValue({ fixture: "admin" });
   load.mockResolvedValue(ACCOUNT);
@@ -54,8 +54,8 @@ describe("ports come before credential, provider and DNS", () => {
     if (port === "sessao") vi.mocked(loadAuthUser).mockResolvedValue(null as never);
     if (port === "suporte") vi.mocked(supportWriteError).mockReturnValue({ ok: false } as never);
     if (port === "tenant") vi.mocked(resolveActiveOrg).mockResolvedValue(null as never);
-    if (port === "papel") vi.mocked(podeAdministrarEmpresa).mockReturnValue(false);
-    if (port === "mfa") vi.mocked(mfaEmDivida).mockResolvedValue(true);
+    if (port === "papel") vi.mocked(canManageCompany).mockReturnValue(false);
+    if (port === "mfa") vi.mocked(isMfaOutstanding).mockResolvedValue(true);
     const error = {
       sessao: "unauthenticated",
       suporte: "forbidden_role",
@@ -68,7 +68,7 @@ describe("ports come before credential, provider and DNS", () => {
     expect(load).not.toHaveBeenCalled();
     expect(official).not.toHaveBeenCalled();
     expect(checkInDns).not.toHaveBeenCalled();
-    if (port === "papel") expect(mfaEmDivida).not.toHaveBeenCalled();
+    if (port === "papel") expect(isMfaOutstanding).not.toHaveBeenCalled();
   });
 });
 describe("the tenant account determines the domain", () => {

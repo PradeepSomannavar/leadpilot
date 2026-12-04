@@ -12,7 +12,7 @@ const auditorias: Array<Record<string, unknown>> = [];
 vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: async () => (userLogged ? { id: USER, is_platform_admin: false } : null),
   resolveActiveOrg: async () => ({ orgId: ORG, role: role, name: "Acme" }),
-  mfaEmDivida: async () => mfaDevendo,
+  isMfaOutstanding: async () => mfaDevendo,
 }));
 vi.mock("@/lib/impersonate/support", () => ({ supportWriteError: () => false }));
 vi.mock("@/lib/audit", () => ({

@@ -1,5 +1,5 @@
 import { z } from "zod";
-export const configuracaoAgenciaSchema = z
+export const agencySettingsSchema = z
   .object({
     habilitada: z.boolean(),
     limite_clientes: z.number().int().min(0).max(10000),
@@ -7,4 +7,4 @@ export const configuracaoAgenciaSchema = z
   })
   .strict();
 
-export type ConfiguracaoAgencia = z.infer<typeof configuracaoAgenciaSchema>;
+export type AgencySettings = z.infer<typeof agencySettingsSchema>;

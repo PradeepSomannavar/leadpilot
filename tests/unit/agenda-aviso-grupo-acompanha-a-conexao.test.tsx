@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { EstadoDaTelaDoAvisoDeAgendamento } from "@/lib/agenda/tela-do-aviso-de-agendamento";
+import type { AppointmentNoticeScreenState } from "@/lib/agenda/tela-do-aviso-de-agendamento";
 
 const { consulta: query, salvar: save, grupos: groups } = vi.hoisted(() => ({
   consulta: vi.fn(),
@@ -25,7 +25,7 @@ const CONNECTION_OWN = "11111111-1111-4111-8111-111111111111";
 const CONNECTION_OF_CASE = "22222222-2222-4222-8222-222222222222";
 const GROUP_OF_OWN = "120363000000000001@g.us";
 
-function state(): EstadoDaTelaDoAvisoDeAgendamento {
+function state(): AppointmentNoticeScreenState {
   return {
     config: {
       usa_numero_do_aviso_de_caso: false,
@@ -42,7 +42,7 @@ function state(): EstadoDaTelaDoAvisoDeAgendamento {
     ],
     entregas: [],
     fuso: "America/Sao_Paulo",
-  } as EstadoDaTelaDoAvisoDeAgendamento;
+  } as AppointmentNoticeScreenState;
 }
 
 function build() {

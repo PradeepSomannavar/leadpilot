@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/hooks/i18n/useT";
-import { MENSAGEM_DA_RECUSA_DE_ESCRITA, ehRecusaDeEscrita } from "@/lib/auth/recusa-de-escrita-de-admin";
+import { WRITE_REJECTION_MESSAGE, isWriteRejection } from "@/lib/auth/recusa-de-escrita-de-admin";
 
 interface Props {
   readonly listaInicial: readonly string[];
@@ -42,7 +42,7 @@ export function FormularioDeDestinosInternos({ listaInicial: initialList, vemDoP
         setError(`${t("I didn't understand these lines:")} ${r.invalidas.join(", ")}`);
         return;
       }
-      setError(t(ehRecusaDeEscrita(r.error) ? MENSAGEM_DA_RECUSA_DE_ESCRITA[r.error] : "Couldn't save. Try again in a moment."));
+      setError(t(isWriteRejection(r.error) ? WRITE_REJECTION_MESSAGE[r.error] : "Couldn't save. Try again in a moment."));
     });
   }
 

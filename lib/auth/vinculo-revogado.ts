@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 
 
-export async function acessoFoiRevogado(userId: string): Promise<boolean> {
+export async function wasAccessRevoked(userId: string): Promise<boolean> {
   try {
     const supabase = await createClient();
 

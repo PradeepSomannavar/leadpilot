@@ -18,7 +18,7 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => dubles.adminAt
 
 vi.mock("@/lib/agenda/protecao-followup", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/agenda/protecao-followup")>()),
-  protecaoAgendaSupabase: dubles.protecao,
+  calendarProtectionSupabase: dubles.protecao,
 }));
 
 vi.mock("@/lib/notifications/web_push", async (importOriginal) => ({

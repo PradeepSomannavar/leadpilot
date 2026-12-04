@@ -5,7 +5,7 @@
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
-import { lerCorpoComTeto } from "@/lib/api/corpo-com-teto";
+import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
@@ -66,7 +66,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const orgId = authz.org.orgId;
 
   // The limit applies to BYTES read, with or without `content-length`.
-  const body = await lerCorpoComTeto(req, MAX_SIZE, {
+  const body = await readSizeLimitedBody(req, MAX_SIZE, {
     requestId,
     idioma: authz.user.idioma,
     acimaDoTeto: t("The file is over 2 MB."),

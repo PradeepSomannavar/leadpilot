@@ -5,8 +5,8 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { adiarAteAJanelaAbrir } from "@/lib/automation/janela-do-canal";
-import { checkDailyLimit, espacarEnvio } from "@/lib/automation/throttle";
+import { deferUntilWindowOpens } from "@/lib/automation/janela-do-canal";
+import { checkDailyLimit, spaceOutSend } from "@/lib/automation/throttle";
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import { alocarNumero } from "@/lib/propostas/numeracao";
 import { decidirVersao } from "@/lib/propostas/versao";
@@ -141,7 +141,7 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
   if (!conversation) return fail("validation_failed", t("No conversation with this contact to send to."), 422, { requestId });
 
   // ─── THROTTLE FIRST — before allocating a number or generating a PDF (fix 1/2) ───
-  const outsideWindow = await adiarAteAJanelaAbrir(admin, authz.org.orgId, conversation.channel_session_id);
+  const outsideWindow = await deferUntilWindowOpens(admin, authz.org.orgId, conversation.channel_session_id);
   if (outsideWindow) {
     return fail("validation_failed", t("Outside the configured sending hours. Try again later."), 422, { requestId });
   }
@@ -218,7 +218,7 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
     pdfPath = saved.path;
     signedUrl = saved.signedUrl;
 
-    await espacarEnvio(conversation.channel_session_id);
+    await spaceOutSend(conversation.channel_session_id);
 
     message = await sendMessageHandler(
       admin,

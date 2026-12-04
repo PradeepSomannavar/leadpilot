@@ -9,7 +9,7 @@ import { z } from "zod";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { mfaEmDivida } from "@/lib/auth/server";
+import { isMfaOutstanding } from "@/lib/auth/server";
 import { env } from "@/lib/env";
 import { mascara } from "@/lib/escalacao/aviso-ao-suporte";
 import { carregarModeloDoAviso, type MotivoDoModeloRecusado } from "@/lib/escalacao/modelo-do-aviso";
@@ -303,9 +303,9 @@ export async function DELETE(_req: NextRequest): Promise<Response> {
   if (!authz.ok) return authz.response;
   const t = (text: string) => traduzir(text, authz.user.idioma);
 
-  // The SAME check enforced by the RPC (`fn_session_mfa_proven`, via `mfaEmDivida`):
+  // The SAME check enforced by the RPC (`fn_session_mfa_proven`, via `isMfaOutstanding`):
   // anyone with a registered factor must also verify the code to REMOVE this.
-  if (await mfaEmDivida()) {
+  if (await isMfaOutstanding()) {
     return fail("mfa_required", t("Confirm two-step verification."), 403, { requestId });
   }
 

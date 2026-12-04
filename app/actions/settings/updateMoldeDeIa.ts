@@ -6,8 +6,8 @@ import { z } from "zod";
 
 import type { ResumoDoMolde } from "@/lib/ai/molde-de-ia";
 import { audit } from "@/lib/audit";
-import { escritaDeAdminOuRecusa } from "@/lib/auth/escritaDeAdminOuRecusa";
-import type { RecusaDeEscritaDeAdmin } from "@/lib/auth/recusa-de-escrita-de-admin";
+import { requireAdminWriteOrReject } from "@/lib/auth/escritaDeAdminOuRecusa";
+import type { AdminWriteRejection } from "@/lib/auth/recusa-de-escrita-de-admin";
 import { ipDoCliente } from "@/lib/http/ip-do-cliente";
 import { ehOperante } from "@/lib/organizacao/operante";
 import { gravarMoldeDeIa, lerMoldeDeIa, resumoDoMoldeNoBanco } from "@/lib/instalacao/molde-de-ia-servidor";
@@ -16,7 +16,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export type UpdateMoldeDeIaResult =
   | { ok: true; resumo: ResumoDoMolde | null }
   | { ok: false; error: "invalid_input" | "molde_invalido" | "write_failed" }
-  | RecusaDeEscritaDeAdmin;
+  | AdminWriteRejection;
 
 /**
  * Selects which company's AI settings NEW companies copy when created
@@ -27,7 +27,7 @@ const entradaSchema = z.object({
 });
 
 export async function updateMoldeDeIa(input: z.infer<typeof entradaSchema>): Promise<UpdateMoldeDeIaResult> {
-  const writeAccess = await escritaDeAdminOuRecusa();
+  const writeAccess = await requireAdminWriteOrReject();
   if (!writeAccess.ok) return writeAccess;
   const { user } = writeAccess.ctx;
 

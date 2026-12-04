@@ -4,7 +4,7 @@ import { NextRequest } from "next/server";
 import { audit } from "@/lib/audit";
 import { fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { loadAuthUser, requireAuth, orgAtivaSemPortao } from "@/lib/auth/server";
+import { loadAuthUser, requireAuth, activeOrganizationWithoutGate } from "@/lib/auth/server";
 import type { AuthUser } from "@/lib/auth/types";
 import { CHANNEL_PROVIDER_META, CHANNEL_PROVIDER_WAHA } from "@/lib/channels/capabilities";
 import { reactivateChannelSession } from "@/lib/channels/reactivate";
@@ -21,10 +21,10 @@ vi.mock("@/lib/auth/require-role", async (original) => ({
   requireRole: vi.fn(),
 }));
 vi.mock("@/lib/auth/server", () => ({
-  mfaEmDivida: vi.fn(async () => false),
+  isMfaOutstanding: vi.fn(async () => false),
   requireAuth: vi.fn(),
   loadAuthUser: vi.fn(),
-  orgAtivaSemPortao: vi.fn(),
+  activeOrganizationWithoutGate: vi.fn(),
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
@@ -260,7 +260,7 @@ function authOk(): void {
   const org = { orgId: ORG, name: "Org", role: "admin" as const, org_status: "active" };
   vi.mocked(requireAuth).mockResolvedValue(user);
   vi.mocked(loadAuthUser).mockResolvedValue(user);
-  vi.mocked(orgAtivaSemPortao).mockResolvedValue(org);
+  vi.mocked(activeOrganizationWithoutGate).mockResolvedValue(org);
   vi.mocked(requireRole).mockResolvedValue({ ok: true, user, org });
 }
 

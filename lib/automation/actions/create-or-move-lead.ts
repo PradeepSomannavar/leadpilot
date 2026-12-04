@@ -1,8 +1,8 @@
 import { originFromAutomationEvent } from "@/lib/atendimento/origem-automacao";
 
 import { registerAction } from "@/lib/automation/actions";
-import { marcaHerdadaDoEvento } from "@/lib/automation/parada-no-assistido";
-import { mensagemDeErro } from "@/lib/automation/actions/erro-legivel";
+import { markerInheritedFromEvent } from "@/lib/automation/parada-no-assistido";
+import { errorMessage } from "@/lib/automation/actions/erro-legivel";
 import { ApiError } from "@/lib/api/types";
 import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
@@ -38,7 +38,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
     organization_id: ctx.organizationId,
 
 
-    actor: { type: "webhook_source", id: ctx.ruleId, ...marcaHerdadaDoEvento(ctx.event) },
+    actor: { type: "webhook_source", id: ctx.ruleId, ...markerInheritedFromEvent(ctx.event) },
     requestId: `rule:${ctx.ruleId}`,
   };
 
@@ -233,7 +233,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
 
 function codeOfRefusal(err: unknown): string {
   if (err instanceof ApiError) return err.code;
-  return mensagemDeErro(err);
+  return errorMessage(err);
 }
 
 

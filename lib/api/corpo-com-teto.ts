@@ -13,16 +13,16 @@ interface Options {
   codigo?: string;
 }
 
-export type CorpoComTeto = { ok: true; corpo: Response } | { ok: false; response: Response };
+export type SizeLimitedBody = { ok: true; corpo: Response } | { ok: false; response: Response };
 
-export async function lerCorpoComTeto(
+export async function readSizeLimitedBody(
   req: Request,
   cap: number,
   options: Options,
-): Promise<CorpoComTeto> {
+): Promise<SizeLimitedBody> {
   const { requestId, headers } = options;
   const t = (text: string) => traduzir(text, options.idioma ?? IDIOMA_PADRAO);
-  const refusal = (response: Response): CorpoComTeto => ({ ok: false, response });
+  const refusal = (response: Response): SizeLimitedBody => ({ ok: false, response });
   const large = () =>
     refusal(
       fail(

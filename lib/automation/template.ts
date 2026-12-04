@@ -6,7 +6,7 @@ import {
 } from "@/lib/variaveis/resolvedor";
 
 
-export const MARCACAO = MARCACAO_DE_VARIAVEL;
+export const MARKER = MARCACAO_DE_VARIAVEL;
 
 
 export { chaveDoCampoPersonalizado };
@@ -19,7 +19,7 @@ const ALIASES: Record<string, string> = {
 };
 
 
-export function marcacaoDoCrm(name: string): boolean {
+export function crmMarker(name: string): boolean {
   return ALIASES[name] !== undefined || name.startsWith("contact.") || name.startsWith("lead.");
 }
 

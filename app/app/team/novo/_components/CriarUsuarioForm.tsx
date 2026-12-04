@@ -22,7 +22,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ROLES, type Role } from "@/lib/schemas/team";
-import { rotuloDoPapel } from "@/lib/auth/types";
+import { roleLabel } from "@/lib/auth/types";
 import { copyToClipboard } from "@/lib/clipboard";
 
 /** Criar a pessoa sem convite (#3876). */
@@ -96,7 +96,7 @@ export function CriarUsuarioForm() {
             <SelectContent>
               {ROLES.map((r) => (
                 <SelectItem key={r} value={r}>
-                  {t(rotuloDoPapel(r))}
+                  {t(roleLabel(r))}
                 </SelectItem>
               ))}
             </SelectContent>

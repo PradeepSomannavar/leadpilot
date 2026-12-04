@@ -4,11 +4,11 @@ import { join, sep } from "node:path";
 import ts from "typescript";
 import type pg from "pg";
 
-import { precisaRenovar } from "@/lib/agenda/google/oauth";
+import { needsRefresh } from "@/lib/agenda/google/oauth";
 import { falasDoSnapshot } from "@/lib/agent-engine/agent/conversa-do-caso/leitura";
 import { midiaDerivavelPendente } from "@/lib/agent-engine/edge/crm/midia-derivavel";
 import { normalizarInstante } from "@/lib/ai/elegibilidade/gate";
-import { estaPresente } from "@/lib/atendimento/presenca";
+import { isPresent } from "@/lib/atendimento/presenca";
 import { acaoDaAgenda } from "@/lib/channels/agenda-de-pausa";
 import { serializarValor } from "@/lib/external-db/montagem";
 import { diaDoValor } from "@/lib/followup/condicao-por-data";
@@ -112,7 +112,7 @@ export function reguasDeData(pool: pg.Pool): ReguaDeData[] {
 
       entrada: "valor",
       exercitar: (valueRaw) =>
-        estaPresente(valueRaw as string | Date | null | undefined, new Date(CHEGADA_MS + 60_000)),
+        isPresent(valueRaw as string | Date | null | undefined, new Date(CHEGADA_MS + 60_000)),
     },
     {
       nome: "acaoDaAgenda",
@@ -154,7 +154,7 @@ export function reguasDeData(pool: pg.Pool): ReguaDeData[] {
       onde: "lib/agenda/google/oauth.ts:338",
       entrada: "valor",
       exercitar: (valueRaw) =>
-        precisaRenovar(
+        needsRefresh(
           valueRaw as string | Date | null | undefined,
           new Date(CHEGADA_MS - 3_600_000),
           5 * 60_000,

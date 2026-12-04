@@ -2,11 +2,11 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
-  comIdempotencia,
-  hashDaColuna,
-  hashDoCorpo,
-  hashLido,
-  JANELA_DA_RESERVA_MS,
+  withIdempotency,
+  columnHash,
+  bodyHash,
+  parsedHash,
+  RESERVATION_WINDOW_MS,
   TTL_MS,
 } from "@/lib/api/idempotency";
 
@@ -151,13 +151,13 @@ function stub(options: StubOptions = {}) {
 }
 
 const CLOCK = () => new Date("2026-09-14T00:00:00.000Z");
-const LIVE_RESERVATION = new Date(CLOCK().getTime() + JANELA_DA_RESERVA_MS).toISOString();
+const LIVE_RESERVATION = new Date(CLOCK().getTime() + RESERVATION_WINDOW_MS).toISOString();
 const VALID_RECEIPT = new Date(CLOCK().getTime() + TTL_MS).toISOString();
 const EXPIRED_RECEIPT = new Date(CLOCK().getTime() - 1).toISOString();
 
 const BODY = { title: "Boas-vindas" };
-const defaultBodyHash = hashDoCorpo(BODY);
-const reservationExpires = new Date(CLOCK().getTime() + JANELA_DA_RESERVA_MS).toISOString();
+const defaultBodyHash = bodyHash(BODY);
+const reservationExpires = new Date(CLOCK().getTime() + RESERVATION_WINDOW_MS).toISOString();
 const receiptExpires = new Date(CLOCK().getTime() + TTL_MS).toISOString();
 
 
@@ -167,7 +167,7 @@ function receipt(over: Partial<Row> = {}): Row {
     organization_id: ORG,
     key: KEY,
     endpoint: ENDPOINT,
-    request_hash: hashDaColuna(defaultBodyHash),
+    request_hash: columnHash(defaultBodyHash),
     status_code: 201,
     response_body: { id: "t1" },
     expires_at: VALID_RECEIPT,
@@ -200,7 +200,7 @@ describe("comIdempotencia", () => {
       return { resposta: { id: "t1" }, status: 201 };
     });
 
-    const outcome = await comIdempotencia(input(d, execute));
+    const outcome = await withIdempotency(input(d, execute));
 
     expect(outcome).toEqual({ tipo: "executou", resposta: { id: "t1" }, status: 201 });
     expect(execute).toHaveBeenCalledTimes(1);
@@ -213,7 +213,7 @@ describe("comIdempotencia", () => {
       key: KEY,
       endpoint: ENDPOINT,
 
-      request_hash: hashDaColuna(defaultBodyHash),
+      request_hash: columnHash(defaultBodyHash),
       status_code: null,
       response_body: null,
       expires_at: reservationExpires,
@@ -230,7 +230,7 @@ describe("comIdempotencia", () => {
       ["organization_id", ORG],
       ["key", KEY],
       ["endpoint", ENDPOINT],
-      ["request_hash", hashDaColuna(defaultBodyHash)],
+      ["request_hash", columnHash(defaultBodyHash)],
     ]);
   });
 
@@ -238,7 +238,7 @@ describe("comIdempotencia", () => {
     const d = stub({ linhas: [receipt()] });
     const execute = vi.fn(async () => ({ resposta: { id: "DUPLICADO" }, status: 201 }));
 
-    const outcome = await comIdempotencia(input(d, execute));
+    const outcome = await withIdempotency(input(d, execute));
 
     expect(outcome).toEqual({ tipo: "replay", resposta: { id: "t1" }, status: 201 });
     expect(execute).not.toHaveBeenCalled();
@@ -251,7 +251,7 @@ describe("comIdempotencia", () => {
     const d = stub({ linhas: [receipt({ request_hash: bytes })] });
     const execute = vi.fn(async () => ({ resposta: { id: "DUPLICADO" }, status: 201 }));
 
-    const outcome = await comIdempotencia(input(d, execute));
+    const outcome = await withIdempotency(input(d, execute));
 
     expect(outcome).toEqual({ tipo: "replay", resposta: { id: "t1" }, status: 201 });
     expect(execute).not.toHaveBeenCalled();
@@ -261,7 +261,7 @@ describe("comIdempotencia", () => {
     const d = stub({ linhas: [receipt()] });
     const execute = vi.fn(async () => ({ resposta: { id: "t2" }, status: 201 }));
 
-    const outcome = await comIdempotencia({
+    const outcome = await withIdempotency({
       ...input(d, execute),
       corpo: { title: "Outro assunto" },
     });
@@ -273,7 +273,7 @@ describe("comIdempotencia", () => {
 
   it("(5) validity and tenant filters run in the DATABASE, not afterward in code", async () => {
     const d = stub();
-    await comIdempotencia(input(d, async () => ({ resposta: {}, status: 201 })));
+    await withIdempotency(input(d, async () => ({ resposta: {}, status: 201 })));
 
     expect(d.gtAplicados).toEqual([["expires_at", CLOCK().toISOString()]]);
     expect(d.eqAplicados).toEqual([
@@ -290,13 +290,13 @@ describe("comIdempotencia", () => {
       return { resposta: { id: "t2" }, status: 201 };
     });
 
-    const outcome = await comIdempotencia(input(d, execute));
+    const outcome = await withIdempotency(input(d, execute));
 
     expect(outcome).toEqual({ tipo: "executou", resposta: { id: "t2" }, status: 201 });
     expect(execute).toHaveBeenCalledTimes(1);
     const ownership = d.atualizacoes[0]!;
     expect(ownership.patch).toEqual({
-      request_hash: hashDaColuna(defaultBodyHash),
+      request_hash: columnHash(defaultBodyHash),
       status_code: null,
       response_body: null,
       expires_at: reservationExpires,
@@ -313,7 +313,7 @@ describe("comIdempotencia", () => {
     const d = stub({ linhas: [reservation()] });
     const execute = vi.fn(async () => ({ resposta: { id: "t2" }, status: 201 }));
 
-    const outcome = await comIdempotencia(input(d, execute));
+    const outcome = await withIdempotency(input(d, execute));
 
     expect(outcome).toEqual({ tipo: "em_curso" });
     expect(execute).not.toHaveBeenCalled();
@@ -328,8 +328,8 @@ describe("comIdempotencia", () => {
     });
 
     const outcomes = await Promise.all([
-      comIdempotencia(input(d, execute)),
-      comIdempotencia(input(d, execute)),
+      withIdempotency(input(d, execute)),
+      withIdempotency(input(d, execute)),
     ]);
 
     expect(execute).toHaveBeenCalledTimes(1);
@@ -344,7 +344,7 @@ describe("comIdempotencia", () => {
     });
     const execute = vi.fn(async () => ({ resposta: { id: "t2" }, status: 201 }));
 
-    const outcome = await comIdempotencia(input(d, execute));
+    const outcome = await withIdempotency(input(d, execute));
 
     expect(outcome).toEqual({ tipo: "em_curso" });
     expect(execute).not.toHaveBeenCalled();
@@ -356,7 +356,7 @@ describe("comIdempotencia", () => {
     const d = stub({ erroNoInsert: { code: "23505" }, linhasAposColisao: [receipt()] });
     const execute = vi.fn(async () => ({ resposta: { id: "t2" }, status: 201 }));
 
-    const outcome = await comIdempotencia(input(d, execute));
+    const outcome = await withIdempotency(input(d, execute));
 
     expect(execute).not.toHaveBeenCalled();
     expect(outcome).toEqual({ tipo: "replay", resposta: { id: "t1" }, status: 201 });
@@ -366,7 +366,7 @@ describe("comIdempotencia", () => {
 
 
     const d = stub({ erroNoInsert: { code: "08006" } });
-    const outcome = await comIdempotencia(
+    const outcome = await withIdempotency(
       input(d, async () => ({ resposta: { id: "t1" }, status: 201 })),
     );
     expect(outcome).toEqual({ tipo: "executou", resposta: { id: "t1" }, status: 201 });
@@ -377,7 +377,7 @@ describe("comIdempotencia", () => {
     const failure = new Error("Error creating template.");
 
     await expect(
-      comIdempotencia(input(d, async () => { throw failure; })),
+      withIdempotency(input(d, async () => { throw failure; })),
     ).rejects.toBe(failure);
 
 
@@ -387,11 +387,11 @@ describe("comIdempotencia", () => {
       ["organization_id", ORG],
       ["key", KEY],
       ["endpoint", ENDPOINT],
-      ["request_hash", hashDaColuna(defaultBodyHash)],
+      ["request_hash", columnHash(defaultBodyHash)],
     ]);
 
     const execute = vi.fn(async () => ({ resposta: { id: "t1" }, status: 201 }));
-    const retry = await comIdempotencia(input(d, execute));
+    const retry = await withIdempotency(input(d, execute));
 
     expect(retry).toEqual({ tipo: "executou", resposta: { id: "t1" }, status: 201 });
     expect(execute).toHaveBeenCalledTimes(1);
@@ -400,16 +400,16 @@ describe("comIdempotencia", () => {
 
 describe("the bytea column boundary (request_hash)", () => {
   it("(1) hashDaColuna is the literal PostgREST stores and returns", () => {
-    expect(hashDaColuna("abc123")).toBe("\\xabc123");
+    expect(columnHash("abc123")).toBe("\\xabc123");
   });
 
   it("(2) hashLido normalizes both transports and rejects the rest", () => {
-    expect(hashLido("\\xABCDEF")).toBe("abcdef");
-    expect(hashLido("abcdef")).toBe("abcdef");
-    expect(hashLido(Buffer.from("abcdef", "hex"))).toBe("abcdef");
+    expect(parsedHash("\\xABCDEF")).toBe("abcdef");
+    expect(parsedHash("abcdef")).toBe("abcdef");
+    expect(parsedHash(Buffer.from("abcdef", "hex"))).toBe("abcdef");
 
 
-    expect(hashLido({ inesperado: true })).toBeNull();
-    expect(hashLido(null)).toBeNull();
+    expect(parsedHash({ inesperado: true })).toBeNull();
+    expect(parsedHash(null)).toBeNull();
   });
 });

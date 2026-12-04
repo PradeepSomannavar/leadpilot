@@ -39,9 +39,9 @@ vi.mock("@/lib/auth/server", () => ({
   resolveActiveOrg: async () => ({ orgId: "org", role: "admin" }),
 }));
 vi.mock("@/lib/channels/selectable", () => ({ listSelectableChannels: async () => [] }));
-vi.mock("@/lib/agenda/lembrete-por-modelo", () => ({ modelosQueOLembreteEnvia: async () => [] }));
+vi.mock("@/lib/agenda/lembrete-por-modelo", () => ({ reminderSendTemplates: async () => [] }));
 vi.mock("@/lib/agenda/rotulos-dos-responsaveis", () => ({
-  rotulosDosResponsaveisDaAgenda: async () => new Map(),
+  calendarOwnerLabels: async () => new Map(),
 }));
 vi.mock("@/app/app/settings/tenant/agenda/_client", () => ({
   TiposDeAgendamentoClient: function TypesOfAppointmentClient() {

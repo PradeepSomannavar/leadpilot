@@ -51,7 +51,7 @@ export function jitterMs(): number {
 
 const _lastSendingBySession = new Map<string, number>();
 
-export async function espacarEnvio(sessionId: string): Promise<void> {
+export async function spaceOutSend(sessionId: string): Promise<void> {
   const last = _lastSendingBySession.get(sessionId) ?? 0;
   const wait = last + AUTOMATED_SEND_SPACING_MS + jitterMs() - Date.now();
   if (wait > 0) await new Promise((r) => setTimeout(r, wait));

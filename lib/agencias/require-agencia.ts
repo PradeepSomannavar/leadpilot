@@ -2,7 +2,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { fail } from "@/lib/api/wrappers";
 
-export async function requireAgencia(requestId: string) {
+export async function requireAgency(requestId: string) {
   const auth = await requireRole("admin", { requestId, allowPlatformAdmin: false });
   if (!auth.ok) return auth;
   if (auth.user.support)

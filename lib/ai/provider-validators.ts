@@ -3,7 +3,7 @@ import { baseDaApiDoJev } from "@/lib/ai/decisao/cliente";
 import { caminhoDaProva, ORIGEM_PADRAO, type OrigemDoJev } from "@/lib/ai/decisao/origem";
 import { PROVEDOR_POR_ASSINATURA, type ProvedorComChave } from "@/lib/ai/pontos/provedores";
 import { PROVEDORES_DE_SERVICO } from "@/lib/ai/pontos/provedores-de-servico";
-import { motivoDaRecusaDeDestino } from "@/lib/automation/destinos-internos-autorizados";
+import { destinationRejectionReason } from "@/lib/automation/destinos-internos-autorizados";
 import { env } from "@/lib/env";
 
 export interface ValidationOk {
@@ -244,7 +244,7 @@ export async function validateCustomKey(
   if (base === "") return { ok: false, error: "base_url_ausente" };
   if (!/^https?:\/\//i.test(base)) return { ok: false, error: "base_url_invalida" };
 
-  const refusal = await motivoDaRecusaDeDestino(base, "organizacao");
+  const refusal = await destinationRejectionReason(base, "organizacao");
   if (refusal) return { ok: false, error: refusal };
   try {
     const res = await timedFetch(`${base}/models`, {

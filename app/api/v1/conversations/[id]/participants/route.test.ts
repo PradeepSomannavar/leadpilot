@@ -5,7 +5,7 @@ import { NextRequest } from "next/server";
 import { audit, isServiceRoleConfigured } from "@/lib/audit";
 import { fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { loadAuthUser, orgAtivaSemPortao } from "@/lib/auth/server";
+import { loadAuthUser, activeOrganizationWithoutGate } from "@/lib/auth/server";
 import { ROLE_RANK, type Role } from "@/lib/auth/types";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { STATUS_OPERANTE } from "@/lib/organizacao/operante";
@@ -23,7 +23,7 @@ vi.mock("@/lib/auth/require-role", async () => ({
 }));
 vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: vi.fn(),
-  orgAtivaSemPortao: vi.fn(),
+  activeOrganizationWithoutGate: vi.fn(),
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
@@ -157,7 +157,7 @@ const routeContext = (id = CONV_A) => ({ params: Promise.resolve({ id }) });
 /** The logged-in session (which provides the language) and its organization role. */
 function setSession(callerId = OWNER, role = "agent") {
   vi.mocked(loadAuthUser).mockResolvedValue({ id: callerId, idioma: "pt-BR" } as never);
-  vi.mocked(orgAtivaSemPortao).mockResolvedValue({
+  vi.mocked(activeOrganizationWithoutGate).mockResolvedValue({
     orgId: ORG_A,
     name: "Org A",
     role,

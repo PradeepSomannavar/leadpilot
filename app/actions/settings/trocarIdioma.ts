@@ -3,7 +3,7 @@
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 
-import { invalidarUsuario } from "@/lib/auth/cache-curto";
+import { invalidateUser } from "@/lib/auth/cache-curto";
 import { loadAuthUser, resolveActiveOrg } from "@/lib/auth/server";
 import { audit } from "@/lib/audit";
 import { respostaParaOperador } from "@/lib/erros/para-operador";
@@ -25,7 +25,7 @@ export async function trocarIdioma(
   const supabase = await createClient();
   const { error } = await supabase.auth.updateUser({ data: { locale: idioma } });
   // #3696: `getUser` is briefly cached; another session for the same user would read stale metadata.
-  invalidarUsuario(authUser.id);
+  invalidateUser(authUser.id);
   if (error) {
     // #3747: the toast shows a message for the operator; GoTrue's text stays in the log.
     return respostaParaOperador(error, {

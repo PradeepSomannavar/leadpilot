@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { instanteDe, partesNoFuso } from "@/lib/agenda/fuso";
+import { instantFor, partsInTimeZone } from "@/lib/agenda/fuso";
 import { DEFAULT_VISIBILITY_MODE, VISIBILITY_MODES, type VisibilityMode } from "@/lib/auth/types";
 import { formatValorDoNegocio } from "@/lib/money";
 import { fusoUtilizavel } from "@/lib/tempo/fusos";
@@ -81,8 +81,8 @@ export function linhaDoDia(sentence: string, today: ResumoDoDia | null, currency
 /** Meia-noite de hoje, no fuso da organização (fuso inválido cai no padrão). */
 export function inicioDoDia(now: Date, timezone: string | null | undefined): Date {
   const tz = fusoUtilizavel(timezone);
-  const p = partesNoFuso(now, tz);
-  return instanteDe({ ano: p.ano, mes: p.mes, dia: p.dia, hora: 0, minuto: 0, segundo: 0 }, tz);
+  const p = partsInTimeZone(now, tz);
+  return instantFor({ ano: p.ano, mes: p.mes, dia: p.dia, hora: 0, minuto: 0, segundo: 0 }, tz);
 }
 
 function sumInCurrency(rows: RowOfValue[], currency: string | null): number {

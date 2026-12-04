@@ -17,7 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/hooks/i18n/useT";
-import { irAoDesafioDeMfa } from "@/lib/auth/ir-ao-desafio-de-mfa";
+import { goToMfaChallenge } from "@/lib/auth/ir-ao-desafio-de-mfa";
 
 /** Todo motivo de recusa que as DUAS actions sabem devolver. */
 type CodigoDeRecusa =
@@ -70,7 +70,7 @@ export function CadastroDoServidorMcpExterno({ liberadasIniciais = "" }: { liber
 
   /** A recusa em frase; a do código leva ao desafio, que entrar de novo não traria. */
   function recusar(codigo: CodigoDeRecusa) {
-    if (codigo === "mfa_required") irAoDesafioDeMfa();
+    if (codigo === "mfa_required") goToMfaChallenge();
     setErro(t(MENSAGEM_DA_RECUSA[codigo]));
   }
 

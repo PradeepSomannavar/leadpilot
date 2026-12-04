@@ -2,24 +2,24 @@ import type { ServiceBoundary } from "@/lib/atendimento/fronteira";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
-import { evaluateConditions, usaFatosDoContato, type Conditions } from "@/lib/automation/conditions";
-import { carregarFatosDoContato } from "@/lib/automation/fatos-do-contato";
-import { hidratarCamposDoFunil } from "@/lib/automation/campos-do-render";
-import { anexarOpcoesDoRender } from "@/lib/automation/opcoes-do-render";
+import { evaluateConditions, usesContactFacts, type Conditions } from "@/lib/automation/conditions";
+import { loadContactFacts } from "@/lib/automation/fatos-do-contato";
+import { hydratePipelineFields } from "@/lib/automation/campos-do-render";
+import { attachRenderOptions } from "@/lib/automation/opcoes-do-render";
 import { getAction } from "@/lib/automation/actions";
-import { acaoFicaParada, avisarAcoesParadas, MOTIVO_PARADA_NO_ASSISTIDO } from "@/lib/automation/parada-no-assistido";
-import { falhaDeExecucaoParaRecibo, resultadosParaRecibo } from "@/lib/automation/resultado-para-recibo";
-import { horasDoIntervaloNaConfig } from "@/lib/automation/limite-por-contato";
+import { doesActionPause, notifyPausedActions, MOTIVO_PARADA_NO_ASSISTIDO } from "@/lib/automation/parada-no-assistido";
+import { executionFailureForReceipt, resultsForReceipt } from "@/lib/automation/resultado-para-recibo";
+import { configIntervalHours } from "@/lib/automation/limite-por-contato";
 import type { ActionResultDetail } from "@/lib/automation/types";
 import { audit } from "@/lib/audit";
-import { regraDoEvento } from "@/lib/automation/gatilho-de-data-do-funil";
+import { eventRule } from "@/lib/automation/gatilho-de-data-do-funil";
 import {
   acoesQueFechamLaco,
   ENTIDADE_ESPERADA_POR_GATILHO,
   GATILHOS_DO_TRIGGER_DE_LEAD,
 } from "@/lib/schemas/webhooks";
 import { logger } from "@/lib/logger";
-import { lerEscolhaNoEnvio } from "@/lib/agenda/escolha-no-envio";
+import { readSendChoice } from "@/lib/agenda/escolha-no-envio";
 import { ocultarProvaMetaNaResposta } from "@/lib/leads/prova-meta-lead-submitted";
 
 export const AUTOMATION_CONSUMER_KEY = "automation-rules";
@@ -61,7 +61,7 @@ export async function buildContext(admin: SupabaseClient, row: EventRow): Promis
     .select("locale, timezone")
     .eq("id", org)
     .maybeSingle();
-  anexarOpcoesDoRender(context, {
+  attachRenderOptions(context, {
     idioma: (organization as { locale?: string | null } | null)?.locale,
     fuso: (organization as { timezone?: string | null } | null)?.timezone,
   });
@@ -93,7 +93,7 @@ export async function buildContext(admin: SupabaseClient, row: EventRow): Promis
       }
 
 
-      await hidratarCamposDoFunil(context, admin, org);
+      await hydratePipelineFields(context, admin, org);
     }
   } else if (row.entity_kind === "contact" && row.entity_id) {
     const { data: contact } = await admin
@@ -216,7 +216,7 @@ async function skipsFrozenInEvent(
 
 
 function ruleSkipsViaCalendar(rule: RuleRow): boolean {
-  return (rule.actions ?? []).some((action) => lerEscolhaNoEnvio(action.config) === "nao_enviar");
+  return (rule.actions ?? []).some((action) => readSendChoice(action.config) === "nao_enviar");
 }
 
 
@@ -239,15 +239,15 @@ async function contactOfEvent(
 }
 
 
-export function regraRodaUmaVezPorContato(rule: Pick<RuleRow, "trigger_config">): boolean {
+export function doesRuleRunOncePerContact(rule: Pick<RuleRow, "trigger_config">): boolean {
   return rule.trigger_config?.uma_vez_por_contato === true;
 }
 
 
-export function intervaloPorContatoHoras(
+export function perContactIntervalHours(
   rule: Pick<RuleRow, "trigger_config">,
 ): number | null {
-  return horasDoIntervaloNaConfig(rule.trigger_config);
+  return configIntervalHours(rule.trigger_config);
 }
 
 
@@ -367,8 +367,8 @@ async function registerBlockByLimit(
     rule_id: rule.id,
     event_id: row.id,
     contact_id: contactId,
-    status: statusDoRun(results),
-    actions_result: resultadosParaRecibo(results),
+    status: runStatus(results),
+    actions_result: resultsForReceipt(results),
   });
   if (error) {
     logger.error("[automation.engine] não foi possível registrar o bloqueio por contato", {
@@ -380,7 +380,7 @@ async function registerBlockByLimit(
 }
 
 
-export function statusDoRun(
+export function runStatus(
   results: readonly ActionResultDetail[],
 ): "success" | "partial" | "failed" | "adiado" {
   const notSent = results.filter((r) => r.status === "failed" || r.status === "skipped").length;
@@ -460,7 +460,7 @@ export async function runAutomationForEvent(
   }
 
 
-  const referencedRule = regraDoEvento(row.payload);
+  const referencedRule = eventRule(row.payload);
   const matched = referencedRule ? all.filter((r) => r.id === referencedRule) : all;
   if (!matched.length) {
     return { consumer_key: AUTOMATION_CONSUMER_KEY, status: "ok", detail: "no_rules" };
@@ -481,8 +481,8 @@ export async function runAutomationForEvent(
 
 
   const factsOfContact =
-    contactIdOfEvent && matched.some((rule) => usaFatosDoContato(rule.conditions ?? []))
-      ? await carregarFatosDoContato(admin, row.organization_id, contactIdOfEvent)
+    contactIdOfEvent && matched.some((rule) => usesContactFacts(rule.conditions ?? []))
+      ? await loadContactFacts(admin, row.organization_id, contactIdOfEvent)
       : null;
 
 
@@ -490,14 +490,14 @@ export async function runAutomationForEvent(
   const reasonOfBlock = new Map<string, BlockReason>();
   for (const rule of matched) {
     if (!contactIdOfEvent) continue;
-    const hours = intervaloPorContatoHoras(rule);
+    const hours = perContactIntervalHours(rule);
     if (hours !== null) {
       if (await ruleRanInLastHours(admin, row.organization_id, rule.id, contactIdOfEvent, hours)) {
         reasonOfBlock.set(rule.id, "intervalo_por_contato");
       }
       continue;
     }
-    if (!regraRodaUmaVezPorContato(rule)) continue;
+    if (!doesRuleRunOncePerContact(rule)) continue;
     if (await ruleAlreadyRanForContact(admin, row.organization_id, rule.id, contactIdOfEvent)) {
       reasonOfBlock.set(rule.id, "uma_vez_por_contato");
     }
@@ -515,7 +515,7 @@ export async function runAutomationForEvent(
     }
     if (!evaluateConditions(rule.conditions ?? [], context, factsOfContact)) return false;
     const hasLimit =
-      regraRodaUmaVezPorContato(rule) || intervaloPorContatoHoras(rule) !== null;
+      doesRuleRunOncePerContact(rule) || perContactIntervalHours(rule) !== null;
     if (hasLimit && !contactIdOfEvent) {
 
 
@@ -561,7 +561,7 @@ export async function runAutomationForEvent(
     let postponedAOwn = false;
     for (const action of rule.actions ?? []) {
 
-      if (acaoFicaParada(row, action)) continue;
+      if (doesActionPause(row, action)) continue;
       const executor = getAction(action.type);
       if (!executor?.postponeUntil) continue;
       const until = await executor.postponeUntil(
@@ -601,8 +601,8 @@ export async function runAutomationForEvent(
     for (const rule of applicable) {
 
 
-      if (intervaloPorContatoHoras(rule) !== null) continue;
-      if (!regraRodaUmaVezPorContato(rule)) continue;
+      if (perContactIntervalHours(rule) !== null) continue;
+      if (!doesRuleRunOncePerContact(rule)) continue;
       if (!(await reserveExecutionByContact(admin, row, rule, contactIdOfEvent))) {
         blockedViaReservation.push(rule);
       }
@@ -641,7 +641,7 @@ export async function runAutomationForEvent(
       }
 
 
-      if (acaoFicaParada(row, action)) {
+      if (doesActionPause(row, action)) {
         results.push({ type: action.type, status: "skipped", error: MOTIVO_PARADA_NO_ASSISTIDO });
         continue;
       }
@@ -667,12 +667,12 @@ export async function runAutomationForEvent(
           ),
         );
       } catch (err) {
-        results.push(falhaDeExecucaoParaRecibo(action.type, err));
+        results.push(executionFailureForReceipt(action.type, err));
       }
     }
 
 
-    const status = statusDoRun(results);
+    const status = runStatus(results);
     const { data: runRow, error: runErr } = await admin
       .from("automation_rule_runs")
       .insert({
@@ -683,7 +683,7 @@ export async function runAutomationForEvent(
 
         contact_id: contactIdOfEvent,
         status,
-        actions_result: resultadosParaRecibo(results),
+        actions_result: resultsForReceipt(results),
       })
       .select("id")
       .maybeSingle();
@@ -691,7 +691,7 @@ export async function runAutomationForEvent(
 
     const stops = results.filter((r) => r.error === MOTIVO_PARADA_NO_ASSISTIDO).map((r) => r.type);
     if (stops.length && runRow?.id) {
-      await avisarAcoesParadas(admin, {
+      await notifyPausedActions(admin, {
         organizationId: row.organization_id,
         ruleName: rule.name,
         runId: runRow.id as string,

@@ -4,7 +4,7 @@ import { NextRequest } from "next/server";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { isPublicPath } from "@/lib/auth/public-paths";
 import { loadAuthUser } from "@/lib/auth/server";
-import { orgAtivaDaApi, requireRole } from "@/lib/auth/require-role";
+import { apiActiveOrganization, requireRole } from "@/lib/auth/require-role";
 import type { AuthUser } from "@/lib/auth/types";
 import { McpAuthError } from "@/lib/mcp/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -13,7 +13,7 @@ import { createClient } from "@/lib/supabase/server";
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/auth/server", () => ({ loadAuthUser: vi.fn() }));
-vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn(), orgAtivaDaApi: vi.fn() }));
+vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn(), apiActiveOrganization: vi.fn() }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: vi.fn() }));
 
 // Must come AFTER the vi.mock calls above to pick up the mocked `validateBearerToken`.
@@ -110,7 +110,7 @@ function mockValidSession(): void {
     organizations: [{ organization_id: ORG_ID, organization_name: "Org", role: "viewer" }],
   };
   vi.mocked(loadAuthUser).mockResolvedValue(user);
-  vi.mocked(orgAtivaDaApi).mockResolvedValue({
+  vi.mocked(apiActiveOrganization).mockResolvedValue({
     ok: true,
     org: { orgId: ORG_ID, name: "Org", role: "viewer" },
   } as never);
@@ -147,7 +147,7 @@ beforeEach(() => {
   SIGNATURES.length = 0;
   // Default integration setup: NO browser session.
   vi.mocked(loadAuthUser).mockResolvedValue(null);
-  vi.mocked(orgAtivaDaApi).mockResolvedValue({ ok: true, org: null } as never);
+  vi.mocked(apiActiveOrganization).mockResolvedValue({ ok: true, org: null } as never);
   vi.mocked(createClient).mockResolvedValue({ from: () => newQuery() } as never);
   vi.mocked(createAdminClient).mockReturnValue(fakeAdmin());
   vi.mocked(checkRateLimit).mockResolvedValue({ allowed: true } as never);
@@ -171,7 +171,7 @@ describe("GET .../avatar — Bearer dsk_ with contacts:read (#3420, case A)", ()
     ]);
     // Bearer authentication does NOT use the session path.
     expect(loadAuthUser).not.toHaveBeenCalled();
-    expect(orgAtivaDaApi).not.toHaveBeenCalled();
+    expect(apiActiveOrganization).not.toHaveBeenCalled();
     expect(requireRole).not.toHaveBeenCalled();
   });
 
@@ -182,7 +182,7 @@ describe("GET .../avatar — Bearer dsk_ with contacts:read (#3420, case A)", ()
     await GET(requestWithBearer(), PARAMS);
 
     expect(vi.mocked(loadAuthUser)).not.toHaveBeenCalled();
-    expect(vi.mocked(orgAtivaDaApi)).not.toHaveBeenCalled();
+    expect(vi.mocked(apiActiveOrganization)).not.toHaveBeenCalled();
   });
 });
 

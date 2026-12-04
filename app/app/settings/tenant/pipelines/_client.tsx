@@ -66,7 +66,7 @@ import {
   type MostrarQuando,
   type OperadorDeMostra,
 } from "@/lib/schemas/mostrar-quando";
-import { irAoDesafioDeMfa } from "@/lib/auth/ir-ao-desafio-de-mfa";
+import { goToMfaChallenge } from "@/lib/auth/ir-ao-desafio-de-mfa";
 import { CaretDown, CaretUp, DragHandle, Plus, Trash } from "@/lib/ui/icons";
 import { entradaDoInboxDeclarada } from "@/lib/leads/entrada-do-inbox";
 import { RolagemDeChegada, type Chegada } from "@/lib/ui/rolagem-de-chegada";
@@ -954,7 +954,7 @@ function PipelineEditor({
     startTransition(async () => {
       const r = await updatePipelineConfig(pipeline.id, patch);
       if (r.ok) toast.success(`${pipeline.name} ${t("updated.")}`);
-      else if (r.error === "mfa_required") irAoDesafioDeMfa();
+      else if (r.error === "mfa_required") goToMfaChallenge();
       else toast.error(`${t("Error:")} ${r.error}`);
     });
   }

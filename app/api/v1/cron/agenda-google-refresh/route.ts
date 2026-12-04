@@ -1,17 +1,17 @@
 /** GET/POST /api/v1/cron/agenda-google-refresh — keeps the connected calendar alive. */
 
 import { NextResponse, type NextRequest } from "next/server";
-import { apenasDeMembrosAtivos } from "@/lib/agenda/google/membros";
+import { onlyFromActiveMembers } from "@/lib/agenda/google/membros";
 
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { decryptWebhookSecret, encryptWebhookSecret } from "@/lib/webhooks/secrets";
-import { configuracaoDoGoogle } from "@/lib/agenda/google/config";
-import { classificarErroDoGoogle, estadoDaConexaoApos } from "@/lib/agenda/google/erros";
-import { fundirTokens, precisaRenovar, type TokenDoGoogle } from "@/lib/agenda/google/oauth";
-import { renovarToken } from "@/lib/agenda/google/token";
-import { autorizaCron } from "@/lib/auth/cron-auth";
-import { comIdDaRequisicao } from "@/lib/api/wrappers";
+import { googleConfig } from "@/lib/agenda/google/config";
+import { classifyGoogleError, resultingConnectionState } from "@/lib/agenda/google/erros";
+import { mergeTokens, needsRefresh, type GoogleToken } from "@/lib/agenda/google/oauth";
+import { refreshToken } from "@/lib/agenda/google/token";
+import { authorizeCron } from "@/lib/auth/cron-auth";
+import { withRequestId } from "@/lib/api/wrappers";
 
 export const dynamic = "force-dynamic";
 
@@ -53,7 +53,7 @@ export async function renovarAgendasDoGoogle(
     semAppOAuth: false,
   };
 
-  const app = await configuracaoDoGoogle();
+  const app = await googleConfig();
   if (!app) {
     // An installation without an OAuth app has no connection to renew. It isn't a failure, and it
     // doesn't audit — it's the state of someone who never connected Google.
@@ -76,14 +76,14 @@ export async function renovarAgendasDoGoogle(
   if (error || !data) return summary;
   // The calendar of whoever LEFT the organization stops being read. The Google token
   // stays valid — it knows nothing about HR — so the cutoff is here.
-  const rows = await apenasDeMembrosAtivos(admin, data as unknown as ConnectionRow[]);
+  const rows = await onlyFromActiveMembers(admin, data as unknown as ConnectionRow[]);
 
   for (const row of rows) {
     summary.examinadas += 1;
 
     // The scan already filtered by the database, but the "is it time" rule is a single one
     // — the same one the usage path applies. Two rules would diverge in silence.
-    if (!precisaRenovar(row.token_expires_at, options.agora, JANELA_DE_RENOVACAO_MS)) continue;
+    if (!needsRefresh(row.token_expires_at, options.agora, JANELA_DE_RENOVACAO_MS)) continue;
 
     if (!row.oauth_refresh_token_encrypted) {
       // A connection without a refresh key doesn't recover on its own. Since the
@@ -101,15 +101,15 @@ export async function renovarAgendasDoGoogle(
       continue;
     }
 
-    const leitura = await renovarToken(app, refresh, { agora: options.agora });
+    const leitura = await refreshToken(app, refresh, { agora: options.agora });
     if (!leitura.ok) {
       // The status goes along (#2393): without it, a 400 refusal from Google became
       // "no response" on the screen and `transitorio` in the classification.
-      const classification = classificarErroDoGoogle(
+      const classification = classifyGoogleError(
         { error: leitura.detalhe, status: leitura.status },
         "token",
       );
-      const newState = estadoDaConexaoApos(classification.desfecho);
+      const newState = resultingConnectionState(classification.desfecho);
       if (newState && newState !== "healthy") {
         await markConnection(admin, row, newState, classification.mensagem);
         if (newState === "token_expired") summary.reautenticar += 1;
@@ -122,14 +122,14 @@ export async function renovarAgendasDoGoogle(
 
     // ⚠️ THE MERGE IS MANDATORY. The renewal response comes without `refresh_token`;
     // writing what arrived would erase the key that was just renewed.
-    const previous: TokenDoGoogle = {
+    const previous: GoogleToken = {
       access_token: "",
       refresh_token: refresh,
       scope: row.scopes ?? [],
       token_type: "Bearer",
       expira_em: row.token_expires_at ?? options.agora.toISOString(),
     };
-    const merged = fundirTokens(previous, leitura.token);
+    const merged = mergeTokens(previous, leitura.token);
 
     const encryptedAccess = await encryptWebhookSecret(admin, merged.access_token);
     if (!encryptedAccess) {
@@ -180,11 +180,11 @@ async function markConnection(
 }
 
 async function executar(req: NextRequest): Promise<Response> {
-  if (!autorizaCron(req)) {
-    return comIdDaRequisicao(NextResponse.json({ error: { code: "unauthenticated", message: "invalid cron secret" } }, { status: 401 }), req);
+  if (!authorizeCron(req)) {
+    return withRequestId(NextResponse.json({ error: { code: "unauthenticated", message: "invalid cron secret" } }, { status: 401 }), req);
   }
   const summary = await renovarAgendasDoGoogle(createAdminClient(), { agora: new Date() });
-  return comIdDaRequisicao(NextResponse.json({ data: summary }), req);
+  return withRequestId(NextResponse.json({ data: summary }), req);
 }
 
 export async function GET(req: NextRequest): Promise<Response> {

@@ -22,7 +22,7 @@ interface KnobRow {
 }
 
 
-export async function knobsDoCanal(
+export async function channelKnobs(
   admin: SupabaseClient,
   organizationId: string,
   channelSessionId: string,
@@ -81,13 +81,13 @@ export async function knobsDoCanal(
 }
 
 
-export async function adiarAteAJanelaAbrir(
+export async function deferUntilWindowOpens(
   admin: SupabaseClient,
   organizationId: string,
   channelSessionId: string,
   now: Date = new Date(),
 ): Promise<string | null> {
-  const knobs = await knobsDoCanal(admin, organizationId, channelSessionId);
+  const knobs = await channelKnobs(admin, organizationId, channelSessionId);
   if (janelaDeEnvioAberta(now, knobs)) return null;
   return proximaAberturaDaJanela(now, knobs).toISOString();
 }

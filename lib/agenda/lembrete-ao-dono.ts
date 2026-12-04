@@ -1,33 +1,33 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { partesNoFuso } from "@/lib/agenda/fuso";
+import { partsInTimeZone } from "@/lib/agenda/fuso";
 import { TETO_ABSOLUTO_DE_TENTATIVAS, JANELA_DE_REIVINDICACAO_MS } from "@/lib/escalacao/aviso-ao-suporte";
 import { logger } from "@/lib/logger";
 
 import {
-  condena,
-  destinosDe,
-  ehMadrugada,
-  entrega_,
-  juntaDesfechos,
-  type AvisoDeAgendamentoDeps,
-  type DesfechoDoAvisoDeAgendamento,
-  type DestinoDoAviso,
-  type EntregaDeAgendamento,
+  recordPermanentDeliveryFailure,
+  destinationsFor,
+  isOvernight,
+  deliverAppointmentNotice,
+  combineOutcomes,
+  type AppointmentNoticeDeps,
+  type AppointmentNoticeOutcome,
+  type NoticeDestination,
+  type AppointmentDelivery,
 } from "./aviso-de-agendamento";
 import {
-  degrauDoDonoAgora,
-  esperaPeloLink,
-  linkDaReuniao,
-  type LembreteJaReivindicado,
+  ownerReminderStepNow,
+  waitForLink,
+  meetingLink,
+  type AlreadyClaimedReminder,
 } from "./degraus-do-lembrete";
-import { montarLembreteAoDono } from "./texto-do-aviso-de-agendamento";
-import type { AlvoDaEntregaDeAgendamento } from "./vocabulario-do-aviso-de-agendamento";
+import { buildOwnerReminder } from "./texto-do-aviso-de-agendamento";
+import type { AppointmentDeliveryTarget } from "./vocabulario-do-aviso-de-agendamento";
 
 const HORIZON_MS = 43_200 * 60_000;
 const LIMIT_PER_RUN = 100;
 
-export interface CompromissoDoLembrete {
+export interface ReminderAppointment {
   id: string;
   starts_at: string;
   created_at: string | null;
@@ -41,26 +41,26 @@ export interface CompromissoDoLembrete {
   degraus: number[];
 }
 
-export interface LembreteAoDonoDb {
-  compromissosALembrar(orgId: string, now: Date, until: Date): Promise<CompromissoDoLembrete[]>;
-  lembretesDoCompromisso(orgId: string, appointmentId: string, target: AlvoDaEntregaDeAgendamento): Promise<LembreteJaReivindicado[]>;
+export interface OwnerReminderDb {
+  compromissosALembrar(orgId: string, now: Date, until: Date): Promise<ReminderAppointment[]>;
+  lembretesDoCompromisso(orgId: string, appointmentId: string, target: AppointmentDeliveryTarget): Promise<AlreadyClaimedReminder[]>;
   reivindicaLembrete(entry: {
     organizationId: string;
     appointmentId: string;
-    alvo: AlvoDaEntregaDeAgendamento;
+    alvo: AppointmentDeliveryTarget;
     destino: string;
     channelSessionId: string;
     degrau: number;
     inicio: string;
-  }): Promise<{ criada: boolean; entrega: EntregaDeAgendamento | null }>;
+  }): Promise<{ criada: boolean; entrega: AppointmentDelivery | null }>;
   cancelaLembretesOrfaos(orgId: string): Promise<number>;
 }
 
-const skipped = (detail: string): DesfechoDoAvisoDeAgendamento => ({ status: "skipped", detail });
+const skipped = (detail: string): AppointmentNoticeOutcome => ({ status: "skipped", detail });
 
-export async function aplicaLembretesAoDono(
-  deps: Omit<AvisoDeAgendamentoDeps, "origemDoDreno">,
-  db: LembreteAoDonoDb,
+export async function applyOwnerReminders(
+  deps: Omit<AppointmentNoticeDeps, "origemDoDreno">,
+  db: OwnerReminderDb,
   orgId: string,
 ): Promise<{ enviados: number; desfechos: Record<string, number> }> {
   const outcomes: Record<string, number> = {};
@@ -70,7 +70,7 @@ export async function aplicaLembretesAoDono(
   let sent = 0;
 
   const cfg = await deps.db.carregaConfig(orgId);
-  const destinations = cfg ? destinosDe(cfg) : [];
+  const destinations = cfg ? destinationsFor(cfg) : [];
   if (!cfg || !cfg.ligado || cfg.lembrar_antes !== true || !cfg.channel_session_id || destinations.length === 0) {
     count("sem_configuracao");
     return { enviados: sent, desfechos: outcomes };
@@ -82,7 +82,7 @@ export async function aplicaLembretesAoDono(
 
   const now = deps.clock();
   const timezone = await deps.db.fusoDaOrganizacao(orgId);
-  if (ehMadrugada(partesNoFuso(now, timezone).hora)) {
+  if (isOvernight(partsInTimeZone(now, timezone).hora)) {
     count("madrugada");
     return { enviados: sent, desfechos: outcomes };
   }
@@ -91,9 +91,9 @@ export async function aplicaLembretesAoDono(
   for (const c of appointments.slice(0, LIMIT_PER_RUN)) {
     const starts = new Date(c.starts_at);
     const bookedAt = c.starts_at_marked_at ? new Date(c.starts_at_marked_at) : c.created_at ? new Date(c.created_at) : null;
-    const link = linkDaReuniao(c);
+    const link = meetingLink(c);
 
-    const byDestination: Array<{ alvo: AlvoDaEntregaDeAgendamento; desfecho: DesfechoDoAvisoDeAgendamento }> = [];
+    const byDestination: Array<{ alvo: AppointmentDeliveryTarget; desfecho: AppointmentNoticeOutcome }> = [];
     for (const d of destinations) {
       try {
         const outcome = await remindOneDestination(deps, db, {
@@ -118,7 +118,7 @@ export async function aplicaLembretesAoDono(
       }
     }
     if (byDestination.length === 0) continue;
-    const together = juntaDesfechos(byDestination);
+    const together = combineOutcomes(byDestination);
     if (together.status === "ok") sent += 1;
     count(`${together.status}:${(together.detail ?? "").split(/[:| ]/)[0]}`);
   }
@@ -126,29 +126,29 @@ export async function aplicaLembretesAoDono(
 }
 
 async function remindOneDestination(
-  deps: Omit<AvisoDeAgendamentoDeps, "origemDoDreno">,
-  db: LembreteAoDonoDb,
-  ctx: DestinoDoAviso & {
+  deps: Omit<AppointmentNoticeDeps, "origemDoDreno">,
+  db: OwnerReminderDb,
+  ctx: NoticeDestination & {
     orgId: string;
     channelSessionId: string;
     fuso: string;
     agora: Date;
-    compromisso: CompromissoDoLembrete;
+    compromisso: ReminderAppointment;
     comeca: Date;
     marcadoEm: Date | null;
-    link: ReturnType<typeof linkDaReuniao>;
+    link: ReturnType<typeof meetingLink>;
   },
-): Promise<DesfechoDoAvisoDeAgendamento> {
+): Promise<AppointmentNoticeOutcome> {
   const { orgId, channelSessionId, fuso: timezone, agora: now, compromisso: c, comeca: starts, marcadoEm: bookedAt, link, alvo: target, destino: destination } = ctx;
 
   const already = await db.lembretesDoCompromisso(orgId, c.id, target);
-  const step = degrauDoDonoAgora({ agora: now, comeca: starts, degraus: c.degraus, marcadoEm: bookedAt, jaReivindicados: already });
+  const step = ownerReminderStepNow({ agora: now, comeca: starts, degraus: c.degraus, marcadoEm: bookedAt, jaReivindicados: already });
   if (step === null) return skipped("ainda_nao");
   const resolved = already.find(
     (r) => r.degrau === step && Date.parse(r.inicio) === starts.getTime() && r.status !== "pendente",
   );
   if (resolved) return skipped(`ja_resolvido:${resolved.status}`);
-  if (esperaPeloLink(link, starts, now)) return skipped("link_da_reuniao_pendente");
+  if (waitForLink(link, starts, now)) return skipped("link_da_reuniao_pendente");
 
   const { criada: created, entrega: delivery } = await db.reivindicaLembrete({
     organizationId: orgId,
@@ -162,7 +162,7 @@ async function remindOneDestination(
   if (!delivery) return skipped("reivindicacao_sem_linha");
   if (!created) {
     if (delivery.status !== "pendente") return skipped(`ja_resolvido:${delivery.status}`);
-    if (delivery.tentativas >= TETO_ABSOLUTO_DE_TENTATIVAS) return await condena(deps, orgId, delivery, "indeterminado", now);
+    if (delivery.tentativas >= TETO_ABSOLUTO_DE_TENTATIVAS) return await recordPermanentDeliveryFailure(deps, orgId, delivery, "indeterminado", now);
     const sinceTouch = now.getTime() - Date.parse(delivery.updated_at);
     if (sinceTouch >= 0 && sinceTouch < JANELA_DE_REIVINDICACAO_MS) return skipped("another round is sending this reminder");
   }
@@ -177,7 +177,7 @@ async function remindOneDestination(
     c.contact_id ? deps.db.nomeDoContato(orgId, c.contact_id) : Promise.resolve(null),
     c.event_type_id ? deps.db.nomeDoServico(orgId, c.event_type_id) : Promise.resolve(null),
   ]);
-  const body = montarLembreteAoDono({
+  const body = buildOwnerReminder({
     marca: mark.nome,
     idioma: mark.idioma,
     cliente: customer,
@@ -188,7 +188,7 @@ async function remindOneDestination(
     link: link.url,
     linkPendente: link.estado === "pendente",
   });
-  return await entrega_(deps, { orgId, channelSessionId, destino: destination, entrega: delivery, agora: now, body });
+  return await deliverAppointmentNotice(deps, { orgId, channelSessionId, destino: destination, entrega: delivery, agora: now, body });
 }
 
 
@@ -201,7 +201,7 @@ interface ReminderType {
   reminder_extra_offsets_minutes: number[] | null;
 }
 
-export function createSupabaseLembreteAoDonoDb(admin: SupabaseClient): LembreteAoDonoDb {
+export function createSupabaseOwnerReminderDb(admin: SupabaseClient): OwnerReminderDb {
   return {
     async compromissosALembrar(orgId, now, until) {
       const { data, error } = await admin
@@ -273,7 +273,7 @@ export function createSupabaseLembreteAoDonoDb(admin: SupabaseClient): LembreteA
         })
         .select(DELIVERY_COLUMNS)
         .maybeSingle();
-      if (!error) return { criada: true, entrega: (data as EntregaDeAgendamento | null) ?? null };
+      if (!error) return { criada: true, entrega: (data as AppointmentDelivery | null) ?? null };
       if (error.code !== "23505") throw new Error(error.message);
       const reread = await admin
         .from("entregas_de_aviso_de_agendamento")
@@ -286,7 +286,7 @@ export function createSupabaseLembreteAoDonoDb(admin: SupabaseClient): LembreteA
         .eq("inicio_lembrado", start)
         .maybeSingle();
       if (reread.error) throw new Error(reread.error.message);
-      return { criada: false, entrega: (reread.data as EntregaDeAgendamento | null) ?? null };
+      return { criada: false, entrega: (reread.data as AppointmentDelivery | null) ?? null };
     },
 
     async cancelaLembretesOrfaos(orgId) {

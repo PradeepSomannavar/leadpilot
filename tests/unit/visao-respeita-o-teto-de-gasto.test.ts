@@ -154,7 +154,7 @@ vi.mock("@/lib/env", async (importOriginal) => {
 });
 
 import { deriveMessageMedia, MARCADOR_NAO_LIDA } from "@/workers/media-derive-worker";
-import { esquecerDestinosInternos } from "@/lib/automation/destinos-internos-autorizados";
+import { forgetInternalDestinations } from "@/lib/automation/destinos-internos-autorizados";
 import { PONTO_TRANSCRICAO_DE_AUDIO, PONTO_VISAO_DE_IMAGEM } from "@/lib/ai/pontos/registro";
 import { deriveMediaText, type DeriveDeps } from "@/lib/messaging/media/derive";
 import { generateText } from "ai";
@@ -200,7 +200,7 @@ function statementsDoGate(excerpt: string): Array<{ sql: string; params: unknown
 
 beforeEach(() => {
   vi.clearAllMocks();
-  esquecerDestinosInternos();
+  forgetInternalDestinations();
   dns.resposta = [{ address: "93.184.216.34", family: 4 }];
   credential.origemDaChave = "credencial_da_organizacao";
   credential.conversaGoogle = null;

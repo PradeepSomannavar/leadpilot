@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { carregaRadarDeRisco } from "@/lib/leads/radar-de-risco";
 
 vi.mock("@/lib/agenda/protecao-followup", () => ({
-  protecaoAgendaSupabase: async () => new Map(),
+  calendarProtectionSupabase: async () => new Map(),
 }));
 
 const ORG = "org-1";

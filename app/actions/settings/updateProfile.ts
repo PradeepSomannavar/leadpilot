@@ -12,7 +12,7 @@ import {
   SEM_PREFERENCIA_DE_IDIOMA,
   type ProfileInput,
 } from "@/lib/schemas/settings";
-import { invalidarUsuario } from "@/lib/auth/cache-curto";
+import { invalidateUser } from "@/lib/auth/cache-curto";
 import { resolveActiveOrg, loadAuthUser } from "@/lib/auth/server";
 
 export type UpdateProfileResult =
@@ -45,7 +45,7 @@ export async function updateProfile(input: ProfileInput): Promise<UpdateProfileR
     },
   });
   // #3696: `getUser` is briefly cached; another session for the same user would read stale metadata.
-  invalidarUsuario(authUser.id);
+  invalidateUser(authUser.id);
   if (error) {
     // #3747: `auth.updateUser` returns an error WITHOUT `code` — the mapper detects an
     // expired session from the text and uses a generic message otherwise. The raw error goes to the log.

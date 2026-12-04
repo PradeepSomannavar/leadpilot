@@ -4,19 +4,19 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
-  TETO_DE_LEMBRETES_EXTRAS,
-  deMinutos,
-  desempacotarLembretes,
-  empacotarLembretes,
-  lerPassosDoFormulario,
-  minutosLivres,
-  moldeDoDegrau,
-  paraMinutos,
+  MAX_EXTRA_REMINDERS,
+  fromMinutes,
+  unpackReminders,
+  packReminders,
+  readFormSteps,
+  availableMinutes,
+  reminderStepTemplate,
+  toMinutes,
 } from "./lembretes";
 
 describe("pack reminders", () => {
   it("the earliest reminder becomes primary; the rest become extras with their own text", () => {
-    const r = empacotarLembretes([
+    const r = packReminders([
       { minutes: 180, body: "Falta pouco" },
       { minutes: 1440, body: "Amanhã tem" },
     ]);
@@ -27,7 +27,7 @@ describe("pack reminders", () => {
   });
 
   it("an extra without text is not mapped — falls back to the factory sentence, not the primary one", () => {
-    const r = empacotarLembretes([
+    const r = packReminders([
       { minutes: 1440, body: "Amanhã tem" },
       { minutes: 180, body: "   " },
     ]);
@@ -35,7 +35,7 @@ describe("pack reminders", () => {
   });
 
   it("a duplicate minute does not produce duplicate notices", () => {
-    const r = empacotarLembretes([
+    const r = packReminders([
       { minutes: 180, body: "a" },
       { minutes: 180, body: "b" },
     ]);
@@ -45,7 +45,7 @@ describe("pack reminders", () => {
   });
 
   it("out-of-range entries disappear; an empty list uses the database default", () => {
-    const r = empacotarLembretes([
+    const r = packReminders([
       { minutes: 5, body: "cedo demais" },
       { minutes: 20_000, body: "convite" },
     ]);
@@ -58,7 +58,7 @@ describe("pack reminders", () => {
 describe("unpack reminders", () => {
   it("builds the editable screen list: primary plus extras with their own text", () => {
     expect(
-      desempacotarLembretes({
+      unpackReminders({
         reminder_minutes_before: 1440,
         reminder_extra_offsets_minutes: [180, 60],
         reminder_body: "Amanhã",
@@ -80,41 +80,41 @@ describe("reminder step template", () => {
   };
 
   it("an extra uses its own text", () => {
-    expect(moldeDoDegrau(type, 180)).toBe("Falta pouco, {{nome}}");
+    expect(reminderStepTemplate(type, 180)).toBe("Falta pouco, {{nome}}");
   });
 
   it("the primary uses reminder_body", () => {
-    expect(moldeDoDegrau(type, 1440)).toBe("Amanhã tem");
+    expect(reminderStepTemplate(type, 1440)).toBe("Amanhã tem");
   });
 
   it("an extra without text does NOT inherit the primary text", () => {
-    expect(moldeDoDegrau(type, 60)).toBeNull();
+    expect(reminderStepTemplate(type, 60)).toBeNull();
   });
 });
 
 describe("advance-notice units", () => {
   it("1440 min is 1 day; 180 min is 3 hours", () => {
-    expect(deMinutos(1440)).toEqual({ quantidade: 1, unidade: "dias" });
-    expect(deMinutos(180)).toEqual({ quantidade: 3, unidade: "horas" });
-    expect(deMinutos(45)).toEqual({ quantidade: 45, unidade: "minutos" });
-    expect(paraMinutos(1, "dias")).toBe(1440);
-    expect(paraMinutos(3, "horas")).toBe(180);
+    expect(fromMinutes(1440)).toEqual({ quantidade: 1, unidade: "dias" });
+    expect(fromMinutes(180)).toEqual({ quantidade: 3, unidade: "horas" });
+    expect(fromMinutes(45)).toEqual({ quantidade: 45, unidade: "minutos" });
+    expect(toMinutes(1, "dias")).toBe(1440);
+    expect(toMinutes(3, "horas")).toBe(180);
   });
 });
 
 describe("available minutes", () => {
   it("does not suggest a time already in the list", () => {
-    expect(minutosLivres([1440, 180])).toBe(60);
+    expect(availableMinutes([1440, 180])).toBe(60);
   });
 });
 
 describe("read form steps", () => {
   it("screen JSON becomes steps; garbage becomes empty", () => {
-    expect(lerPassosDoFormulario('[{"minutes":60,"body":"oi"}]')).toEqual([
+    expect(readFormSteps('[{"minutes":60,"body":"oi"}]')).toEqual([
       { minutes: 60, body: "oi" },
     ]);
-    expect(lerPassosDoFormulario("não é json")).toEqual([]);
-    expect(lerPassosDoFormulario(null)).toEqual([]);
+    expect(readFormSteps("não é json")).toEqual([]);
+    expect(readFormSteps(null)).toEqual([]);
   });
 });
 
@@ -124,7 +124,7 @@ describe("the TypeScript limit matches the CHECK limit", () => {
       join(process.cwd(), "supabase/migrations/20260919151100_0329_mensagem_por_lembrete.sql"),
       "utf8",
     );
-    expect(sql).toContain(`<= ${TETO_DE_LEMBRETES_EXTRAS}`);
-    expect(TETO_DE_LEMBRETES_EXTRAS).toBe(20);
+    expect(sql).toContain(`<= ${MAX_EXTRA_REMINDERS}`);
+    expect(MAX_EXTRA_REMINDERS).toBe(20);
   });
 });

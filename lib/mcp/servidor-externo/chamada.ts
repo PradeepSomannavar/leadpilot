@@ -4,7 +4,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import type { FetchLike } from "@modelcontextprotocol/sdk/shared/transport.js";
 
 import { assertSafeOutboundUrl } from "@/lib/automation/outbound-url";
-import { assertDestinoResolvidoSeguro } from "@/lib/automation/outbound-ip";
+import { assertSafeResolvedDestination } from "@/lib/automation/outbound-ip";
 import {
   EgressBlockedError,
   allowlistedFetch,
@@ -98,7 +98,7 @@ export function fetchDeSaida(endpoint: string | readonly string[], guard?: Guard
   // authorization server descobertos — nunca um host que a descoberta não viu.
   const allowlist = buildAllowlist(typeof endpoint === "string" ? [endpoint] : [...endpoint]);
   const checkUrl = guard?.conferirUrl ?? assertSafeOutboundUrl;
-  const checkIp = guard?.conferirIp ?? assertDestinoResolvidoSeguro;
+  const checkIp = guard?.conferirIp ?? assertSafeResolvedDestination;
 
   return async (input, init) => {
     const url =

@@ -1,7 +1,7 @@
 import { MAX_MEDIA_BYTES, MediaTooLargeError } from "@/lib/messaging/media/types";
 import { z } from "zod";
 import { assertSafeOutboundUrl } from "@/lib/automation/outbound-url";
-import { assertDestinoResolvidoSeguro } from "@/lib/automation/outbound-ip";
+import { assertSafeResolvedDestination } from "@/lib/automation/outbound-ip";
 import { zernioBaseUrl } from "../zernio/credentials";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { zernioAdapter } from "../adapters/zernio";
@@ -53,7 +53,7 @@ export const socialAdapter: ChannelAdapter = {
   async fetchInboundMedia(input) {
     const url = new URL(input.url);
     assertSafeOutboundUrl(url.toString());
-    await assertDestinoResolvidoSeguro(url.hostname);
+    await assertSafeResolvedDestination(url.hostname);
     const creds = await zernioCredsForAccountId(createAdminClient(), {
       organizationId: input.organizationId,
       accountId: input.sessionRef,

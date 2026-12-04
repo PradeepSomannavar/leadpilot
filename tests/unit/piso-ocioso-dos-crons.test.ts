@@ -12,7 +12,7 @@ const h = vi.hoisted(() => ({
   routing: vi.fn(async () => ({ batch_size: 0, outcomes: {}, errors: [] })),
 }));
 
-vi.mock("@/lib/auth/cron-auth", () => ({ autorizaCron: () => true }));
+vi.mock("@/lib/auth/cron-auth", () => ({ authorizeCron: () => true }));
 vi.mock("@/lib/audit", () => ({ audit: async () => undefined }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
@@ -43,7 +43,7 @@ vi.mock("@/lib/agenda/google/calendar-executor", () => ({
   refreshCatalog: vi.fn(async () => undefined),
   syncCalendar: vi.fn(async () => undefined),
 }));
-vi.mock("@/lib/agenda/google/membros", () => ({ apenasDeMembrosAtivos: async () => [] }));
+vi.mock("@/lib/agenda/google/membros", () => ({ onlyFromActiveMembers: async () => [] }));
 vi.mock("@/lib/agenda/google/candidates", () => ({ googlePushCandidates: h.candidatos }));
 vi.mock("@/lib/agenda/google/sync-executor", () => ({ reconcileAppointment: vi.fn() }));
 

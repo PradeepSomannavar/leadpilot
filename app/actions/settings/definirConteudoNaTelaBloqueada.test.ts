@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({
   audit: vi.fn(),
   loadAuthUser: vi.fn(),
   resolveActiveOrg: vi.fn(),
-  mfaEmDivida: vi.fn(),
+  isMfaOutstanding: vi.fn(),
   createAdminClient: vi.fn(),
   supportWriteError: vi.fn(),
   revalidatePath: vi.fn(),
@@ -15,7 +15,7 @@ vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
 vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: mocks.loadAuthUser,
   resolveActiveOrg: mocks.resolveActiveOrg,
-  mfaEmDivida: mocks.mfaEmDivida,
+  isMfaOutstanding: mocks.isMfaOutstanding,
 }));
 vi.mock("@/lib/impersonate/support", () => ({ supportWriteError: mocks.supportWriteError }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.createAdminClient }));
@@ -66,7 +66,7 @@ beforeEach(() => {
   mocks.createAdminClient.mockReturnValue(fake.admin);
   mocks.loadAuthUser.mockResolvedValue(USER);
   mocks.resolveActiveOrg.mockResolvedValue({ orgId: ORG, role: "admin" });
-  mocks.mfaEmDivida.mockResolvedValue(false);
+  mocks.isMfaOutstanding.mockResolvedValue(false);
   mocks.supportWriteError.mockReturnValue(null);
 });
 
@@ -96,7 +96,7 @@ describe("definirConteudoNaTelaBloqueada", () => {
   });
 
   it("rejects a session with pending two-step verification", async () => {
-    mocks.mfaEmDivida.mockResolvedValue(true);
+    mocks.isMfaOutstanding.mockResolvedValue(true);
     expect(await definirConteudoNaTelaBloqueada("oculto")).toEqual({ ok: false, erro: "mfa" });
     expect(mocks.createAdminClient).not.toHaveBeenCalled();
   });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { blocosVisiveis } from "@/lib/ajuda/hub";
+import { visibleBlocks } from "@/lib/ajuda/hub";
 import type { Role } from "@/lib/auth/types";
 import { combinarInterfaces, destinosDaInterface } from "@/lib/navigation/interface";
 
@@ -13,12 +13,12 @@ const connections = "/app/connections";
 const installation = "/app/settings/atualizacao";
 
 function blocks(role: Role, settings?: unknown, platform = false, support = false) {
-  return blocosVisiveis(
+  return visibleBlocks(
     platform,
     destinosDaInterface(settings, platform && !support, role, [], []),
   );
 }
-function hrefs(value: ReturnType<typeof blocosVisiveis>) {
+function hrefs(value: ReturnType<typeof visibleBlocks>) {
   return value.flatMap((block) => block.itens.map((item) => item.href)).sort();
 }
 

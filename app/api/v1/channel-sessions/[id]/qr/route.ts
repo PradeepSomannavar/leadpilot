@@ -3,10 +3,10 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { NextResponse } from "next/server";
 
 import { loadAuthUser } from "@/lib/auth/server";
-import { orgAtivaDaApi } from "@/lib/auth/require-role";
+import { apiActiveOrganization } from "@/lib/auth/require-role";
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "@/lib/channels/archived";
 import { createClient } from "@/lib/supabase/server";
-import { comIdDaRequisicao } from "@/lib/api/wrappers";
+import { withRequestId } from "@/lib/api/wrappers";
 
 export const dynamic = "force-dynamic";
 
@@ -19,11 +19,11 @@ export async function GET(
   const { id } = await params;
 
   const user = await loadAuthUser();
-  if (!user) return comIdDaRequisicao(new NextResponse(null, { status: 401 }), _req);
-  const activeResult = await orgAtivaDaApi(user);
+  if (!user) return withRequestId(new NextResponse(null, { status: 401 }), _req);
+  const activeResult = await apiActiveOrganization(user);
   if (!activeResult.ok) return activeResult.response;
   const activeOrg = activeResult.org;
-  if (!activeOrg) return comIdDaRequisicao(new NextResponse(null, { status: 403 }), _req);
+  if (!activeOrg) return withRequestId(new NextResponse(null, { status: 403 }), _req);
 
   const supabase = await createClient();
   const querySession = (columns: string) =>
@@ -43,18 +43,18 @@ export async function GET(
     waha_session_name: string | null;
     archived_at?: string | null;
   } | null;
-  if (!session) return comIdDaRequisicao(new NextResponse(null, { status: 404 }), _req);
+  if (!session) return withRequestId(new NextResponse(null, { status: 404 }), _req);
   // 409, not 404: the channel EXISTS in the organization — it was deleted. The body is empty
   // because this is consumed by an <img>; the header is for whoever is debugging.
   if (session.archived_at) {
-    return comIdDaRequisicao(new NextResponse(null, {
+    return withRequestId(new NextResponse(null, {
       status: 409,
       headers: { "x-channel-state": "archived" },
     }), _req);
   }
   // Official channels don't pair by QR: `waha_session_name` is NULL due to a CHECK constraint.
   if (!session.waha_session_name) {
-    return comIdDaRequisicao(new NextResponse(null, {
+    return withRequestId(new NextResponse(null, {
       status: 409,
       headers: { "x-channel-state": "no-session" },
     }), _req);
@@ -63,7 +63,7 @@ export async function GET(
   const baseUrl = process.env.WAHA_API_BASE_URL;
   const apiKey = process.env.WAHA_API_KEY;
   if (!baseUrl || !apiKey || apiKey === "dev_plaintext_change_me") {
-    return comIdDaRequisicao(new NextResponse(null, { status: 503 }), _req);
+    return withRequestId(new NextResponse(null, { status: 503 }), _req);
   }
 
   const upstream = await fetch(
@@ -71,7 +71,7 @@ export async function GET(
     { headers: { "X-Api-Key": apiKey }, cache: "no-store" },
   );
   if (!upstream.ok) {
-    return comIdDaRequisicao(new NextResponse(null, {
+    return withRequestId(new NextResponse(null, {
       status: upstream.status,
       headers: { "x-waha-status": String(upstream.status) },
     }), _req);
@@ -79,7 +79,7 @@ export async function GET(
 
   const ct = upstream.headers.get("content-type") ?? "image/png";
   const buf = await upstream.arrayBuffer();
-  return comIdDaRequisicao(new NextResponse(buf, {
+  return withRequestId(new NextResponse(buf, {
     status: 200,
     headers: { "content-type": ct, "cache-control": "no-store, max-age=0" },
   }), _req);

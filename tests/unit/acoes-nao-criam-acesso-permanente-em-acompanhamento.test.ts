@@ -30,7 +30,7 @@ vi.mock("next/navigation", () => ({
     throw new Error(`REDIRECT:${destination}`);
   },
 }));
-vi.mock("@/lib/auth/cache-curto", () => ({ invalidarOrg: () => undefined }));
+vi.mock("@/lib/auth/cache-curto", () => ({ invalidateOrganization: () => undefined }));
 vi.mock("@/lib/audit", () => ({ audit: async () => undefined, isServiceRoleConfigured: () => true }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
@@ -115,7 +115,7 @@ const WRITES_OF_CREDENTIAL: Record<string, readonly string[]> = {
   contato_mcp_credenciais: ["insert", "upsert"],
 };
 
-const EMISSORES = new Set(["emitirConvite", "reenviarConvite", "issueInvite", "aplicarConvite"]);
+const EMISSORES = new Set(["emitirConvite", "reenviarConvite", "issueInvite", "applyInvitation"]);
 
 const RULE = "permanentAccessError";
 const CONTEXTS_THAT_APPLY_RULE: Record<string, string> = {

@@ -4,7 +4,7 @@ import { createElement, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Agendamento } from "@/components/agenda/tipos";
-import type { AgendamentoListado } from "@/lib/agenda/consulta";
+import type { ListedAppointment } from "@/lib/agenda/consulta";
 import { ok } from "@/lib/api/wrappers";
 
 const getSpy = vi.fn(async (urlLocal: string): Promise<unknown> => ({ data: [] }));
@@ -16,7 +16,7 @@ import { useAgendamentos } from "@/hooks/agenda/useAgendamentos";
 
 const CROP = { de: "2026-09-01T03:00:00.000Z", ate: "2026-09-08T03:00:00.000Z" };
 
-const MARIA: AgendamentoListado = {
+const MARIA: ListedAppointment = {
   id: "ag-1",
   titulo: "Consultation",
   iniciaEm: "2026-09-02T13:00:00.000Z",
@@ -31,7 +31,7 @@ const MARIA: AgendamentoListado = {
 };
 
 
-async function bodyOfRoute(appointments: AgendamentoListado[]): Promise<unknown> {
+async function bodyOfRoute(appointments: ListedAppointment[]): Promise<unknown> {
   return (await ok(appointments).json()) as unknown;
 }
 
@@ -129,7 +129,7 @@ describe("void control — the probe sees the divergence", () => {
   it("divergent field name: SOME value and no one is warned", async () => {
     const { contatoNome: contactName, ...withoutName } = MARIA;
     const bodyRenamed = await bodyOfRoute([
-      { ...withoutName, contato_nome: contactName } as unknown as AgendamentoListado,
+      { ...withoutName, contato_nome: contactName } as unknown as ListedAppointment,
     ]);
 
     const block = unique(await thatGridReceives(bodyRenamed));

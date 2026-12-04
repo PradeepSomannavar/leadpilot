@@ -6,8 +6,8 @@ import type { NextRequest } from "next/server";
 
 import { audit } from "@/lib/audit";
 import { ok, fail } from "@/lib/api/wrappers";
-import { loadAuthUser, mfaEmDivida } from "@/lib/auth/server";
-import { orgAtivaDaApi, requireRole } from "@/lib/auth/require-role";
+import { loadAuthUser, isMfaOutstanding } from "@/lib/auth/server";
+import { apiActiveOrganization, requireRole } from "@/lib/auth/require-role";
 import { CHANNEL_PROVIDER_SOCIAL, CHANNEL_PROVIDER_WAHA } from "@/lib/channels/capabilities";
 import { BOT_CHANNEL_PROVIDER, desligarRoboNoFornecedor } from "@/lib/channels/bot/connect";
 import { PARTNER_CHANNEL_PROVIDER, desfazerNoProvedor } from "@/lib/channels/connect";
@@ -122,7 +122,7 @@ export async function GET(
 
   const user = await loadAuthUser();
   if (!user) return fail("unauthenticated", "Auth required.", 401, { requestId });
-  const active = await orgAtivaDaApi(user, requestId);
+  const active = await apiActiveOrganization(user, requestId);
   if (!active.ok) return active.response;
   const activeOrg = active.org;
   if (!activeOrg) return fail("forbidden_tenant", "No active organization.", 403, { requestId });
@@ -237,7 +237,7 @@ export async function DELETE(
   if (!authz.ok) return authz.response;
   const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user, org: activeOrg } = authz;
-  if (await mfaEmDivida()) return fail("mfa_required", "Confirm two-step verification.", 403, { requestId });
+  if (await isMfaOutstanding()) return fail("mfa_required", "Confirm two-step verification.", 403, { requestId });
 
   const supabase = await createClient();
   const { data: session } = await supabase

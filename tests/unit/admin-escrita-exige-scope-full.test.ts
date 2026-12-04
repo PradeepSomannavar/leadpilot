@@ -11,7 +11,7 @@ const SHORTCUTS_WITH_SCOPE = new Set(["escreveComoPlatformAdmin", "podeAdministr
 
 const EXCEPTIONS: Record<string, string> = {
   "app/api/v1/admin/tenants/[id]/impersonate/route.ts#A:POST":
-    "abrir acompanhamento é o trabalho do support_readonly: fn_support_context rebaixa scope diferente de full a support_readonly, e a rota já confere mfaEmDivida",
+    "abrir acompanhamento é o trabalho do support_readonly: fn_support_context rebaixa scope diferente de full a support_readonly, e a rota já confere isMfaOutstanding",
   "app/actions/auth/politicaDeMfa.ts#B:flag":
     "lê is_platform_admin só para saber se a política de MFA da PLATAFORMA vale para a própria conta; não é atalho de papel nem escrita em nome de outro",
 };

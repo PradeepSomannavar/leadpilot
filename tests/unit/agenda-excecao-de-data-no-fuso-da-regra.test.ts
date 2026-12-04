@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { horariosLivresDaOrg, type ResultadoDaConsulta } from "@/lib/agenda/consulta";
+import { organizationAvailableSlots, type AvailabilityQueryResult } from "@/lib/agenda/consulta";
 
 
 const TZ = "America/Sao_Paulo";
@@ -108,7 +108,7 @@ function tables(exceptionIn: string | null): Record<string, Row[]> {
 }
 
 function query(exceptionIn: string | null) {
-  return horariosLivresDaOrg(customerFalse(tables(exceptionIn)), ORG, {
+  return organizationAvailableSlots(customerFalse(tables(exceptionIn)), ORG, {
     eventTypeId: TYPE_ID,
     ownerUserId: OWNER,
     de: OF,
@@ -117,7 +117,7 @@ function query(exceptionIn: string | null) {
   });
 }
 
-function requireOk(result: ResultadoDaConsulta) {
+function requireOk(result: AvailabilityQueryResult) {
   if (!result.ok) {
     throw new Error(`a coleta recusou: ${result.codigo} — ${result.motivoParaOperador}`);
   }

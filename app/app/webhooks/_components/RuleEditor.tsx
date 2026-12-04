@@ -22,37 +22,37 @@ import {
 import { Plus, Trash, CaretUp, CaretDown } from "@/lib/ui/icons";
 import { acoesQueFechamLaco, createAutomationRuleSchema, TRIGGER_EVENTS } from "@/lib/schemas/webhooks";
 import {
-  DIAS_MAX,
-  DIAS_MIN,
+  MAX_DAYS,
+  MIN_DAYS,
   GATILHO_DE_DATA_DO_FUNIL,
-  configDoGatilhoDeData,
+  dateTriggerConfig,
 } from "@/lib/automation/gatilho-de-data-do-funil";
 import {
-  DIRECOES_DO_SILENCIO,
+  SILENCE_DIRECTIONS,
   GATILHO_ETAPA_PARADA,
   GATILHO_SILENCIO,
-  configDaEtapaParada,
-  configDoSilencio,
-  type DirecaoDoSilencio,
+  staleStageConfig,
+  silenceConfig,
+  type SilenceDirection,
 } from "@/lib/automation/gatilhos-de-tempo";
 import {
-  DIAS_DE_ANTECEDENCIA_MAX,
-  configDoAniversario,
+  MAX_LEAD_TIME_DAYS,
+  birthdayConfig,
 } from "@/lib/automation/aniversario-do-contato";
-import { configAoSalvarDaTela } from "@/lib/automation/config-ao-salvar";
+import { configWhenSavingFromScreen } from "@/lib/automation/config-ao-salvar";
 import {
-  INTERVALO_POR_CONTATO_MAX_HORAS,
-  INTERVALO_POR_CONTATO_MIN_HORAS,
-  horasDoIntervaloDaTela,
-  horasDoIntervaloNaConfig,
+  MAX_PER_CONTACT_INTERVAL_HOURS,
+  MIN_PER_CONTACT_INTERVAL_HOURS,
+  screenIntervalHours,
+  configIntervalHours,
 } from "@/lib/automation/limite-por-contato";
 import {
-  CAMPOS_ALTERAVEIS_DO_NEGOCIO,
-  CONDICOES_DO_CONTATO,
-  OPERADORES_SEM_VALOR,
-  operadorCabeNoCampo,
-  rotuloDoCampoAlterado,
-  valorPadraoDoCampo,
+  CHANGEABLE_DEAL_FIELDS,
+  CONTACT_CONDITIONS,
+  VALUELESS_OPERATORS,
+  isOperatorValidForField,
+  changedFieldLabel,
+  fieldDefaultValue,
   type ConditionNode,
   type ConditionOp,
   type Conditions,
@@ -230,7 +230,7 @@ export const OP_LABELS: Record<Op, string> = {
  * Operadores que NÃO pedem valor: "está vazio" e "está preenchido" perguntam
  * pelo campo, não por um texto.
  */
-const OPS_SEM_VALOR = OPERADORES_SEM_VALOR;
+const OPS_SEM_VALOR = VALUELESS_OPERATORS;
 
 /** Um nó de linha é uma condição de campo (tem `field`), não um grupo. */
 function ehLinha(no: ConditionNode): no is { field: string; op: Op; value: string } {
@@ -263,7 +263,7 @@ const QUALQUER_ETAPA = "__qualquer_etapa__";
  */
 interface ConfigDoTempo {
   dias: string;
-  direcao: DirecaoDoSilencio;
+  direcao: SilenceDirection;
   proteger_pela_agenda: boolean;
   /**
    * O recorte da varredura (#2483): `""` = todos os funis. A tela passou a
@@ -340,15 +340,15 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
     setUmaVezPorContato(rule?.trigger_config?.uma_vez_por_contato === true);
     // O intervalo pela MESMA régua do motor: valor guardado fora de 1..720 abre
     // como vazio, em vez de a tela mostrar um N que o motor não vai respeitar.
-    const horas = horasDoIntervaloNaConfig(rule?.trigger_config);
+    const horas = configIntervalHours(rule?.trigger_config);
     setRepetirAposHoras(horas === null ? "" : String(horas));
     // #3726 — o leitor é o MESMO da varredura. Regra antiga (sem a chave) abre
     // com 0, que é o comportamento que ela já tem no banco.
     setAntecedenciaDoAniversario(
-      String(configDoAniversario(rule?.trigger_config)?.dias_antecedencia ?? 0),
+      String(birthdayConfig(rule?.trigger_config)?.dias_antecedencia ?? 0),
     );
     // A configuração salva volta pelo MESMO leitor que a varredura usa:
-    const guardada = configDoGatilhoDeData(rule?.trigger_config);
+    const guardada = dateTriggerConfig(rule?.trigger_config);
     setConfigDaData(
       guardada
         ? {
@@ -358,8 +358,8 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
           }
         : { pipeline_id: "", campo: "", dias: DIAS_PADRAO },
     );
-    const silencioGuardado = configDoSilencio(rule?.trigger_config);
-    const etapaGuardada = configDaEtapaParada(rule?.trigger_config);
+    const silencioGuardado = silenceConfig(rule?.trigger_config);
+    const etapaGuardada = staleStageConfig(rule?.trigger_config);
     const tempoGuardado = silencioGuardado ?? etapaGuardada;
     setConfigDoTempo({
       dias: tempoGuardado ? String(tempoGuardado.dias) : DIAS_PADRAO,
@@ -375,7 +375,7 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
   // As duas condições do contato valem em QUALQUER gatilho: elas perguntam pelo
   // contato do evento, não pelo evento.
   const curatedFields: CuratedField[] = triggerEvent
-    ? [...CURATED_FIELDS[triggerEvent], ...CONDICOES_DO_CONTATO]
+    ? [...CURATED_FIELDS[triggerEvent], ...CONTACT_CONDITIONS]
     : [];
   const ehGatilhoDeData = triggerEvent === GATILHO_DE_DATA_DO_FUNIL;
   const ehGatilhoDeTempo =
@@ -442,7 +442,7 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
       // `Number("")` é 0 — o que gravaria "avisar no dia" para quem não
       // digitou nada.
       trigger_config: ehGatilhoDeData
-        ? configAoSalvarDaTela({
+        ? configWhenSavingFromScreen({
             gatilhoDaRegra: rule?.trigger_event,
             configDaRegra: rule?.trigger_config,
             gatilhoDaTela: triggerEvent,
@@ -453,7 +453,7 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
             },
           })
         : ehGatilhoDeTempo
-          ? configAoSalvarDaTela({
+          ? configWhenSavingFromScreen({
               gatilhoDaRegra: rule?.trigger_event,
               configDaRegra: rule?.trigger_config,
               gatilhoDaTela: triggerEvent,
@@ -474,8 +474,8 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
           : ehGatilhoDeNovoContato
             ? (() => {
                 // Trilha idêntica à de `triggerConfigDaTela` (o desenho):
-                const horas = horasDoIntervaloDaTela(repetirAposHoras, umaVezPorContato);
-                const config = configAoSalvarDaTela({
+                const horas = screenIntervalHours(repetirAposHoras, umaVezPorContato);
+                const config = configWhenSavingFromScreen({
                   gatilhoDaRegra: rule?.trigger_event,
                   configDaRegra: rule?.trigger_config,
                   gatilhoDaTela: triggerEvent,
@@ -491,7 +491,7 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                 return config;
               })()
             : ehGatilhoDoAniversario
-              ? configAoSalvarDaTela({
+              ? configWhenSavingFromScreen({
                   gatilhoDaRegra: rule?.trigger_event,
                   configDaRegra: rule?.trigger_config,
                   gatilhoDaTela: triggerEvent,
@@ -506,7 +506,7 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                 })
               : // Gatilho sem configuração própria: `configDaTela` vazio devolve o
               // que está guardado quando o gatilho não mudou — é assim que uma …
-              configAoSalvarDaTela({
+              configWhenSavingFromScreen({
                 gatilhoDaRegra: rule?.trigger_event,
                 configDaRegra: rule?.trigger_config,
                 gatilhoDaTela: triggerEvent,
@@ -629,8 +629,8 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                     inputMode="numeric"
                     className="w-40"
                     value={repetirAposHoras}
-                    min={INTERVALO_POR_CONTATO_MIN_HORAS}
-                    max={INTERVALO_POR_CONTATO_MAX_HORAS}
+                    min={MIN_PER_CONTACT_INTERVAL_HOURS}
+                    max={MAX_PER_CONTACT_INTERVAL_HOURS}
                     disabled={umaVezPorContato}
                     onChange={(e) => setRepetirAposHoras(e.target.value)}
                   />
@@ -656,7 +656,7 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                     inputMode="numeric"
                     value={antecedenciaDoAniversario}
                     min={0}
-                    max={DIAS_DE_ANTECEDENCIA_MAX}
+                    max={MAX_LEAD_TIME_DAYS}
                     onChange={(e) => setAntecedenciaDoAniversario(e.target.value)}
                   />
                 </div>
@@ -730,8 +730,8 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                       type="number"
                       inputMode="numeric"
                       value={configDaData.dias}
-                      min={DIAS_MIN}
-                      max={DIAS_MAX}
+                      min={MIN_DAYS}
+                      max={MAX_DAYS}
                       onChange={(e) =>
                         setConfigDaData((prev) => ({ ...prev, dias: e.target.value }))
                       }
@@ -787,7 +787,7 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                         onValueChange={(v) =>
                           setConfigDoTempo((prev) => ({
                             ...prev,
-                            direcao: v as DirecaoDoSilencio,
+                            direcao: v as SilenceDirection,
                           }))
                         }
                       >
@@ -795,7 +795,7 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                           <SelectValue placeholder={t("Whose silence it is")} />
                         </SelectTrigger>
                         <SelectContent>
-                          {DIRECOES_DO_SILENCIO.map((direcao) => (
+                          {SILENCE_DIRECTIONS.map((direcao) => (
                             <SelectItem key={direcao} value={direcao}>
                               {t(
                                 direcao === "da_equipe"
@@ -938,7 +938,7 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                           const f = curatedFields.find((cf) => cf.value === v);
                           // Condição do contato nasce com um valor que a porta
                           // aceita ("sim"), senão a linha recém-escolhida seria …
-                          const padrao = valorPadraoDoCampo(v, cond.value);
+                          const padrao = fieldDefaultValue(v, cond.value);
                           updateCondition(idx, {
                             field: v,
                             op: f?.op ?? "eq",
@@ -967,7 +967,7 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                       </SelectTrigger>
                       <SelectContent>
                         {(Object.keys(OP_LABELS) as Op[])
-                          .filter((op) => operadorCabeNoCampo(op, cond.field))
+                          .filter((op) => isOperatorValidForField(op, cond.field))
                           .map((op) => (
                           <SelectItem key={op} value={op}>
                             {/* Em campo de lista, `contains` é pertinência: o
@@ -996,9 +996,9 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                           <SelectValue placeholder={t("Choose the field")} />
                         </SelectTrigger>
                         <SelectContent>
-                          {Object.keys(CAMPOS_ALTERAVEIS_DO_NEGOCIO).map((nome) => (
+                          {Object.keys(CHANGEABLE_DEAL_FIELDS).map((nome) => (
                             <SelectItem key={nome} value={nome}>
-                              {t(rotuloDoCampoAlterado(nome))}
+                              {t(changedFieldLabel(nome))}
                             </SelectItem>
                           ))}
                         </SelectContent>

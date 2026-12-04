@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { partesNoFuso } from "@/lib/agenda/fuso";
+import { partsInTimeZone } from "@/lib/agenda/fuso";
 import { fusoUtilizavel } from "@/lib/tempo/fusos";
 
 const twoDigits = (n: number): string => String(n).padStart(2, "0");
@@ -11,12 +11,12 @@ const twoDigits = (n: number): string => String(n).padStart(2, "0");
  */
 export function dataIsoNoFuso(instant: Date, timezone: string): string {
   const timezoneAtEffect = fusoUtilizavel(timezone);
-  const p = partesNoFuso(instant, timezoneAtEffect);
+  const p = partsInTimeZone(instant, timezoneAtEffect);
   return `${p.ano}-${twoDigits(p.mes)}-${twoDigits(p.dia)}`;
 }
 
 export function anoNoFuso(instant: Date, timezone: string): number {
-  return partesNoFuso(instant, fusoUtilizavel(timezone)).ano;
+  return partsInTimeZone(instant, fusoUtilizavel(timezone)).ano;
 }
 
 export function somarDiasNoFuso(instant: Date, days: number, timezone: string): string {

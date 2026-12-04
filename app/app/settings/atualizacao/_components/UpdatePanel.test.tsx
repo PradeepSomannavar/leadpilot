@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
-import { irAoDesafioDeMfa } from "@/lib/auth/ir-ao-desafio-de-mfa";
+import { goToMfaChallenge } from "@/lib/auth/ir-ao-desafio-de-mfa";
 
 import { UpdatePanel } from "./UpdatePanel";
 import type { SystemVersion } from "@/hooks/system/useSystemVersion";
@@ -15,7 +15,7 @@ vi.mock("@/hooks/system/useSystemVersion", () => ({
   useSystemVersion: () => ({ data: dadosVersao.atual, isError: false }),
 }));
 vi.mock("@/lib/api/client", () => ({ apiClient: { post: vi.fn(), get: vi.fn() } }));
-vi.mock("@/lib/auth/ir-ao-desafio-de-mfa", () => ({ irAoDesafioDeMfa: vi.fn() }));
+vi.mock("@/lib/auth/ir-ao-desafio-de-mfa", () => ({ goToMfaChallenge: vi.fn() }));
 
 function renderTela(dados: SystemVersion) {
   dadosVersao.atual = dados;
@@ -416,7 +416,7 @@ describe("update screen — rejection for a missing code leads to the challenge"
   };
 
   function recusar(erro: ApiError) {
-    vi.mocked(irAoDesafioDeMfa).mockReset();
+    vi.mocked(goToMfaChallenge).mockReset();
     vi.mocked(apiClient.post).mockReset();
     vi.mocked(apiClient.post).mockRejectedValue(erro);
   }
@@ -426,7 +426,7 @@ describe("update screen — rejection for a missing code leads to the challenge"
     renderTela(CHANGELOG_LONGO);
     fireEvent.click(screen.getByRole("button", { name: "Update now" }));
 
-    await waitFor(() => expect(irAoDesafioDeMfa).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(goToMfaChallenge).toHaveBeenCalledTimes(1));
     expect(screen.queryByText("Não consegui iniciar a atualização", { exact: false })).toBeNull();
   });
 
@@ -435,7 +435,7 @@ describe("update screen — rejection for a missing code leads to the challenge"
     renderTela(FALHOU);
     fireEvent.click(screen.getByRole("button", { name: "Go back to the previous version" }));
 
-    await waitFor(() => expect(irAoDesafioDeMfa).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(goToMfaChallenge).toHaveBeenCalledTimes(1));
     expect(screen.queryByText("Não consegui pedir a volta", { exact: false })).toBeNull();
   });
 
@@ -445,7 +445,7 @@ describe("update screen — rejection for a missing code leads to the challenge"
     fireEvent.click(screen.getByRole("button", { name: "Update now" }));
 
     await screen.findByText("Couldn't start the update.", { exact: false });
-    expect(irAoDesafioDeMfa).not.toHaveBeenCalled();
+    expect(goToMfaChallenge).not.toHaveBeenCalled();
   });
 });
 
@@ -481,7 +481,7 @@ describe("update screen — force button (#2756)", () => {
   }
 
   function semMfa() {
-    vi.mocked(irAoDesafioDeMfa).mockReset();
+    vi.mocked(goToMfaChallenge).mockReset();
     vi.mocked(apiClient.post).mockReset();
   }
 
@@ -547,7 +547,7 @@ describe("update screen — force button (#2756)", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Force update" }));
 
-    await waitFor(() => expect(irAoDesafioDeMfa).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(goToMfaChallenge).toHaveBeenCalledTimes(1));
     expect(screen.queryByText("Não consegui iniciar a atualização", { exact: false })).toBeNull();
   });
 
@@ -564,7 +564,7 @@ describe("update screen — force button (#2756)", () => {
     expect(
       screen.getAllByText("Couldn't start the update.", { exact: false }),
     ).toHaveLength(1);
-    expect(irAoDesafioDeMfa).not.toHaveBeenCalled();
+    expect(goToMfaChallenge).not.toHaveBeenCalled();
   });
   it("a legacy agent is not promised a force action through the screen", () => {
     renderTela({ ...falha(), identity: undefined, force_update_supported: undefined });

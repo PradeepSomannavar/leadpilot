@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { fail, ok } from "@/lib/api/wrappers";
-import { lerCorpoComTeto } from "@/lib/api/corpo-com-teto";
+import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
 import { requireRole } from "@/lib/auth/require-role";
 import { audit } from "@/lib/audit";
 import { settingsDoFunil } from "@/lib/leads/campos-exigidos";
@@ -140,7 +140,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const orgId = authz.org.orgId;
 
     // 1 MB of slack for the multipart envelope; file.size below checks the attachment.
-  const body = await lerCorpoComTeto(req, MAX_BYTES + 1_048_576, {
+  const body = await readSizeLimitedBody(req, MAX_BYTES + 1_048_576, {
     requestId,
     idioma: authz.user.idioma,
     acimaDoTeto: t("The file exceeds the 50 MB limit."),

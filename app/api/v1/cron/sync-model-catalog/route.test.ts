@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
   audit: vi.fn(),
   upsert: vi.fn(),
 }));
-vi.mock("@/lib/auth/cron-auth", () => ({ autorizaCron: () => mocks.autorizado }));
+vi.mock("@/lib/auth/cron-auth", () => ({ authorizeCron: () => mocks.autorizado }));
 vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
 vi.mock("@/lib/ai/catalogo/models-dev", () => ({
   FONTE_MODELS_DEV: "models.dev",

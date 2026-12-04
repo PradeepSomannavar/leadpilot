@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 
 vi.mock('@/lib/automation/destinos-internos-autorizados', () => ({
-  fetchParaDestinoDaOrganizacao: (internal: typeof fetch) => internal,
+  fetchOrganizationDestination: (internal: typeof fetch) => internal,
 }));
 
 import { buildModel } from '@/lib/ai/runtime/agent';

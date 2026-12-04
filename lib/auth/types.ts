@@ -20,17 +20,17 @@ export function roleAtLeast(role: string | null | undefined, min: Role): boolean
 }
 
 
-export function escreveComoPlatformAdmin(
+export function canWriteAsPlatformAdmin(
   user: Pick<AuthUser, "is_platform_admin" | "platform_admin_scope">,
 ): boolean {
   return user.is_platform_admin && user.platform_admin_scope === "full";
 }
 
 
-export const PAPEIS_HUMANOS: ReadonlyArray<Role> = ["viewer", "agent", "manager", "admin"];
+export const HUMAN_ROLES: ReadonlyArray<Role> = ["viewer", "agent", "manager", "admin"];
 
 
-export const ROTULO_DO_PAPEL: Record<Role, string> = {
+export const ROLE_LABEL: Record<Role, string> = {
   viewer: "Read only",
   agent: "Agent",
   ai_operator: "Assistant with operating autonomy",
@@ -39,8 +39,8 @@ export const ROTULO_DO_PAPEL: Record<Role, string> = {
 };
 
 
-export function rotuloDoPapel(role: string): string {
-  return (ROTULO_DO_PAPEL as Record<string, string>)[role] ?? role;
+export function roleLabel(role: string): string {
+  return (ROLE_LABEL as Record<string, string>)[role] ?? role;
 }
 
 
@@ -49,12 +49,12 @@ export type VisibilityMode = (typeof VISIBILITY_MODES)[number];
 export const DEFAULT_VISIBILITY_MODE: VisibilityMode = "own_and_unassigned"; // G1-06a
 
 
-export function visibilidadeRestritaAoAtendente(mode: unknown): boolean {
+export function isVisibilityRestrictedToAttendant(mode: unknown): boolean {
   return mode === "own" || mode === "own_and_unassigned" || mode === "own_and_sector";
 }
 
 
-export function somenteOProprio(mode: unknown): boolean {
+export function selfOnly(mode: unknown): boolean {
   return mode === "own";
 }
 

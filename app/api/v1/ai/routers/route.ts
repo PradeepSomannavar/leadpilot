@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "@/lib/channels/archived";
@@ -92,7 +92,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const t = (text: string) => traduzir(text, authz.idioma ?? "en");
   const { organizationId, actor } = authz;
 
-  const cap = await tetoDeEscritaDoToken(authz, "ai_routers", requestId);
+  const cap = await tokenWriteLimit(authz, "ai_routers", requestId);
   if (cap) return cap;
   const authUserId = actor.type === "user" ? actor.id : null;
 

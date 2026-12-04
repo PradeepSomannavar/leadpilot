@@ -82,7 +82,7 @@ vi.mock("@/lib/audit", () => ({
 vi.mock("@/lib/logger", () => ({ logger: { warn: mocks.warn, error: vi.fn(), info: vi.fn() } }));
 vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: vi.fn(),
-  mfaEmDivida: vi.fn(),
+  isMfaOutstanding: vi.fn(),
   sessionAal: vi.fn(),
 }));
 vi.mock("./http", async (importOriginal) => ({

@@ -1,6 +1,6 @@
 /** Guarda anti-SSRF do envio de mídia por `media_url`. */
 import { assertSafeOutboundUrl } from "@/lib/automation/outbound-url";
-import { assertDestinoResolvidoSeguro } from "@/lib/automation/outbound-ip";
+import { assertSafeResolvedDestination } from "@/lib/automation/outbound-ip";
 import { env } from "@/lib/env";
 
 function isUrlSignedOfOwnStorage(url: URL): boolean {
@@ -25,5 +25,5 @@ export async function assertUrlDeMidiaSegura(raw: string): Promise<void> {
   }
   if (isUrlSignedOfOwnStorage(url)) return;
   assertSafeOutboundUrl(raw);
-  await assertDestinoResolvidoSeguro(url.hostname);
+  await assertSafeResolvedDestination(url.hostname);
 }

@@ -18,7 +18,7 @@ vi.mock("@/lib/audit", () => ({
 }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/auth/require-role", () => ({
-  orgAtivaDaApi: vi.fn(),
+  apiActiveOrganization: vi.fn(),
   requireRole: vi.fn(async () => ({
     ok: true,
     user: { id: USER_ID, idioma: "pt-BR" },

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  configuracaoDoGoogle,
-  invalidarCredencialDoGoogle,
+  googleConfig,
+  invalidateGoogleCredential,
 } from "@/lib/agenda/google/config";
 import { appDaMeta, invalidarAppDaMeta } from "@/lib/channels/meta/app";
 
@@ -60,8 +60,8 @@ const PATHS: Path[] = [
     nome: "credencial do Google Agenda (lib/agenda/google/config.ts)",
     antes: { client_id: "id-velho", client_secret_encrypted: "cif-velho" },
     depois: { client_id: "id-novo", client_secret_encrypted: "cif-novo" },
-    ler: async () => (await configuracaoDoGoogle("https://crm.exemplo.com"))?.clientId ?? null,
-    invalidar: invalidarCredencialDoGoogle,
+    ler: async () => (await googleConfig("https://crm.exemplo.com"))?.clientId ?? null,
+    invalidar: invalidateGoogleCredential,
     velho: "id-velho",
     novo: "id-novo",
   },
@@ -83,7 +83,7 @@ beforeEach(() => {
   database.portao = null;
 
 
-  invalidarCredencialDoGoogle();
+  invalidateGoogleCredential();
   invalidarAppDaMeta();
 });
 

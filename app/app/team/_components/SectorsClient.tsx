@@ -39,7 +39,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { Clock, PencilSimple, Trash, X } from "@/lib/ui/icons";
 import { HorarioDoSetorDialog } from "@/app/app/team/_components/HorarioDoSetor";
-import { resumoDaJornada } from "@/lib/agenda/editor-de-jornada";
+import { workingHoursSummary } from "@/lib/agenda/editor-de-jornada";
 import { ChipDeEtiqueta } from "@/components/tags/ChipDeEtiqueta";
 import { NOME_DO_TOM, PALETA_DE_ETIQUETAS } from "@/lib/tags/cor-da-etiqueta";
 import { cn } from "@/lib/utils";
@@ -292,7 +292,7 @@ export function SectorsClient({
                       */}
                       <p className="mt-0.5 text-xs text-muted-foreground">
                         {s.schedule?.windows?.length
-                          ? resumoDaJornada(s.schedule.windows, t).join(" · ")
+                          ? workingHoursSummary(s.schedule.windows, t).join(" · ")
                           : t("24 hours, every day")}
                       </p>
                     </div>

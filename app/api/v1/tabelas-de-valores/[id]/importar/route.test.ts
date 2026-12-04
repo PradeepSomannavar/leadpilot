@@ -15,10 +15,10 @@ vi.mock("@/lib/api/auth-dual", () => ({
     idioma: "pt-BR",
     actor: { type: "user", id: "user-a" },
   }),
-  tetoDeEscritaDoToken: async () => null,
+  tokenWriteLimit: async () => null,
 }));
 vi.mock("@/lib/api/corpo-com-teto", () => ({
-  lerCorpoComTeto: async (req: Request) => ({ ok: true, corpo: req }),
+  readSizeLimitedBody: async (req: Request) => ({ ok: true, corpo: req }),
 }));
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: () => ({}) }));
 vi.mock("@/lib/audit", () => ({ audit: async () => undefined }));

@@ -17,8 +17,8 @@ const query = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/agenda/consulta", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  horariosLivresDaOrg: query.horarios,
-  coletaOQueOcupa: query.ocupacao,
+  organizationAvailableSlots: query.horarios,
+  collectBusyTimes: query.ocupacao,
 }));
 
 import { marcarAgendamentoHandler } from "@/app/api/v1/agenda/agendamentos/_handler";

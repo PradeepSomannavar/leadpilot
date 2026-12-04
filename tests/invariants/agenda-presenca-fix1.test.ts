@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, expect, it, vi } from "vitest";
 import { criarOrigemDeFollowup as createOrigemDeFollowup } from "./followup-service-origin";
-import { assertAgendaEffectPg } from "@/lib/agenda/efeito";
+import { assertCalendarEffectPg } from "@/lib/agenda/efeito";
 import { StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
 import { completeTurnForEnrollment, createPgAdminClient } from "@/lib/followup/turn-bridge";
 import {
@@ -112,9 +112,9 @@ it("reaper and reclaim of the same worker do not reauthorize old transport/callb
     jobId: f.job,
     jobClaim: original,
   };
-  await assertAgendaEffectPg(pool, context);
+  await assertCalendarEffectPg(pool, context);
   await reapExpiredJobs(pool, { visibilityTimeoutMs: 60000 });
-  await expect(assertAgendaEffectPg(pool, context)).rejects.toBeInstanceOf(
+  await expect(assertCalendarEffectPg(pool, context)).rejects.toBeInstanceOf(
     StaleServiceBoundaryError,
   );
   const current = await claim(false);
@@ -123,7 +123,7 @@ it("reaper and reclaim of the same worker do not reauthorize old transport/callb
   const transport = vi.fn();
   await expect(
     (async () => {
-      await assertAgendaEffectPg(pool, context);
+      await assertCalendarEffectPg(pool, context);
       transport();
     })(),
   ).rejects.toBeInstanceOf(StaleServiceBoundaryError);
@@ -183,7 +183,7 @@ it("reaper and reclaim of the same worker do not reauthorize old transport/callb
   await expect(
     completeJob(pool, f.job, current.worker_id, undefined, original.acquired_at),
   ).rejects.toThrow("lease");
-  await assertAgendaEffectPg(pool, { ...context, jobClaim: current });
+  await assertCalendarEffectPg(pool, { ...context, jobClaim: current });
   transport();
   await completeTurnForEnrollment(
     createPgAdminClient(pool),

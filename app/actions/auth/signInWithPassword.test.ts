@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
-import { reconhecerDispositivoConfiavel } from "@/lib/auth/dispositivo-confiavel";
+import { recognizeTrustedDevice } from "@/lib/auth/dispositivo-confiavel";
 
 vi.mock("next/headers", () => ({ headers: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
@@ -12,7 +12,7 @@ vi.mock("@/lib/audit", async (orig) => ({
   audit: vi.fn(async () => undefined),
 }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
-vi.mock("@/lib/auth/dispositivo-confiavel", () => ({ reconhecerDispositivoConfiavel: vi.fn(async () => false) }));
+vi.mock("@/lib/auth/dispositivo-confiavel", () => ({ recognizeTrustedDevice: vi.fn(async () => false) }));
 
 const signIn = vi.fn(async () => ({
   data: { user: null, session: null },
@@ -100,10 +100,10 @@ describe("signInWithPassword — trusted device", () => {
   });
 
   it("a trusted browser signs in without a code using the NEW session", async () => {
-    vi.mocked(reconhecerDispositivoConfiavel).mockResolvedValueOnce(true);
+    vi.mocked(recognizeTrustedDevice).mockResolvedValueOnce(true);
     const { signInWithPassword } = await import("./signInWithPassword");
     await signInWithPassword({ email: "dona@example.com", password: "senha-certa-123" }, "/app/inbox");
-    expect(vi.mocked(reconhecerDispositivoConfiavel)).toHaveBeenCalledWith("u1", "f1", "jwt-novo");
+    expect(vi.mocked(recognizeTrustedDevice)).toHaveBeenCalledWith("u1", "f1", "jwt-novo");
     expect(vi.mocked(redirect)).toHaveBeenCalledWith("/app/inbox");
   });
 });

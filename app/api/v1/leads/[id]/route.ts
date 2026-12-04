@@ -3,7 +3,7 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { ApiError } from "@/lib/api/types";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
@@ -75,7 +75,7 @@ export async function PATCH(
   if (!authz.ok) return authz.response;
   const { supabase, organizationId, actor, idioma } = authz;
 
-  const ceilingExceeded = await tetoDeEscritaDoToken(authz, "leads", requestId);
+  const ceilingExceeded = await tokenWriteLimit(authz, "leads", requestId);
   if (ceilingExceeded) return ceilingExceeded;
 
   let input;

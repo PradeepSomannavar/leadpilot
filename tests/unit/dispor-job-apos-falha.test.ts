@@ -5,8 +5,8 @@ import { StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
 
 const mocks = vi.hoisted(() => ({ cancel: vi.fn(), fail: vi.fn(), discard: vi.fn(), notify: vi.fn() }));
 vi.mock("@/lib/agent-engine/queue/queue", () => ({ cancelJob: mocks.cancel, failJob: mocks.fail }));
-vi.mock("@/lib/atendimento/descartar-followup-obsoleto", () => ({ descartarFollowupObsoleto: mocks.discard }));
-vi.mock("@/lib/atendimento/aviso-caso-obsoleto", () => ({ avisarRespostaDeCasoObsoleto: mocks.notify }));
+vi.mock("@/lib/atendimento/descartar-followup-obsoleto", () => ({ discardStaleFollowup: mocks.discard }));
+vi.mock("@/lib/atendimento/aviso-caso-obsoleto", () => ({ notifyStaleCaseReply: mocks.notify }));
 import { disporJobAposFalha } from "@/workers/agent-worker/dispor-job-apos-falha";
 
 const pool = {} as Pool;

@@ -1,27 +1,27 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  DURACAO_MAXIMA_MIN,
-  DURACAO_MINIMA_MIN,
-  duracaoEscolhidaValida,
+  MAX_DURATION_MIN,
+  MIN_DURATION_MIN,
+  isSelectedDurationValid,
 } from "@/lib/agenda/duracao-escolhida";
-import { partesNoFuso } from "@/lib/agenda/fuso";
+import { partsInTimeZone } from "@/lib/agenda/fuso";
 import {
-  horariosLivres,
-  type JornadaDaAgenda,
-  type Ocupado,
+  availableSlots,
+  type CalendarWorkingHours,
+  type BusyTime,
   type Slot,
-  type TipoDeAgendamento,
+  type AppointmentType,
 } from "@/lib/agenda/horarios-livres";
 
 const SP = "America/Sao_Paulo";
 
-const MORNING: JornadaDaAgenda = {
+const MORNING: CalendarWorkingHours = {
   timezone: SP,
   windows: [{ dow: 1, start: "09:00", end: "12:00" }],
 };
 
-const THIRTY_MINUTE_APPOINTMENT: TipoDeAgendamento = {
+const THIRTY_MINUTE_APPOINTMENT: AppointmentType = {
   duracaoMin: 30,
   bufferAntesMin: 0,
   bufferDepoisMin: 0,
@@ -34,7 +34,7 @@ const NOW = new Date("2026-03-01T12:00:00Z");
 
 function hours(slots: Slot[]): string[] {
   return slots.map((s) => {
-    const p = partesNoFuso(s.inicio, SP);
+    const p = partsInTimeZone(s.inicio, SP);
     return `${String(p.hora).padStart(2, "0")}:${String(p.minuto).padStart(2, "0")}`;
   });
 }
@@ -43,8 +43,8 @@ function minutesEach(slots: Slot[]): number[] {
   return slots.map((s) => (s.fim.getTime() - s.inicio.getTime()) / 60_000);
 }
 
-function grid(extra: { duracaoMin?: number | null; ocupados?: Ocupado[]; tipo?: TipoDeAgendamento } = {}) {
-  return horariosLivres({
+function grid(extra: { duracaoMin?: number | null; ocupados?: BusyTime[]; tipo?: AppointmentType } = {}) {
+  return availableSlots({
     jornada: MORNING,
     excecoes: [],
     ocupados: extra.ocupados ?? [],
@@ -82,7 +82,7 @@ describe("the chosen duration is the slot length", () => {
 });
 
 describe("the chosen duration cannot overlap another appointment", () => {
-  const BUSY_10H: Ocupado[] = [
+  const BUSY_10H: BusyTime[] = [
     { inicio: new Date("2026-03-09T13:00:00Z"), fim: new Date("2026-03-09T13:30:00Z") },
   ];
 
@@ -97,7 +97,7 @@ describe("the chosen duration cannot overlap another appointment", () => {
   });
 
   it("a free 60-minute gap offers nothing for 90 but offers a 60-minute slot", () => {
-    const twoBusy: Ocupado[] = [
+    const twoBusy: BusyTime[] = [
       { inicio: new Date("2026-03-09T12:00:00Z"), fim: new Date("2026-03-09T13:00:00Z") }, // 09:00–10:00
       { inicio: new Date("2026-03-09T14:00:00Z"), fim: new Date("2026-03-09T15:00:00Z") }, // 11:00–12:00
     ];
@@ -106,7 +106,7 @@ describe("the chosen duration cannot overlap another appointment", () => {
   });
 
   it("the type buffer inflates the chosen-length slot, not the default template", () => {
-    const neighbor: Ocupado[] = [
+    const neighbor: BusyTime[] = [
       { inicio: new Date("2026-03-09T14:30:00Z"), fim: new Date("2026-03-09T15:00:00Z") }, // 11:30–12:00
     ];
     const slots = grid({
@@ -120,22 +120,22 @@ describe("the chosen duration cannot overlap another appointment", () => {
 
 describe("the 5–1440-minute range is defined by one rule", () => {
   it("accepts both endpoints and the middle", () => {
-    expect(duracaoEscolhidaValida(DURACAO_MINIMA_MIN)).toBe(true);
-    expect(duracaoEscolhidaValida(90)).toBe(true);
-    expect(duracaoEscolhidaValida(DURACAO_MAXIMA_MIN)).toBe(true);
+    expect(isSelectedDurationValid(MIN_DURATION_MIN)).toBe(true);
+    expect(isSelectedDurationValid(90)).toBe(true);
+    expect(isSelectedDurationValid(MAX_DURATION_MIN)).toBe(true);
   });
 
   it("rejects out-of-range values, fractions, and non-numbers", () => {
-    expect(duracaoEscolhidaValida(4)).toBe(false);
-    expect(duracaoEscolhidaValida(1441)).toBe(false);
-    expect(duracaoEscolhidaValida(0)).toBe(false);
-    expect(duracaoEscolhidaValida(-30)).toBe(false);
-    expect(duracaoEscolhidaValida(30.5)).toBe(false);
-    expect(duracaoEscolhidaValida(Number.NaN)).toBe(false);
-    expect(duracaoEscolhidaValida(Number.POSITIVE_INFINITY)).toBe(false);
-    expect(duracaoEscolhidaValida("90")).toBe(false);
-    expect(duracaoEscolhidaValida(null)).toBe(false);
-    expect(duracaoEscolhidaValida(undefined)).toBe(false);
+    expect(isSelectedDurationValid(4)).toBe(false);
+    expect(isSelectedDurationValid(1441)).toBe(false);
+    expect(isSelectedDurationValid(0)).toBe(false);
+    expect(isSelectedDurationValid(-30)).toBe(false);
+    expect(isSelectedDurationValid(30.5)).toBe(false);
+    expect(isSelectedDurationValid(Number.NaN)).toBe(false);
+    expect(isSelectedDurationValid(Number.POSITIVE_INFINITY)).toBe(false);
+    expect(isSelectedDurationValid("90")).toBe(false);
+    expect(isSelectedDurationValid(null)).toBe(false);
+    expect(isSelectedDurationValid(undefined)).toBe(false);
   });
 
   it("an invalid value escaping the caller does NOT become an absurd slot", () => {
@@ -149,16 +149,16 @@ describe("the request window remains respected with the chosen duration", () => 
   it("the slot does not extend past the published window", () => {
     const slots = grid({ duracaoMin: 90 });
     const last = slots[slots.length - 1]!;
-    const end = partesNoFuso(last.fim, SP);
+    const end = partsInTimeZone(last.fim, SP);
     expect(`${String(end.hora).padStart(2, "0")}:${String(end.minuto).padStart(2, "0")}`).toBe("12:00");
   });
 
   it("a time fitting only 30 minutes is not offered when the requested window is 45", () => {
-    const short: JornadaDaAgenda = {
+    const short: CalendarWorkingHours = {
       timezone: SP,
       windows: [{ dow: 1, start: "09:00", end: "09:45" }],
     };
-    const slots = horariosLivres({
+    const slots = availableSlots({
       jornada: short,
       excecoes: [],
       ocupados: [],

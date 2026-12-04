@@ -6,7 +6,7 @@ import { type ApiError } from "@/lib/api/wrappers";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { audit } from "@/lib/audit";
-import { seAvisosDesligado } from "@/lib/avisos/modulo";
+import { ifNoticesDisabled } from "@/lib/avisos/modulo";
 import { enviarPushDaOrg } from "@/lib/notifications/web_push";
 
 import { POST } from "./route";
@@ -15,7 +15,7 @@ vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-vi.mock("@/lib/avisos/modulo", () => ({ seAvisosDesligado: vi.fn(async () => null) }));
+vi.mock("@/lib/avisos/modulo", () => ({ ifNoticesDisabled: vi.fn(async () => null) }));
 vi.mock("@/lib/notifications/web_push", () => ({
   enviarPushDaOrg: vi.fn(async () => undefined),
 }));
@@ -65,7 +65,7 @@ beforeEach(() => {
   vi.setSystemTime(NOW);
   vi.clearAllMocks();
   vi.mocked(requireSupportWrite).mockResolvedValue(null);
-  vi.mocked(seAvisosDesligado).mockResolvedValue(null);
+  vi.mocked(ifNoticesDisabled).mockResolvedValue(null);
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
     org: { orgId: ORG },
@@ -236,7 +236,7 @@ describe("POST /api/v1/avisos", () => {
   });
 
   it("disabled module (the default): 404 before authorization, storage, or push", async () => {
-    vi.mocked(seAvisosDesligado).mockResolvedValue(
+    vi.mocked(ifNoticesDisabled).mockResolvedValue(
       NextResponse.json<ApiError>({ error: { code: "not_found", message: "Not found." } }, { status: 404 }),
     );
     const database = databaseWithInsertedAnnouncement(savedAnnouncement());

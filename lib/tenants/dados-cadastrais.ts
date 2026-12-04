@@ -1,4 +1,4 @@
-import { invalidarOrg } from "@/lib/auth/cache-curto";
+import { invalidateOrganization } from "@/lib/auth/cache-curto";
 import { paisesOferecidos } from "@/lib/legal/perfil-do-pais";
 import type { TenantInput } from "@/lib/schemas/settings";
 import type { createAdminClient } from "@/lib/supabase/admin";
@@ -31,7 +31,7 @@ export async function gravarDadosCadastrais(
       privacy_policy_url: data.privacy_policy_url ?? null,
     })
     .eq("id", orgId);
-  invalidarOrg(orgId);
+  invalidateOrganization(orgId);
   if (error) {
     if (error.code === "23505") return { ok: false, erro: "cnpj_em_uso" };
     return { ok: false, erro: error.message };

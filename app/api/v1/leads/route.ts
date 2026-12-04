@@ -9,7 +9,7 @@ import { type NextRequest } from "next/server";
 import { ApiError } from "@/lib/api/types";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { somenteOProprio, type VisibilityMode } from "@/lib/auth/types";
+import { selfOnly, type VisibilityMode } from "@/lib/auth/types";
 import {
   AVISO_NEGOCIO_ABERTO_EXISTENTE,
   negocioAbertoExistente,
@@ -74,7 +74,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     const modo = (orgRow?.settings as { visibility_mode?: VisibilityMode } | null)?.visibility_mode;
     // `mode === "own"` was hard-coded here, on the Inbox screen and in the resource
     // catalog — three copies of the SAME question.
-    if (somenteOProprio(modo)) {
+    if (selfOnly(modo)) {
       // The #2547 default above assigns the deal to whoever created it — but that's
       // only fair while nobody OWNS the customer.
       const portfolio = await carteiraDoContato(admin, activeOrg.orgId, input.contact_id);

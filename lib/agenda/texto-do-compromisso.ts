@@ -2,16 +2,16 @@ import { tagDeIdioma } from "@/lib/i18n/datas";
 import { traduzir } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
-export type MotivoDaEntrega = "primeiro_envio" | "remarcado";
+export type DeliveryReason = "primeiro_envio" | "remarcado";
 
-export function textoDoCompromisso({
+export function appointmentText({
   motivo: reason = "primeiro_envio",
   startsAt,
   timeZone,
   url,
   idioma: language,
 }: {
-  motivo?: MotivoDaEntrega;
+  motivo?: DeliveryReason;
   startsAt: string;
   timeZone: string;
   url: string | null;

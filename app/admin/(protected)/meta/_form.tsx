@@ -25,7 +25,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
-import { MENSAGEM_DA_RECUSA_DE_ESCRITA, ehRecusaDeEscrita } from "@/lib/auth/recusa-de-escrita-de-admin";
+import { WRITE_REJECTION_MESSAGE, isWriteRejection } from "@/lib/auth/recusa-de-escrita-de-admin";
 import { copyToClipboard } from "@/lib/clipboard";
 
 interface Props {
@@ -68,7 +68,7 @@ export function FormularioDaMeta({
   const canSave = appSecret.trim().length >= MIN_KEY_LENGTH;
 
   function motivoDaRecusa(r: Extract<UpdateMetaAppResult, { ok: false }>): string {
-    if (ehRecusaDeEscrita(r.error)) return t(MENSAGEM_DA_RECUSA_DE_ESCRITA[r.error]);
+    if (isWriteRejection(r.error)) return t(WRITE_REJECTION_MESSAGE[r.error]);
     switch (r.error) {
       case "invalid_input":
         return t("The key looks incomplete. Copy it again from the Meta dashboard — it has 32 characters.");

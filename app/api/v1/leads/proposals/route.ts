@@ -7,7 +7,7 @@ import type { LeadCandidate } from "@/lib/leads/active-lead";
 import { roteiaProximasAcoes, type EstadoDoContato } from "@/lib/leads/next-action";
 import { createClient } from "@/lib/supabase/server";
 import { requireAuth } from "@/lib/auth/server";
-import { orgAtivaDaApi } from "@/lib/auth/require-role";
+import { apiActiveOrganization } from "@/lib/auth/require-role";
 import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { nomesDosAtendentes } from "@/lib/users/nome-do-atendente";
@@ -43,7 +43,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   void req;
 
   const user = await requireAuth();
-  const active = await orgAtivaDaApi(user, requestId);
+  const active = await apiActiveOrganization(user, requestId);
   if (!active.ok) return active.response;
   const activeOrg = active.org;
   if (!activeOrg) {

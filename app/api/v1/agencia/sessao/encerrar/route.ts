@@ -1,15 +1,15 @@
 import { randomUUID } from "node:crypto";
-import { seAgenciasDesligado } from "@/lib/agencias/modulo";
+import { ifAgenciesDisabled } from "@/lib/agencias/modulo";
 import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { cookieSecure } from "@/lib/supabase/cookie-secure";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { invalidarSessao, invalidarUsuario, sessaoDosCookies } from "@/lib/auth/cache-curto";
+import { invalidateSession, invalidateUser, cookieSession } from "@/lib/auth/cache-curto";
 /** Ending the session requires owning it, even after revocation. */
 export async function POST() {
   const requestId = randomUUID();
-  const disabled = await seAgenciasDesligado(requestId);
+  const disabled = await ifAgenciesDisabled(requestId);
   if (disabled) return disabled;
   const db = await createClient();
   const {
@@ -24,9 +24,9 @@ export async function POST() {
   const store = await cookies();
   // Invalidate the cached positive context before returning to the agency too.
   // Per-user invalidation works across the route and page runtimes;
-  invalidarUsuario(user.id);
-  const currentSession = sessaoDosCookies(store.getAll());
-  if (currentSession) invalidarSessao(currentSession.chave);
+  invalidateUser(user.id);
+  const currentSession = cookieSession(store.getAll());
+  if (currentSession) invalidateSession(currentSession.chave);
   if (data?.id) {
     store.set("active_org", data.agencia_id, {
       httpOnly: true,

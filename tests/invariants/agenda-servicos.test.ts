@@ -3,7 +3,7 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { carregarContextoDoAtendimento, projetarContextoDoAtendimento } from "@/lib/agent-engine/agent/contexto-do-atendimento";
 import { pacoteFactualDaRevisao } from "@/lib/agent-engine/guardrails/promise/contrato-contexto";
-import { reciboDoServico } from "@/lib/agenda/servicos/escrita";
+import { serviceReceipt } from "@/lib/agenda/servicos/escrita";
 
 
 
@@ -110,14 +110,14 @@ describe("opt-in services and factual availability", () => {
     const signed = await withUser(tenants[0].manager, async (db) => {
       const confirmation = (await db.query("select fn_appointment_change($1,$2,$3,$4) r", [org, a.id, a.revision, { status: "confirmed" }])).rows[0].r;
       expect(confirmation.service_confirmed_by_user_id).toBe(tenants[0].manager);
-      expect(reciboDoServico(confirmation)).toMatchObject({ human_confirmation: "confirmed", communication: "not_proven" });
-      expect(reciboDoServico(confirmation)).not.toHaveProperty("service_confirmed_by_user_id");
+      expect(serviceReceipt(confirmation)).toMatchObject({ human_confirmation: "confirmed", communication: "not_proven" });
+      expect(serviceReceipt(confirmation)).not.toHaveProperty("service_confirmed_by_user_id");
 
       await db.query("reset role"); await db.query("select set_config('request.jwt.claims',$1,true)", [JSON.stringify({ role: "service_role" })]);
       return (await db.query("select fn_appointment_change($1,$2,$3,$4) r", [org, a.id, confirmation.revision, { starts_at: inValue("17:00:00Z", 1) }])).rows[0].r;
     });
     expect(signed).toMatchObject({ status: "pending", service_confirmed_by_user_id: null, service_confirmed_at: null });
-    expect(reciboDoServico(signed)).toMatchObject({ human_confirmation: "pending" });
+    expect(serviceReceipt(signed)).toMatchObject({ human_confirmation: "pending" });
   });
   it("saves draft without offer and requires valid programming when activating", async () => {
     const id = await service(); const org = tenants[0].org; const actor = { type: "user", id: tenants[0].manager };

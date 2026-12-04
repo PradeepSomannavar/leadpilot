@@ -4,7 +4,7 @@ import { type NextRequest } from "next/server";
 import { z } from "zod";
 
 import { ok, fail } from "@/lib/api/wrappers";
-import { falhaDaEscritaDePlatformAdmin, requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
+import { platformAdminWriteFailure, requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { audit } from "@/lib/audit";
 import { computeRiskLevel } from "@/lib/lgpd/balde-de-sla";
@@ -57,7 +57,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   try {
     adminCtx = await requirePlatformAdmin();
   } catch (err) {
-    return falhaDaEscritaDePlatformAdmin(err, requestId, "Platform admin required.");
+    return platformAdminWriteFailure(err, requestId, "Platform admin required.");
   }
 
   const parsed = querySchema.safeParse(

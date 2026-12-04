@@ -26,7 +26,7 @@ vi.mock("@/lib/channels/connect", async (original) => ({
   partnerEndpoint: () => h.provedor,
 }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: h.role }));
-vi.mock("@/lib/auth/server", () => ({ mfaEmDivida: h.mfa }));
+vi.mock("@/lib/auth/server", () => ({ isMfaOutstanding: h.mfa }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: h.support }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));

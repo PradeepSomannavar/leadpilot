@@ -6,7 +6,7 @@ import type { ActionResultDetail } from "@/lib/automation/types";
 import { fraseDaFalhaDeCanal } from "@/lib/channels/frases-de-falha";
 
 
-export interface MensagemEnviada {
+export interface SentMessage {
   id: string;
   status: string;
   error_code?: string | null;
@@ -19,9 +19,9 @@ const LEFT = new Set(["sent", "delivered", "read"]);
 
 
 
-export function desfechoDoEnvio(
+export function sendOutcome(
   type: string,
-  message: MensagemEnviada,
+  message: SentMessage,
 ): ActionResultDetail {
   const base = { message_id: message.id };
 
@@ -62,17 +62,17 @@ export function desfechoDoEnvio(
 }
 
 
-export async function reportarEnvio(
+export async function reportSend(
   ctx: { admin: SupabaseClient; organizationId: string; ruleName: string },
   type: string,
-  message: MensagemEnviada,
+  message: SentMessage,
   conversationId: string,
 ): Promise<ActionResultDetail> {
-  const outcome = desfechoDoEnvio(type, message);
+  const outcome = sendOutcome(type, message);
   outcome.detail = { ...(outcome.detail ?? {}), conversation_id: conversationId };
 
   if (outcome.status === "failed") {
-    await avisarEnvioQueFalhou(ctx.admin, {
+    await notifySendFailure(ctx.admin, {
       organizationId: ctx.organizationId,
       ruleName: ctx.ruleName,
       conversationId,
@@ -86,7 +86,7 @@ export async function reportarEnvio(
 
 const WINDOW_OF_SILENCE_MS = 15 * 60_000;
 
-export async function avisarEnvioQueFalhou(
+export async function notifySendFailure(
   admin: SupabaseClient,
   entry: {
     organizationId: string;

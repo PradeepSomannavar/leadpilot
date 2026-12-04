@@ -1,11 +1,11 @@
 
 import { safeNext } from "@/lib/auth/safe-next";
-import { pistasParaGuardar } from "@/lib/auth/perfil-da-empresa-nova";
+import { signupHintsToStore } from "@/lib/auth/perfil-da-empresa-nova";
 
 
 export const CAMINHO_DO_RETORNO_DO_GOOGLE = "/auth/callback";
 
-export interface DestinoDoRetornoDoGoogle {
+export interface GoogleReturnDestination {
   next?: string | null;
   convite?: string | null;
 
@@ -14,9 +14,9 @@ export interface DestinoDoRetornoDoGoogle {
 }
 
 
-export function urlDeRetornoDoGoogle(
+export function googleReturnUrl(
   appUrl: string,
-  destination: DestinoDoRetornoDoGoogle = {},
+  destination: GoogleReturnDestination = {},
 ): string {
   const url = new URL(CAMINHO_DO_RETORNO_DO_GOOGLE, appUrl);
 
@@ -26,7 +26,7 @@ export function urlDeRetornoDoGoogle(
   const invitation = destination.convite?.trim();
   if (invitation) url.searchParams.set("convite", invitation);
 
-  const clues = pistasParaGuardar({ idioma: destination.idioma, fuso: destination.fuso });
+  const clues = signupHintsToStore({ idioma: destination.idioma, fuso: destination.fuso });
   if (clues.idioma) url.searchParams.set("idioma", clues.idioma);
   if (clues.fuso) url.searchParams.set("fuso", clues.fuso);
 

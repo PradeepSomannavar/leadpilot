@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { mensagemDaRecusaDePublicacao } from "@/lib/agenda/google/sync-executor";
+import { publicationRejectionMessage } from "@/lib/agenda/google/sync-executor";
 
 
 function errorOfDatabase(code: string, message: string) {
@@ -9,7 +9,7 @@ function errorOfDatabase(code: string, message: string) {
 
 describe("bank error in executor: permanent has its own phrase", () => {
   it("42501 (google_connection_unavailable) is not read as outdated version", () => {
-    const messageLocal = mensagemDaRecusaDePublicacao(
+    const messageLocal = publicationRejectionMessage(
       errorOfDatabase("42501", "google_connection_unavailable"),
       "PATCH",
     );
@@ -20,7 +20,7 @@ describe("bank error in executor: permanent has its own phrase", () => {
   });
 
   it("PT409 keeps saying that the commitment has changed (nothing has changed here)", () => {
-    const messageLocal = mensagemDaRecusaDePublicacao(errorOfDatabase("PT409", "google_stale"), "PATCH");
+    const messageLocal = publicationRejectionMessage(errorOfDatabase("PT409", "google_stale"), "PATCH");
     expect(messageLocal).toBe(
       "The appointment changed. Sync will reread the current version.",
     );
@@ -33,13 +33,13 @@ describe("bank error in executor: permanent has its own phrase", () => {
       ["P0002", "appointment_not_found"],
       ["22023", "google_action_invalid"],
     ] as const) {
-      const messageLocal = mensagemDaRecusaDePublicacao(errorOfDatabase(code, text), "PATCH");
+      const messageLocal = publicationRejectionMessage(errorOfDatabase(code, text), "PATCH");
       expect(messageLocal, `${code}/${text}`).not.toContain("O compromisso mudou");
     }
   });
 
   it("error without `code` keeps generic connection phrase", () => {
-    expect(mensagemDaRecusaDePublicacao(new Error("falhou"), "PATCH")).toBe(
+    expect(publicationRejectionMessage(new Error("falhou"), "PATCH")).toBe(
       "Couldn't sync. Check the connection and try again.",
     );
   });
@@ -47,7 +47,7 @@ describe("bank error in executor: permanent has its own phrase", () => {
   it("network failure (`code` empty or undefined) is also not permanent guard", () => {
     for (const code of ["", undefined]) {
       const error = Object.assign(new Error("TypeError: fetch failed"), { code });
-      expect(mensagemDaRecusaDePublicacao(error, "PATCH"), String(code)).toBe(
+      expect(publicationRejectionMessage(error, "PATCH"), String(code)).toBe(
         "Couldn't sync. Check the connection and try again.",
       );
     }

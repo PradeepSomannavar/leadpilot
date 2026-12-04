@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { seAgenciasDesligado } from "@/lib/agencias/modulo";
+import { ifAgenciesDisabled } from "@/lib/agencias/modulo";
 import { z } from "zod";
 import { type NextRequest } from "next/server";
-import { configuracaoAgenciaSchema } from "@/lib/agencias/schema";
+import { agencySettingsSchema } from "@/lib/agencias/schema";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import {
-  requirePlatformAdminEscrita,
-  falhaDaEscritaDePlatformAdmin,
+  requirePlatformAdminWrite,
+  platformAdminWriteFailure,
 } from "@/lib/auth/requirePlatformAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { audit } from "@/lib/audit";
@@ -14,22 +14,22 @@ import { ok, fail } from "@/lib/api/wrappers";
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const requestId = randomUUID();
-  const moduleDisabled = await seAgenciasDesligado(requestId);
+  const moduleDisabled = await ifAgenciesDisabled(requestId);
   if (moduleDisabled) return moduleDisabled;
   const id = z
     .string()
     .uuid()
     .safeParse((await params).id);
-  const input = configuracaoAgenciaSchema.safeParse(await req.json().catch(() => null));
+  const input = agencySettingsSchema.safeParse(await req.json().catch(() => null));
   if (!id.success || !input.success)
     return fail("validation_error", "Invalid agency settings.", 422, { requestId });
   const denied = await requireSupportWrite();
   if (denied) return denied;
   let ctx;
   try {
-    ctx = await requirePlatformAdminEscrita();
+    ctx = await requirePlatformAdminWrite();
   } catch (error) {
-    return falhaDaEscritaDePlatformAdmin(error, requestId);
+    return platformAdminWriteFailure(error, requestId);
   }
   const db = createAdminClient();
   const { data: org, error: orgError } = await db

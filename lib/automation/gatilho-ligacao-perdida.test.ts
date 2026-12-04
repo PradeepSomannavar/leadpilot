@@ -14,7 +14,7 @@ vi.mock("@/lib/automation/throttle", async () => {
   return {
     ...real,
     checkDailyLimit: async () => ({ allowed: true }),
-    espacarEnvio: async () => undefined,
+    spaceOutSend: async () => undefined,
   };
 });
 vi.mock("@/lib/atendimento/origem-automacao", () => ({

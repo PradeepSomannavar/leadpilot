@@ -26,7 +26,7 @@ vi.mock("@/lib/auth/server", () => ({
     support: null,
   })),
   resolveActiveOrg: vi.fn(async () => ({ orgId: ORG, name: "Store", role: role })),
-  mfaEmDivida: vi.fn(async () => inDebt),
+  isMfaOutstanding: vi.fn(async () => inDebt),
 }));
 
 function chainOfReading() {

@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createHash } from "node:crypto";
 
-import { diaLocalISO, instanteDe, partesNoFuso } from "@/lib/agenda/fuso";
+import { localDayISO, instantFor, partsInTimeZone } from "@/lib/agenda/fuso";
 import {
   ADIAMENTO_DO_CANAL_MS,
   ADIAMENTO_DO_DRENO_EM_REQUEST_MS,
@@ -22,30 +22,30 @@ import type { EventRow } from "@/lib/event-log/dispatcher";
 import { logger } from "@/lib/logger";
 
 import {
-  montarAvisoDeAgendamento,
-  montarResumoDoDia,
-  origemDoAutor,
-  type LinhaDoResumo,
-  type MudancaDaNoite,
+  buildAppointmentNotice,
+  buildDailySummary,
+  authorOrigin,
+  type SummaryRow,
+  type OvernightChange,
 } from "./texto-do-aviso-de-agendamento";
 import {
-  EVENTOS_DO_AVISO_DE_AGENDAMENTO,
-  type AlvoDaEntregaDeAgendamento,
-  type EventoDoAvisoDeAgendamento,
-  type StatusDaEntregaDeAgendamento,
+  APPOINTMENT_NOTICE_EVENTS,
+  type AppointmentDeliveryTarget,
+  type AppointmentNoticeEvent,
+  type AppointmentDeliveryStatus,
 } from "./vocabulario-do-aviso-de-agendamento";
 
-export const HORA_DO_RESUMO = 7;
-export const INICIO_DA_MADRUGADA = 22;
-export const HORA_LIMITE_DO_RESUMO = 10;
+export const SUMMARY_HOUR = 7;
+export const OVERNIGHT_START_HOUR = 22;
+export const SUMMARY_CUTOFF_HOUR = 10;
 
-export function ehMadrugada(localTime: number): boolean {
-  return localTime >= INICIO_DA_MADRUGADA || localTime < HORA_DO_RESUMO;
+export function isOvernight(localTime: number): boolean {
+  return localTime >= OVERNIGHT_START_HOUR || localTime < SUMMARY_HOUR;
 }
 
 const LIVE_STATUSES = new Set(["pending", "confirmed"]);
 
-export interface ConfigDoAvisoDeAgendamento {
+export interface AppointmentNoticeConfig {
   organization_id: string;
   channel_session_id: string | null;
   telefone_destino: string | null;
@@ -54,19 +54,19 @@ export interface ConfigDoAvisoDeAgendamento {
   lembrar_antes?: boolean;
 }
 
-export interface DestinoDoAviso {
-  alvo: AlvoDaEntregaDeAgendamento;
+export interface NoticeDestination {
+  alvo: AppointmentDeliveryTarget;
   destino: string;
 }
 
-export function destinosDe(cfg: ConfigDoAvisoDeAgendamento): DestinoDoAviso[] {
-  const destinations: DestinoDoAviso[] = [];
+export function destinationsFor(cfg: AppointmentNoticeConfig): NoticeDestination[] {
+  const destinations: NoticeDestination[] = [];
   if (cfg.telefone_destino) destinations.push({ alvo: "numero", destino: cfg.telefone_destino });
   if (cfg.grupo_destino) destinations.push({ alvo: "grupo", destino: cfg.grupo_destino });
   return destinations;
 }
 
-export interface AgendamentoDoAviso {
+export interface NoticeAppointment {
   id: string;
   status: string;
   starts_at: string;
@@ -77,21 +77,21 @@ export interface AgendamentoDoAviso {
   created_by_kind: string | null;
 }
 
-export interface EntregaDeAgendamento {
+export interface AppointmentDelivery {
   id: string;
   organization_id: string;
   appointment_id: string | null;
   evento: string | null;
-  alvo: AlvoDaEntregaDeAgendamento;
+  alvo: AppointmentDeliveryTarget;
   destino: string;
-  status: StatusDaEntregaDeAgendamento | string;
+  status: AppointmentDeliveryStatus | string;
   tentativas: number;
   created_at: string;
   updated_at: string;
 }
 
-export interface PatchDaEntregaDeAgendamento {
-  status?: StatusDaEntregaDeAgendamento;
+export interface AppointmentDeliveryPatch {
+  status?: AppointmentDeliveryStatus;
   tentativas?: number;
   erro_codigo?: ErroDaEntregaDeAviso | null;
   external_id?: string | null;
@@ -99,46 +99,46 @@ export interface PatchDaEntregaDeAgendamento {
   enviado_em?: string | null;
 }
 
-export interface AvisoDeAgendamentoDb
+export interface AppointmentNoticeDb
   extends Pick<
     AvisoDb,
     "carregaCanal" | "destinoEhDaPropriaOrganizacao" | "contatoAnonimizado" | "nomeDoContato" | "marcaDaOrganizacao"
   > {
-  carregaConfig(orgId: string): Promise<ConfigDoAvisoDeAgendamento | null>;
+  carregaConfig(orgId: string): Promise<AppointmentNoticeConfig | null>;
   fusoDaOrganizacao(orgId: string): Promise<string>;
-  carregaAgendamento(orgId: string, appointmentId: string): Promise<AgendamentoDoAviso | null>;
+  carregaAgendamento(orgId: string, appointmentId: string): Promise<NoticeAppointment | null>;
   nomeDoServico(orgId: string, eventTypeId: string): Promise<string | null>;
   nomeDoProfissional(orgId: string, userId: string): Promise<string | null>;
   reivindicaAviso(entry: {
     organizationId: string;
     eventId: string;
     appointmentId: string;
-    evento: EventoDoAvisoDeAgendamento;
-    alvo: AlvoDaEntregaDeAgendamento;
+    evento: AppointmentNoticeEvent;
+    alvo: AppointmentDeliveryTarget;
     destino: string;
     channelSessionId: string;
     status: "pendente" | "para_o_resumo";
-  }): Promise<{ criada: boolean; entrega: EntregaDeAgendamento | null }>;
+  }): Promise<{ criada: boolean; entrega: AppointmentDelivery | null }>;
   reivindicaResumo(entry: {
     organizationId: string;
     dia: string;
-    alvo: AlvoDaEntregaDeAgendamento;
+    alvo: AppointmentDeliveryTarget;
     destino: string;
     channelSessionId: string;
-  }): Promise<{ criada: boolean; entrega: EntregaDeAgendamento | null }>;
-  atualizaEntrega(orgId: string, deliveryId: string, patch: PatchDaEntregaDeAgendamento): Promise<void>;
+  }): Promise<{ criada: boolean; entrega: AppointmentDelivery | null }>;
+  atualizaEntrega(orgId: string, deliveryId: string, patch: AppointmentDeliveryPatch): Promise<void>;
   cancelaPendentesDoAgendamento(orgId: string, appointmentId: string, exceptEventId: string): Promise<number>;
-  houveAvisoEnviado(orgId: string, appointmentId: string, target: AlvoDaEntregaDeAgendamento): Promise<boolean>;
-  agendaEntre(orgId: string, start: Date, end: Date): Promise<AgendamentoDoAviso[]>;
+  houveAvisoEnviado(orgId: string, appointmentId: string, target: AppointmentDeliveryTarget): Promise<boolean>;
+  agendaEntre(orgId: string, start: Date, end: Date): Promise<NoticeAppointment[]>;
   represadasParaOResumo(
     orgId: string,
-    target: AlvoDaEntregaDeAgendamento,
-  ): Promise<Array<{ entrega: EntregaDeAgendamento; agendamento: AgendamentoDoAviso | null }>>;
+    target: AppointmentDeliveryTarget,
+  ): Promise<Array<{ entrega: AppointmentDelivery; agendamento: NoticeAppointment | null }>>;
   marcaNoResumo(orgId: string, deliveryIds: string[]): Promise<void>;
 }
 
-export interface AvisoDeAgendamentoDeps {
-  db: AvisoDeAgendamentoDb;
+export interface AppointmentNoticeDeps {
+  db: AppointmentNoticeDb;
   transporte: TransporteDoAviso;
   pacing: PacingDoAviso;
   clock: () => Date;
@@ -151,22 +151,22 @@ export interface AvisoDeAgendamentoDeps {
   }) => void;
 }
 
-export interface DesfechoDoAvisoDeAgendamento {
+export interface AppointmentNoticeOutcome {
   status: "ok" | "skipped" | "retry";
   detail: string;
   retry_at?: string;
 }
 
-const skipped = (detail: string): DesfechoDoAvisoDeAgendamento => ({ status: "skipped", detail });
-const retry = (when: Date, detail: string): DesfechoDoAvisoDeAgendamento => ({
+const skipped = (detail: string): AppointmentNoticeOutcome => ({ status: "skipped", detail });
+const retry = (when: Date, detail: string): AppointmentNoticeOutcome => ({
   status: "retry",
   detail,
   retry_at: when.toISOString(),
 });
 
-export function juntaDesfechos(
-  byDestination: Array<{ alvo: AlvoDaEntregaDeAgendamento; desfecho: DesfechoDoAvisoDeAgendamento }>,
-): DesfechoDoAvisoDeAgendamento {
+export function combineOutcomes(
+  byDestination: Array<{ alvo: AppointmentDeliveryTarget; desfecho: AppointmentNoticeOutcome }>,
+): AppointmentNoticeOutcome {
   const [unique] = byDestination;
   if (byDestination.length === 1 && unique) return unique.desfecho;
   const detail = byDestination.map((d) => `${d.alvo}:${d.desfecho.detail}`).join(" | ");
@@ -177,11 +177,11 @@ export function juntaDesfechos(
 }
 
 async function byDestination(
-  destinations: DestinoDoAviso[],
+  destinations: NoticeDestination[],
   now: Date,
-  notify: (d: DestinoDoAviso) => Promise<DesfechoDoAvisoDeAgendamento>,
-): Promise<DesfechoDoAvisoDeAgendamento> {
-  const outcomes: Array<{ alvo: AlvoDaEntregaDeAgendamento; desfecho: DesfechoDoAvisoDeAgendamento }> = [];
+  notify: (d: NoticeDestination) => Promise<AppointmentNoticeOutcome>,
+): Promise<AppointmentNoticeOutcome> {
+  const outcomes: Array<{ alvo: AppointmentDeliveryTarget; desfecho: AppointmentNoticeOutcome }> = [];
   for (const d of destinations) {
     if (d.alvo === "numero") {
       outcomes.push({ alvo: d.alvo, desfecho: await notify(d) });
@@ -194,12 +194,12 @@ async function byDestination(
       outcomes.push({ alvo: d.alvo, desfecho: retry(new Date(now.getTime() + ADIAMENTO_DO_CANAL_MS), "group failed") });
     }
   }
-  return juntaDesfechos(outcomes);
+  return combineOutcomes(outcomes);
 }
 const textOrNull = (v: unknown): string | null => (typeof v === "string" && v.trim().length > 0 ? v : null);
 
-function isNoticeEvent(type: string): type is EventoDoAvisoDeAgendamento {
-  return (EVENTOS_DO_AVISO_DE_AGENDAMENTO as readonly string[]).includes(type);
+function isNoticeEvent(type: string): type is AppointmentNoticeEvent {
+  return (APPOINTMENT_NOTICE_EVENTS as readonly string[]).includes(type);
 }
 
 function exceededLimit(row: EventRow, now: Date): boolean {
@@ -209,10 +209,10 @@ function exceededLimit(row: EventRow, now: Date): boolean {
   return now.getTime() - issued > IDADE_MAXIMA_DO_EVENTO_MS;
 }
 
-export async function aplicaAvisoDeAgendamento(
-  deps: AvisoDeAgendamentoDeps,
+export async function applyAppointmentNotice(
+  deps: AppointmentNoticeDeps,
   row: EventRow,
-): Promise<DesfechoDoAvisoDeAgendamento> {
+): Promise<AppointmentNoticeOutcome> {
   if (!isNoticeEvent(row.event_type)) return skipped("evento_ignorado");
   const event = row.event_type;
   const now = deps.clock();
@@ -230,7 +230,7 @@ export async function aplicaAvisoDeAgendamento(
   }
 
   const cfg = await deps.db.carregaConfig(orgId);
-  const destinations = cfg ? destinosDe(cfg) : [];
+  const destinations = cfg ? destinationsFor(cfg) : [];
   if (!cfg || !cfg.ligado || !cfg.channel_session_id || destinations.length === 0) {
     return skipped(cancelled > 0 ? `cancelado=${cancelled}:sem_configuracao` : "sem_configuracao");
   }
@@ -245,27 +245,27 @@ export async function aplicaAvisoDeAgendamento(
   }
 
   const timezone = await deps.db.fusoDaOrganizacao(orgId);
-  const earlyMorning = ehMadrugada(partesNoFuso(now, timezone).hora);
+  const earlyMorning = isOvernight(partsInTimeZone(now, timezone).hora);
 
   const ctx = { row, evento: event, orgId, appointmentId, agendamento: appointment, channelSessionId, fuso: timezone, madrugada: earlyMorning, agora: now, canceladas: cancelled };
   return await byDestination(destinations, now, (d) => notifyOneDestination(deps, { ...ctx, ...d }));
 }
 
 async function notifyOneDestination(
-  deps: AvisoDeAgendamentoDeps,
-  ctx: DestinoDoAviso & {
+  deps: AppointmentNoticeDeps,
+  ctx: NoticeDestination & {
     row: EventRow;
-    evento: EventoDoAvisoDeAgendamento;
+    evento: AppointmentNoticeEvent;
     orgId: string;
     appointmentId: string;
-    agendamento: AgendamentoDoAviso;
+    agendamento: NoticeAppointment;
     channelSessionId: string;
     fuso: string;
     madrugada: boolean;
     agora: Date;
     canceladas: number;
   },
-): Promise<DesfechoDoAvisoDeAgendamento> {
+): Promise<AppointmentNoticeOutcome> {
   const { row, evento: event, orgId, appointmentId, agendamento: appointment, channelSessionId, fuso: timezone, madrugada: earlyMorning, agora: now, alvo: target, destino: destination, canceladas: cancelled } =
     ctx;
 
@@ -289,7 +289,7 @@ async function notifyOneDestination(
   if (!created) {
     if (delivery.status !== "pendente") return skipped(`ja_resolvido:${delivery.status}`);
     if (delivery.tentativas >= TETO_ABSOLUTO_DE_TENTATIVAS) {
-      return await condena(deps, orgId, delivery, "indeterminado", now);
+      return await recordPermanentDeliveryFailure(deps, orgId, delivery, "indeterminado", now);
     }
     const sinceTouch = now.getTime() - Date.parse(delivery.updated_at);
     if (sinceTouch >= 0 && sinceTouch < JANELA_DE_REIVINDICACAO_MS) {
@@ -299,7 +299,7 @@ async function notifyOneDestination(
 
   const deliveryAge = now.getTime() - Date.parse(delivery.created_at);
   if (Number.isFinite(deliveryAge) && deliveryAge > VALIDADE_DA_ENTREGA_MS) {
-    return await condena(deps, orgId, delivery, "expirou", now, "cancelado");
+    return await recordPermanentDeliveryFailure(deps, orgId, delivery, "expirou", now, "cancelado");
   }
 
   if (appointment.contact_id && (await deps.db.contatoAnonimizado(orgId, appointment.contact_id))) {
@@ -313,7 +313,7 @@ async function notifyOneDestination(
     appointment.event_type_id ? deps.db.nomeDoServico(orgId, appointment.event_type_id) : Promise.resolve(null),
     appointment.owner_user_id ? deps.db.nomeDoProfissional(orgId, appointment.owner_user_id) : Promise.resolve(null),
   ]);
-  const body = montarAvisoDeAgendamento({
+  const body = buildAppointmentNotice({
     marca: mark.nome,
     idioma: mark.idioma,
     evento: event,
@@ -322,25 +322,25 @@ async function notifyOneDestination(
     inicio: new Date(appointment.starts_at),
     fuso: timezone,
     profissional: professional,
-    origem: origemDoAutor(row.payload.autor ?? appointment.created_by_kind),
+    origem: authorOrigin(row.payload.autor ?? appointment.created_by_kind),
   });
 
-  return await entrega_(deps, { orgId, channelSessionId, destino: destination, entrega: delivery, agora: now, body });
+  return await deliverAppointmentNotice(deps, { orgId, channelSessionId, destino: destination, entrega: delivery, agora: now, body });
 }
 
-export async function aplicaResumoDoDia(
-  deps: Omit<AvisoDeAgendamentoDeps, "origemDoDreno">,
+export async function applyDailySummary(
+  deps: Omit<AppointmentNoticeDeps, "origemDoDreno">,
   orgId: string,
-): Promise<DesfechoDoAvisoDeAgendamento> {
+): Promise<AppointmentNoticeOutcome> {
   const now = deps.clock();
   const cfg = await deps.db.carregaConfig(orgId);
-  const destinations = cfg ? destinosDe(cfg) : [];
+  const destinations = cfg ? destinationsFor(cfg) : [];
   if (!cfg || !cfg.ligado || !cfg.channel_session_id || destinations.length === 0) return skipped("sem_configuracao");
   const channelSessionId = cfg.channel_session_id;
 
   const timezone = await deps.db.fusoDaOrganizacao(orgId);
-  const wallTime = partesNoFuso(now, timezone);
-  if (wallTime.hora < HORA_DO_RESUMO || wallTime.hora >= HORA_LIMITE_DO_RESUMO) return skipped("fora_da_hora");
+  const wallTime = partsInTimeZone(now, timezone);
+  if (wallTime.hora < SUMMARY_HOUR || wallTime.hora >= SUMMARY_CUTOFF_HOUR) return skipped("fora_da_hora");
 
   return await byDestination(destinations, now, (d) =>
     summaryForOneDestination(deps, { ...d, orgId, channelSessionId, fuso: timezone, parede: wallTime, agora: now }),
@@ -348,17 +348,17 @@ export async function aplicaResumoDoDia(
 }
 
 async function summaryForOneDestination(
-  deps: Omit<AvisoDeAgendamentoDeps, "origemDoDreno">,
-  ctx: DestinoDoAviso & {
+  deps: Omit<AppointmentNoticeDeps, "origemDoDreno">,
+  ctx: NoticeDestination & {
     orgId: string;
     channelSessionId: string;
     fuso: string;
-    parede: ReturnType<typeof partesNoFuso>;
+    parede: ReturnType<typeof partsInTimeZone>;
     agora: Date;
   },
-): Promise<DesfechoDoAvisoDeAgendamento> {
+): Promise<AppointmentNoticeOutcome> {
   const { orgId, channelSessionId, fuso: timezone, parede: wallTime, agora: now, alvo: target, destino: destination } = ctx;
-  const day = diaLocalISO(now, timezone);
+  const day = localDayISO(now, timezone);
   const { criada: created, entrega: delivery } = await deps.db.reivindicaResumo({
     organizationId: orgId,
     dia: day,
@@ -370,15 +370,15 @@ async function summaryForOneDestination(
   if (!created) {
     if (delivery.status !== "pendente") return skipped(`ja_resolvido:${delivery.status}`);
     if (delivery.tentativas >= TETO_ABSOLUTO_DE_TENTATIVAS) {
-      return await condena(deps, orgId, delivery, "indeterminado", now);
+      return await recordPermanentDeliveryFailure(deps, orgId, delivery, "indeterminado", now);
     }
     const sinceTouch = now.getTime() - Date.parse(delivery.updated_at);
     if (sinceTouch >= 0 && sinceTouch < JANELA_DE_REIVINDICACAO_MS) return skipped("another round is sending the summary");
   }
 
-  const startOfDay = instanteDe({ ano: wallTime.ano, mes: wallTime.mes, dia: wallTime.dia }, timezone);
-  const tomorrow = partesNoFuso(new Date(startOfDay.getTime() + 36 * 60 * 60 * 1000), timezone);
-  const endOfDay = instanteDe({ ano: tomorrow.ano, mes: tomorrow.mes, dia: tomorrow.dia }, timezone);
+  const startOfDay = instantFor({ ano: wallTime.ano, mes: wallTime.mes, dia: wallTime.dia }, timezone);
+  const tomorrow = partsInTimeZone(new Date(startOfDay.getTime() + 36 * 60 * 60 * 1000), timezone);
+  const endOfDay = instantFor({ ano: tomorrow.ano, mes: tomorrow.mes, dia: tomorrow.dia }, timezone);
   const [rawCalendar, buffered, mark] = await Promise.all([
     deps.db.agendaEntre(orgId, startOfDay, endOfDay),
     deps.db.represadasParaOResumo(orgId, target),
@@ -386,7 +386,7 @@ async function summaryForOneDestination(
   ]);
 
   const names = createNameCache(deps.db, orgId);
-  const calendar: LinhaDoResumo[] = await Promise.all(
+  const calendar: SummaryRow[] = await Promise.all(
     rawCalendar.map(async (a) => ({
       inicio: new Date(a.starts_at),
       cliente: await names.cliente(a.contact_id),
@@ -394,18 +394,18 @@ async function summaryForOneDestination(
       profissional: await names.profissional(a.owner_user_id),
     })),
   );
-  const atNight: MudancaDaNoite[] = [];
+  const atNight: OvernightChange[] = [];
   for (const { entrega: r, agendamento: appointment } of buffered) {
     if (!appointment || !r.evento) continue;
     atNight.push({
-      evento: r.evento as MudancaDaNoite["evento"],
+      evento: r.evento as OvernightChange["evento"],
       inicio: new Date(appointment.starts_at),
       cliente: await names.cliente(appointment.contact_id),
     });
   }
 
-  const body = montarResumoDoDia({ marca: mark.nome, idioma: mark.idioma, fuso: timezone, dia: now, agenda: calendar, daNoite: atNight });
-  const outcome = await entrega_(deps, {
+  const body = buildDailySummary({ marca: mark.nome, idioma: mark.idioma, fuso: timezone, dia: now, agenda: calendar, daNoite: atNight });
+  const outcome = await deliverAppointmentNotice(deps, {
     orgId,
     channelSessionId,
     destino: destination,
@@ -429,7 +429,7 @@ async function summaryForOneDestination(
   return outcome;
 }
 
-function createNameCache(db: AvisoDeAgendamentoDb, orgId: string) {
+function createNameCache(db: AppointmentNoticeDb, orgId: string) {
   const memo = new Map<string, Promise<string | null>>();
   const remind = (key: string, read: () => Promise<string | null>) => {
     const already = memo.get(key);
@@ -446,32 +446,32 @@ function createNameCache(db: AvisoDeAgendamentoDb, orgId: string) {
   };
 }
 
-export async function entrega_(
-  deps: Omit<AvisoDeAgendamentoDeps, "origemDoDreno">,
+export async function deliverAppointmentNotice(
+  deps: Omit<AppointmentNoticeDeps, "origemDoDreno">,
   ctx: {
     orgId: string;
     channelSessionId: string;
     destino: string;
-    entrega: EntregaDeAgendamento;
+    entrega: AppointmentDelivery;
     agora: Date;
     body: string;
   },
-): Promise<DesfechoDoAvisoDeAgendamento> {
+): Promise<AppointmentNoticeOutcome> {
   const { orgId, channelSessionId, destino: destination, entrega: delivery, agora: now, body } = ctx;
   const attempts = delivery.tentativas + 1;
 
   const channel: CanalDoAviso | null = await deps.db.carregaCanal(orgId, channelSessionId);
-  if (!channel || channel.archived_at) return await condena(deps, orgId, delivery, "canal_arquivado", now);
-  if (channel.desativado) return await condena(deps, orgId, delivery, "canal_desativado", now);
-  if (!channel.aceitaMensagemLivre) return await condena(deps, orgId, delivery, "canal_nao_aceita_aviso_livre", now);
+  if (!channel || channel.archived_at) return await recordPermanentDeliveryFailure(deps, orgId, delivery, "canal_arquivado", now);
+  if (channel.desativado) return await recordPermanentDeliveryFailure(deps, orgId, delivery, "canal_desativado", now);
+  if (!channel.aceitaMensagemLivre) return await recordPermanentDeliveryFailure(deps, orgId, delivery, "canal_nao_aceita_aviso_livre", now);
   if (channel.status !== "WORKING") {
-    if (attempts >= TETO_DE_TENTATIVAS_DO_CANAL) return await condena(deps, orgId, delivery, "canal_desconectado", now);
+    if (attempts >= TETO_DE_TENTATIVAS_DO_CANAL) return await recordPermanentDeliveryFailure(deps, orgId, delivery, "canal_desconectado", now);
     await deps.db.atualizaEntrega(orgId, delivery.id, { tentativas: attempts, erro_codigo: "canal_desconectado" });
     return retry(new Date(now.getTime() + ADIAMENTO_DO_CANAL_MS), `canal ${channel.status}`);
   }
 
   if (!(await deps.transporte.configurado(orgId, channel))) {
-    if (attempts >= TETO_DE_TENTATIVAS_DE_ENVIO) return await condena(deps, orgId, delivery, "transporte_ausente", now);
+    if (attempts >= TETO_DE_TENTATIVAS_DE_ENVIO) return await recordPermanentDeliveryFailure(deps, orgId, delivery, "transporte_ausente", now);
     await deps.db.atualizaEntrega(orgId, delivery.id, { tentativas: attempts, erro_codigo: "transporte_ausente" });
     return retry(new Date(now.getTime() + ADIAMENTO_DO_CANAL_MS), "transport down");
   }
@@ -485,17 +485,17 @@ export async function entrega_(
   }
 
   if (await deps.db.destinoEhDaPropriaOrganizacao(orgId, destination)) {
-    return await condena(deps, orgId, delivery, "destino_da_propria_organizacao", now);
+    return await recordPermanentDeliveryFailure(deps, orgId, delivery, "destino_da_propria_organizacao", now);
   }
 
   const to = await deps.transporte.resolveDestino(orgId, channel, destination);
-  if (!to) return await condena(deps, orgId, delivery, "destino_invalido", now);
+  if (!to) return await recordPermanentDeliveryFailure(deps, orgId, delivery, "destino_invalido", now);
 
   let externalId: string | null = null;
   try {
     externalId = (await deps.transporte.envia(orgId, channel, to, body)).externalId;
   } catch (err) {
-    if (attempts >= TETO_DE_TENTATIVAS_DE_ENVIO) return await condena(deps, orgId, delivery, "falha_no_envio", now);
+    if (attempts >= TETO_DE_TENTATIVAS_DE_ENVIO) return await recordPermanentDeliveryFailure(deps, orgId, delivery, "falha_no_envio", now);
     logger.warn("[aviso-de-agendamento] envio recusado", {
       organizationId: orgId,
       causa: err instanceof Error ? err.name : "erro",
@@ -530,14 +530,14 @@ export async function entrega_(
   return { status: "ok", detail: `sent channel=${channelSessionId} attempts=${attempts}` };
 }
 
-export async function condena(
-  deps: Pick<AvisoDeAgendamentoDeps, "db" | "audita">,
+export async function recordPermanentDeliveryFailure(
+  deps: Pick<AppointmentNoticeDeps, "db" | "audita">,
   orgId: string,
-  delivery: EntregaDeAgendamento,
+  delivery: AppointmentDelivery,
   code: ErroDaEntregaDeAviso,
   now: Date,
   status: "falhou" | "cancelado" = "falhou",
-): Promise<DesfechoDoAvisoDeAgendamento> {
+): Promise<AppointmentNoticeOutcome> {
   await deps.db.atualizaEntrega(orgId, delivery.id, {
     status,
     tentativas: delivery.tentativas + 1,
@@ -565,29 +565,29 @@ const DELIVERY_COLUMNS =
 const APPOINTMENT_COLUMNS =
   "id, status, starts_at, contact_id, owner_user_id, event_type_id, title, created_by_kind";
 
-export function createSupabaseAvisoDeAgendamentoDb(
+export function createSupabaseAppointmentNoticeDb(
   admin: SupabaseClient,
   ofCase: Pick<
     AvisoDb,
     "carregaCanal" | "destinoEhDaPropriaOrganizacao" | "contatoAnonimizado" | "nomeDoContato" | "marcaDaOrganizacao"
   >,
-): AvisoDeAgendamentoDb {
+): AppointmentNoticeDb {
   async function insertDelivery(
     rowLocal: Record<string, unknown>,
     rereadBy: Record<string, string>,
-  ): Promise<{ criada: boolean; entrega: EntregaDeAgendamento | null }> {
+  ): Promise<{ criada: boolean; entrega: AppointmentDelivery | null }> {
     const { data, error } = await admin
       .from("entregas_de_aviso_de_agendamento")
       .insert(rowLocal)
       .select(DELIVERY_COLUMNS)
       .maybeSingle();
-    if (!error) return { criada: true, entrega: (data as EntregaDeAgendamento | null) ?? null };
+    if (!error) return { criada: true, entrega: (data as AppointmentDelivery | null) ?? null };
     if (error.code !== "23505") throw new Error(error.message);
     let q = admin.from("entregas_de_aviso_de_agendamento").select(DELIVERY_COLUMNS);
     for (const [column, value] of Object.entries(rereadBy)) q = q.eq(column, value);
     const reread = await q.maybeSingle();
     if (reread.error) throw new Error(reread.error.message);
-    return { criada: false, entrega: (reread.data as EntregaDeAgendamento | null) ?? null };
+    return { criada: false, entrega: (reread.data as AppointmentDelivery | null) ?? null };
   }
 
   return {
@@ -650,7 +650,7 @@ export function createSupabaseAvisoDeAgendamentoDb(
         .eq("id", appointmentId)
         .maybeSingle();
       if (error) throw new Error(error.message);
-      return (data as AgendamentoDoAviso | null) ?? null;
+      return (data as NoticeAppointment | null) ?? null;
     },
 
     async nomeDoServico(orgId, eventTypeId) {
@@ -754,7 +754,7 @@ export function createSupabaseAvisoDeAgendamentoDb(
         .order("starts_at", { ascending: true })
         .limit(60);
       if (error) throw new Error(error.message);
-      return (data ?? []) as AgendamentoDoAviso[];
+      return (data ?? []) as NoticeAppointment[];
     },
 
     async represadasParaOResumo(orgId, target) {
@@ -768,9 +768,9 @@ export function createSupabaseAvisoDeAgendamentoDb(
         .order("created_at", { ascending: true })
         .limit(30);
       if (error) throw new Error(error.message);
-      const deliveries = (data ?? []) as EntregaDeAgendamento[];
+      const deliveries = (data ?? []) as AppointmentDelivery[];
       const ids = [...new Set(deliveries.map((e) => e.appointment_id).filter((v): v is string => Boolean(v)))];
-      const byId = new Map<string, AgendamentoDoAviso>();
+      const byId = new Map<string, NoticeAppointment>();
       if (ids.length > 0) {
         const appointments = await admin
           .from("calendar_appointments")
@@ -778,7 +778,7 @@ export function createSupabaseAvisoDeAgendamentoDb(
           .eq("organization_id", orgId)
           .in("id", ids);
         if (appointments.error) throw new Error(appointments.error.message);
-        for (const a of (appointments.data ?? []) as AgendamentoDoAviso[]) byId.set(a.id, a);
+        for (const a of (appointments.data ?? []) as NoticeAppointment[]) byId.set(a.id, a);
       }
       return deliveries.map((delivery) => ({
         entrega: delivery,

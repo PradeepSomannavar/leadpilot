@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
-import { AgendaPuladoError, MOTIVO_DO_PULO } from "@/lib/agenda/escolha-no-envio";
+import { CalendarSkipError, MOTIVO_DO_PULO } from "@/lib/agenda/escolha-no-envio";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import type { SendMessageInput } from "@/lib/schemas";
 import { CHAVE_DO_PULO } from "@/lib/inbox/pulo-da-agenda";
@@ -17,10 +17,10 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => {}) }));
 let checks = 0;
 vi.mock("@/lib/agenda/efeito", async (original) => ({
   ...(await original<object>()),
-  assertAgendaEffectSupabase: vi.fn(async () => {
+  assertCalendarEffectSupabase: vi.fn(async () => {
     checks += 1;
     if (checks >= 2) {
-      throw new AgendaPuladoError({ adiar: true, motivo: "agendado", appointment_id: "ap-1", reavaliar_em: null });
+      throw new CalendarSkipError({ adiar: true, motivo: "agendado", appointment_id: "ap-1", reavaliar_em: null });
     }
   }),
 }));
@@ -77,7 +77,7 @@ describe("jump for commitment in the cut recheck", () => {
 
     await expect(
       sendMessageHandler(supabase, ctx, { conversation_id: CONV, type: "text", body: "oi" } as SendMessageInput),
-    ).rejects.toBeInstanceOf(AgendaPuladoError);
+    ).rejects.toBeInstanceOf(CalendarSkipError);
 
     expect(checks, "o recheck do corte não rodou — o caso não mede o que diz").toBeGreaterThanOrEqual(2);
     expect(postsToChannel).toBe(0);

@@ -9,27 +9,27 @@ import {
 } from "@/lib/escalacao/sanitizar-texto-do-lead";
 import { formatarMoeda } from "@/lib/propostas/moeda";
 import { PHONE_REGEX } from "@/lib/schemas/contacts";
-import { sanitizarResumoParaAEquipe } from "./sanitizar-resumo-para-a-equipe";
+import { sanitizeTeamSummary } from "./sanitizar-resumo-para-a-equipe";
 
 
-export interface LeadDoResumo {
+export interface SummaryLead {
   value_cents?: number | null;
   currency?: string | null;
 }
 
 
-export interface ContatoDoResumo {
+export interface SummaryContact {
   name?: string | null;
   display_name?: string | null;
   phone_number?: string | null;
 }
 
-export interface EntradaDoResumo {
+export interface SummaryInput {
   idioma: Idioma;
 
   regra: string;
-  lead: LeadDoResumo;
-  contato?: ContatoDoResumo | null;
+  lead: SummaryLead;
+  contato?: SummaryContact | null;
 
   pontuacao?: number | null;
 
@@ -37,7 +37,7 @@ export interface EntradaDoResumo {
 }
 
 
-export function montarResumoParaAEquipe(entry: EntradaDoResumo): string {
+export function buildTeamSummary(entry: SummaryInput): string {
   const t = (text: string): string => traduzir(text, entry.idioma);
   const rows: string[] = [t("Lead summary for the team")];
 
@@ -68,7 +68,7 @@ export function montarResumoParaAEquipe(entry: EntradaDoResumo): string {
     rows.push(`${t("Score")}: ${Math.max(0, Math.min(100, Math.round(score)))}%`);
   }
 
-  const body = sanitizarResumoParaAEquipe(rows.join("\n"), { marca: t("Automatic summary") });
+  const body = sanitizeTeamSummary(rows.join("\n"), { marca: t("Automatic summary") });
   const link = entry.link?.trim() ?? "";
   return link === "" ? body : `${body}\n\n${t("Open deal")}: ${link}`;
 }

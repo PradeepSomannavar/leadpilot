@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
-import { timingSafeStringEqual, autorizaCron } from "@/lib/auth/cron-auth";
+import { timingSafeStringEqual, authorizeCron } from "@/lib/auth/cron-auth";
 import { env } from "@/lib/env";
 
 describe("cron-auth", () => {
@@ -31,7 +31,7 @@ describe("cron-auth", () => {
 
     it("reject request without authorization headers", () => {
       const req = new NextRequest("http://localhost/api/v1/cron/data-retention");
-      expect(autorizaCron(req)).toBe(false);
+      expect(authorizeCron(req)).toBe(false);
     });
 
     it("reject request with incorrect Bearer", () => {
@@ -40,7 +40,7 @@ describe("cron-auth", () => {
           authorization: "Bearer token_invalido_total",
         },
       });
-      expect(autorizaCron(req)).toBe(false);
+      expect(authorizeCron(req)).toBe(false);
     });
 
     it("reject request with incorrect x-cron-secret", () => {
@@ -49,7 +49,7 @@ describe("cron-auth", () => {
           "x-cron-secret": "segredo_errado",
         },
       });
-      expect(autorizaCron(req)).toBe(false);
+      expect(authorizeCron(req)).toBe(false);
     });
 
     it("accepts request with Bearer equal to INTERNAL_CRON_SECRET", () => {
@@ -62,7 +62,7 @@ describe("cron-auth", () => {
             authorization: "Bearer segredo_cron_teste_123",
           },
         });
-        expect(autorizaCron(req)).toBe(true);
+        expect(authorizeCron(req)).toBe(true);
       } finally {
         (env as { INTERNAL_CRON_SECRET?: string }).INTERNAL_CRON_SECRET = original;
       }
@@ -77,7 +77,7 @@ describe("cron-auth", () => {
             "x-cron-secret": "segredo_interno_teste_456",
           },
         });
-        expect(autorizaCron(req)).toBe(true);
+        expect(authorizeCron(req)).toBe(true);
       } finally {
         (env as { INTERNAL_SECRET?: string }).INTERNAL_SECRET = original;
       }
@@ -96,7 +96,7 @@ describe("cron-auth", () => {
             "x-cron-secret": "qualquer_coisa",
           },
         });
-        expect(autorizaCron(req)).toBe(false);
+        expect(authorizeCron(req)).toBe(false);
       } finally {
         (env as { INTERNAL_CRON_SECRET?: string }).INTERNAL_CRON_SECRET = origCron;
         (env as { INTERNAL_SECRET?: string }).INTERNAL_SECRET = origInternal;

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { renderTemplate } from "@/lib/automation/template";
-import { renderizarTextoDeFollowup } from "@/lib/automation/texto-do-followup";
+import { renderFollowupText } from "@/lib/automation/texto-do-followup";
 import { renderizar } from "@/lib/campanhas/renderizador";
 import { patchDoNome } from "@/lib/contacts/nome-da-agenda";
 import { nomeDoContato, rotuloDoContato, rotuloParaAEquipe } from "@/lib/contacts/rotulo-do-contato";
@@ -32,7 +32,7 @@ describe("the name of the calendar does not appear in the message", () => {
   });
 
   it("follow-up: neither {{name}} nor the explicit path contain the nickname", () => {
-    const text = renderizarTextoDeFollowup(
+    const text = renderFollowupText(
       "Oi {{nome}}, {{primeiro_nome}}! Lembrete para {{contact.address_book_name}}.",
       { contact: CONTACT },
     );

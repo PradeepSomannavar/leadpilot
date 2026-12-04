@@ -115,7 +115,7 @@ export async function resolveAuthDual(
 }
 
 
-export async function tetoDeEscritaDoToken(
+export async function tokenWriteLimit(
   authz: Extract<AuthDual, { ok: true }>,
   resource: string,
   requestId: string,

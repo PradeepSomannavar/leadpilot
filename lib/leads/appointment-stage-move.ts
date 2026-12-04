@@ -11,10 +11,10 @@ import {
   settingsDoFunil,
   validaCamposExigidos,
 } from "@/lib/leads/campos-exigidos";
-import type { Transicao } from "@/lib/agenda/laco";
+import type { Transition } from "@/lib/agenda/laco";
 
 
-export const SLUG_ETAPA_POR_TRANSICAO: Partial<Record<Transicao, string>> = {
+export const SLUG_ETAPA_POR_TRANSICAO: Partial<Record<Transition, string>> = {
   pending: "agendamento-solicitado",
   confirmed: "agendado",
 };
@@ -42,7 +42,7 @@ export async function moverLeadParaEtapaDeAgendamento(
   input: {
     organizationId: string;
     leadId: string;
-    transicao: Transicao;
+    transicao: Transition;
   },
 ): Promise<ResultadoDoMovimentoDeAgendamento> {
   const slugTarget = SLUG_ETAPA_POR_TRANSICAO[input.transicao];

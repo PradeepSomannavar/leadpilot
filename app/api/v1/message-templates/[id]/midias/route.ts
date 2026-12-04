@@ -9,7 +9,7 @@ import { type NextRequest } from "next/server";
 
 import { audit } from "@/lib/audit";
 import { fail, ok } from "@/lib/api/wrappers";
-import { lerCorpoComTeto } from "@/lib/api/corpo-com-teto";
+import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
 import { requireRole } from "@/lib/auth/require-role";
 import { roleAtLeast } from "@/lib/auth/types";
 import { traduzir } from "@/lib/i18n/dicionario";
@@ -79,7 +79,7 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
     return fail("forbidden", t("Only manager+ can change the shared template."), 403, { requestId });
   }
   // The ceiling here is the LARGER of the two (audio, 16 MB) plus the multipart slack:
-  const body = await lerCorpoComTeto(req, TAMANHO_MAXIMO_DO_AUDIO + 1_048_576, {
+  const body = await readSizeLimitedBody(req, TAMANHO_MAXIMO_DO_AUDIO + 1_048_576, {
     requestId,
     idioma: authz.user.idioma,
     acimaDoTeto: t("The media exceeded the maximum accepted size."),

@@ -5,10 +5,10 @@ import type { NextRequest } from "next/server";
 
 import { connectWahaChannel, ChannelConnectionError } from "@/lib/channels/connect-waha";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { mfaEmDivida } from "@/lib/auth/server";
+import { isMfaOutstanding } from "@/lib/auth/server";
 import { ok, fail } from "@/lib/api/wrappers";
 import { loadAuthUser } from "@/lib/auth/server";
-import { orgAtivaDaApi, requireRole } from "@/lib/auth/require-role";
+import { apiActiveOrganization, requireRole } from "@/lib/auth/require-role";
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "@/lib/channels/archived";
 import { PROVIDERS_DE_MENSAGEM } from "@/lib/channels/capabilities";
 import { createChannelSchema } from "@/lib/schemas/channels";
@@ -26,7 +26,7 @@ export async function GET(): Promise<Response> {
   const requestId = randomUUID();
   const user = await loadAuthUser();
   if (!user) return fail("unauthenticated", "Auth required.", 401, { requestId });
-  const activeResult = await orgAtivaDaApi(user, requestId);
+  const activeResult = await apiActiveOrganization(user, requestId);
   if (!activeResult.ok) return activeResult.response;
   const activeOrg = activeResult.org;
   if (!activeOrg) return fail("forbidden_tenant", "No active organization.", 403, { requestId });
@@ -78,7 +78,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (!authz.ok) return authz.response;
   const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user, org: activeOrg } = authz;
-  if (await mfaEmDivida()) return fail("mfa_required", t("Confirm two-step verification."), 403, { requestId });
+  if (await isMfaOutstanding()) return fail("mfa_required", t("Confirm two-step verification."), 403, { requestId });
 
   const waha = getWahaClient();
   if (!waha) {

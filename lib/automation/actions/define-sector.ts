@@ -1,7 +1,7 @@
 
 import { registerAction } from "@/lib/automation/actions";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
-import { definirSetorDaConversa } from "@/lib/atendimento/setor-da-conversa";
+import { setConversationDepartment } from "@/lib/atendimento/setor-da-conversa";
 import { logger } from "@/lib/logger";
 
 
@@ -51,7 +51,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
     return { type: "define_sector", status: "skipped", detail: { reason: "sem_conversa" } };
   }
 
-  const resultado = await definirSetorDaConversa({
+  const resultado = await setConversationDepartment({
 
 
     // Service role: a regra não tem sessão. Quem autoriza é o motor (regra

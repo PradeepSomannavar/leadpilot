@@ -9,9 +9,9 @@ const mocks: Record<string, any> = vi.hoisted(() => ({
   requireRole: vi.fn(),
   requireSupportWrite: vi.fn(),
   createAdminClient: vi.fn(),
-  adiarAteAJanelaAbrir: vi.fn(),
+  deferUntilWindowOpens: vi.fn(),
   checkDailyLimit: vi.fn(),
-  espacarEnvio: vi.fn(),
+  spaceOutSend: vi.fn(),
   alocarNumero: vi.fn(),
   decidirVersao: vi.fn(),
   renderDocumentoPdf: vi.fn(),
@@ -32,8 +32,8 @@ vi.mock("@/lib/propostas/porta", () => ({ sePropostasDesligadas: vi.fn(async () 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: mocks.requireRole }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: mocks.requireSupportWrite }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.createAdminClient }));
-vi.mock("@/lib/automation/janela-do-canal", () => ({ adiarAteAJanelaAbrir: mocks.adiarAteAJanelaAbrir }));
-vi.mock("@/lib/automation/throttle", () => ({ checkDailyLimit: mocks.checkDailyLimit, espacarEnvio: mocks.espacarEnvio }));
+vi.mock("@/lib/automation/janela-do-canal", () => ({ deferUntilWindowOpens: mocks.deferUntilWindowOpens }));
+vi.mock("@/lib/automation/throttle", () => ({ checkDailyLimit: mocks.checkDailyLimit, spaceOutSend: mocks.spaceOutSend }));
 vi.mock("@/lib/propostas/numeracao", () => ({ alocarNumero: mocks.alocarNumero }));
 vi.mock("@/lib/propostas/versao", () => ({ decidirVersao: mocks.decidirVersao }));
 vi.mock("@/lib/propostas/documento/pdf-do-documento", () => ({ renderDocumentoPdf: mocks.renderDocumentoPdf }));
@@ -379,8 +379,8 @@ function buildSendWorld(opts: SendWorldOptions = {}) {
     },
   });
 
-  mocks.adiarAteAJanelaAbrir.mockImplementation(async () => {
-    callOrder.push("adiarAteAJanelaAbrir");
+  mocks.deferUntilWindowOpens.mockImplementation(async () => {
+    callOrder.push("deferUntilWindowOpens");
     return opts.foraDaJanela ? "2026-09-18T22:00:00Z" : null;
   });
 
@@ -389,8 +389,8 @@ function buildSendWorld(opts: SendWorldOptions = {}) {
     return { allowed: !opts.limiteDiarioAtingido };
   });
 
-  mocks.espacarEnvio.mockImplementation(async () => {
-    callOrder.push("espacarEnvio");
+  mocks.spaceOutSend.mockImplementation(async () => {
+    callOrder.push("spaceOutSend");
   });
 
   mocks.alocarNumero.mockImplementation(async (_admin: unknown, params: unknown) => {
@@ -574,12 +574,12 @@ describe("POST /api/v1/proposals/[id]/send", () => {
     expect(world.propostaEnviada?.status).toBe("enviada");
   });
 
-  it("throttle: adiarAteAJanelaAbrir and checkDailyLimit run BEFORE allocating a number or generating a PDF", async () => {
+  it("throttle: deferUntilWindowOpens and checkDailyLimit run BEFORE allocating a number or generating a PDF", async () => {
     const world = buildSendWorld({ papel: "manager" });
     await world.POST();
-    expect(world.ordemDeChamadas).toContain("adiarAteAJanelaAbrir");
+    expect(world.ordemDeChamadas).toContain("deferUntilWindowOpens");
     expect(world.ordemDeChamadas).toContain("checkDailyLimit");
-    expect(world.ordemDeChamadas).toContain("espacarEnvio");
+    expect(world.ordemDeChamadas).toContain("spaceOutSend");
     expect(world.ordemDeChamadas).toContain("sendMessageHandler");
   });
 

@@ -6,9 +6,9 @@ import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
 
 export const CAMINHO_DO_CALLBACK = "/api/v1/agenda/google/callback";
 
-export const VARIAVEIS_DO_GOOGLE = ["GOOGLE_CALENDAR_CLIENT_ID", "GOOGLE_CALENDAR_CLIENT_SECRET"] as const;
+export const GOOGLE_ENV_VARS = ["GOOGLE_CALENDAR_CLIENT_ID", "GOOGLE_CALENDAR_CLIENT_SECRET"] as const;
 
-export interface AppDoGoogleConfigurado {
+export interface ConfiguredGoogleApp {
   clientId: string;
   clientSecret: string;
   redirectUri: string;
@@ -18,12 +18,12 @@ function text(v: unknown): string {
   return typeof v === "string" ? v.trim() : "";
 }
 
-export function enderecoDeRetorno(applicationUrl: string = env.NEXT_PUBLIC_APP_URL): string {
+export function returnUrl(applicationUrl: string = env.NEXT_PUBLIC_APP_URL): string {
   const base = text(applicationUrl).replace(/\/+$/, "");
   return `${base}${CAMINHO_DO_CALLBACK}`;
 }
 
-export function origemLocalDoNavegador(origin: string | null | undefined): string | null {
+export function localBrowserOrigin(origin: string | null | undefined): string | null {
   if (!origin) return null;
   try {
     const url = new URL(origin);
@@ -35,18 +35,18 @@ export function origemLocalDoNavegador(origin: string | null | undefined): strin
   return null;
 }
 
-export function origemLocalDosCabecalhos(headers: Pick<Headers, "get">): string | null {
+export function localOriginFromHeaders(headers: Pick<Headers, "get">): string | null {
   const host = headers.get("x-forwarded-host") ?? headers.get("host");
   const protocol = (headers.get("x-forwarded-proto") ?? "http").split(",")[0]?.trim() || "http";
-  return origemLocalDoNavegador(host ? `${protocol}://${host}` : null);
+  return localBrowserOrigin(host ? `${protocol}://${host}` : null);
 }
 
-export function configuracaoDoAmbiente(applicationUrl?: string): AppDoGoogleConfigurado | null {
+export function environmentConfig(applicationUrl?: string): ConfiguredGoogleApp | null {
   const clientId = text(env.GOOGLE_CALENDAR_CLIENT_ID);
   const clientSecret = text(env.GOOGLE_CALENDAR_CLIENT_SECRET);
   if (!clientId || !clientSecret) return null;
 
-  return { clientId, clientSecret, redirectUri: enderecoDeRetorno(applicationUrl) };
+  return { clientId, clientSecret, redirectUri: returnUrl(applicationUrl) };
 }
 
 const TTL_MS = 30_000;
@@ -63,7 +63,7 @@ interface AppRow {
   client_secret_encrypted: string | null;
 }
 
-export function invalidarCredencialDoGoogle(): void {
+export function invalidateGoogleCredential(): void {
   globalThis.__geracaoDoAppDoGoogle = (globalThis.__geracaoDoAppDoGoogle ?? 0) + 1;
   globalThis.__memoDoAppDoGoogle = null;
 }
@@ -99,7 +99,7 @@ async function databaseRow(): Promise<AppRow | null> {
   return value;
 }
 
-export async function configuracaoDoGoogle(applicationUrl?: string): Promise<AppDoGoogleConfigurado | null> {
+export async function googleConfig(applicationUrl?: string): Promise<ConfiguredGoogleApp | null> {
   const row = await databaseRow();
   const clientId = text(row?.client_id);
   const encrypted = text(row?.client_secret_encrypted);
@@ -107,20 +107,20 @@ export async function configuracaoDoGoogle(applicationUrl?: string): Promise<App
   if (clientId && encrypted) {
     const secret = await decryptWebhookSecret(createAdminClient(), encrypted);
     if (secret) {
-      return { clientId, clientSecret: secret, redirectUri: enderecoDeRetorno(applicationUrl) };
+      return { clientId, clientSecret: secret, redirectUri: returnUrl(applicationUrl) };
     }
     logger.warn("[agenda.google.config] segredo do banco não decifrou; vale o .env inteiro");
   }
 
-  return configuracaoDoAmbiente(applicationUrl);
+  return environmentConfig(applicationUrl);
 }
 
-export async function googleEstaConfigurado(): Promise<boolean> {
-  return (await configuracaoDoGoogle()) !== null;
+export async function isGoogleConfigured(): Promise<boolean> {
+  return (await googleConfig()) !== null;
 }
 
-export async function faltaParaConectarOGoogle(): Promise<string[]> {
-  if (await configuracaoDoGoogle()) return [];
+export async function missingGoogleConnectionRequirements(): Promise<string[]> {
+  if (await googleConfig()) return [];
   const missing: string[] = [];
   if (!text(env.GOOGLE_CALENDAR_CLIENT_ID)) missing.push("GOOGLE_CALENDAR_CLIENT_ID");
   if (!text(env.GOOGLE_CALENDAR_CLIENT_SECRET)) missing.push("GOOGLE_CALENDAR_CLIENT_SECRET");

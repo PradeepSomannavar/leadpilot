@@ -1,12 +1,12 @@
 import type {
-  ConfigDaListaDeEspera,
-  InscricaoNaEspera,
-  ServicoDaEspera,
-  VagaAberta,
+  WaitlistConfig,
+  WaitlistEntry,
+  WaitlistService,
+  OpenSlot,
 } from "./lista-de-espera";
-import { candidatosAoEncaixe, prazoDaOferta, textoDaOferta } from "./lista-de-espera";
+import { waitlistCandidates, offerDeadline, offerText } from "./lista-de-espera";
 
-export interface OfertaCorrente {
+export interface CurrentOffer {
   esperaId: string;
   contatoId: string;
   compromissoId: string;
@@ -20,7 +20,7 @@ export interface OfertaCorrente {
   timeZone: string;
 }
 
-export interface PedidoDeOferta {
+export interface OfferRequest {
   organizationId: string;
   esperaId: string;
   inicio: Date;
@@ -31,23 +31,23 @@ export interface PedidoDeOferta {
   expiraEm: Date;
 }
 
-export type DesfechoDaOferta =
+export type OfferOutcome =
   | { ok: true; compromissoId: string }
   | {
       ok: false;
       motivo: "inscricao_mudou" | "contato_indisponivel" | "servico_indisponivel" | "vaga_ja_ocupada";
     };
 
-export interface PortaDoEncaixe {
-  config(organizationId: string): Promise<ConfigDaListaDeEspera | null>;
-  vaga(organizationId: string, appointmentId: string): Promise<VagaAberta | null>;
-  fila(organizationId: string): Promise<InscricaoNaEspera[]>;
-  servico(organizationId: string, eventTypeId: string): Promise<ServicoDaEspera | null>;
+export interface WaitlistOfferPort {
+  config(organizationId: string): Promise<WaitlistConfig | null>;
+  vaga(organizationId: string, appointmentId: string): Promise<OpenSlot | null>;
+  fila(organizationId: string): Promise<WaitlistEntry[]>;
+  servico(organizationId: string, eventTypeId: string): Promise<WaitlistService | null>;
   podeAvisar(organizationId: string, contactId: string): Promise<boolean>;
-  ofertar(request: PedidoDeOferta): Promise<DesfechoDaOferta>;
+  ofertar(request: OfferRequest): Promise<OfferOutcome>;
   avisar(organizationId: string, contactId: string, text: string): Promise<boolean>;
-  oferta(organizationId: string, waitId: string): Promise<OfertaCorrente | null>;
-  ofertasVencidas(organizationId: string, now: Date): Promise<OfertaCorrente[]>;
+  oferta(organizationId: string, waitId: string): Promise<CurrentOffer | null>;
+  ofertasVencidas(organizationId: string, now: Date): Promise<CurrentOffer[]>;
   soltar(organizationId: string, appointmentIdLocal: string, reason: string): Promise<void>;
   situar(
     organizationId: string,
@@ -57,7 +57,7 @@ export interface PortaDoEncaixe {
   ): Promise<void>;
 }
 
-export type ResultadoDaOferta =
+export type OfferResult =
   | {
       ofertada: true;
       esperaId: string;
@@ -71,10 +71,10 @@ export type ResultadoDaOferta =
       motivo: "desligada" | "vaga_indisponivel" | "sem_candidato" | "vaga_perto_demais" | "vaga_ja_ocupada";
     };
 
-export async function oferecerVagaQueAbriu(
-  port: PortaDoEncaixe,
+export async function offerOpenSlot(
+  port: WaitlistOfferPort,
   entry: { organizationId: string; appointmentId: string; agora: Date; fimDaVaga?: Date },
-): Promise<ResultadoDaOferta> {
+): Promise<OfferResult> {
   const { organizationId, agora: now } = entry;
   const config = await port.config(organizationId);
   if (!config) return { ofertada: false, motivo: "desligada" };
@@ -83,19 +83,19 @@ export async function oferecerVagaQueAbriu(
   if (!open) return { ofertada: false, motivo: "vaga_indisponivel" };
   const slot = { ...open, endsAt: entry.fimDaVaga ?? open.endsAt };
 
-  const expiresAt = prazoDaOferta(slot, now, config);
+  const expiresAt = offerDeadline(slot, now, config);
   if (!expiresAt) return { ofertada: false, motivo: "vaga_perto_demais" };
 
   const queue = await port.fila(organizationId);
   if (queue.length === 0) return { ofertada: false, motivo: "sem_candidato" };
 
-  const services = new Map<string, ServicoDaEspera | null>();
+  const services = new Map<string, WaitlistService | null>();
   for (const type of new Set(queue.map((i) => i.eventTypeId))) {
     services.set(type, await port.servico(organizationId, type));
   }
   const serviceOf = (type: string) => services.get(type) ?? null;
 
-  for (const { inscricao: enrollment, servico: service } of candidatosAoEncaixe(slot, queue, serviceOf, now)) {
+  for (const { inscricao: enrollment, servico: service } of waitlistCandidates(slot, queue, serviceOf, now)) {
     if (!(await port.podeAvisar(organizationId, enrollment.contactId))) continue;
 
     const outcome = await port.ofertar({
@@ -113,7 +113,7 @@ export async function oferecerVagaQueAbriu(
       continue;
     }
 
-    const text = textoDaOferta(slot, service, expiresAt);
+    const text = offerText(slot, service, expiresAt);
     if (await port.avisar(organizationId, enrollment.contactId, text)) {
       return {
         ofertada: true,
@@ -130,18 +130,18 @@ export async function oferecerVagaQueAbriu(
   return { ofertada: false, motivo: "sem_candidato" };
 }
 
-export type ResultadoDaAceitacao =
+export type OfferAcceptanceResult =
   | { aceito: true; compromissoId: string }
   | {
       aceito: false;
       motivo: "sem_oferta" | "oferta_vencida" | "contato_indisponivel" | "vaga_perdida";
     };
 
-export async function aceitarEncaixe(
-  port: PortaDoEncaixe,
+export async function acceptWaitlistOffer(
+  port: WaitlistOfferPort,
   entry: { organizationId: string; esperaId: string; agora: Date },
   confirm: (appointmentIdLocal: string) => Promise<boolean>,
-): Promise<ResultadoDaAceitacao> {
+): Promise<OfferAcceptanceResult> {
   const offer = await port.oferta(entry.organizationId, entry.esperaId);
   if (!offer) return { aceito: false, motivo: "sem_oferta" };
   if (offer.expiraEm.getTime() <= entry.agora.getTime()) {
@@ -157,15 +157,15 @@ export async function aceitarEncaixe(
   return { aceito: true, compromissoId: offer.compromissoId };
 }
 
-export interface ResultadoDaRecusa {
+export interface OfferDeclineResult {
   solta: boolean;
-  proximo: ResultadoDaOferta | null;
+  proximo: OfferResult | null;
 }
 
-export async function recusarEncaixe(
-  port: PortaDoEncaixe,
+export async function declineWaitlistOffer(
+  port: WaitlistOfferPort,
   entry: { organizationId: string; esperaId: string; definitivo: boolean; agora: Date },
-): Promise<ResultadoDaRecusa> {
+): Promise<OfferDeclineResult> {
   const { organizationId, esperaId: waitId, definitivo: final } = entry;
   const offer = await port.oferta(organizationId, waitId);
   if (!offer) {
@@ -184,7 +184,7 @@ export async function recusarEncaixe(
       ? "Slot declined: the person no longer wants to be on the list."
       : "Slot declined: the person couldn't make this time.",
   );
-  const next = await oferecerVagaQueAbriu(port, {
+  const next = await offerOpenSlot(port, {
     organizationId,
     appointmentId: offer.compromissoId,
     agora: entry.agora,
@@ -194,15 +194,15 @@ export async function recusarEncaixe(
   return { solta: true, proximo: next };
 }
 
-export interface ResultadoDaVarredura {
+export interface OfferSweepResult {
   vencidas: number;
   reoferecidas: number;
 }
 
-export async function vencerOfertas(
-  port: PortaDoEncaixe,
+export async function expireOffers(
+  port: WaitlistOfferPort,
   entry: { organizationId: string; agora: Date },
-): Promise<ResultadoDaVarredura> {
+): Promise<OfferSweepResult> {
   const { organizationId, agora: now } = entry;
   const expired = await port.ofertasVencidas(organizationId, now);
   let reoffered = 0;
@@ -212,7 +212,7 @@ export async function vencerOfertas(
       continue;
     }
     await port.soltar(organizationId, offer.compromissoId, "Slot offer expired without a reply.");
-    const next = await oferecerVagaQueAbriu(port, {
+    const next = await offerOpenSlot(port, {
       organizationId,
       appointmentId: offer.compromissoId,
       agora: now,

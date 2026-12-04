@@ -3,8 +3,8 @@
 import { revalidatePath } from "next/cache";
 
 import { audit } from "@/lib/audit";
-import { escritaDeAdminOuRecusa } from "@/lib/auth/escritaDeAdminOuRecusa";
-import { MENSAGEM_DA_RECUSA_DE_ESCRITA } from "@/lib/auth/recusa-de-escrita-de-admin";
+import { requireAdminWriteOrReject } from "@/lib/auth/escritaDeAdminOuRecusa";
+import { WRITE_REJECTION_MESSAGE } from "@/lib/auth/recusa-de-escrita-de-admin";
 import { acharChave } from "@/lib/instalacao/catalogo";
 import { estadoParaTela, gravarPelaTela, voltarAoAmbiente, type EstadoParaTela } from "@/lib/instalacao/config";
 
@@ -18,8 +18,8 @@ export async function salvarConfiguracaoDaInstalacao(
   key: string,
   value: string,
 ): Promise<ResultadoDaGravacao> {
-  const writeAccess = await escritaDeAdminOuRecusa();
-  if (!writeAccess.ok) return { ok: false, erro: MENSAGEM_DA_RECUSA_DE_ESCRITA[writeAccess.error] };
+  const writeAccess = await requireAdminWriteOrReject();
+  if (!writeAccess.ok) return { ok: false, erro: WRITE_REJECTION_MESSAGE[writeAccess.error] };
   const { user } = writeAccess.ctx;
 
   const catalogEntry = acharChave(key);
@@ -76,8 +76,8 @@ export async function salvarConfiguracaoDaInstalacao(
  * default." With no row, the resolver reads `.env` again and can reseed the key.
  */
 export async function voltarConfiguracaoAoPadrao(key: string): Promise<ResultadoDaGravacao> {
-  const writeAccess = await escritaDeAdminOuRecusa();
-  if (!writeAccess.ok) return { ok: false, erro: MENSAGEM_DA_RECUSA_DE_ESCRITA[writeAccess.error] };
+  const writeAccess = await requireAdminWriteOrReject();
+  if (!writeAccess.ok) return { ok: false, erro: WRITE_REJECTION_MESSAGE[writeAccess.error] };
   const { user } = writeAccess.ctx;
 
   const catalogEntry = acharChave(key);

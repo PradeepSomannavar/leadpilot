@@ -1,5 +1,5 @@
 
-import { partesNoFuso } from "@/lib/agenda/fuso";
+import { partsInTimeZone } from "@/lib/agenda/fuso";
 
 
 
@@ -35,7 +35,7 @@ export function granularidadeValida(value: unknown): value is Granularidade {
 
 
 function dayOfCalendar(instant: Date, timezone: string): Date {
-  const p = partesNoFuso(instant, timezone);
+  const p = partsInTimeZone(instant, timezone);
   return new Date(Date.UTC(p.ano, p.mes - 1, p.dia));
 }
 

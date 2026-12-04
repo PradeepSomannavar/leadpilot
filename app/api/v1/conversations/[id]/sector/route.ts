@@ -5,8 +5,8 @@ import { type NextRequest } from "next/server";
 
 import { ApiError } from "@/lib/api/types";
 import { fail, ok } from "@/lib/api/wrappers";
-import { seSetoresDesligado } from "@/lib/atendimento/setores-modulo";
-import { definirSetorDaConversa } from "@/lib/atendimento/setor-da-conversa";
+import { ifDepartmentsDisabled } from "@/lib/atendimento/setores-modulo";
+import { setConversationDepartment } from "@/lib/atendimento/setor-da-conversa";
 import { requireRole } from "@/lib/auth/require-role";
 import { conversationSectorSchema, validateRequest } from "@/lib/schemas";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -26,7 +26,7 @@ export async function PUT(req: NextRequest, ctx: RouteContext): Promise<Response
   const requestId = randomUUID();
   const { id } = await ctx.params;
 
-  const moduleDisabled = await seSetoresDesligado(requestId);
+  const moduleDisabled = await ifDepartmentsDisabled(requestId);
   if (moduleDisabled) return moduleDisabled;
 
   const authz = await requireRole("agent", { requestId, resource: "conversations" });
@@ -50,7 +50,7 @@ export async function PUT(req: NextRequest, ctx: RouteContext): Promise<Response
   // Write through the SESSION client: anyone who cannot see the conversation
   // cannot choose its queue (the usual RLS, with no exception for this route), and …
   const supabase = await createClient();
-  const result = await definirSetorDaConversa({
+  const result = await setConversationDepartment({
     db: supabase,
     admin: createAdminClient(),
     organizationId: orgId,
@@ -97,7 +97,7 @@ export async function GET(_req: NextRequest, ctx: RouteContext): Promise<Respons
   const requestId = randomUUID();
   const { id } = await ctx.params;
 
-  const moduleDisabled = await seSetoresDesligado(requestId);
+  const moduleDisabled = await ifDepartmentsDisabled(requestId);
   if (moduleDisabled) return moduleDisabled;
 
   const authz = await requireRole("agent", { requestId, resource: "conversations" });

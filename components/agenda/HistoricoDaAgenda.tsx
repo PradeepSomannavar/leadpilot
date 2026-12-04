@@ -14,10 +14,10 @@ import { cn } from "@/lib/utils";
 
 import { AvatarDaPessoa } from "./AvatarDaPessoa";
 import { corDaTrilha } from "./paleta";
-import { ROTULO_DA_SITUACAO } from "@/lib/agenda/tipos";
+import { STATUS_LABEL } from "@/lib/agenda/tipos";
 
-import type { Agendamento, Pessoa, SituacaoDoAgendamento } from "./tipos";
-import { dataDeParede } from "@/lib/agenda/fuso";
+import type { Agendamento, Pessoa, AppointmentState } from "./tipos";
+import { wallDate } from "@/lib/agenda/fuso";
 
 /** As quatro divisões do histórico. */
 const ABAS = [
@@ -31,7 +31,7 @@ export type AbaDoHistorico = (typeof ABAS)[number]["id"];
 
 /** A VARIANTE do selo por situação. O RÓTULO não mora aqui. */
 const VARIANTE_DA_SITUACAO: Record<
-  SituacaoDoAgendamento,
+  AppointmentState,
   "default" | "neutral" | "success" | "warning" | "error"
 > = {
   confirmed: "default",
@@ -177,12 +177,12 @@ export function HistoricoDaAgenda({
                   />
                   <div className="w-28 shrink-0">
                     <div className="text-sm font-medium tabular-nums first-letter:uppercase">
-                      {format(dataDeParede(comeca, fuso), t("MMM d"), { locale: localeDaData })}
+                      {format(wallDate(comeca, fuso), t("MMM d"), { locale: localeDaData })}
                     </div>
                     <div className="text-[11px] text-text-muted tabular-nums">
-                      {format(dataDeParede(comeca, fuso), "HH:mm")}
+                      {format(wallDate(comeca, fuso), "HH:mm")}
                       {" – "}
-                      {format(dataDeParede(new Date(a.termina), fuso), "HH:mm")}
+                      {format(wallDate(new Date(a.termina), fuso), "HH:mm")}
                     </div>
                   </div>
                   <div className="min-w-0 flex-1">
@@ -203,7 +203,7 @@ export function HistoricoDaAgenda({
                   </div>
                   {pessoa && <AvatarDaPessoa pessoa={pessoa} tamanho="sm" />}
                   <Badge variant={variante} className="shrink-0">
-                    {t(ROTULO_DA_SITUACAO[a.situacao])}
+                    {t(STATUS_LABEL[a.situacao])}
                   </Badge>
                   <div className="flex shrink-0 items-center gap-1">
                     {/*

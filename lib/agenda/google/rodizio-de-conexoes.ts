@@ -1,19 +1,19 @@
 
-export const LOTE_DE_CONEXOES = 25;
+export const CONNECTION_BATCH_SIZE = 25;
 
-export const BUCKET_DO_RODIZIO_MS = 60_000;
+export const ROTATION_BUCKET_MS = 60_000;
 
-export type JanelaDaRodada = {
+export type RoundWindow = {
   inicio: number;
   fim: number;
 };
 
-export function janelaDaRodada(
+export function roundWindow(
   total: number | null | undefined,
   now: Date,
-  batch: number = LOTE_DE_CONEXOES,
-  bucketMs: number = BUCKET_DO_RODIZIO_MS,
-): JanelaDaRodada | null {
+  batch: number = CONNECTION_BATCH_SIZE,
+  bucketMs: number = ROTATION_BUCKET_MS,
+): RoundWindow | null {
   if (typeof total !== "number" || !Number.isFinite(total) || total <= 0) return null;
   if (!Number.isFinite(batch) || batch <= 0 || !Number.isFinite(bucketMs) || bucketMs <= 0) return null;
   if (total <= batch) return null;

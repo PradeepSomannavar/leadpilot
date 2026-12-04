@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { orgAtivaDaApi, requireRole } from "@/lib/auth/require-role";
-import { loadAuthUser, mfaEmDividaEstrita, orgAtivaSemPortao } from "@/lib/auth/server";
+import { apiActiveOrganization, requireRole } from "@/lib/auth/require-role";
+import { loadAuthUser, isMfaOutstandingStrict, activeOrganizationWithoutGate } from "@/lib/auth/server";
 import { audit } from "@/lib/audit";
 import { createClient } from "@/lib/supabase/server";
 import type { AuthUser, Role } from "@/lib/auth/types";
@@ -9,10 +9,10 @@ import type { AuthUser, Role } from "@/lib/auth/types";
 vi.mock("@/lib/auth/server", () => ({
 
 
-  mfaEmDivida: vi.fn(async () => false),
-  mfaEmDividaEstrita: vi.fn(async () => false),
+  isMfaOutstanding: vi.fn(async () => false),
+  isMfaOutstandingStrict: vi.fn(async () => false),
   loadAuthUser: vi.fn(),
-  orgAtivaSemPortao: vi.fn(),
+  activeOrganizationWithoutGate: vi.fn(),
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
@@ -45,7 +45,7 @@ function session(
   vi.mocked(loadAuthUser).mockResolvedValue(
     role || platformAdmin ? authUserFixture(role, platformAdmin, opts.scope ?? "full") : null,
   );
-  vi.mocked(orgAtivaSemPortao).mockResolvedValue(
+  vi.mocked(activeOrganizationWithoutGate).mockResolvedValue(
     role ? { orgId: ORG_ID, name: "Org", role, org_status: opts.orgStatus ?? "active" } : null,
   );
   vi.mocked(createClient).mockResolvedValue({
@@ -73,7 +73,7 @@ describe("requireRole — single helper (spec 13 §4)", () => {
 
   it("denies 403 forbidden_tenant without an active org", async () => {
     session("agent");
-    vi.mocked(orgAtivaSemPortao).mockResolvedValue(null);
+    vi.mocked(activeOrganizationWithoutGate).mockResolvedValue(null);
     const res = await requireRole("viewer");
     expect(res.ok).toBe(false);
     if (res.ok) throw new Error("unreachable");
@@ -136,7 +136,7 @@ describe("requireRole — single helper (spec 13 §4)", () => {
     it("a route outside requireRole (orgAtivaDaApi) refuses identically", async () => {
       sessionWithTemporaryPassword("agent", true);
       const user = await loadAuthUser();
-      const res = await orgAtivaDaApi(user, "req-2");
+      const res = await apiActiveOrganization(user, "req-2");
       expect(res.ok).toBe(false);
       if (res.ok) throw new Error("unreachable");
       expect(res.response.status).toBe(403);
@@ -145,7 +145,7 @@ describe("requireRole — single helper (spec 13 §4)", () => {
 
     it("orgAtivaDaApi without the marker returns the org (positive control)", async () => {
       sessionWithTemporaryPassword("agent", false);
-      const res = await orgAtivaDaApi(await loadAuthUser(), "req-3");
+      const res = await apiActiveOrganization(await loadAuthUser(), "req-3");
       expect(res).toMatchObject({ ok: true, org: { orgId: ORG_ID } });
     });
   });
@@ -205,7 +205,7 @@ describe("requireRole — single helper (spec 13 §4)", () => {
             : []),
         ],
       });
-      vi.mocked(orgAtivaSemPortao).mockResolvedValue({
+      vi.mocked(activeOrganizationWithoutGate).mockResolvedValue({
         orgId: ORG_ID,
         name: "Org A",
         role: roleInActive,
@@ -300,7 +300,7 @@ describe("nonoperational org and platform-admin scope (billing spec §4 item 4)"
   it("allowPlatformAdmin:true with full and overdue MFA → 403 mfa_required", async () => {
 
     session("viewer", { platformAdmin: true });
-    vi.mocked(mfaEmDividaEstrita).mockResolvedValueOnce(true);
+    vi.mocked(isMfaOutstandingStrict).mockResolvedValueOnce(true);
     const res = await requireRole("admin", { allowPlatformAdmin: true });
     expect(res.ok).toBe(false);
     if (!res.ok) expect((await res.response.json()).error.code).toBe("mfa_required");
@@ -341,7 +341,7 @@ describe("nonoperational org and platform-admin scope (billing spec §4 item 4)"
 describe("orgAtivaDaApi", () => {
   it("suspended org → JSON 403 org_suspended with requestId", async () => {
     session("admin", { orgStatus: "suspended" });
-    const res = await orgAtivaDaApi(authUserFixture("admin"), "req-1");
+    const res = await apiActiveOrganization(authUserFixture("admin"), "req-1");
     expect(res.ok).toBe(false);
     if (res.ok) throw new Error("unreachable");
     expect(res.response.status).toBe(403);
@@ -353,13 +353,13 @@ describe("orgAtivaDaApi", () => {
 
   it("operational org → returns org", async () => {
     session("agent");
-    const res = await orgAtivaDaApi(authUserFixture("agent"));
+    const res = await apiActiveOrganization(authUserFixture("agent"));
     expect(res).toEqual({ ok: true, org: expect.objectContaining({ orgId: ORG_ID }) });
   });
 
   it("without org or user → null org and route responds with its own no-org error", async () => {
     session(null);
-    expect(await orgAtivaDaApi(authUserFixture(null))).toEqual({ ok: true, org: null });
-    expect(await orgAtivaDaApi(null)).toEqual({ ok: true, org: null });
+    expect(await apiActiveOrganization(authUserFixture(null))).toEqual({ ok: true, org: null });
+    expect(await apiActiveOrganization(null)).toEqual({ ok: true, org: null });
   });
 });

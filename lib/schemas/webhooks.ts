@@ -2,20 +2,20 @@
 import { z } from "zod";
 import { webhookFormFieldsSchema } from "@/lib/webhooks/formulario";
 
-import { ESCOLHAS_NO_ENVIO } from "@/lib/agenda/escolha-no-envio";
-import { condicoesDeCampo, conditionsSchema } from "@/lib/automation/conditions";
+import { SEND_CHOICES } from "@/lib/agenda/escolha-no-envio";
+import { fieldConditions, conditionsSchema } from "@/lib/automation/conditions";
 import type { Conditions, RuleCondition } from "@/lib/automation/conditions";
-import { CAMPOS_DE_ETIQUETA_GOOGLE_ADS } from "@/lib/automation/etiquetas-google-ads";
-import { configDoAniversario } from "@/lib/automation/aniversario-do-contato";
+import { GOOGLE_ADS_LABEL_FIELDS } from "@/lib/automation/etiquetas-google-ads";
+import { birthdayConfig } from "@/lib/automation/aniversario-do-contato";
 import {
   GATILHO_DE_DATA_DO_FUNIL,
-  configDoGatilhoDeData,
+  dateTriggerConfig,
 } from "@/lib/automation/gatilho-de-data-do-funil";
 import {
   GATILHO_ETAPA_PARADA,
   GATILHO_SILENCIO,
-  configDaEtapaParada,
-  configDoSilencio,
+  staleStageConfig,
+  silenceConfig,
 } from "@/lib/automation/gatilhos-de-tempo";
 
 export const ENTIDADE_ESPERADA_POR_GATILHO = {
@@ -109,7 +109,7 @@ export function condicoesQueSoExistemNoNegocioAlterado(
   conditions: Conditions | undefined,
 ): RuleCondition[] {
   if (!conditions) return [];
-  const ofFieldChanged = condicoesDeCampo(conditions).filter((c) => c.op === "campo_alterado");
+  const ofFieldChanged = fieldConditions(conditions).filter((c) => c.op === "campo_alterado");
   if (!ofFieldChanged.length) return [];
   return triggerEvent === GATILHO_DO_NEGOCIO_ALTERADO ? [] : ofFieldChanged;
 }
@@ -239,7 +239,7 @@ const actionsFixed = [
       channel_session_id: z.string().uuid(),
       template: z.string().min(1).max(2000),
       media_url: z.string().url().max(2000).nullish(),
-      quando_ha_compromisso: z.enum(ESCOLHAS_NO_ENVIO).optional(),
+      quando_ha_compromisso: z.enum(SEND_CHOICES).optional(),
     }),
   }),
   z.object({
@@ -278,7 +278,7 @@ const actionsFixed = [
     type: z.literal("add_tag"),
     config: z.object({
       tags: z.array(z.string().min(1).max(60)).max(10),
-      google_ads_fields: z.array(z.enum(CAMPOS_DE_ETIQUETA_GOOGLE_ADS)).max(5).optional(),
+      google_ads_fields: z.array(z.enum(GOOGLE_ADS_LABEL_FIELDS)).max(5).optional(),
       destino: z.enum(["card", "contato"]).optional(),
     }).superRefine((config, ctx) => {
       const fields = config.google_ads_fields ?? [];
@@ -312,7 +312,7 @@ const actionsFixed = [
       agent_id: z.string().uuid(),
       channel_session_id: z.string().uuid(),
       instruction: z.string().min(1).max(1000),
-      quando_ha_compromisso: z.enum(ESCOLHAS_NO_ENVIO).optional(),
+      quando_ha_compromisso: z.enum(SEND_CHOICES).optional(),
     }),
   }),
   z.object({
@@ -451,7 +451,7 @@ function rejectAdvanceInvalid(
 ): void {
   const config = ruleLocal2.trigger_config;
   if (!config || !("dias_antecedencia" in config)) return;
-  if (configDoAniversario(config)) return;
+  if (birthdayConfig(config)) return;
   ctx.addIssue({
     code: "custom",
     path: ["trigger_config", "dias_antecedencia"],
@@ -492,7 +492,7 @@ function requireConfigOfTriggersOfTime(
   ctx: z.RefinementCtx,
 ): void {
   if (ruleLocal5.trigger_event === GATILHO_SILENCIO) {
-    if (configDoSilencio(ruleLocal5.trigger_config)) return;
+    if (silenceConfig(ruleLocal5.trigger_config)) return;
     ctx.addIssue({
       code: "custom",
       path: ["trigger_config"],
@@ -501,7 +501,7 @@ function requireConfigOfTriggersOfTime(
     return;
   }
   if (ruleLocal5.trigger_event === GATILHO_ETAPA_PARADA) {
-    if (configDaEtapaParada(ruleLocal5.trigger_config)) return;
+    if (staleStageConfig(ruleLocal5.trigger_config)) return;
     ctx.addIssue({
       code: "custom",
       path: ["trigger_config"],
@@ -515,7 +515,7 @@ function requireConfigOfTriggerOfData(
   ctx: z.RefinementCtx,
 ): void {
   if (ruleLocal6.trigger_event !== GATILHO_DE_DATA_DO_FUNIL) return;
-  if (configDoGatilhoDeData(ruleLocal6.trigger_config)) return;
+  if (dateTriggerConfig(ruleLocal6.trigger_config)) return;
   ctx.addIssue({
     code: "custom",
     path: ["trigger_config"],
@@ -534,7 +534,7 @@ export const updateAutomationRuleSchema = z
   })
   .superRefine((patch, ctx) => {
     if (patch.trigger_event !== GATILHO_DE_DATA_DO_FUNIL) return;
-    if (configDoGatilhoDeData(patch.trigger_config)) return;
+    if (dateTriggerConfig(patch.trigger_config)) return;
     ctx.addIssue({
       code: "custom",
       path: ["trigger_config"],

@@ -117,7 +117,7 @@ vi.mock("@/lib/audit", () => ({
     audit.linhas.push(row);
   },
 }));
-vi.mock("@/lib/auth/cron-auth", () => ({ autorizaCron: () => true }));
+vi.mock("@/lib/auth/cron-auth", () => ({ authorizeCron: () => true }));
 
 
 const followUp = vi.hoisted(() => ({ opcoes: [] as Array<{ semAcordar?: boolean } | undefined> }));

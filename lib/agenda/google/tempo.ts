@@ -1,10 +1,10 @@
 
-import { instanteDe, type HoraDeParede } from "@/lib/agenda/fuso";
+import { instantFor, type WallTime } from "@/lib/agenda/fuso";
 import { fusoValido } from "@/lib/tempo/fusos";
 
 const ONLY_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-export function primeiroInstanteDoDia(dateYmd: string, timezone: string): Date | null {
+export function firstInstantOfDay(dateYmd: string, timezone: string): Date | null {
   const matched = ONLY_DATE.exec(dateYmd.trim());
   if (!matched) return null;
   const [, yearText, monthText, dayText] = matched;
@@ -25,10 +25,10 @@ export function primeiroInstanteDoDia(dateYmd: string, timezone: string): Date |
 
   if (!fusoValido(timezone)) return null;
 
-  return instanteDe({ ano: year, mes: month, dia: day, hora: 0, minuto: 0, segundo: 0 }, timezone);
+  return instantFor({ ano: year, mes: month, dia: day, hora: 0, minuto: 0, segundo: 0 }, timezone);
 }
 
-export function instanteDaParede(wallTime: HoraDeParede, timezone: string): Date | null {
+export function wallTimeInstant(wallTime: WallTime, timezone: string): Date | null {
   const { ano: year, mes: month, dia: day } = wallTime;
   const time = wallTime.hora ?? 0;
   const minute = wallTime.minuto ?? 0;
@@ -48,7 +48,7 @@ export function instanteDaParede(wallTime: HoraDeParede, timezone: string): Date
   }
   if (!fusoValido(timezone)) return null;
 
-  return instanteDe({ ano: year, mes: month, dia: day, hora: time, minuto: minute, segundo: second }, timezone);
+  return instantFor({ ano: year, mes: month, dia: day, hora: time, minuto: minute, segundo: second }, timezone);
 }
 
-export type { HoraDeParede };
+export type { WallTime };

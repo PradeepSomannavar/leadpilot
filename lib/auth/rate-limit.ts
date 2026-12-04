@@ -68,17 +68,17 @@ export const AUTH_LIMITS = {
   mfa: { ip: 30, id: 3, windowSec: 60 },
 } satisfies Record<string, AuthRateLimits>;
 
-export const __LOGIN_IP_DEFAULT_PARA_TESTE = LOGIN_IP_DEFAULT;
+export const __LOGIN_IP_DEFAULT_FOR_TEST = LOGIN_IP_DEFAULT;
 
 
-export async function contaBloqueadaPorFalhas(email: string, limits: AuthRateLimits): Promise<boolean> {
+export async function isAccountLockedByFailures(email: string, limits: AuthRateLimits): Promise<boolean> {
   if (limits.id === undefined) return false;
   const current = await peekRateLimit(`auth:login_fail:id:${opaque(email)}`, limits.windowSec);
   return current >= limits.id;
 }
 
 
-export async function registrarFalhaDeLogin(email: string, limits: AuthRateLimits): Promise<void> {
+export async function recordLoginFailure(email: string, limits: AuthRateLimits): Promise<void> {
   if (limits.id === undefined) return;
   await checkRateLimit(`auth:login_fail:id:${opaque(email)}`, limits.id, limits.windowSec);
 }
@@ -97,7 +97,7 @@ export interface TokenFailureLimits {
 
 export const TOKEN_FAILURE_LIMITS: TokenFailureLimits = { ip: 30, token: 5, windowSec: 300 };
 
-export interface FalhaDeTokenOpcoes {
+export interface TokenFailureOptions {
 
   contaNoIp?: boolean;
 }
@@ -137,9 +137,9 @@ export async function tokenFailureLimited(
 }
 
 
-export async function registrarFalhaDeToken(
+export async function recordTokenFailure(
   plaintext: string | null,
-  options: FalhaDeTokenOpcoes = {},
+  options: TokenFailureOptions = {},
   limits: TokenFailureLimits = TOKEN_FAILURE_LIMITS,
 ): Promise<void> {
   const accountOnIp = options.contaNoIp ?? true;
@@ -168,7 +168,7 @@ const DAILY_MFA = { id: 15, windowSec: 86400 } as const;
  * Bloqueio por FALHA no segundo fator (MFA/TOTP), contado no servidor e não
  * no navegador — a mesma dupla proteção do `login` …
  */
-export async function mfaBloqueadoPorFalhas(
+export async function isMfaLockedByFailures(
   userId: string,
   limits: AuthRateLimits = AUTH_LIMITS.mfa,
   daily: { id: number; windowSec: number } = DAILY_MFA,
@@ -187,7 +187,7 @@ export async function mfaBloqueadoPorFalhas(
 }
 
 /** Registra uma tentativa de MFA/TOTP que falhou no contador do servidor. */
-export async function registrarFalhaDeMfa(
+export async function recordMfaFailure(
   userId: string,
   limits: AuthRateLimits = AUTH_LIMITS.mfa,
   daily: { id: number; windowSec: number } = DAILY_MFA,

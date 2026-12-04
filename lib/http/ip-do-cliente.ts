@@ -2,7 +2,7 @@
 
 import { isIP } from "node:net";
 
-import { ipEhEspecial } from "@/lib/automation/outbound-ip";
+import { isSpecialIp } from "@/lib/automation/outbound-ip";
 
 
 export function ipDoCliente(headers: Headers): string | null {
@@ -36,6 +36,6 @@ export function chegouPelaBorda(headers: Headers): boolean {
   if (jumps === null) return false;
   return jumps.split(",").some((jump) => {
     const ip = jump.trim();
-    return isIP(ip) === 0 || !ipEhEspecial(ip);
+    return isIP(ip) === 0 || !isSpecialIp(ip);
   });
 }

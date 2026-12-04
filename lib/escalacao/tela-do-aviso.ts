@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { knobsDoCanal } from "@/lib/automation/janela-do-canal";
+import { channelKnobs } from "@/lib/automation/janela-do-canal";
 import { listSelectableChannels } from "@/lib/channels/selectable";
 import { lerEstadoDoPacing } from "@/lib/agent-engine/pacing/ledger-supabase";
 import { warmupCapFor } from "@/lib/agent-engine/pacing/engine";
@@ -362,7 +362,7 @@ async function readWarmup(
   nowLocal: Date,
 ): Promise<FatosDaTelaDeAviso["aquecimento"]> {
   try {
-    const knobs = await knobsDoCanal(admin, orgId, channelSessionId);
+    const knobs = await channelKnobs(admin, orgId, channelSessionId);
     const state = await lerEstadoDoPacing(admin, orgId, channelSessionId, {
       agora: nowLocal,
       timezone: knobs.timezone,

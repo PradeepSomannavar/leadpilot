@@ -10,8 +10,8 @@ import { z } from "zod";
 import { fail, ok, type ApiError } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import {
-  falhaDaEscritaDePlatformAdmin,
-  requirePlatformAdminEscrita,
+  platformAdminWriteFailure,
+  requirePlatformAdminWrite,
   type PlatformAdminContext,
 } from "@/lib/auth/requirePlatformAdmin";
 import { lerOrgDoTenant, lerPlano, reativarSeSuspensaPorCobranca } from "@/lib/cobranca/dono";
@@ -40,9 +40,9 @@ async function openRoute({ params }: routeHandler): Promise<Open | { resposta: N
   const requestId = randomUUID();
   let adminCtx: PlatformAdminContext;
   try {
-    adminCtx = await requirePlatformAdminEscrita();
+    adminCtx = await requirePlatformAdminWrite();
   } catch (err) {
-    return { resposta: falhaDaEscritaDePlatformAdmin(err, requestId) };
+    return { resposta: platformAdminWriteFailure(err, requestId) };
   }
   const admin = createAdminClient();
   if (!(await moduloLigado(admin, "cobranca")) || !z.string().uuid().safeParse(tenantId).success) {

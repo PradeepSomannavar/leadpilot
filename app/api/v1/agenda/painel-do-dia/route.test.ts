@@ -4,9 +4,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
-vi.mock("@/lib/agenda/painel-do-dia", () => ({ lerPainelDoDia: vi.fn() }));
+vi.mock("@/lib/agenda/painel-do-dia", () => ({ readDailyDashboard: vi.fn() }));
 
-import { lerPainelDoDia } from "@/lib/agenda/painel-do-dia";
+import { readDailyDashboard } from "@/lib/agenda/painel-do-dia";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 
@@ -23,7 +23,7 @@ describe("GET /api/v1/agenda/painel-do-dia", () => {
   beforeEach(() => {
     vi.mocked(requireRole).mockReset();
     vi.mocked(createClient).mockReset();
-    vi.mocked(lerPainelDoDia).mockReset();
+    vi.mocked(readDailyDashboard).mockReset();
 
     vi.mocked(requireRole).mockResolvedValue({
       ok: true,
@@ -31,7 +31,7 @@ describe("GET /api/v1/agenda/painel-do-dia", () => {
       org: { orgId: ORG, name: "Clínica", role: "viewer", timezone: "America/Sao_Paulo" },
     } as never);
     vi.mocked(createClient).mockResolvedValue({} as never);
-    vi.mocked(lerPainelDoDia).mockResolvedValue({
+    vi.mocked(readDailyDashboard).mockResolvedValue({
       dia: "2026-11-08",
       fuso: "America/Sao_Paulo",
       linhas: [],
@@ -53,7 +53,7 @@ describe("GET /api/v1/agenda/painel-do-dia", () => {
     expect(responseBody.data).toMatchObject({ dia: "2026-11-08", vazio: true });
     expect(responseBody.data.totais.percentual).toBeNull();
 
-    expect(vi.mocked(lerPainelDoDia)).toHaveBeenCalledWith(
+    expect(vi.mocked(readDailyDashboard)).toHaveBeenCalledWith(
       expect.anything(),
       ORG,
       "2026-11-08",
@@ -64,9 +64,9 @@ describe("GET /api/v1/agenda/painel-do-dia", () => {
   it("without `dia`, defaults to today in the organization's timezone", async () => {
     const response = await GET(request("http://localhost/api/v1/agenda/painel-do-dia"));
     expect(response.status).toBe(200);
-    const day = vi.mocked(lerPainelDoDia).mock.calls[0]?.[2] ?? "";
+    const day = vi.mocked(readDailyDashboard).mock.calls[0]?.[2] ?? "";
     expect(day).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect(vi.mocked(lerPainelDoDia).mock.calls[0]?.[3]).toBe("America/Sao_Paulo");
+    expect(vi.mocked(readDailyDashboard).mock.calls[0]?.[3]).toBe("America/Sao_Paulo");
   });
 
   it("a malformed day returns 422 and performs no query", async () => {
@@ -74,7 +74,7 @@ describe("GET /api/v1/agenda/painel-do-dia", () => {
     expect(response.status).toBe(422);
     const responseBody = (await response.json()) as { error: { code: string } };
     expect(responseBody.error.code).toBe("validation_failed");
-    expect(vi.mocked(lerPainelDoDia)).not.toHaveBeenCalled();
+    expect(vi.mocked(readDailyDashboard)).not.toHaveBeenCalled();
   });
 
   it("when requireRole rejects, returns its response — no second authorization check", async () => {
@@ -87,6 +87,6 @@ describe("GET /api/v1/agenda/painel-do-dia", () => {
     const response = await GET(request());
     expect(response.status).toBe(403);
     expect(vi.mocked(createClient)).not.toHaveBeenCalled();
-    expect(vi.mocked(lerPainelDoDia)).not.toHaveBeenCalled();
+    expect(vi.mocked(readDailyDashboard)).not.toHaveBeenCalled();
   });
 });

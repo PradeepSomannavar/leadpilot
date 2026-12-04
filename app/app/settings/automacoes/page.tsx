@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { AI_DECIDE_PADRAO, CHAVE_DAS_AUTOMACOES } from "@/lib/automation/ai-decide-da-org";
+import { DEFAULT_AI_DECIDE, CHAVE_DAS_AUTOMACOES } from "@/lib/automation/ai-decide-da-org";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 
@@ -37,7 +37,7 @@ export default async function AutomacoesSettingsPage() {
   const automacoes = (settings?.[CHAVE_DAS_AUTOMACOES] ?? null) as Record<string, unknown> | null;
   const bruto = automacoes?.ai_decide;
   // A mesma régua do leitor de runtime: só um `false` gravado desliga.
-  const ligado = typeof bruto === "boolean" ? bruto : AI_DECIDE_PADRAO;
+  const ligado = typeof bruto === "boolean" ? bruto : DEFAULT_AI_DECIDE;
   const idioma = user.idioma;
 
   return (

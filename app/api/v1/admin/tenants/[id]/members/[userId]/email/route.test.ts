@@ -3,14 +3,14 @@ import { NextRequest } from "next/server";
 
 const g = vi.hoisted(() => ({
   linhaDoAdmin: null as Record<string, unknown> | null,
-  mfaEmDivida: vi.fn(async () => false),
+  isMfaOutstanding: vi.fn(async () => false),
 }));
 vi.mock("next/navigation", () => ({
   redirect: (destino: string) => {
     throw new Error(`redirect:${destino}`);
   },
 }));
-vi.mock("@/lib/auth/server", () => ({ mfaEmDividaEstrita: g.mfaEmDivida }));
+vi.mock("@/lib/auth/server", () => ({ isMfaOutstandingStrict: g.isMfaOutstanding }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     auth: {
@@ -212,7 +212,7 @@ beforeEach(() => {
     return { ok: true, id: "m1", via: "resend" };
   });
   g.linhaDoAdmin = { user_id: ADMIN, scope: "full", mfa_required: false, revoked_at: null };
-  g.mfaEmDivida.mockResolvedValue(false);
+  g.isMfaOutstanding.mockResolvedValue(false);
 });
 
 describe("member email change", () => {
@@ -282,7 +282,7 @@ describe("member email change", () => {
 
   it("admin with a TOTP factor and an aal1 session: 403 mfa_required and no change", async () => {
     const { updateUserById } = mockAdmin({});
-    g.mfaEmDivida.mockResolvedValue(true);
+    g.isMfaOutstanding.mockResolvedValue(true);
     const res = await makeRequest("certo@exemplo.com");
     expect(res.status).toBe(403);
     expect((await res.json()).error.code).toBe("mfa_required");
@@ -292,7 +292,7 @@ describe("member email change", () => {
 
   it("admin without an enrolled factor: the change proceeds because MFA is optional", async () => {
     const { updateUserById } = mockAdmin({});
-    g.mfaEmDivida.mockResolvedValue(false);
+    g.isMfaOutstanding.mockResolvedValue(false);
     expect((await makeRequest("certo@exemplo.com")).status).toBe(200);
     expect(updateUserById).toHaveBeenCalledTimes(1);
   });

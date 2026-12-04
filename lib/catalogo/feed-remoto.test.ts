@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/automation/outbound-ip", () => ({
-  assertDestinoResolvidoSeguro: vi.fn(async (host: string) => {
+  assertSafeResolvedDestination: vi.fn(async (host: string) => {
     if (host === "interno.example") throw new Error("unsafe_url:private_ip");
   }),
 }));

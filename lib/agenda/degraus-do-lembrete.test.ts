@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  ESPERA_PELO_LINK_ATE_MIN,
-  degrauDoDonoAgora,
-  esperaPeloLink,
-  linkDaReuniao,
-  type LembreteJaReivindicado,
+  LINK_WAIT_LIMIT_MIN,
+  ownerReminderStepNow,
+  waitForLink,
+  meetingLink,
+  type AlreadyClaimedReminder,
 } from "./degraus-do-lembrete";
 
 const H = 60 * 60_000;
@@ -13,57 +13,57 @@ const STARTS = new Date("2026-11-10T17:00:00.000Z");
 const BOOKED = new Date("2026-11-06T13:00:00.000Z");
 const STEPS = [1440, 60];
 
-function step(now: Date, already: LembreteJaReivindicado[] = [], starts = STARTS, bookedAt: Date | null = BOOKED) {
-  return degrauDoDonoAgora({ agora: now, comeca: starts, degraus: STEPS, marcadoEm: bookedAt, jaReivindicados: already });
+function step(now: Date, already: AlreadyClaimedReminder[] = [], starts = STARTS, bookedAt: Date | null = BOOKED) {
+  return ownerReminderStepNow({ agora: now, comeca: starts, degraus: STEPS, marcadoEm: bookedAt, jaReivindicados: already });
 }
 
 describe("meeting link", () => {
   it("ready Meet with https returns the link", () => {
     expect(
-      linkDaReuniao({ location_kind: "google_meet", meeting_state: "ready", meeting_url: "https://meet.google.com/abc-defg-hij" }),
+      meetingLink({ location_kind: "google_meet", meeting_state: "ready", meeting_url: "https://meet.google.com/abc-defg-hij" }),
     ).toEqual({ estado: "pronto", url: "https://meet.google.com/abc-defg-hij" });
   });
 
   it("pending Meet does NOT promise a URL even when the column contains one", () => {
     expect(
-      linkDaReuniao({ location_kind: "google_meet", meeting_state: "pending", meeting_url: "https://meet.google.com/x" }),
+      meetingLink({ location_kind: "google_meet", meeting_state: "pending", meeting_url: "https://meet.google.com/x" }),
     ).toEqual({ estado: "pendente", url: null });
   });
 
   it("failed or cancelled Meet stays unavailable", () => {
-    expect(linkDaReuniao({ location_kind: "google_meet", meeting_state: "failed", meeting_url: null }).estado).toBe("indisponivel");
-    expect(linkDaReuniao({ location_kind: "google_meet", meeting_state: "cancelled", meeting_url: null }).estado).toBe(
+    expect(meetingLink({ location_kind: "google_meet", meeting_state: "failed", meeting_url: null }).estado).toBe("indisponivel");
+    expect(meetingLink({ location_kind: "google_meet", meeting_state: "cancelled", meeting_url: null }).estado).toBe(
       "indisponivel",
     );
   });
 
   it("in-person has no link; video_link with https is the link itself", () => {
-    expect(linkDaReuniao({ location_kind: "in_person", meeting_state: "not_requested", meeting_url: null })).toEqual({
+    expect(meetingLink({ location_kind: "in_person", meeting_state: "not_requested", meeting_url: null })).toEqual({
       estado: "nao_e_meet",
       url: null,
     });
-    expect(linkDaReuniao({ location_kind: "video_link", meeting_url: "https://zoom.us/j/1" })).toEqual({
+    expect(meetingLink({ location_kind: "video_link", meeting_url: "https://zoom.us/j/1" })).toEqual({
       estado: "pronto",
       url: "https://zoom.us/j/1",
     });
   });
 
   it("a non-https URL does not become a link (no javascript: or raw http in messages)", () => {
-    expect(linkDaReuniao({ location_kind: "google_meet", meeting_state: "ready", meeting_url: "javascript:alert(1)" }).url).toBeNull();
+    expect(meetingLink({ location_kind: "google_meet", meeting_state: "ready", meeting_url: "javascript:alert(1)" }).url).toBeNull();
   });
 });
 
 describe("wait for the link", () => {
   const pending = { estado: "pendente" as const, url: null };
   it("waits while the start is farther away than the limit", () => {
-    expect(esperaPeloLink(pending, STARTS, new Date(STARTS.getTime() - H))).toBe(true);
+    expect(waitForLink(pending, STARTS, new Date(STARTS.getTime() - H))).toBe(true);
   });
-  it(`a ${ESPERA_PELO_LINK_ATE_MIN} min do início sai mesmo sem link`, () => {
-    expect(esperaPeloLink(pending, STARTS, new Date(STARTS.getTime() - ESPERA_PELO_LINK_ATE_MIN * 60_000))).toBe(false);
+  it(`a ${LINK_WAIT_LIMIT_MIN} min do início sai mesmo sem link`, () => {
+    expect(waitForLink(pending, STARTS, new Date(STARTS.getTime() - LINK_WAIT_LIMIT_MIN * 60_000))).toBe(false);
   });
   it("a ready link or in-person appointment never waits", () => {
-    expect(esperaPeloLink({ estado: "pronto", url: "https://meet.google.com/a" }, STARTS, BOOKED)).toBe(false);
-    expect(esperaPeloLink({ estado: "nao_e_meet", url: null }, STARTS, BOOKED)).toBe(false);
+    expect(waitForLink({ estado: "pronto", url: "https://meet.google.com/a" }, STARTS, BOOKED)).toBe(false);
+    expect(waitForLink({ estado: "nao_e_meet", url: null }, STARTS, BOOKED)).toBe(false);
   });
 });
 
@@ -113,7 +113,7 @@ describe("owner reminder step due now", () => {
 
   it("ignores invalid type steps (zero, negative, duplicate)", () => {
     expect(
-      degrauDoDonoAgora({
+      ownerReminderStepNow({
         agora: new Date(STARTS.getTime() - H),
         comeca: STARTS,
         degraus: [0, -5, 60, 60],

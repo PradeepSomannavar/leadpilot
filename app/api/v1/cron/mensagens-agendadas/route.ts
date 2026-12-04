@@ -1,16 +1,16 @@
 /** THE SCHEDULED-MESSAGES CRON — forwards the ones that came due to sending. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
-import { autorizaCron } from "@/lib/auth/cron-auth";
+import { authorizeCron } from "@/lib/auth/cron-auth";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { idsDeOrgsParadas } from "@/lib/organizacao/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
-  autorAindaTemAcesso,
-  encaminharAgendamento,
-  sessaoEstaConectada,
-  type AgendamentoParaEnvio,
+  doesAuthorStillHaveAccess,
+  dispatchScheduledMessage,
+  isSessionConnected,
+  type ScheduledMessageToSend,
 } from "@/lib/agendamento-mensagem/envio";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +19,7 @@ const BATCH = 50;
 const COLUMNS = "id, organization_id, contact_id, channel_session_id, created_by_user_id, body, scheduled_at, se_desconectado";
 const LOCK_S = 300;
 
-interface DueRow extends AgendamentoParaEnvio {
+interface DueRow extends ScheduledMessageToSend {
   scheduled_at: string;
   se_desconectado: "esperar" | "cancelar";
 }
@@ -30,7 +30,7 @@ type Final =
 
 async function handle(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
-  if (!autorizaCron(req)) return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
+  if (!authorizeCron(req)) return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
 
   const admin = createAdminClient();
   const now = new Date();
@@ -65,9 +65,9 @@ async function handle(req: NextRequest): Promise<Response> {
     summary.processadas++;
 
     let final: Final;
-    if (!(await autorAindaTemAcesso(admin, due))) {
+    if (!(await doesAuthorStillHaveAccess(admin, due))) {
       final = { status: "cancelada", motivo: "sem_acesso" };
-    } else if (!(await sessaoEstaConectada(admin, due.organization_id, due.channel_session_id))) {
+    } else if (!(await isSessionConnected(admin, due.organization_id, due.channel_session_id))) {
       if (due.se_desconectado === "esperar") {
         await release(due.id);
         summary.esperando++;
@@ -75,7 +75,7 @@ async function handle(req: NextRequest): Promise<Response> {
       }
       final = { status: "cancelada", motivo: "numero_desconectado" };
     } else {
-      const outcome = await encaminharAgendamento(admin, due);
+      const outcome = await dispatchScheduledMessage(admin, due);
       // Org stopped in the middle of sending: it doesn't write an outcome. The schedule stays as
       // it was and the route comes back to it when the org is operating again.
       if (outcome.desfecho === "org_parada") {

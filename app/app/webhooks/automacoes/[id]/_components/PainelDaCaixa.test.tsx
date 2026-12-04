@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
-import type { LinhaDeCondicao } from "@/lib/automation/desenho-da-regra";
+import type { ConditionRow } from "@/lib/automation/desenho-da-regra";
 import type { DadosNaTela } from "./CaixaDaAutomacao";
 
 vi.mock("@xyflow/react", () => ({
@@ -29,7 +29,7 @@ const EVENTO = "lead.created";
 /** Campo curado do gatilho (`CURATED_FIELDS["lead.created"]`): rótulo conhecido. */
 const CAMPO = { field: "lead.title", rotulo: "Lead name" };
 
-function painel(linhas: LinhaDeCondicao[]) {
+function painel(linhas: ConditionRow[]) {
   return render(
     <IdiomaProvider locale="pt-BR">
       <PainelDasCondicoes
@@ -110,7 +110,7 @@ describe("box sentence — a valueless operator carries no value fragment", () =
 
 describe("preserved group panel — the field appears by label, not key", () => {
   it("shows « Nome do lead », not « lead.title », in group conditions", () => {
-    const linhas: LinhaDeCondicao[] = [
+    const linhas: ConditionRow[] = [
       { field: CAMPO.field, op: "contains", value: "A" },
       { field: CAMPO.field, op: "contains", value: "B" },
     ];

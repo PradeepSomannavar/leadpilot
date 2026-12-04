@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { requireRole } from "@/lib/auth/require-role";
-import { mfaEmDivida } from "@/lib/auth/server";
+import { isMfaOutstanding } from "@/lib/auth/server";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createClient } from "@/lib/supabase/server";
 import { ok, fail } from "@/lib/api/wrappers";
@@ -13,7 +13,7 @@ export async function GET(): Promise<Response> {
   const requestId = randomUUID();
   const auth = await requireRole("manager", { requestId, resource: "settings_routing", allowPlatformAdmin: "leitura" });
   if (!auth.ok) return auth.response;
-  if (await mfaEmDivida()) return fail("mfa_required", "Confirm two-step verification.", 403, { requestId });
+  if (await isMfaOutstanding()) return fail("mfa_required", "Confirm two-step verification.", 403, { requestId });
   try {
     return ok(await loadChannelRoutingSettings(await createClient(), auth.org.orgId), { requestId });
   } catch { return fail("internal_error", "Couldn't load the owners. Try again.", 500, { requestId }); }
@@ -24,7 +24,7 @@ export async function PATCH(req: Request): Promise<Response> {
   const requestId = randomUUID();
   const auth = await requireRole("manager", { requestId, resource: "settings_routing", allowPlatformAdmin: true });
   if (!auth.ok) return auth.response;
-  if (await mfaEmDivida()) return fail("mfa_required", "Confirm two-step verification.", 403, { requestId });
+  if (await isMfaOutstanding()) return fail("mfa_required", "Confirm two-step verification.", 403, { requestId });
   const parsed = channelRoutingPatchSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail("validation_failed", "Check the channel and the selected owners.", 422, { requestId });
   const db = await createClient();

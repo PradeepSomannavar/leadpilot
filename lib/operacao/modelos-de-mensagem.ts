@@ -1,7 +1,7 @@
 
 import { ApiError } from "@/lib/api/types";
-import { hidratarCamposDoFunil } from "@/lib/automation/campos-do-render";
-import { MARCACAO, marcacaoDoCrm, renderTemplate } from "@/lib/automation/template";
+import { hydratePipelineFields } from "@/lib/automation/campos-do-render";
+import { MARKER, crmMarker, renderTemplate } from "@/lib/automation/template";
 import type { DepsDaOperacao } from "@/lib/operacao/entradas-automaticas";
 
 
@@ -163,7 +163,7 @@ function valuesOfIntegrator(
       );
       continue;
     }
-    if (marcacaoDoCrm(key)) {
+    if (crmMarker(key)) {
       problems.push(
         `"${key}" comes from the contact or the deal — send contact_id (or lead_id) instead of filling it in`,
       );
@@ -215,7 +215,7 @@ async function buildContext(
 
 
 
-  await hidratarCamposDoFunil(context, deps.supabase, deps.organizationId);
+  await hydratePipelineFields(context, deps.supabase, deps.organizationId);
 
   if (contactId) {
     const { data: contact } = await deps.supabase
@@ -250,13 +250,13 @@ export async function contatoDoNegocio(
 
 
 function variablesOfBody(body: string): string[] {
-  return [...new Set([...body.matchAll(MARCACAO)].map((m) => m[1]!))];
+  return [...new Set([...body.matchAll(MARKER)].map((m) => m[1]!))];
 }
 
 
 function gapsOf(template: string, context: Record<string, unknown>): string[] {
   const empty = new Set<string>();
-  for (const m of template.matchAll(MARCACAO)) {
+  for (const m of template.matchAll(MARKER)) {
     const booking = m[1]!;
     // Com texto de reserva (`{{x|"aluno"}}`) o render nunca deixa a frase vazia: não é lacuna.
     if (m[2] !== undefined) continue;

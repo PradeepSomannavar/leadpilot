@@ -3,7 +3,7 @@
 import Link from "next/link";
 
 import { useT } from "@/hooks/i18n/useT";
-import { ajudaDoPapel } from "@/lib/ajuda/papel";
+import { roleHelp } from "@/lib/ajuda/papel";
 
 /** "WHAT YOUR ROLE CAN DO" (issue #3567, slice F2). */
 export function BlocoDoPapel({
@@ -14,7 +14,7 @@ export function BlocoDoPapel({
   destinos: readonly { href: string }[];
 }) {
   const t = useT();
-  const help = ajudaDoPapel(role);
+  const help = roleHelp(role);
   if (!help) return null;
 
   const visible = new Set(destinations.map((destination) => destination.href));

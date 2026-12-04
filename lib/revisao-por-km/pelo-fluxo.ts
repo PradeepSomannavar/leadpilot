@@ -1,4 +1,4 @@
-import { diaLocal, fusoDaOrganizacao } from "@/lib/automation/cron-de-data";
+import { localDay, organizationTimeZone } from "@/lib/automation/cron-de-data";
 import { armarProximaRevisao, type ResultadoDaArmacao } from "@/lib/revisao-por-km/decisao";
 import { configuracaoDeRevisaoPorKm } from "@/lib/revisao-por-km/conta";
 import { revisaoPorKmLigadaComMemo } from "@/lib/revisao-por-km/modulo";
@@ -60,7 +60,7 @@ export async function armarProximaRevisaoPeloFluxo(
   }
 
   return armarProximaRevisao(
-    { settings, campos: fields, hoje: diaLocal(new Date(), fusoDaOrganizacao(row.fuso)) },
+    { settings, campos: fields, hoje: localDay(new Date(), organizationTimeZone(row.fuso)) },
     async (fieldsToSave) => {
       const writing = await db.query(
         `select fn_lead_anotar_campos($1::uuid, $2::uuid, $3::jsonb) as campos`,

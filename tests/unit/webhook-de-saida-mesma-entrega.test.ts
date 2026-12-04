@@ -26,11 +26,11 @@ vi.mock("@/lib/automation/outbound-url", async (importOriginal) => ({
 }));
 vi.mock("@/lib/automation/outbound-ip", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  assertDestinoResolvidoSeguro: async () => undefined,
+  assertSafeResolvedDestination: async () => undefined,
 }));
 
 import "@/lib/automation/actions/call-webhook";
-import { idDaEntrega } from "@/lib/automation/actions/call-webhook";
+import { deliveryId } from "@/lib/automation/actions/call-webhook";
 import { runAutomationForEvent } from "@/lib/automation/engine";
 import { POST } from "@/app/api/v1/automation-rules/runs/[runId]/resend/route";
 import type { EventRow } from "@/lib/event-log/dispatcher";
@@ -162,7 +162,7 @@ describe("Outbound webhook: Resend is the same delivery (#1529)", () => {
     deps.criarClientDeSessao.mockResolvedValue(database);
     deps.criarClientAdmin.mockReturnValue(database);
 
-    const delivery = idDaEntrega(EVENT, RULE, 1, actions);
+    const delivery = deliveryId(EVENT, RULE, 1, actions);
 
 
     await runAutomationForEvent(database, event());
@@ -243,6 +243,6 @@ describe("Outbound webhook: Resend is the same delivery (#1529)", () => {
     expect(answer.status).toBe(201);
     const resendLocal = received[2]?.["x-webhook-delivery"];
     expect(resendLocal).not.toBe(ofFirst);
-    expect(resendLocal).toBe(idDaEntrega(EVENT, RULE, 0, [webhook]));
+    expect(resendLocal).toBe(deliveryId(EVENT, RULE, 0, [webhook]));
   });
 });

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
-import { withAgendaEffect, guardAgendaEffect } from "@/lib/agenda/efeito";
-import { AgendaDeferredError } from "@/lib/agenda/protecao-followup";
+import { withCalendarEffect, guardCalendarEffect } from "@/lib/agenda/efeito";
+import { CalendarDeferredError } from "@/lib/agenda/protecao-followup";
 import { StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
 import { logger } from "@/lib/logger";
 import { resultadoDoEnvioDoFollowup } from "@/lib/agent-engine/edge/crm/send-ledger";
@@ -25,19 +25,19 @@ describe("última borda de efeito do follow-up", () => {
         : [{ settings: {} }],
     }));
     await expect(
-      withAgendaEffect({ query } as never, { organizationId: "org", contactId: "c" }, async () => {
+      withCalendarEffect({ query } as never, { organizationId: "org", contactId: "c" }, async () => {
         busy = true;
-        await guardAgendaEffect();
+        await guardCalendarEffect();
         transport();
       }),
-    ).rejects.toBeInstanceOf(AgendaDeferredError);
+    ).rejects.toBeInstanceOf(CalendarDeferredError);
     expect(transport).not.toHaveBeenCalled();
   });
   it("recuperação obsoleta impede efeito antes de consultar proteção temporal", async () => {
     const query = vi.fn(async () => ({ rows: [{ current: false }] }));
     const transport = vi.fn();
     await expect(
-      withAgendaEffect(
+      withCalendarEffect(
         { query } as never,
         { organizationId: "org", contactId: "c", enrollmentId: "e", nodeId: "n" },
         transport,
@@ -50,7 +50,7 @@ describe("última borda de efeito do follow-up", () => {
     const query = vi.fn(async () => ({ rows: [{ current: false }] }));
     const transport = vi.fn();
     await expect(
-      withAgendaEffect(
+      withCalendarEffect(
         { query } as never,
         { organizationId: "org", contactId: "c", enrollmentId: "e", nodeId: "n", jobId: "old-job", jobClaim:{worker_id:"worker",acquired_at:"2026-09-06T10:00:00.123456Z"} },
         transport,
@@ -70,7 +70,7 @@ describe("última borda de efeito do follow-up", () => {
       throw new Error("database unavailable");
     });
     await expect(
-      withAgendaEffect({ query } as never, { organizationId: "org", contactId: "c" }, vi.fn()),
+      withCalendarEffect({ query } as never, { organizationId: "org", contactId: "c" }, vi.fn()),
     ).rejects.toMatchObject({ protection: { motivo: "leitura_indisponivel", adiar: true } });
     expect(warning).toHaveBeenCalledWith("[agenda] proteção indisponível; cobrança adiada");
     warning.mockRestore();

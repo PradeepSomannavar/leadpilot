@@ -7,16 +7,16 @@ const h = vi.hoisted(() => ({
 vi.mock("@/lib/auth/requirePlatformAdmin", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/auth/requirePlatformAdmin")>()),
   requirePlatformAdmin: h.guard,
-  requirePlatformAdminEscrita: h.escrita,
+  requirePlatformAdminWrite: h.escrita,
 }));
-vi.mock("@/lib/auth/server", () => ({ mfaEmDivida: h.mfa, loadAuthUser: h.user }));
+vi.mock("@/lib/auth/server", () => ({ isMfaOutstanding: h.mfa, loadAuthUser: h.user }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ rpc: h.rpc }) }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ from: h.query }) }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
 vi.mock("@/lib/auth/issue-invite", () => ({ issueInvite: h.invite }));
 vi.mock("@/lib/supabase/cookie-secure", () => ({ cookieSecure: () => false }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ set: h.cookie, get: h.getCookie }) }));
-import { EscritaDePlatformAdminNegada } from "@/lib/auth/requirePlatformAdmin";
+import { PlatformAdminWriteDenied } from "@/lib/auth/requirePlatformAdmin";
 import { POST } from "@/app/api/v1/admin/tenants/route";
 import { setActiveOrg } from "@/app/actions/shell/setActiveOrg";
 const actor = "a2180000-0000-4000-8000-000000000001";
@@ -39,11 +39,11 @@ describe("criação administrativa", () => {
   it("não cria nem convida quando a escrita de platform admin é recusada (sem auth, readonly, dívida MFA)", async () => {
     h.escrita.mockRejectedValueOnce(new Error("NEXT_REDIRECT"));
     expect((await POST(request())).status).toBe(403);
-    h.escrita.mockRejectedValueOnce(new EscritaDePlatformAdminNegada("forbidden_scope", "read-only"));
+    h.escrita.mockRejectedValueOnce(new PlatformAdminWriteDenied("forbidden_scope", "read-only"));
     const readonly = await POST(request());
     expect(readonly.status).toBe(403);
     expect((await readonly.json()).error.code).toBe("forbidden_scope");
-    h.escrita.mockRejectedValueOnce(new EscritaDePlatformAdminNegada("mfa_required", "mfa"));
+    h.escrita.mockRejectedValueOnce(new PlatformAdminWriteDenied("mfa_required", "mfa"));
     expect((await POST(request())).status).toBe(403);
     expect(h.rpc).not.toHaveBeenCalled();
   });

@@ -5,7 +5,7 @@ import { SignupForm } from "@/components/auth/SignupForm";
 import { Button } from "@/components/ui/button";
 import { marcaDaSaida } from "@/lib/branding/saida";
 import { verifyInviteToken } from "@/lib/auth/invite-token";
-import { modoDeCadastro } from "@/lib/auth/politica-de-cadastro";
+import { signupMode } from "@/lib/auth/politica-de-cadastro";
 import { createClient } from "@/lib/supabase/server";
 import { idiomaDoVisitante } from "@/lib/i18n/idiomaAnonimo";
 import { traduzir } from "@/lib/i18n/dicionario";
@@ -57,7 +57,7 @@ export default async function SignupPage({
   const requiresPlanSelection = (signup?.exigeEscolha ?? false) || selection.linkEscolheuPlano;
 
   // A VALID invitation works in any mode — that's the whole point of the invitation.
-  const mode = invitation ? null : await modoDeCadastro();
+  const mode = invitation ? null : await signupMode();
   const isInvitationOnly = mode === "so_convite";
 
   if (isInvitationOnly) {

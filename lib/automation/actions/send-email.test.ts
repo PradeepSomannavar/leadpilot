@@ -22,8 +22,8 @@ import { actionSchema } from "@/lib/schemas/webhooks";
 import { bufToBytea, encryptKey } from "@/lib/crypto/aes_gcm";
 
 import {
-  JANELA_DO_LIMITE_SEG,
-  LIMITE_DE_EMAILS_POR_JANELA,
+  LIMIT_WINDOW_SECONDS,
+  EMAIL_LIMIT_PER_WINDOW,
 } from "@/lib/automation/actions/send-email";
 
 const send = vi.mocked(sendEmail);
@@ -455,7 +455,7 @@ describe("per-organization sending limit", () => {
     send.mockResolvedValue({ ok: true, id: "e-mail", via: "smtp" });
     const c = ofOrg("org-limite-cheio");
 
-    for (let i = 0; i < LIMITE_DE_EMAILS_POR_JANELA; i++) {
+    for (let i = 0; i < EMAIL_LIMIT_PER_WINDOW; i++) {
       expect(await action()!.postponeUntil!(c, FIXED)).toBeNull();
       await action()!.execute(c, FIXED);
     }
@@ -464,7 +464,7 @@ describe("per-organization sending limit", () => {
     expect(until).not.toBeNull();
     const ms = Date.parse(until!);
     expect(ms).toBeGreaterThan(Date.now());
-    expect(ms).toBeLessThanOrEqual(Date.now() + JANELA_DO_LIMITE_SEG * 1000);
+    expect(ms).toBeLessThanOrEqual(Date.now() + LIMIT_WINDOW_SECONDS * 1000);
 
     expect(await action()!.postponeUntil!(ofOrg("org-limite-vizinha"), FIXED)).toBeNull();
   });
@@ -474,11 +474,11 @@ describe("per-organization sending limit", () => {
     const c = ofOrg("org-limite-paralelo");
 
     const results = [];
-    for (let i = 0; i <= LIMITE_DE_EMAILS_POR_JANELA; i++) results.push(await action()!.execute(c, FIXED));
+    for (let i = 0; i <= EMAIL_LIMIT_PER_WINDOW; i++) results.push(await action()!.execute(c, FIXED));
 
-    expect(send).toHaveBeenCalledTimes(LIMITE_DE_EMAILS_POR_JANELA);
+    expect(send).toHaveBeenCalledTimes(EMAIL_LIMIT_PER_WINDOW);
     expect(results.at(-1)).toMatchObject({ status: "skipped", detail: { reason: "email_limite_atingido" } });
-    expect(results.filter((r) => r.status === "success")).toHaveLength(LIMITE_DE_EMAILS_POR_JANELA);
+    expect(results.filter((r) => r.status === "success")).toHaveLength(EMAIL_LIMIT_PER_WINDOW);
   });
 
   it("rejection without an attempt (blocked contact) consumes no budget", async () => {
@@ -486,7 +486,7 @@ describe("per-organization sending limit", () => {
     (blocked.contact as { is_blocked: boolean }).is_blocked = true;
     const c = ofOrg("org-limite-recusas", { contact: blocked.contact });
 
-    for (let i = 0; i <= LIMITE_DE_EMAILS_POR_JANELA; i++) await action()!.execute(c, CONFIG);
+    for (let i = 0; i <= EMAIL_LIMIT_PER_WINDOW; i++) await action()!.execute(c, CONFIG);
 
     expect(send).not.toHaveBeenCalled();
     expect(await action()!.postponeUntil!(c, CONFIG)).toBeNull();
@@ -495,7 +495,7 @@ describe("per-organization sending limit", () => {
   it("repeated prechecks for an event postponed by another action consume no budget", async () => {
     const c = ofOrg("org-limite-precheca");
 
-    for (let i = 0; i <= LIMITE_DE_EMAILS_POR_JANELA; i++) {
+    for (let i = 0; i <= EMAIL_LIMIT_PER_WINDOW; i++) {
       expect(await action()!.postponeUntil!(c, FIXED)).toBeNull();
     }
   });

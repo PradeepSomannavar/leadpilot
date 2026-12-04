@@ -6,11 +6,11 @@ import type { NextRequest } from "next/server";
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { ensureConversation, sessaoProntaParaEnvio } from "@/lib/automation/start-conversation";
-import { espacarEnvio } from "@/lib/automation/throttle";
+import { ensureConversation, isSessionReadyToSend } from "@/lib/automation/start-conversation";
+import { spaceOutSend } from "@/lib/automation/throttle";
 import { contatosDonosDosExtras } from "@/lib/channels/contato-por-telefone";
 import { phoneLookupVariants } from "@/lib/channels/phone-variants";
-import { autorizaCron } from "@/lib/auth/cron-auth";
+import { authorizeCron } from "@/lib/auth/cron-auth";
 import { recursoOcioso } from "@/lib/cron/piso-ocioso";
 import { logger } from "@/lib/logger";
 import { truncar } from "@/lib/notifications/push_payload";
@@ -301,7 +301,7 @@ async function run(admin: ReturnType<typeof createAdminClient>, requestId: strin
     if (pref.whatsapp) {
             // THIS RUN'S DESTINATION IS A PHONE NUMBER (#3358) — the number the person
             // provided, matched below against `contacts.phone_number`.
-      const channelId = await sessaoProntaParaEnvio(admin, task.organization_id, { preferirTelefone: true });
+      const channelId = await isSessionReadyToSend(admin, task.organization_id, { preferirTelefone: true });
       const phone = pref.whatsapp_numero ?? null;
       let contactId: string | null = null;
             // The UI stores digits only (`5511999990000`), while `contacts.phone_number`
@@ -341,7 +341,7 @@ async function run(admin: ReturnType<typeof createAdminClient>, requestId: strin
         skip(`whatsapp_${decision.motivo}`);
       } else if (channelId && contactId) {
         try {
-          await espacarEnvio(channelId);
+          await spaceOutSend(channelId);
           const conversationId = await ensureConversation(admin, task.organization_id, contactId, channelId);
           await sendMessageHandler(
             admin,
@@ -389,7 +389,7 @@ void PASSOS_DEPOIS_DO_PORTAO;
 
 async function handle(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
-  if (!autorizaCron(req)) {
+  if (!authorizeCron(req)) {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 

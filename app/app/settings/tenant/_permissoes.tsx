@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";
 import { definirPerfisDoTextoRetido } from "@/app/actions/settings/definirPerfisDoTextoRetido";
 import { PERFIS_AUTORIZAVEIS } from "@/lib/messaging/texto-retido";
-import { ROTULO_DO_PAPEL, type Role } from "@/lib/auth/types";
+import { ROLE_LABEL, type Role } from "@/lib/auth/types";
 
 /**
  * Configurações › Organização › Permissões — quem pode ver o texto que o
@@ -54,7 +54,7 @@ export function PerfisDoTextoRetidoForm({ inicial }: { inicial: Role[] }) {
               onChange={(e) => alternar(papel, e.target.checked)}
               data-testid={`texto-retido-perfil-${papel}`}
             />
-            <span>{t(ROTULO_DO_PAPEL[papel])}</span>
+            <span>{t(ROLE_LABEL[papel])}</span>
           </label>
         ))}
       </div>

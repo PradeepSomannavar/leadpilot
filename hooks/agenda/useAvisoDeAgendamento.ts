@@ -1,7 +1,7 @@
 "use client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import type { EstadoDaTelaDoAvisoDeAgendamento } from "@/lib/agenda/tela-do-aviso-de-agendamento";
+import type { AppointmentNoticeScreenState } from "@/lib/agenda/tela-do-aviso-de-agendamento";
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 import type { MotivoDoTeste } from "@/lib/escalacao/aviso-de-teste";
@@ -28,7 +28,7 @@ export function useAvisoDeAgendamento() {
     retryDelay: (attempt) => 800 * (attempt + 1),
     queryFn: () =>
       apiClient
-        .get<{ data: EstadoDaTelaDoAvisoDeAgendamento }>("/api/v1/agenda/aviso")
+        .get<{ data: AppointmentNoticeScreenState }>("/api/v1/agenda/aviso")
         .then((r) => r.data),
   });
 }
@@ -60,7 +60,7 @@ export function useSalvarAvisoDeAgendamento() {
   return useMutation({
     mutationFn: (entry: EntradaDoSalvarAvisoDeAgendamento) =>
       apiClient
-        .put<{ data: EstadoDaTelaDoAvisoDeAgendamento }>("/api/v1/agenda/aviso", entry)
+        .put<{ data: AppointmentNoticeScreenState }>("/api/v1/agenda/aviso", entry)
         .then((r) => r.data),
     onSuccess: (state) => {
       qc.setQueryData(CHAVE_DO_AVISO_DE_AGENDAMENTO, state);

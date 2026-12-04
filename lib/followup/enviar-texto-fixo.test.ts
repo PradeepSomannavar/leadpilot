@@ -7,7 +7,7 @@ const completeTurnForEnrollment = vi.fn(async (..._a: unknown[]) => {});
 vi.mock("@/app/api/v1/messages/_handler", () => ({ sendMessageHandler: (...a: unknown[]) => sendMessageHandler(...a) }));
 vi.mock("@/lib/automation/start-conversation", () => ({
   ensureConversation: async () => "conv-1",
-  sessaoProntaParaEnvio: async () => "sess-1",
+  isSessionReadyToSend: async () => "sess-1",
 }));
 vi.mock("@/lib/ai/elegibilidade/consulta-supabase", () => ({
   decidirElegibilidadeDaConversaViaSupabase: (...a: unknown[]) => decide(...a),

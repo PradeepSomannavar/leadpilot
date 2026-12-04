@@ -6,7 +6,7 @@ import { buildModel } from "@/lib/ai/runtime/agent";
 import { descreverErroDeValidacao } from "@/lib/ai/credenciais/erro-de-validacao";
 import { validateCustomKey, validateProviderKey } from "@/lib/ai/provider-validators";
 import { IDS_COM_CHAVE, PROVEDORES, PROVEDOR_POR_ID } from "@/lib/ai/pontos/provedores";
-import { fetchParaDestinoDaOrganizacao } from "@/lib/automation/destinos-internos-autorizados";
+import { fetchOrganizationDestination } from "@/lib/automation/destinos-internos-autorizados";
 
 const dns = vi.hoisted(() => ({
   mapa: { db: "172.18.0.5", "virou-interno.exemplo": "10.0.0.7" } as Record<string, string>,
@@ -173,7 +173,7 @@ describe("the company address does not reach the server's internal network", () 
 
   it("During the agent's shift, each call passes through the ruler: internal is rejected, public continues without redirect", async () => {
     const internal = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
-    const stored = fetchParaDestinoDaOrganizacao(internal);
+    const stored = fetchOrganizationDestination(internal);
 
     await expect(stored("http://db/v1/chat/completions", { method: "POST" })).rejects.toThrow(
       "unsafe_url:private_ip",

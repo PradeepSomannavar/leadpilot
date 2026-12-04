@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
-import { lerCorpoComTeto } from "@/lib/api/corpo-com-teto";
+import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
 import { requireRole } from "@/lib/auth/require-role";
 import { audit } from "@/lib/audit";
 import { camposCpfParaGravar } from "@/lib/contacts/cpf";
@@ -60,7 +60,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const countrySchema = contactCreateSchemaDoPais(profile);
 
   // Allow 64 KB for the multipart envelope; file.size below checks the CSV itself.
-  const cappedBody = await lerCorpoComTeto(req, CSV_MAX_BYTES + 64 * 1024, {
+  const cappedBody = await readSizeLimitedBody(req, CSV_MAX_BYTES + 64 * 1024, {
     requestId,
     idioma: user.idioma,
     acimaDoTeto: t("File larger than ") + `${Math.floor(CSV_MAX_BYTES / 1024 / 1024)}MB.`,

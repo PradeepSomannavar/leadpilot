@@ -7,8 +7,8 @@ import {
   localProjection,
   remoteProjection,
 } from "@/lib/agenda/google/sync-model";
-import type { AgendamentoParaGoogle } from "@/lib/agenda/google/evento";
-const a: AgendamentoParaGoogle & { guest_email: string | null } = {
+import type { AppointmentForGoogle } from "@/lib/agenda/google/evento";
+const a: AppointmentForGoogle & { guest_email: string | null } = {
   id: "a",
   organization_id: "o",
   title: "Consultation",

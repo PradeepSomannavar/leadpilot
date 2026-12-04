@@ -46,24 +46,24 @@ import {
 import { acoesQueFechamLaco, MENSAGEM_DO_LACO_DE_LEAD } from "@/lib/schemas/webhooks";
 import {
   ID_DAS_CONDICOES,
-  MAXIMO_DE_ACOES,
-  PROBLEMAS,
-  desenhoDaRegra,
-  desenhoDaTela,
-  excluirCaixa,
-  excluirLigacao,
-  inserirDepois,
-  ligar,
-  organizar,
-  percorrer,
-  proximoId,
-  validarDesenho,
-  type AcaoDaRegra,
-  type CaixaDoDesenho,
-  type DadosDaCaixa,
-  type Desenho,
-  type ProblemaDoDesenho,
-  type RegraGravada,
+  MAX_ACTIONS,
+  ISSUES,
+  ruleDiagram,
+  screenDiagram,
+  deleteBox,
+  deleteConnection,
+  insertAfter,
+  connect,
+  arrange,
+  traverse,
+  nextId,
+  validateDiagram,
+  type RuleAction,
+  type DiagramBox,
+  type BoxData,
+  type Diagram,
+  type DiagramIssue,
+  type SavedRule,
 } from "@/lib/automation/desenho-da-regra";
 import { defaultActionConfig } from "@/app/app/webhooks/_components/ActionConfigForm";
 import { ACTION_LABELS, type ActionType } from "@/app/app/webhooks/_components/labels";
@@ -83,14 +83,14 @@ const nodeTypes: NodeTypes = { gatilho: CaixaDaAutomacao, condicoes: CaixaDaAuto
 
 const VOLTAR = "/app/webhooks?aba=automacoes";
 
-function paraNos(desenho: Desenho): NoDaAutomacao[] {
+function paraNos(desenho: Diagram): NoDaAutomacao[] {
   return desenho.caixas.map((c) => ({ id: c.id, type: c.type, position: c.position, data: c.data }));
 }
-function paraLigacoes(desenho: Desenho): Edge[] {
+function paraLigacoes(desenho: Diagram): Edge[] {
   return desenho.ligacoes.map((l) => ({ id: l.id, source: l.source, target: l.target }));
 }
 /** A "versão salva" para o aviso de alterações: nome, dados e ligações — nunca posição. */
-function retrato(nome: string, desenho: Desenho): string {
+function retrato(nome: string, desenho: Diagram): string {
   return JSON.stringify({
     nome,
     caixas: desenho.caixas.map((c) => [c.id, c.data]),
@@ -98,7 +98,7 @@ function retrato(nome: string, desenho: Desenho): string {
   });
 }
 
-function regraGravadaDe(regra: AutomationRuleRow | null): RegraGravada | null {
+function regraGravadaDe(regra: AutomationRuleRow | null): SavedRule | null {
   if (!regra) return null;
   return {
     trigger_event: regra.trigger_event,
@@ -122,7 +122,7 @@ export function CanvasDaAutomacao({ regra }: Props) {
   const regraGravada = useMemo(() => regraGravadaDe(regra), [regra]);
   // O desenho inicial nasce UMA vez: refetch da lista não pode atropelar edição.
   const inicial = useMemo(
-    () => organizar(desenhoDaRegra(regraGravada)),
+    () => arrange(ruleDiagram(regraGravada)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
@@ -133,25 +133,25 @@ export function CanvasDaAutomacao({ regra }: Props) {
   const [ativo, setAtivo] = useState(regra?.is_active ?? false);
   const [noSelecionado, setNoSelecionado] = useState<string | null>(null);
   const [ligacaoSelecionada, setLigacaoSelecionada] = useState<string | null>(null);
-  const [problemasGerais, setProblemasGerais] = useState<ProblemaDoDesenho[]>([]);
+  const [problemasGerais, setProblemasGerais] = useState<DiagramIssue[]>([]);
   const [confirmarExclusao, setConfirmarExclusao] = useState(false);
   const [paletaAberta, setPaletaAberta] = useState(false);
   const criar = useCreateAutomationRule();
   const atualizar = useUpdateAutomationRule();
   const salvando = criar.isPending || atualizar.isPending;
 
-  const desenho = useMemo(() => desenhoDaTela(nos, ligacoes), [nos, ligacoes]);
-  const percurso = useMemo(() => percorrer(desenho), [desenho]);
+  const desenho = useMemo(() => screenDiagram(nos, ligacoes), [nos, ligacoes]);
+  const percurso = useMemo(() => traverse(desenho), [desenho]);
   const evento = percurso.gatilho?.data.kind === "gatilho" ? percurso.gatilho.data.evento : "";
   const sujo = retrato(nome, desenho) !== salvo;
 
   const tituloDaAcao = useCallback(
-    (acao: AcaoDaRegra) =>
+    (acao: RuleAction) =>
       acao.type === "ai_decide" ? t("The AI decides") : t(ACTION_LABELS[acao.type as ActionType] ?? acao.type),
     [t],
   );
   const tituloDaCaixa = useCallback(
-    (c: { data: DadosDaCaixa }) =>
+    (c: { data: BoxData }) =>
       c.data.kind === "gatilho" ? t("Trigger") : c.data.kind === "condicoes" ? t("Terms") : tituloDaAcao(c.data.acao),
     [t, tituloDaAcao],
   );
@@ -188,7 +188,7 @@ export function CanvasDaAutomacao({ regra }: Props) {
 
   /** Troca o desenho inteiro, mantendo o que o React Flow já mediu de cada caixa. */
   const aplicar = useCallback(
-    (novo: Desenho) => {
+    (novo: Diagram) => {
       setNos((atuais) =>
         novo.caixas.map((c) => {
           const antigo = atuais.find((n) => n.id === c.id);
@@ -201,16 +201,16 @@ export function CanvasDaAutomacao({ regra }: Props) {
   );
 
   const reorganizar = useCallback(
-    (base: Desenho) => {
+    (base: Diagram) => {
       const alturas = new Map(nos.map((n) => [n.id, n.measured?.height ?? 0] as const).filter(([, h]) => h > 0));
-      aplicar(organizar(base, alturas));
+      aplicar(arrange(base, alturas));
       window.setTimeout(() => void fitView({ padding: 0.2, duration: 200 }), 0);
     },
     [nos, aplicar, fitView],
   );
 
   const mudarDados = useCallback(
-    (id: string, dados: DadosDaCaixa) => {
+    (id: string, dados: BoxData) => {
       // Editar uma caixa tira dela o aviso antigo: o próximo salvar confere de novo.
       setNos((atuais) => atuais.map((n) => (n.id === id ? { ...n, data: dados } : n)));
     },
@@ -229,19 +229,19 @@ export function CanvasDaAutomacao({ regra }: Props) {
         toast.error(t(MENSAGEM_DO_LACO_DE_LEAD));
         return;
       }
-      if (tipo !== "condicoes" && !posicao && percurso.acoes.length >= MAXIMO_DE_ACOES) {
-        toast.error(t(PROBLEMAS.acoesDemais));
+      if (tipo !== "condicoes" && !posicao && percurso.acoes.length >= MAX_ACTIONS) {
+        toast.error(t(ISSUES.acoesDemais));
         return;
       }
-      const id = tipo === "condicoes" ? ID_DAS_CONDICOES : proximoId(desenho.caixas.map((c) => c.id), "acao");
-      const nova: CaixaDoDesenho =
+      const id = tipo === "condicoes" ? ID_DAS_CONDICOES : nextId(desenho.caixas.map((c) => c.id), "acao");
+      const nova: DiagramBox =
         tipo === "condicoes"
           ? { id, type: "condicoes", position: posicao ?? { x: 0, y: 0 }, data: { kind: "condicoes", linhas: [{ field: "", op: "eq", value: "" }] } }
           : {
               id,
               type: "acao",
               position: posicao ?? { x: 0, y: 0 },
-              data: { kind: "acao", acao: defaultActionConfig(tipo) as unknown as AcaoDaRegra },
+              data: { kind: "acao", acao: defaultActionConfig(tipo) as unknown as RuleAction },
             };
       setNoSelecionado(id);
       setLigacaoSelecionada(null);
@@ -250,14 +250,14 @@ export function CanvasDaAutomacao({ regra }: Props) {
         aplicar({ caixas: [...desenho.caixas, nova], ligacoes: desenho.ligacoes });
         return;
       }
-      reorganizar(inserirDepois(desenho, noSelecionado, nova));
+      reorganizar(insertAfter(desenho, noSelecionado, nova));
     },
     [desenho, evento, percurso.acoes.length, noSelecionado, aplicar, reorganizar, t],
   );
 
   const onConnect = useCallback(
     (conexao: Connection) => {
-      const r = ligar(desenho, conexao.source, conexao.target);
+      const r = connect(desenho, conexao.source, conexao.target);
       if (!r.ok) {
         if (r.recusa) toast.error(t(r.recusa));
         return;
@@ -270,17 +270,17 @@ export function CanvasDaAutomacao({ regra }: Props) {
 
   const excluirSelecao = useCallback(() => {
     if (noSelecionado) {
-      reorganizar(excluirCaixa(desenho, noSelecionado));
+      reorganizar(deleteBox(desenho, noSelecionado));
       setNoSelecionado(null);
     } else if (ligacaoSelecionada) {
-      aplicar(excluirLigacao(desenho, ligacaoSelecionada));
+      aplicar(deleteConnection(desenho, ligacaoSelecionada));
       setLigacaoSelecionada(null);
     }
   }, [noSelecionado, ligacaoSelecionada, desenho, reorganizar, aplicar]);
 
   const salvar = useCallback(async () => {
-    const resultado = validarDesenho({ nome, desenho, regraGravada });
-    const porCaixa = new Map<string, ProblemaDoDesenho[]>();
+    const resultado = validateDiagram({ nome, desenho, regraGravada });
+    const porCaixa = new Map<string, DiagramIssue[]>();
     for (const p of resultado.problemas) {
       if (p.caixa) porCaixa.set(p.caixa, [...(porCaixa.get(p.caixa) ?? []), p]);
     }

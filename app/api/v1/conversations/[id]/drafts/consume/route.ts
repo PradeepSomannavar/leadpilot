@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { ApiError } from "@/lib/api/types";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
@@ -34,7 +34,7 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
   if (!authz.ok) return authz.response;
   // This is in PUBLIC_PATHS: the Bearer reaches the handler, and the token's
   // write limit is the only one counting its calls (without this limit, there is no …
-  const writeLimit = await tetoDeEscritaDoToken(authz, "drafts.consume", requestId);
+  const writeLimit = await tokenWriteLimit(authz, "drafts.consume", requestId);
   if (writeLimit) return writeLimit;
   const t = (text: string) => traduzir(text, authz.idioma ?? IDIOMA_PADRAO);
 

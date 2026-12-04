@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth/require-role";
-import { mfaEmDivida } from "@/lib/auth/server";
+import { isMfaOutstanding } from "@/lib/auth/server";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ok, fail } from "@/lib/api/wrappers";
@@ -127,7 +127,7 @@ export async function POST(req: Request) {
   if (support) return support;
   const auth = await requireRole("admin", { requestId, resource: "social_connections" });
   if (!auth.ok) return auth.response;
-  if (await mfaEmDivida())
+  if (await isMfaOutstanding())
     return fail("mfa_required", "Confirm two-step verification.", 403, {
       requestId,
       headers,

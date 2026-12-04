@@ -8,7 +8,7 @@ import type { NextRequest } from "next/server";
 
 import { audit } from "@/lib/audit";
 import { fail, ok } from "@/lib/api/wrappers";
-import { lerCorpoComTeto } from "@/lib/api/corpo-com-teto";
+import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
 import { requireRole } from "@/lib/auth/require-role";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { logger } from "@/lib/logger";
@@ -102,7 +102,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   // The `arquivo.size` check below remains authoritative. The allowance covers
   // the multipart envelope.
-  const body = await lerCorpoComTeto(req, TAMANHO_MAXIMO_DO_SOM + 64 * 1024, {
+  const body = await readSizeLimitedBody(req, TAMANHO_MAXIMO_DO_SOM + 64 * 1024, {
     requestId,
     idioma: authz.user.idioma,
     acimaDoTeto: t("The sound can be at most 1 MB."),

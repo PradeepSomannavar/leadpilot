@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { audit } from "@/lib/audit";
-import { invalidarOrg, invalidarUsuario } from "@/lib/auth/cache-curto";
+import { invalidateOrganization, invalidateUser } from "@/lib/auth/cache-curto";
 import { estaSuspensa } from "@/lib/organizacao/operante";
 import {
   desligarCanaisInventariados,
@@ -356,7 +356,7 @@ async function completeAfterOfCommit(
   },
 ): Promise<ResultadoDaExclusao> {
   try {
-    invalidarOrg(entryLocal2.orgId);
+    invalidateOrganization(entryLocal2.orgId);
 
     const channels = await desligarCanaisInventariados(after.inventario);
     const voice = await disableVoice(entryLocal2.orgId, after.inventario.sessaoDeVoz);
@@ -364,7 +364,7 @@ async function completeAfterOfCommit(
 
     const files = await clearFiles(admin, entryLocal2.orgId);
     const users = await removeLogins(admin, after.removiveis);
-    invalidarUsuario(...users.removidos);
+    invalidateUser(...users.removidos);
 
     const output: ResultadoDaExclusao = {
       organizacao: entryLocal2.orgId,

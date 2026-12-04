@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { BLOCOS_DE_AJUDA, blocosVisiveis } from "@/lib/ajuda/hub";
+import { HELP_BLOCKS, visibleBlocks } from "@/lib/ajuda/hub";
 import { GRUPO_NO_RODAPE, NAV_CATALOG } from "@/lib/navigation/catalogo";
 import { destinosDaInterface } from "@/lib/navigation/interface";
 
@@ -15,7 +15,7 @@ function screenThere(href: string): boolean {
   return fs.existsSync(path.join(BASE, relativo, "page.tsx"));
 }
 
-const allTexts = BLOCOS_DE_AJUDA.flatMap((block) => [
+const allTexts = HELP_BLOCKS.flatMap((block) => [
   block.titulo,
   ...block.itens.flatMap((item) => [item.texto, item.detalhe]),
 ]);
@@ -36,7 +36,7 @@ describe("in-product help", () => {
   });
 
   it("every screen pointed to by the hub exists on disk", () => {
-    const mortos = BLOCOS_DE_AJUDA.flatMap((block) => block.itens)
+    const mortos = HELP_BLOCKS.flatMap((block) => block.itens)
       .map((item) => item.href)
       .filter((href) => !screenThere(href));
 
@@ -48,8 +48,8 @@ describe("in-product help", () => {
 
   it("the installer block only appears for the server owner", () => {
     const destinations = destinosDaInterface(undefined, false, "admin", [], []);
-    const toWhoUses = blocosVisiveis(false, destinations).map((b) => b.titulo);
-    const toWhoInstalls = blocosVisiveis(true, destinations).map((b) => b.titulo);
+    const toWhoUses = visibleBlocks(false, destinations).map((b) => b.titulo);
+    const toWhoInstalls = visibleBlocks(true, destinations).map((b) => b.titulo);
 
     expect(toWhoUses).not.toContain("For whoever installs and maintains");
     expect(toWhoInstalls).toContain("For whoever installs and maintains");
@@ -61,6 +61,6 @@ describe("in-product help", () => {
 
 
     const destinations = destinosDaInterface(undefined, false, "admin", [], []);
-    expect(blocosVisiveis(false, destinations).flatMap((b) => b.itens).length).toBe(9);
+    expect(visibleBlocks(false, destinations).flatMap((b) => b.itens).length).toBe(9);
   });
 });

@@ -7,7 +7,7 @@ import { z } from "zod";
 import { audit, isServiceRoleConfigured } from "@/lib/audit";
 import { ok, fail } from "@/lib/api/wrappers";
 import { ApiError } from "@/lib/api/types";
-import { requireRole, orgAtivaDaApi } from "@/lib/auth/require-role";
+import { requireRole, apiActiveOrganization } from "@/lib/auth/require-role";
 import { loadAuthUser } from "@/lib/auth/server";
 import { traduzir } from "@/lib/i18n/dicionario";
 import {
@@ -45,7 +45,7 @@ export async function GET(req: NextRequest, ctx: RouteContext): Promise<Response
     return fail("unauthenticated", "Auth required.", 401, { requestId });
   }
   const t = (text: string) => traduzir(text, user.idioma);
-  const activeOrganization = await orgAtivaDaApi(user, requestId);
+  const activeOrganization = await apiActiveOrganization(user, requestId);
   if (!activeOrganization.ok) return activeOrganization.response;
   const orgId = activeOrganization.org?.orgId;
   if (!orgId) {

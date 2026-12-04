@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const auditMock = vi.hoisted(() => vi.fn());
 const adminCurrent = vi.hoisted(() => ({ client: null as unknown }));
 vi.mock("@/lib/audit", () => ({ audit: auditMock }));
-vi.mock("@/lib/auth/cron-auth", () => ({ autorizaCron: () => true }));
+vi.mock("@/lib/auth/cron-auth", () => ({ authorizeCron: () => true }));
 vi.mock("@/lib/cron/piso-ocioso", () => ({ recursoOcioso: async () => false }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => adminCurrent.client }));
 

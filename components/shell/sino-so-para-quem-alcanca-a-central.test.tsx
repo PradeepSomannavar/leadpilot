@@ -2,7 +2,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PAPEL_MINIMO_DA_CENTRAL } from "@/lib/ai/inbox-destino";
-import { PAPEIS_HUMANOS, ROLE_RANK, type Role } from "@/lib/auth/types";
+import { HUMAN_ROLES, ROLE_RANK, type Role } from "@/lib/auth/types";
 import { NAV_CATALOG, type NavMetadata } from "@/lib/navigation/catalogo";
 import { hubSections, searchable } from "@/lib/navigation/registry";
 
@@ -107,7 +107,7 @@ describe("The notification bell appears only for users who can reach the center 
     expect(entry, `a entrada ${ADDRESS_OF_CENTER} sumiu do catálogo`).toBeDefined();
     expect(entry!.minRole).toBe(PAPEL_MINIMO_DA_CENTRAL);
 
-    for (const roleLocal5 of PAPEIS_HUMANOS) {
+    for (const roleLocal5 of HUMAN_ROLES) {
       openBell(roleLocal5);
       const showsInBell = bell() !== null;
       const showsInMenu = entryAlertsInMenu(roleLocal5).length > 0;

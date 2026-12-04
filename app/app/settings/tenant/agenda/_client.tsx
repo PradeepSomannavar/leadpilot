@@ -18,16 +18,16 @@ import { toast } from "sonner";
 
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { Button } from "@/components/ui/button";
-import { LOCAIS_DE_ATENDIMENTO } from "@/lib/agenda/locais";
+import { SERVICE_LOCATIONS } from "@/lib/agenda/locais";
 import {
-  TETO_DE_LEMBRETES_EXTRAS,
-  deMinutos,
-  desempacotarLembretes,
-  empacotarLembretes,
-  lerPassosDoFormulario,
-  minutosLivres,
-  paraMinutos,
-  type UnidadeDeAntecedencia,
+  MAX_EXTRA_REMINDERS,
+  fromMinutes,
+  unpackReminders,
+  packReminders,
+  readFormSteps,
+  availableMinutes,
+  toMinutes,
+  type LeadTimeUnit,
 } from "@/lib/agenda/lembretes";
 import { apiClient } from "@/lib/api/client";
 
@@ -75,7 +75,7 @@ const CATEGORIAS: Array<{ valor: string; rotulo: string }> = [
 
 // Fonte única: a tela que MARCA precisa do mesmo vocabulário, e copiá-lo para lá
 // faria uma das duas mostrar o código cru no dia em que um valor entrasse no …
-const LOCAIS = LOCAIS_DE_ATENDIMENTO;
+const LOCAIS = SERVICE_LOCATIONS;
 
 const rotuloDe = (lista: ReadonlyArray<{ valor: string; rotulo: string }>, valor: string) =>
   lista.find((c) => c.valor === valor)?.rotulo ?? valor;
@@ -100,7 +100,7 @@ const VAZIO: Rascunho = {
 type CartaoDeLembrete = {
   id: string;
   quantidade: number;
-  unidade: UnidadeDeAntecedencia;
+  unidade: LeadTimeUnit;
   body: string;
 };
 
@@ -134,13 +134,13 @@ function LembreteDoCompromisso({
   const t = useT();
   const [ligado, setLigado] = React.useState(tipo.reminder_enabled);
   const [cartoes, setCartoes] = React.useState<CartaoDeLembrete[]>(() =>
-    desempacotarLembretes({
+    unpackReminders({
       reminder_minutes_before: tipo.reminder_minutes_before,
       reminder_extra_offsets_minutes: tipo.reminder_extra_offsets_minutes,
       reminder_body: tipo.reminder_body,
       reminder_bodies: tipo.reminder_bodies,
     }).map((p, i) => {
-      const u = deMinutos(p.minutes);
+      const u = fromMinutes(p.minutes);
       return {
         id: `r${i + 1}`,
         quantidade: u.quantidade,
@@ -154,14 +154,14 @@ function LembreteDoCompromisso({
   const seq = React.useRef(cartoes.length);
 
   function minutosDe(c: CartaoDeLembrete) {
-    return paraMinutos(c.quantidade, c.unidade);
+    return toMinutes(c.quantidade, c.unidade);
   }
 
   function atualizar(id: string, patch: Partial<CartaoDeLembrete>) {
     setCartoes((cs) => cs.map((c) => (c.id === id ? { ...c, ...patch } : c)));
   }
 
-  function mudarUnidade(id: string, unidade: UnidadeDeAntecedencia) {
+  function mudarUnidade(id: string, unidade: LeadTimeUnit) {
     setCartoes((cs) =>
       cs.map((c) => {
         if (c.id !== id) return c;
@@ -177,7 +177,7 @@ function LembreteDoCompromisso({
     );
   }
 
-  const teto = 1 + TETO_DE_LEMBRETES_EXTRAS;
+  const teto = 1 + MAX_EXTRA_REMINDERS;
   const passos = cartoes.map((c) => ({ minutes: minutosDe(c), body: c.body }));
 
   return (
@@ -318,7 +318,7 @@ function LembreteDoCompromisso({
                   <select
                     disabled={!ligado}
                     value={c.unidade}
-                    onChange={(e) => mudarUnidade(c.id, e.target.value as UnidadeDeAntecedencia)}
+                    onChange={(e) => mudarUnidade(c.id, e.target.value as LeadTimeUnit)}
                     data-testid={
                       i === 0
                         ? `editar-lembrete-unidade-${tipo.id}`
@@ -376,7 +376,7 @@ function LembreteDoCompromisso({
           className="w-fit"
           data-testid={`editar-lembrete-adicionar-${tipo.id}`}
           onClick={() => {
-            const u = deMinutos(minutosLivres(cartoes.map(minutosDe)));
+            const u = fromMinutes(availableMinutes(cartoes.map(minutosDe)));
             setCartoes((cs) => [
               ...cs,
               {
@@ -770,8 +770,8 @@ export function TiposDeAgendamentoClient({
                         // O campo desabilitado também não aparece, e omitir é o certo:
                         ...(dados.get("reminder_enabled") === "on"
                           ? (() => {
-                              const emp = empacotarLembretes(
-                                lerPassosDoFormulario(String(dados.get("reminder_steps") ?? "")),
+                              const emp = packReminders(
+                                readFormSteps(String(dados.get("reminder_steps") ?? "")),
                               );
                               return {
                                 ...(dados.has("reminder_channel_session_id")

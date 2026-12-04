@@ -5,7 +5,7 @@ import type { NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { invalidarUsuario } from "@/lib/auth/cache-curto";
+import { invalidateUser } from "@/lib/auth/cache-curto";
 import { requireRole } from "@/lib/auth/require-role";
 import { traduzirLimiteDoPlano } from "@/lib/cobranca/limites";
 import { createClient } from "@/lib/supabase/server";
@@ -47,7 +47,7 @@ export async function POST(
 
   // #3696: dropping the snapshot BEFORE the write closes the window in which a screen
   // that updates "live" (event → `router.refresh`) asks for the old value in …
-  invalidarUsuario(targetUserId);
+  invalidateUser(targetUserId);
 
   const nowIso = new Date().toISOString();
   const { error: updErr } = await supabase
@@ -64,7 +64,7 @@ export async function POST(
 
   // #3696: the membership is valid again now — this person's cached snapshot
   // (which said "no organization") must drop along with it.
-  invalidarUsuario(targetUserId);
+  invalidateUser(targetUserId);
 
   await audit({
     action: "member.reactivated",

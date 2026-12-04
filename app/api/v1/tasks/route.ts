@@ -9,9 +9,9 @@ import { z } from "zod";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { seSetoresDesligado } from "@/lib/atendimento/setores-modulo";
+import { ifDepartmentsDisabled } from "@/lib/atendimento/setores-modulo";
 import { requireRole } from "@/lib/auth/require-role";
-import { fusoDaOrganizacao } from "@/lib/automation/cron-de-data";
+import { organizationTimeZone } from "@/lib/automation/cron-de-data";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { portaDaAplicacao } from "@/lib/db";
 import { createClient } from "@/lib/supabase/server";
@@ -139,7 +139,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (filters.sector_id) {
     // Sectors is an optional module (doc 213): turned off, the filter does not exist —
     // the same response as the sector routes, instead of filtering by data the …
-    const disabled = await seSetoresDesligado(requestId);
+    const disabled = await ifDepartmentsDisabled(requestId);
     if (disabled) return disabled;
     const { data: sectorMembers, error: sectorError } = await supabase
       .from("attendant_sector_members")
@@ -241,7 +241,7 @@ export async function POST(req: NextRequest): Promise<Response> {
         "select timezone from organizations where id = $1 limit 1",
         [authz.org.orgId],
       );
-      const next = proximaOcorrencia(rule, new Date(), fusoDaOrganizacao(organization?.timezone));
+      const next = proximaOcorrencia(rule, new Date(), organizationTimeZone(organization?.timezone));
       dueDate = next ? next.toISOString() : null;
     }
   }

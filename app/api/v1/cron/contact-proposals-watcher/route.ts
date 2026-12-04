@@ -7,7 +7,7 @@ import { vencePropostasDeDado } from "@/lib/contacts/proposta-de-dado";
 import { vencePropostasDeCampo } from "@/lib/leads/proposta-de-campos-por-documento";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { autorizaCron } from "@/lib/auth/cron-auth";
+import { authorizeCron } from "@/lib/auth/cron-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +17,7 @@ const ORG_LIMIT = 50;
 async function handle(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
 
-  if (!autorizaCron(req)) {
+  if (!authorizeCron(req)) {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 

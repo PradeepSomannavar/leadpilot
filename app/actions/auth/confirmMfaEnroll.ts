@@ -10,7 +10,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { audit, isServiceRoleConfigured } from "@/lib/audit";
 import { generateRecoveryCodes, hashRecoveryCode } from "@/lib/auth/recovery-codes";
 import { sessionAal } from "@/lib/auth/server";
-import { invalidarUsuario } from "@/lib/auth/cache-curto";
+import { invalidateUser } from "@/lib/auth/cache-curto";
 
 export type ConfirmMfaEnrollResult =
   | { ok: true; recovery_codes: string[] }
@@ -92,7 +92,7 @@ export async function confirmMfaEnroll(
     return { ok: false, error: "verify_failed", message: verifyErr.message };
   }
   // The user's other sessions require proof now, not in 30 s.
-  invalidarUsuario(user.id);
+  invalidateUser(user.id);
 
   // Replace the previous set: only the codes shown now are valid.
   const admin = createAdminClient();

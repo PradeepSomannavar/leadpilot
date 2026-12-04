@@ -47,7 +47,7 @@ describe("lerConfigPublicaDoGoTrue", () => {
     }));
     try {
       respondSettings({ disable_signup: true });
-      const { lerConfigPublicaDoGoTrue: readPublicGoTrueConfig } = await invitation();
+      const { readGoTruePublicConfig: readPublicGoTrueConfig } = await invitation();
       await readPublicGoTrueConfig();
       expect(vi.mocked(fetch).mock.calls[0]?.[0]).toBe("https://sb.exemplo.test/auth/v1/settings");
     } finally {
@@ -58,27 +58,27 @@ describe("lerConfigPublicaDoGoTrue", () => {
 
   it("reads disable_signup from the public endpoint", async () => {
     respondSettings({ disable_signup: true, mailer_autoconfirm: false });
-    await expect((await invitation()).lerConfigPublicaDoGoTrue()).resolves.toEqual({ disable_signup: true });
+    await expect((await invitation()).readGoTruePublicConfig()).resolves.toEqual({ disable_signup: true });
   });
 
   it("open signup is false, not an absent response", async () => {
     respondSettings({ disable_signup: false });
-    await expect((await invitation()).lerConfigPublicaDoGoTrue()).resolves.toEqual({ disable_signup: false });
+    await expect((await invitation()).readGoTruePublicConfig()).resolves.toEqual({ disable_signup: false });
   });
 
   it("network downtime → null, never throws during signup", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("fetch failed"); }));
-    await expect((await invitation()).lerConfigPublicaDoGoTrue()).resolves.toBeNull();
+    await expect((await invitation()).readGoTruePublicConfig()).resolves.toBeNull();
   });
 
   it("a response without the field → null: unknown does not mean open", async () => {
     respondSettings({ external: {} });
-    await expect((await invitation()).lerConfigPublicaDoGoTrue()).resolves.toBeNull();
+    await expect((await invitation()).readGoTruePublicConfig()).resolves.toBeNull();
   });
 
   it("GoTrue HTTP 500 → null", async () => {
     respondSettings({ disable_signup: true }, false);
-    await expect((await invitation()).lerConfigPublicaDoGoTrue()).resolves.toBeNull();
+    await expect((await invitation()).readGoTruePublicConfig()).resolves.toBeNull();
   });
 });
 
@@ -91,7 +91,7 @@ describe("criarContaDeConvite", () => {
     admin.createUser.mockResolvedValue({ data: { user: { id: "u-1" } }, error: null });
     admin.resend.mockResolvedValue({ error: null });
 
-    const r = await (await invitation()).criarContaDeConvite(input);
+    const r = await (await invitation()).createInvitationAccount(input);
 
     expect(r).toEqual({ ok: true, sessao_ativa: false });
     // `email_confirm: false` é o que mantém a prova de caixa postal: a conta
@@ -117,7 +117,7 @@ describe("criarContaDeConvite", () => {
       error: { message: "A user with this email address has already been registered", code: "email_exists", status: 422 },
     });
 
-    const r = await (await invitation()).criarContaDeConvite(input);
+    const r = await (await invitation()).createInvitationAccount(input);
 
     expect(r).toEqual({ ok: false, motivo: "conta_ja_existe" });
     expect(admin.resend).not.toHaveBeenCalled();
@@ -128,7 +128,7 @@ describe("criarContaDeConvite", () => {
     admin.resend.mockResolvedValue({ error: { message: "smtp indisponível", status: 500 } });
     admin.deleteUser.mockResolvedValue({ error: null });
 
-    const r = await (await invitation()).criarContaDeConvite(input);
+    const r = await (await invitation()).createInvitationAccount(input);
 
     expect(r).toEqual({ ok: false, motivo: "email_de_confirmacao_falhou", detalhe: "smtp indisponível" });
     expect(admin.deleteUser).toHaveBeenCalledWith("u-2");
@@ -140,7 +140,7 @@ describe("criarContaDeConvite", () => {
       error: { message: "rate limit exceeded", status: 429 },
     });
 
-    const r = await (await invitation()).criarContaDeConvite(input);
+    const r = await (await invitation()).createInvitationAccount(input);
 
     expect(r).toEqual({ ok: false, motivo: "rate_limited" });
   });

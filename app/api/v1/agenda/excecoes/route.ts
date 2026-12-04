@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 
-import { fusoDasExcecoes, instantesDaExcecao } from "@/lib/agenda/fechamentos-na-grade";
+import { exceptionsTimeZone, exceptionInstants } from "@/lib/agenda/fechamentos-na-grade";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
@@ -66,7 +66,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   return ok(
     rows.map((l) => ({
       ...l,
-      ...instantesDaExcecao(l, timezones.daPessoa.get(l.user_id) ?? timezones.daOrganizacao),
+      ...exceptionInstants(l, timezones.daPessoa.get(l.user_id) ?? timezones.daOrganizacao),
     })),
     { requestId },
   );
@@ -104,7 +104,7 @@ async function personTimezones(
   );
   const daPessoa = new Map<string, string>();
   for (const d of (disponibilidades.data ?? []) as Array<{ user_id: string; schedule: unknown }>) {
-    daPessoa.set(d.user_id, fusoDasExcecoes(d.schedule, organizationTimezone));
+    daPessoa.set(d.user_id, exceptionsTimeZone(d.schedule, organizationTimezone));
   }
   return { daOrganizacao: organizationTimezone, daPessoa };
 }

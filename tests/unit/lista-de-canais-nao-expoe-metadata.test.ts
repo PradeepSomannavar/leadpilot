@@ -17,10 +17,10 @@ const rows = [
 
 vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: vi.fn(async () => ({ id: "u1" })),
-  mfaEmDivida: vi.fn(async () => false),
+  isMfaOutstanding: vi.fn(async () => false),
 }));
 vi.mock("@/lib/auth/require-role", () => ({
-  orgAtivaDaApi: vi.fn(async () => ({ ok: true, org: { orgId: "org-1", role: "viewer" } })),
+  apiActiveOrganization: vi.fn(async () => ({ ok: true, org: { orgId: "org-1", role: "viewer" } })),
   requireRole: vi.fn(),
 }));
 vi.mock("@/lib/supabase/server", () => {

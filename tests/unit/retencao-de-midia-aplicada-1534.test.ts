@@ -199,7 +199,7 @@ describe("the route messages/[id]/media does not re-fetch what has expired from 
   }));
   vi.mock("@/lib/auth/server", () => ({ loadAuthUser: async () => ({ idioma: "pt-BR" }) }));
   vi.mock("@/lib/auth/require-role", () => ({
-    orgAtivaDaApi: async () => ({ ok: true, org: { orgId: "org-1" } }),
+    apiActiveOrganization: async () => ({ ok: true, org: { orgId: "org-1" } }),
   }));
   vi.mock("@/lib/channels", () => ({
     CHANNEL_SESSION_REF_COLUMNS: "id",

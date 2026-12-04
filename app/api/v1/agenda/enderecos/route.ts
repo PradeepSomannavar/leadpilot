@@ -2,7 +2,7 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
-import { juntarEnderecos, normalizarEndereco, TETO_DE_ENDERECO } from "@/lib/agenda/enderecos";
+import { mergeAddresses, normalizeAddress, MAX_ADDRESS_LENGTH } from "@/lib/agenda/enderecos";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
@@ -10,7 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 
 const busca = z.object({ q: z.string().max(100).optional() });
 const body = z.object({
-  address: z.string().trim().min(1).max(TETO_DE_ENDERECO),
+  address: z.string().trim().min(1).max(MAX_ADDRESS_LENGTH),
 });
 
 function ilike(q: string | undefined): string | undefined {
@@ -54,7 +54,7 @@ export async function GET(req: Request) {
 
   return ok(
     {
-      addresses: juntarEnderecos(
+      addresses: mergeAddresses(
         (savedAddresses.data ?? []).map((l) => l.address),
         [
           ...(tipos.data ?? []).map((t) => t.location_details ?? ""),
@@ -76,7 +76,7 @@ export async function POST(req: Request) {
   const parsed = body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail("validation_failed", "Check the address.", 422, { requestId });
 
-  const address = normalizarEndereco(parsed.data.address);
+  const address = normalizeAddress(parsed.data.address);
   const db = await createClient();
   const { data, error } = await db
     .from("calendar_locations")

@@ -28,7 +28,7 @@ import { ProspectingError } from "@/lib/prospecting/provider";
 import { provedorDaOrganizacao } from "@/lib/prospecting/provedor";
 import { provedorDeTeste } from "@/lib/prospecting/provedor-teste";
 import { searchSchema } from "@/lib/prospecting/schema";
-import { esquecerDestinosInternos } from "@/lib/automation/destinos-internos-autorizados";
+import { forgetInternalDestinations } from "@/lib/automation/destinos-internos-autorizados";
 
 const ORG_LOCAL = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const ORG_WITHOUT_CHOICE = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -206,7 +206,7 @@ beforeEach(() => {
 
   credentialOfOrg = "https://url-da-organizacao.test:1234";
 
-  esquecerDestinosInternos();
+  forgetInternalDestinations();
   fetch = vi.fn();
   vi.stubGlobal("fetch", fetch);
 });

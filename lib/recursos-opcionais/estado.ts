@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { googleEstaConfigurado } from "@/lib/agenda/google/config";
+import { isGoogleConfigured } from "@/lib/agenda/google/config";
 import { canalGraphParceiroLigado } from "@/lib/channels/graph-parceiro/credentials";
 import { appDaMeta } from "@/lib/channels/meta/app";
 import { emailConfigurado } from "@/lib/email/roteador";
@@ -31,7 +31,7 @@ async function detect(id: string, read: () => boolean | Promise<boolean>): Promi
 export async function detectarServidor(): Promise<Record<string, boolean | null>> {
   const pairs = await Promise.all([
     detect("email", emailConfigurado),
-    detect("google_agenda", googleEstaConfigurado),
+    detect("google_agenda", isGoogleConfigured),
     detect("meta", async () => {
       const app = await appDaMeta();
       return Boolean(app.appSecret && app.verifyToken);

@@ -3,20 +3,20 @@
 import type { Role } from "@/lib/auth/types";
 
 
-export interface PoderDoPapel {
+export interface RoleCapability {
 
   texto: string;
 
   href: string;
 }
 
-export interface AjudaDoPapel {
+export interface RoleHelp {
   papel: Exclude<Role, "ai_operator">;
 
   resumo: string;
-  poderes: readonly PoderDoPapel[];
+  poderes: readonly RoleCapability[];
 
-  limites: readonly PoderDoPapel[];
+  limites: readonly RoleCapability[];
 }
 
 
@@ -57,14 +57,14 @@ const DESTINATION = {
     texto: "Connect a channel",
     href: "/app/connections",
   },
-} as const satisfies Record<string, PoderDoPapel>;
+} as const satisfies Record<string, RoleCapability>;
 
 
 const TRACKS = [DESTINATION.inbox, DESTINATION.kanban, DESTINATION.contatos, DESTINATION.equipe];
 
-export const AJUDA_POR_PAPEL: Record<
+export const HELP_BY_ROLE: Record<
   Exclude<Role, "ai_operator">,
-  AjudaDoPapel
+  RoleHelp
 > = {
 
   viewer: {
@@ -111,7 +111,7 @@ export const AJUDA_POR_PAPEL: Record<
 };
 
 
-export function ajudaDoPapel(role: Role | string | null | undefined): AjudaDoPapel | null {
+export function roleHelp(role: Role | string | null | undefined): RoleHelp | null {
   if (!role || role === "ai_operator") return null;
-  return (AJUDA_POR_PAPEL as Record<string, AjudaDoPapel>)[role] ?? null;
+  return (HELP_BY_ROLE as Record<string, RoleHelp>)[role] ?? null;
 }

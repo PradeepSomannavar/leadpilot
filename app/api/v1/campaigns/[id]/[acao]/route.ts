@@ -22,7 +22,7 @@ import {
   type Desfecho,
 } from "@/lib/campanhas/acoes";
 import { agendarSchema, testarSchema } from "@/lib/campanhas/schemas";
-import { knobsDoCanal } from "@/lib/automation/janela-do-canal";
+import { channelKnobs } from "@/lib/automation/janela-do-canal";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -130,7 +130,7 @@ export async function POST(
       }
       // The time zone is the NUMBER's (`channel_knobs`), the same one used by the sending
       // window — the test greeting must be what the recipient would see.
-      const knobs = await knobsDoCanal(admin, authz.org.orgId, campaign.channel_session_id);
+      const knobs = await channelKnobs(admin, authz.org.orgId, campaign.channel_session_id);
       outcome = await testarAcao(admin, campaign, parsed.data.contact_id, now, knobs.timezone);
       auditedAction = "campaign.test_sent";
       break;

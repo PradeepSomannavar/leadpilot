@@ -3,22 +3,22 @@ import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
 
-import { protecaoAgendaSupabase } from "@/lib/agenda/protecao-followup";
+import { calendarProtectionSupabase } from "@/lib/agenda/protecao-followup";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { TAMANHO_DO_LOTE, TETO_POR_ORGANIZACAO } from "@/lib/automation/cron-de-data";
+import { BATCH_SIZE, MAX_PER_ORGANIZATION } from "@/lib/automation/cron-de-data";
 import {
   GATILHO_ETAPA_PARADA,
   GATILHO_SILENCIO,
-  ancoraDaEtapa,
-  ancoraDoSilencio,
-  chaveDeDisparoTemporal,
-  colunaDaDirecao,
-  configDaEtapaParada,
-  configDoSilencio,
-  naoDisparadosTemporais,
+  stageAnchor,
+  silenceAnchor,
+  temporalTriggerKey,
+  directionColumn,
+  staleStageConfig,
+  silenceConfig,
+  notTriggeredByTime,
 } from "@/lib/automation/gatilhos-de-tempo";
-import { autorizaCron } from "@/lib/auth/cron-auth";
+import { authorizeCron } from "@/lib/auth/cron-auth";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -43,7 +43,7 @@ function inBatches<T>(items: T[], size: number): T[][] {
 async function handle(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
 
-  if (!autorizaCron(req)) {
+  if (!authorizeCron(req)) {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
@@ -73,7 +73,7 @@ async function handle(req: NextRequest): Promise<Response> {
   const { data: organizations } = await admin
     .from("organizations")
     .select("id")
-    .in("id", organizationsWithRule.slice(0, TAMANHO_DO_LOTE));
+    .in("id", organizationsWithRule.slice(0, BATCH_SIZE));
 
   let emitidos = 0;
   let examinados = 0;
@@ -89,8 +89,8 @@ async function handle(req: NextRequest): Promise<Response> {
       if (rule.organization_id !== organizationId) continue;
 
       const isSilence = rule.trigger_event === GATILHO_SILENCIO;
-      const silence = isSilence ? configDoSilencio(rule.trigger_config) : null;
-      const stalledStage = isSilence ? null : configDaEtapaParada(rule.trigger_config);
+      const silence = isSilence ? silenceConfig(rule.trigger_config) : null;
+      const stalledStage = isSilence ? null : staleStageConfig(rule.trigger_config);
       if ((isSilence && !silence) || (!isSilence && !stalledStage)) {
         // A crooked row (filled in by hand, or from before the screen existed) matches
         // nothing and doesn't stop its sisters from running.
@@ -104,7 +104,7 @@ async function handle(req: NextRequest): Promise<Response> {
       let queryFailed = false;
 
       if (silence) {
-        const column = colunaDaDirecao(silence.direcao);
+        const column = directionColumn(silence.direcao);
         let cursor: string | null = null;
 
         for (;;) {
@@ -115,7 +115,7 @@ async function handle(req: NextRequest): Promise<Response> {
             .eq("status", "open")
             .not("contact_id", "is", null)
             .order("id", { ascending: true })
-            .limit(TETO_POR_ORGANIZACAO);
+            .limit(MAX_PER_ORGANIZATION);
           if (cursor) query = query.gt("id", cursor);
           if (silence.pipeline_id) query = query.eq("pipeline_id", silence.pipeline_id);
 
@@ -158,7 +158,7 @@ async function handle(req: NextRequest): Promise<Response> {
           }
 
           for (const lead of leads) {
-            const ancora = ancoraDoSilencio(
+            const ancora = silenceAnchor(
               latestByContact.get(lead.contact_id as string) ?? null,
               lead.created_at as string,
               now,
@@ -167,13 +167,13 @@ async function handle(req: NextRequest): Promise<Response> {
             if (ancora) candidates.push({ leadId: lead.id as string, contactId: lead.contact_id as string, ancora });
           }
 
-          if (leads.length < TETO_POR_ORGANIZACAO) break;
+          if (leads.length < MAX_PER_ORGANIZATION) break;
           cursor = leads[leads.length - 1]!.id as string;
         }
         if (queryFailed) continue;
 
         if (candidates.length && silence.proteger_pela_agenda) {
-          const protections = await protecaoAgendaSupabase(
+          const protections = await calendarProtectionSupabase(
             admin,
             organizationId,
             candidates.map((c) => c.contactId!).filter(Boolean),
@@ -202,7 +202,7 @@ async function handle(req: NextRequest): Promise<Response> {
             .not("stage_changed_at", "is", null)
             .lte("stage_changed_at", cutoff)
             .order("id", { ascending: true })
-            .limit(TETO_POR_ORGANIZACAO);
+            .limit(MAX_PER_ORGANIZATION);
           if (cursor) query = query.gt("id", cursor);
           if (stalledStage.pipeline_id) query = query.eq("pipeline_id", stalledStage.pipeline_id);
           if (stalledStage.stage_id) query = query.eq("stage_id", stalledStage.stage_id);
@@ -221,18 +221,18 @@ async function handle(req: NextRequest): Promise<Response> {
           }
 
           for (const lead of leads ?? []) {
-            const ancora = ancoraDaEtapa(lead.stage_changed_at as string | null, now, stalledStage.dias);
+            const ancora = stageAnchor(lead.stage_changed_at as string | null, now, stalledStage.dias);
             if (ancora) candidates.push({ leadId: lead.id as string, contactId: lead.contact_id as string | null, ancora });
           }
 
-          if (!leads || leads.length < TETO_POR_ORGANIZACAO) break;
+          if (!leads || leads.length < MAX_PER_ORGANIZATION) break;
           cursor = leads[leads.length - 1]!.id as string;
         }
         if (queryFailed) continue;
 
         if (candidates.length && stalledStage.proteger_pela_agenda) {
           const contacts = candidates.map((c) => c.contactId).filter((c): c is string => Boolean(c));
-          const protections = await protecaoAgendaSupabase(admin, organizationId, contacts, now);
+          const protections = await calendarProtectionSupabase(admin, organizationId, contacts, now);
           for (const candidate of [...candidates]) {
             const protection = candidate.contactId ? protections.get(candidate.contactId) : undefined;
             if (protection?.adiar) {
@@ -248,7 +248,7 @@ async function handle(req: NextRequest): Promise<Response> {
 
       // Whoever already fired THIS rule WITH THE SAME ANCHOR doesn't fire again.
       const alreadyEmitted = new Set<string>();
-      for (const batch of inBatches(candidates, TAMANHO_DO_LOTE)) {
+      for (const batch of inBatches(candidates, BATCH_SIZE)) {
         const { data: previousEvents } = await admin
           .from("event_log")
           .select("entity_id, payload")
@@ -259,11 +259,11 @@ async function handle(req: NextRequest): Promise<Response> {
         for (const previousEvent of previousEvents ?? []) {
           const eventPayload = previousEvent.payload as { ancora?: unknown } | null;
           if (typeof eventPayload?.ancora !== "string" || !eventPayload.ancora) continue;
-          alreadyEmitted.add(chaveDeDisparoTemporal(rule.id, previousEvent.entity_id as string, eventPayload.ancora));
+          alreadyEmitted.add(temporalTriggerKey(rule.id, previousEvent.entity_id as string, eventPayload.ancora));
         }
       }
 
-      const fresh = naoDisparadosTemporais(candidates, alreadyEmitted, rule.id);
+      const fresh = notTriggeredByTime(candidates, alreadyEmitted, rule.id);
       if (fresh.length < candidates.length) skip("ja_emitido", candidates.length - fresh.length);
 
       for (const candidate of fresh) {

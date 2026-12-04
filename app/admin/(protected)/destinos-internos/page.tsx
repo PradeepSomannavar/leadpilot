@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 
 import { loadAuthUser } from "@/lib/auth/server";
-import { estadoDosDestinosInternos } from "@/lib/automation/destinos-internos-autorizados";
+import { internalDestinationsState } from "@/lib/automation/destinos-internos-autorizados";
 import { traduzir } from "@/lib/i18n/dicionario";
 
 import { FormularioDeDestinosInternos } from "./_form";
@@ -17,7 +17,7 @@ export default async function Page() {
   const user = await loadAuthUser();
   if (!user?.is_platform_admin) notFound();
 
-  const state = await estadoDosDestinosInternos();
+  const state = await internalDestinationsState();
 
   return (
     <div className="space-y-6">

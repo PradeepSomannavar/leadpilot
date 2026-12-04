@@ -1,6 +1,6 @@
 import "server-only";
 
-import { assertDestinoResolvidoSeguro } from "@/lib/automation/outbound-ip";
+import { assertSafeResolvedDestination } from "@/lib/automation/outbound-ip";
 import { assertSafeOutboundUrl } from "@/lib/automation/outbound-url";
 
 
@@ -43,7 +43,7 @@ export async function buscarFeedDaUrl(url: string): Promise<LeituraDoFeedRemoto>
   for (let jump = 0; jump <= MAX_JUMPS; jump += 1) {
     try {
       assertSafeOutboundUrl(destination);
-      await assertDestinoResolvidoSeguro(new URL(destination).hostname);
+      await assertSafeResolvedDestination(new URL(destination).hostname);
     } catch {
       return {
         ok: false,

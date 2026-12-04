@@ -6,7 +6,7 @@ import { zernioTemplateOps } from "../zernio/templates";
 import { zernioReportConversion } from "../zernio/conversoes";
 import { parametrosDoParceiro } from "../zernio/parametros-do-modelo";
 import type { TemplateContract } from "../meta/template-contract";
-import { assertDestinoResolvidoSeguro } from "@/lib/automation/outbound-ip";
+import { assertSafeResolvedDestination } from "@/lib/automation/outbound-ip";
 import { assertSafeOutboundUrl } from "@/lib/automation/outbound-url";
 import { zernioMediaFetchInit } from "../zernio/webhook";
 import { DETALHE_NAO_RECEBE, PREFIXO_ENVIO_RESTRITO } from "../defeito-do-numero";
@@ -208,7 +208,7 @@ export const zernioAdapter: ChannelAdapter = {
     if (!creds) throw new Error("zernio_not_configured: no credential to download the media.");
 
     assertSafeOutboundUrl(input.url);
-    await assertDestinoResolvidoSeguro(new URL(input.url).hostname);
+    await assertSafeResolvedDestination(new URL(input.url).hostname);
 
     const res = await fetch(input.url, zernioMediaFetchInit(creds.apiKey));
     if (!res.ok) {

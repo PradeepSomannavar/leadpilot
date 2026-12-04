@@ -7,7 +7,7 @@
 import { revalidatePath } from "next/cache";
 
 import { audit } from "@/lib/audit";
-import { loadAuthUser, mfaEmDivida, resolveActiveOrg } from "@/lib/auth/server";
+import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { limiteDoPesoDaMemoria, limiteDoPesoDaMemoriaWriteSchema } from "@/lib/schemas/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -37,7 +37,7 @@ export async function definirLimiteDoPesoDaMemoria(value: number): Promise<Respo
   const org = await resolveActiveOrg(user);
   if (!org) return { ok: false, erro: "sem_empresa" };
   if (org.role !== "admin") return { ok: false, erro: "sem_permissao" };
-  if (await mfaEmDivida()) return { ok: false, erro: "mfa" };
+  if (await isMfaOutstanding()) return { ok: false, erro: "mfa" };
 
   const admin = createAdminClient();
   const { data: current, error: readError } = await admin

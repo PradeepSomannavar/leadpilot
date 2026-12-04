@@ -3,7 +3,7 @@ import type pg from "pg";
 import { insertInboxItem, type InboxItemRow } from "@/lib/agent-engine/db/repository";
 
 
-export async function avisarRespostaDeCasoObsoleto(
+export async function notifyStaleCaseReply(
   db: Pick<pg.Pool, "query">,
   org: string,
   caseId: string,
@@ -29,7 +29,7 @@ export async function avisarRespostaDeCasoObsoleto(
 }
 
 
-export async function registrarRespostaDeCasoObsoleto(
+export async function recordStaleCaseReply(
   pool: pg.Pool,
   org: string,
   caseId: string,
@@ -47,7 +47,7 @@ export async function registrarRespostaDeCasoObsoleto(
 
 
       await client.query("savepoint aviso_de_caso_obsoleto");
-      const warning = await avisarRespostaDeCasoObsoleto(client, org, caseId);
+      const warning = await notifyStaleCaseReply(client, org, caseId);
       await client.query(
         warning === null
           ? "rollback to savepoint aviso_de_caso_obsoleto"

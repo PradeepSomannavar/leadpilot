@@ -24,10 +24,10 @@ vi.mock("@/lib/auth/server", async () => {
   const { redirect } = await import("next/navigation");
   const activeOrgWithoutGuard = async () => ({ orgId: h.orgDoAdmin, name: "Empresa do admin", role: "admin", org_status: h.statusDaOrgDoAdmin });
   return {
-    mfaEmDivida: async () => false,
-    mfaEmDividaEstrita: async () => false,
+    isMfaOutstanding: async () => false,
+    isMfaOutstandingStrict: async () => false,
     loadAuthUser: async () => ({ id: h.ator, support: null, organizations: [] }),
-    orgAtivaSemPortao: activeOrgWithoutGuard,
+    activeOrganizationWithoutGate: activeOrgWithoutGuard,
     // Screen guard: inactive organization → /account-suspended.
     resolveActiveOrg: async () => {
       const org = await activeOrgWithoutGuard();

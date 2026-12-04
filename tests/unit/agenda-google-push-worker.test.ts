@@ -4,7 +4,7 @@ import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { reconcileAppointment } from "@/lib/agenda/google/sync-executor";
 vi.mock("@/lib/agenda/google/membros", () => ({
-  apenasDeMembrosAtivos: vi.fn(async (db, rows) => rows),
+  onlyFromActiveMembers: vi.fn(async (db, rows) => rows),
 }));
 vi.mock("@/lib/audit", () => ({
   audit: vi.fn(async () => undefined),
@@ -13,7 +13,7 @@ vi.mock("@/lib/audit", () => ({
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/agenda/google/sync-executor", () => ({ reconcileAppointment: vi.fn() }));
 vi.mock("@/lib/env", () => ({ env: { INTERNAL_CRON_SECRET: "cron", INTERNAL_SECRET: null } }));
-import { apenasDeMembrosAtivos } from "@/lib/agenda/google/membros";
+import { onlyFromActiveMembers } from "@/lib/agenda/google/membros";
 import { GET } from "@/app/api/v1/cron/agenda-google-push/route";
 const org = "aaaaaaaa-0000-4000-8000-00000000000a";
 let rows: Array<{ id: string; organization_id: string }>;
@@ -105,7 +105,7 @@ describe("push uses the common executor by commitment", () => {
 });
 
 it("former member is deleted before delivering commitment to executor/token", async () => {
-  vi.mocked(apenasDeMembrosAtivos).mockResolvedValueOnce([]);
+  vi.mocked(onlyFromActiveMembers).mockResolvedValueOnce([]);
   await GET(request());
   expect(reconcileAppointment).not.toHaveBeenCalled();
   expect(audit).not.toHaveBeenCalled();

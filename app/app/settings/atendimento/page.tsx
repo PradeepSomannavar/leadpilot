@@ -8,7 +8,7 @@ import { routingConfigSchema } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
 import { loadChannelRoutingSettings } from "@/lib/routing/channel-policies";
 import { configAssinatura } from "@/lib/messaging/assinatura";
-import { podeAdministrarEmpresa } from "@/lib/auth/pode-administrar-empresa";
+import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import { regrasDeCliente, telefoneDeFichaVaziaLigado, nomeInformadoLigado, duplicadosPorNomeLigado } from "@/lib/schemas/settings";
 import { AssinaturaForm } from "./_assinatura-form";
 import { ClientePelaVenda } from "./_clientePelaVenda";
@@ -19,10 +19,10 @@ import { NomeInformado } from "./_nomeInformado";
 import { DuplicadosPorNome } from "./_duplicadosPorNome";
 import { PesquisaDeSatisfacao } from "./_pesquisaDeSatisfacao";
 import {
-  fecharPedidosVencidos,
-  lerOpcaoDaSatisfacao,
-  resumoDaSatisfacao,
-  type ResumoDaSatisfacao,
+  closeExpiredRequests,
+  readSatisfactionOption,
+  satisfactionSummary,
+  type SatisfactionSummary,
 } from "@/lib/atendimento/satisfacao";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { moduloLigado } from "@/lib/instalacao/modulos";
@@ -73,12 +73,12 @@ export default async function AtendimentoSettingsPage() {
   const duplicadosPorNome = duplicadosPorNomeLigado({ crm: settings.crm });
   // #4023 — a pesquisa lida pela MESMA régua do encerramento
   // (`lerOpcaoDaSatisfacao`), e o resultado pela MESMA função da rota …
-  const satisfacao = lerOpcaoDaSatisfacao(data?.settings);
+  const satisfacao = readSatisfactionOption(data?.settings);
   const admin = createAdminClient();
-  let resumoDaPesquisa: ResumoDaSatisfacao | null = null;
+  let resumoDaPesquisa: SatisfactionSummary | null = null;
   try {
-    await fecharPedidosVencidos(admin, activeOrg.orgId);
-    resumoDaPesquisa = await resumoDaSatisfacao(admin, {
+    await closeExpiredRequests(admin, activeOrg.orgId);
+    resumoDaPesquisa = await satisfactionSummary(admin, {
       organizationId: activeOrg.orgId,
       de: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString(),
     });
@@ -105,29 +105,29 @@ export default async function AtendimentoSettingsPage() {
       />
       <ChannelRoutingForm initial={channels} />
       <AssinaturaForm initial={assinaturaInicial} />
-      <NomeInformado ligada={nomeInformadoLigado({ crm: settings.crm })} idioma={idioma} podeMudar={podeAdministrarEmpresa(user, activeOrg)} />
+      <NomeInformado ligada={nomeInformadoLigado({ crm: settings.crm })} idioma={idioma} podeMudar={canManageCompany(user, activeOrg)} />
       <TelefoneDeFichaVazia
         ligada={telefoneDeFichaVazia}
         idioma={idioma}
-        podeMudar={podeAdministrarEmpresa(user, activeOrg)}
+        podeMudar={canManageCompany(user, activeOrg)}
       />
       <ClientePelaVenda
         ligada={venda.pelaVenda}
         posVendaDias={venda.posVendaDias}
         idioma={idioma}
-        podeMudar={podeAdministrarEmpresa(user, activeOrg)}
+        podeMudar={canManageCompany(user, activeOrg)}
       />
       <DuplicadosPorNome
         ligada={duplicadosPorNome}
         idioma={idioma}
-        podeMudar={podeAdministrarEmpresa(user, activeOrg)}
+        podeMudar={canManageCompany(user, activeOrg)}
       />
       <PesquisaDeSatisfacao
         ligada={satisfacao.ligado}
         janelaHoras={satisfacao.janela_horas}
         resumo={resumoDaPesquisa}
         idioma={idioma}
-        podeMudar={podeAdministrarEmpresa(user, activeOrg)}
+        podeMudar={canManageCompany(user, activeOrg)}
       />
     </div>
   );

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { assertDestinoResolvidoSeguro, ipEhEspecial } from "@/lib/automation/outbound-ip";
+import { assertSafeResolvedDestination, isSpecialIp } from "@/lib/automation/outbound-ip";
 
 
 
@@ -42,7 +42,7 @@ describe("ipEhEspecial — tracks a webhook should never reach", () => {
     ["NAT64 (alcança IPv4 privado)", "64:ff9b::a00:1"],
     ["lixo", "não-é-ip"],
   ])("recusa %s", (label, ip) => {
-    expect(ipEhEspecial(ip)).toBe(true);
+    expect(isSpecialIp(ip)).toBe(true);
   });
 
   it.each([
@@ -55,22 +55,22 @@ describe("ipEhEspecial — tracks a webhook should never reach", () => {
   ])("accepts %s", (label, ip) => {
 
 
-    expect(ipEhEspecial(ip)).toBe(false);
+    expect(isSpecialIp(ip)).toBe(false);
   });
 });
 
 describe("assertDestinoResolvidoSeguro — resolves before judging", () => {
   it("private literal is refused without querying DNS", async () => {
-    await expect(assertDestinoResolvidoSeguro("127.0.0.1")).rejects.toThrow("unsafe_url:private_ip");
+    await expect(assertSafeResolvedDestination("127.0.0.1")).rejects.toThrow("unsafe_url:private_ip");
   });
 
   it("public literal passes", async () => {
-    await expect(assertDestinoResolvidoSeguro("8.8.8.8")).resolves.toBeUndefined();
+    await expect(assertSafeResolvedDestination("8.8.8.8")).resolves.toBeUndefined();
   });
 
   it("hostname that resolves to private IP is refused (rebinding)", async () => {
     dns.resposta = [{ address: "169.254.169.254", family: 4 }];
-    await expect(assertDestinoResolvidoSeguro("metadata.atacante.example")).rejects.toThrow(
+    await expect(assertSafeResolvedDestination("metadata.atacante.example")).rejects.toThrow(
       "unsafe_url:private_ip",
     );
   });
@@ -81,26 +81,26 @@ describe("assertDestinoResolvidoSeguro — resolves before judging", () => {
       { address: "93.184.216.34", family: 4 },
       { address: "127.0.0.1", family: 4 },
     ];
-    return expect(assertDestinoResolvidoSeguro("dois-registros.example")).rejects.toThrow(
+    return expect(assertSafeResolvedDestination("dois-registros.example")).rejects.toThrow(
       "unsafe_url:private_ip",
     );
   });
 
   it("POSITIVE CONTROL: hostname that resolves only to public passes", async () => {
     dns.resposta = [{ address: "93.184.216.34", family: 4 }];
-    await expect(assertDestinoResolvidoSeguro("legitimo.example")).resolves.toBeUndefined();
+    await expect(assertSafeResolvedDestination("legitimo.example")).resolves.toBeUndefined();
   });
 
   it("Failing DNS refuses (failing closed costs a delivery; open costs the internal network)", async () => {
     dns.erro = new Error("ENOTFOUND");
-    await expect(assertDestinoResolvidoSeguro("nao-existe.example")).rejects.toThrow(
+    await expect(assertSafeResolvedDestination("nao-existe.example")).rejects.toThrow(
       "unsafe_url:dns_failed",
     );
   });
 
   it("EMPTY response from DNS also refuses", async () => {
     dns.resposta = [];
-    await expect(assertDestinoResolvidoSeguro("vazio.example")).rejects.toThrow(
+    await expect(assertSafeResolvedDestination("vazio.example")).rejects.toThrow(
       "unsafe_url:dns_empty",
     );
   });

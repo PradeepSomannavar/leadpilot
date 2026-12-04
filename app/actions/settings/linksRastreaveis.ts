@@ -2,8 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { audit } from "@/lib/audit";
-import { loadAuthUser, mfaEmDivida, resolveActiveOrg } from "@/lib/auth/server";
-import { podeAdministrarEmpresa } from "@/lib/auth/pode-administrar-empresa";
+import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
+import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { normalizarUtm } from "@/lib/leads/origem-do-site";
 import { linkSchema, type LinkInput } from "@/lib/plataformas-de-anuncio/rastreio/contrato";
@@ -20,9 +20,9 @@ export async function salvarLinkRastreavel(
   if (supportWriteError(user.support))
     return { ok: false, error: "This support session doesn't allow changes." };
   const org = await resolveActiveOrg(user);
-  if (!org || !podeAdministrarEmpresa(user, org))
+  if (!org || !canManageCompany(user, org))
     return { ok: false, error: "Only admins can change links." };
-  if (await mfaEmDivida()) return { ok: false, error: "Confirm two-step verification." };
+  if (await isMfaOutstanding()) return { ok: false, error: "Confirm two-step verification." };
   const { id, ...fields } = parsed.data;
   const row = { ...fields, utm: normalizarUtm(fields.utm), organization_id: org.orgId };
   const admin = createAdminClient();

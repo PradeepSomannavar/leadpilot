@@ -35,7 +35,7 @@ import {
 import { ArrowsClockwise, Copy, DotsThree, Warning } from "@/lib/ui/icons";
 import { copyToClipboard } from "@/lib/clipboard";
 import type { StatusConvite } from "@/lib/team/convite-status";
-import { rotuloDoPapel } from "@/lib/auth/types";
+import { roleLabel } from "@/lib/auth/types";
 
 interface Props {
   /** admin: mostra as ações de reenviar/revogar. Manager só lê. */
@@ -118,7 +118,7 @@ export function TeamInvitesClient({ canManage }: Props) {
                       {inv.email}
                     </TableCell>
                     <TableCell className="max-md:p-0">
-                      <Badge variant="secondary">{t(rotuloDoPapel(inv.role))}</Badge>
+                      <Badge variant="secondary">{t(roleLabel(inv.role))}</Badge>
                     </TableCell>
                     <TableCell className="text-sm max-md:hidden">
                       {inv.interface_settings?.destinos

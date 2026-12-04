@@ -9,7 +9,7 @@ import { audit } from "@/lib/audit";
 import { respostaParaOperador } from "@/lib/erros/para-operador";
 import { ipDoCliente } from "@/lib/http/ip-do-cliente";
 import { logger } from "@/lib/logger";
-import { escritaDeAdminOuRecusa } from "@/lib/auth/escritaDeAdminOuRecusa";
+import { requireAdminWriteOrReject } from "@/lib/auth/escritaDeAdminOuRecusa";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { encryptWebhookSecret } from "@/lib/webhooks/secrets";
 
@@ -115,7 +115,7 @@ const NO_SECRET: UpdateMetaAppResult = { ok: false, error: "app_secret_obrigator
 
 /** Saves the App Secret and generates a verify token the FIRST time. */
 export async function updateMetaApp(input: MetaAppInput): Promise<UpdateMetaAppResult> {
-  const writeCheck = await escritaDeAdminOuRecusa();
+  const writeCheck = await requireAdminWriteOrReject();
   if (!writeCheck.ok) return writeCheck;
   const { user: authUser } = writeCheck.ctx;
 
@@ -181,7 +181,7 @@ export async function updateMetaApp(input: MetaAppInput): Promise<UpdateMetaAppR
 
 /** Generates a NEW verify token, replacing the saved one. */
 export async function rotacionarVerifyTokenDaMeta(): Promise<UpdateMetaAppResult> {
-  const writeCheck = await escritaDeAdminOuRecusa();
+  const writeCheck = await requireAdminWriteOrReject();
   if (!writeCheck.ok) return writeCheck;
   const { user: authUser } = writeCheck.ctx;
 

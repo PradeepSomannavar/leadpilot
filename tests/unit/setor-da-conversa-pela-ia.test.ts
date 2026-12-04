@@ -6,9 +6,9 @@ import type { ActionCtx } from "@/lib/automation/types";
 import { audit } from "@/lib/audit";
 import {
   CHAVE_DA_ORIGEM_DO_SETOR,
-  definirSetorDaConversa,
-  origemGravada,
-  podeSobrescreverSetorManual,
+  setConversationDepartment,
+  recordedOrigin,
+  canOverrideManualDepartment,
 } from "@/lib/atendimento/setor-da-conversa";
 import { moduloLigado } from "@/lib/instalacao/modulos";
 import { allTools } from "@/lib/mcp/tools";
@@ -130,7 +130,7 @@ describe("the industry ruler: what it records and what it refuses", () => {
       attendant_sectors: sectors(),
     });
 
-    const r = await definirSetorDaConversa({
+    const r = await setConversationDepartment({
       db: fake.client as never,
       organizationId: ORG,
       conversationId: CONVERSATION,
@@ -172,7 +172,7 @@ describe("the industry ruler: what it records and what it refuses", () => {
       conversations: [conversation({ assigned_to_user_id: "user-1", status: "claimed" })],
       attendant_sectors: sectors(),
     });
-    const r = await definirSetorDaConversa({
+    const r = await setConversationDepartment({
       db: fake.client as never,
       organizationId: ORG,
       conversationId: CONVERSATION,
@@ -186,7 +186,7 @@ describe("the industry ruler: what it records and what it refuses", () => {
 
   it("NON-EXISTENT sector is rejected and nothing is written (not even null)", async () => {
     const fake = customerFake({ conversations: [conversation()], attendant_sectors: sectors() });
-    const r = await definirSetorDaConversa({
+    const r = await setConversationDepartment({
       db: fake.client as never,
       organizationId: ORG,
       conversationId: CONVERSATION,
@@ -202,7 +202,7 @@ describe("the industry ruler: what it records and what it refuses", () => {
   it("sector of ANOTHER organization is rejected — by the ruler filter, not by FK", async () => {
 
     const fake = customerFake({ conversations: [conversation()], attendant_sectors: sectors() });
-    const r = await definirSetorDaConversa({
+    const r = await setConversationDepartment({
       db: fake.client as never,
       organizationId: ORG,
       conversationId: CONVERSATION,
@@ -218,7 +218,7 @@ describe("the industry ruler: what it records and what it refuses", () => {
       conversations: [conversation({ organization_id: OTHER_ORG })],
       attendant_sectors: sectors(),
     });
-    const denied = await definirSetorDaConversa({
+    const denied = await setConversationDepartment({
       db: alheio.client as never,
       organizationId: ORG,
       conversationId: CONVERSATION,
@@ -236,7 +236,7 @@ describe("the industry ruler: what it records and what it refuses", () => {
         conversations: [conversation({ status })],
         attendant_sectors: sectors(),
       });
-      const r = await definirSetorDaConversa({
+      const r = await setConversationDepartment({
         db: fake.client as never,
         organizationId: ORG,
         conversationId: CONVERSATION,
@@ -256,7 +256,7 @@ describe("the industry ruler: what it records and what it refuses", () => {
       ],
       attendant_sectors: sectors(),
     });
-    const r = await definirSetorDaConversa({
+    const r = await setConversationDepartment({
       db: fake.client as never,
       organizationId: ORG,
       conversationId: CONVERSATION,
@@ -275,7 +275,7 @@ describe("the industry ruler: what it records and what it refuses", () => {
       ],
       attendant_sectors: sectors(),
     });
-    const r = await definirSetorDaConversa({
+    const r = await setConversationDepartment({
       db: fake.client as never,
       organizationId: ORG,
       conversationId: CONVERSATION,
@@ -295,7 +295,7 @@ describe("the industry ruler: what it records and what it refuses", () => {
       conversations: [conversation({ sector_id: SETOR_OLD })],
       attendant_sectors: sectors(),
     });
-    const r = await definirSetorDaConversa({
+    const r = await setConversationDepartment({
       db: fake.client as never,
       organizationId: ORG,
       conversationId: CONVERSATION,
@@ -313,7 +313,7 @@ describe("the industry ruler: what it records and what it refuses", () => {
       ],
       attendant_sectors: sectors(),
     });
-    const r = await definirSetorDaConversa({
+    const r = await setConversationDepartment({
       db: fake.client as never,
       organizationId: ORG,
       conversationId: CONVERSATION,
@@ -329,7 +329,7 @@ describe("the industry ruler: what it records and what it refuses", () => {
       conversations: [conversation({ sector_id: SETOR, metadata: { [CHAVE_DA_ORIGEM_DO_SETOR]: "ia" } })],
       attendant_sectors: sectors(),
     });
-    const r = await definirSetorDaConversa({
+    const r = await setConversationDepartment({
       db: fake.client as never,
       organizationId: ORG,
       conversationId: CONVERSATION,
@@ -347,7 +347,7 @@ describe("the industry ruler: what it records and what it refuses", () => {
       conversations: [conversation({ sector_id: SETOR_OLD })],
       attendant_sectors: sectors(),
     });
-    const r = await definirSetorDaConversa({
+    const r = await setConversationDepartment({
       db: fake.client as never,
       organizationId: ORG,
       conversationId: CONVERSATION,
@@ -362,7 +362,7 @@ describe("the industry ruler: what it records and what it refuses", () => {
   it("module `setores` off refuses before touching the conversation", async () => {
     vi.mocked(moduloLigado).mockResolvedValue(false);
     const fake = customerFake({ conversations: [conversation()], attendant_sectors: sectors() });
-    const r = await definirSetorDaConversa({
+    const r = await setConversationDepartment({
       db: fake.client as never,
       organizationId: ORG,
       conversationId: CONVERSATION,
@@ -379,7 +379,7 @@ describe("the industry ruler: what it records and what it refuses", () => {
       conversations: [conversation({ sector_id: SETOR })],
       attendant_sectors: sectors(),
     });
-    const r = await definirSetorDaConversa({
+    const r = await setConversationDepartment({
       db: fake.client as never,
       organizationId: ORG,
       conversationId: CONVERSATION,
@@ -394,24 +394,24 @@ describe("the industry ruler: what it records and what it refuses", () => {
 
 describe("precedence, as a pure function", () => {
   it("recorded origin: manda brand; sector without brand counts as manual; no sector is free", () => {
-    expect(origemGravada({ sector_id: SETOR, metadata: { [CHAVE_DA_ORIGEM_DO_SETOR]: "ia" } })).toBe("ia");
-    expect(origemGravada({ sector_id: SETOR, metadata: {} })).toBe("manual");
-    expect(origemGravada({ sector_id: null, metadata: {} })).toBeNull();
+    expect(recordedOrigin({ sector_id: SETOR, metadata: { [CHAVE_DA_ORIGEM_DO_SETOR]: "ia" } })).toBe("ia");
+    expect(recordedOrigin({ sector_id: SETOR, metadata: {} })).toBe("manual");
+    expect(recordedOrigin({ sector_id: null, metadata: {} })).toBeNull();
 
-    expect(origemGravada({ sector_id: SETOR, metadata: { [CHAVE_DA_ORIGEM_DO_SETOR]: "outro" } })).toBe(
+    expect(recordedOrigin({ sector_id: SETOR, metadata: { [CHAVE_DA_ORIGEM_DO_SETOR]: "outro" } })).toBe(
       "manual",
     );
   });
 
   it("people always overwrite; the AI only with the option turned on or on what it itself recorded", () => {
     const manual = { sector_id: SETOR_OLD, metadata: { [CHAVE_DA_ORIGEM_DO_SETOR]: "manual" } };
-    expect(podeSobrescreverSetorManual(manual, "manual", false)).toBe(true);
-    expect(podeSobrescreverSetorManual(manual, "ia", false)).toBe(false);
-    expect(podeSobrescreverSetorManual(manual, "ia", true)).toBe(true);
+    expect(canOverrideManualDepartment(manual, "manual", false)).toBe(true);
+    expect(canOverrideManualDepartment(manual, "ia", false)).toBe(false);
+    expect(canOverrideManualDepartment(manual, "ia", true)).toBe(true);
     expect(
-      podeSobrescreverSetorManual({ sector_id: SETOR_OLD, metadata: { [CHAVE_DA_ORIGEM_DO_SETOR]: "ia" } }, "automacao", false),
+      canOverrideManualDepartment({ sector_id: SETOR_OLD, metadata: { [CHAVE_DA_ORIGEM_DO_SETOR]: "ia" } }, "automacao", false),
     ).toBe(true);
-    expect(podeSobrescreverSetorManual({ sector_id: null, metadata: {} }, "ia", false)).toBe(true);
+    expect(canOverrideManualDepartment({ sector_id: null, metadata: {} }, "ia", false)).toBe(true);
   });
 });
 

@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
-import { lerCorpoComTeto } from "@/lib/api/corpo-com-teto";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
+import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
 import { fail, ok } from "@/lib/api/wrappers";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { audit } from "@/lib/audit";
@@ -44,7 +44,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     scope: "mcp:write",
   });
   if (!authz.ok) return authz.response;
-  const cap = await tetoDeEscritaDoToken(authz, "tabela_de_valores", requestId);
+  const cap = await tokenWriteLimit(authz, "tabela_de_valores", requestId);
   if (cap) return cap;
   const t = (text: string) => traduzir(text, authz.idioma ?? "en");
   if (authz.via === "token")
@@ -56,7 +56,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   const table = await buscarTabelaDeValores(pool, org, tableId);
   if (!table) return fail("not_found", t("Price table not found."), 404, { requestId, headers });
 
-  const body = await lerCorpoComTeto(req, IMPORT_MAX_BYTES + 64 * 1024, {
+  const body = await readSizeLimitedBody(req, IMPORT_MAX_BYTES + 64 * 1024, {
     requestId,
     headers,
     acimaDoTeto: t("File too large (2 MB maximum)."),

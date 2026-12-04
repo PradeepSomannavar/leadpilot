@@ -8,7 +8,7 @@ import { normalizarIdioma, type Idioma } from "@/lib/i18n/idiomas";
 import { logger } from "@/lib/logger";
 
 
-export const ACOES_QUE_FALAM_COM_O_CLIENTE: readonly string[] = [
+export const CUSTOMER_FACING_ACTIONS: readonly string[] = [
   "send_whatsapp_message",
   "send_email",
   "send_ai_message",
@@ -28,7 +28,7 @@ function actorInAssisted(actor: Actor): boolean {
 }
 
 
-export function marcaDoAssistido(actor: Actor): { actor_operation_mode?: "assisted" } {
+export function assistedModeMarker(actor: Actor): { actor_operation_mode?: "assisted" } {
   return actorInAssisted(actor) ? { actor_operation_mode: "assisted" } : {};
 }
 
@@ -36,33 +36,33 @@ export function marcaDoAssistido(actor: Actor): { actor_operation_mode?: "assist
 export const CABECALHO_DO_ASSISTIDO = "x-actor-operation-mode";
 
 
-export function escritaComMarca<B extends { setHeader(name: string, value: string): B }>(builder: B, actor: Actor): B {
+export function writeWithMarker<B extends { setHeader(name: string, value: string): B }>(builder: B, actor: Actor): B {
   return actorInAssisted(actor) ? builder.setHeader(CABECALHO_DO_ASSISTIDO, "assisted") : builder;
 }
 
-export function eventoDaIaNoAssistido(row: Pick<EventRow, "metadata"> | null | undefined): boolean {
+export function aiEventInAssistedMode(row: Pick<EventRow, "metadata"> | null | undefined): boolean {
   return (row?.metadata as Record<string, unknown> | null | undefined)?.actor_operation_mode === "assisted";
 }
 
 
-export function marcaHerdadaDoEvento(row: Pick<EventRow, "metadata"> | null | undefined): { operation_mode?: "assisted" } {
-  return eventoDaIaNoAssistido(row) ? { operation_mode: "assisted" } : {};
+export function markerInheritedFromEvent(row: Pick<EventRow, "metadata"> | null | undefined): { operation_mode?: "assisted" } {
+  return aiEventInAssistedMode(row) ? { operation_mode: "assisted" } : {};
 }
 
 
-export function acaoFicaParada(
+export function doesActionPause(
   row: Pick<EventRow, "metadata">,
   action: { type: string; config?: Record<string, unknown> | null },
 ): boolean {
-  if (!eventoDaIaNoAssistido(row)) return false;
-  if (ACOES_QUE_FALAM_COM_O_CLIENTE.includes(action.type)) return true;
+  if (!aiEventInAssistedMode(row)) return false;
+  if (CUSTOMER_FACING_ACTIONS.includes(action.type)) return true;
   if (action.type !== "ai_decide") return false;
   const options = action.config?.opcoes;
   return (
     Array.isArray(options) &&
     options.some((o) => {
       const type = (o as { acao?: { type?: unknown } } | null)?.acao?.type;
-      return typeof type === "string" && ACOES_QUE_FALAM_COM_O_CLIENTE.includes(type);
+      return typeof type === "string" && CUSTOMER_FACING_ACTIONS.includes(type);
     })
   );
 }
@@ -84,7 +84,7 @@ async function organizationLanguage(admin: SupabaseClient, organizationId: strin
 }
 
 
-export async function avisarAcoesParadas(
+export async function notifyPausedActions(
   admin: SupabaseClient,
   entry: { organizationId: string; ruleName: string; runId: string; tipos: readonly string[] },
 ): Promise<void> {
@@ -114,7 +114,7 @@ export async function avisarAcoesParadas(
 }
 
 
-export async function avisarSequenciaParada(
+export async function notifyPausedSequence(
   admin: SupabaseClient,
   entry: { organizationId: string; leadId: string; quantas: number },
 ): Promise<void> {

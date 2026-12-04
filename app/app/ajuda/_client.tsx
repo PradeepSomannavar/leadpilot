@@ -4,7 +4,7 @@ import Link from "next/link";
 
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
-import { blocosVisiveis } from "@/lib/ajuda/hub";
+import { visibleBlocks } from "@/lib/ajuda/hub";
 import { destinosDaInterface } from "@/lib/navigation/interface";
 import { BlocoDoPapel } from "./_papel";
 
@@ -22,7 +22,7 @@ export function AjudaConteudo() {
   );
   // Update reads also allow platform access during support. This is not the
   // role bypass used by regular shortcuts (settings/atualizacao/page.tsx).
-  const blocks = blocosVisiveis(user.is_platform_admin, destinations);
+  const blocks = visibleBlocks(user.is_platform_admin, destinations);
 
   return (
     <div className="flex h-full flex-col gap-6 p-6">

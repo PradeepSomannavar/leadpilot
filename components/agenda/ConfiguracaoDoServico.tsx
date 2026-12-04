@@ -7,19 +7,19 @@ import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { useT } from "@/hooks/i18n/useT";
 import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
 import { apiClient } from "@/lib/api/client";
-import { configuracaoDoServicoSchema, type ConfiguracaoDoServico as Config, type HorarioDoServico } from "@/lib/agenda/servicos/regras";
-import type { DadosDoServico, DisponibilidadeDoServico } from "@/lib/agenda/servicos/consulta";
-import { MOTIVOS_DO_SERVICO } from "@/lib/agenda/servicos/motivos";
-import { instanteDe, diaLocalISO } from "@/lib/agenda/fuso";
+import { serviceConfigSchema, type ServiceConfig as Config, type ServiceHours } from "@/lib/agenda/servicos/regras";
+import type { ServiceData, ServiceAvailability } from "@/lib/agenda/servicos/consulta";
+import { SERVICE_REASONS } from "@/lib/agenda/servicos/motivos";
+import { instantFor, localDayISO } from "@/lib/agenda/fuso";
 
 type Resource = { id: string; name: string; capacity: number; is_active: boolean; revision: number };
 type Calendar = { id: string; name: string; account_email: string; user_id: string; available: boolean; can_read: boolean; can_write: boolean };
 type Block = { id: string; scope_kind: string; event_type_id: string | null; owner_user_id: string | null; resource_id: string | null; starts_at: string; ends_at: string; reason: string; revision: number };
-type Data = { service: DadosDoServico; resources: Resource[]; calendars: Calendar[]; blocks: Block[]; preview: { availability: DisponibilidadeDoServico[] } | null };
+type Data = { service: ServiceData; resources: Resource[]; calendars: Calendar[]; blocks: Block[]; preview: { availability: ServiceAvailability[] } | null };
 const field = "rounded-md border border-border bg-surface-elevated p-2 text-sm w-full";
 const hhmm = (m: number) => `${Math.floor(m / 60).toString().padStart(2, "0")}:${(m % 60).toString().padStart(2, "0")}`;
 const minute = (s: string) => { const [h = Number.NaN, m = Number.NaN] = s.split(":").map(Number); return h * 60 + m; };
-const NEW_ROW: HorarioDoServico = { weekday: 1, on_date: null, timing_kind: "fixed", start_minute: 840, end_minute: null, duration_minutes: null, capacity_rule: "inherit", capacity_limit: null };
+const NEW_ROW: ServiceHours = { weekday: 1, on_date: null, timing_kind: "fixed", start_minute: 840, end_minute: null, duration_minutes: null, capacity_rule: "inherit", capacity_limit: null };
 
 /** Formulário real: salva no mesmo núcleo que serve ao operador e à IA. */
 export function ConfiguracaoDoServico({ typeId, name, pessoas, onClose, onEditType }: {
@@ -44,7 +44,7 @@ export function ConfiguracaoDoServico({ typeId, name, pessoas, onClose, onEditTy
   const [busy, setBusy] = React.useState(false);
   const [message, setMessage] = React.useState("");
   const [loadError, setLoadError] = React.useState(false);
-  const [preview, setPreview] = React.useState<DisponibilidadeDoServico[] | null>(null);
+  const [preview, setPreview] = React.useState<ServiceAvailability[] | null>(null);
   const [day, setDay] = React.useState(() => new Date().toISOString().slice(0, 10));
   const [blockScope, setBlockScope] = React.useState("service");
   const [blockTarget, setBlockTarget] = React.useState("");
@@ -70,12 +70,12 @@ export function ConfiguracaoDoServico({ typeId, name, pessoas, onClose, onEditTy
     try { await action(); } catch (e) { showApiError(e); } finally { setBusy(false); }
   }
   const change = (patch: Partial<Config>) => setDraft((d) => d ? { ...d, ...patch } : d);
-  const rowChange = (i: number, patch: Partial<HorarioDoServico>) => change({ schedule: draft!.schedule.map((r, n) => n === i ? { ...r, ...patch } : r) });
+  const rowChange = (i: number, patch: Partial<ServiceHours>) => change({ schedule: draft!.schedule.map((r, n) => n === i ? { ...r, ...patch } : r) });
   const toggle = (values: string[], value: string) => values.includes(value) ? values.filter((x) => x !== value) : [...values, value];
   const instanteLocal = (value: FormDataEntryValue | null) => {
     const parts = String(value).match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/);
     if (!parts || !draft) throw new Error(t("Check the fields."));
-    return instanteDe({ ano: Number(parts[1]), mes: Number(parts[2]), dia: Number(parts[3]), hora: Number(parts[4]), minuto: Number(parts[5]) }, draft.service_timezone).toISOString();
+    return instantFor({ ano: Number(parts[1]), mes: Number(parts[2]), dia: Number(parts[3]), hora: Number(parts[4]), minuto: Number(parts[5]) }, draft.service_timezone).toISOString();
   };
   if (!data || !draft) return <section aria-label={t("Service and hours")}><p role={loadError ? "alert" : "status"}>{loadError ? t("We couldn't read the service settings.") : t("Loading…")}</p>{loadError && <Button onClick={() => void load().catch((e) => { setLoadError(true); showApiError(e); })}>{t("Try again")}</Button>}<Button onClick={onClose}>{t("Close")}</Button></section>;
   return <section className="space-y-4 rounded-lg border border-border bg-surface p-4" aria-label={t("Service and hours")} data-testid="service-configuration">
@@ -89,7 +89,7 @@ export function ConfiguracaoDoServico({ typeId, name, pessoas, onClose, onEditTy
     </div>
     <p className="text-sm text-text-muted">{t("Changing the schedule affects new bookings. Existing bookings stay.")}</p>
     <form className="space-y-4" onInvalidCapture={(e) => { e.preventDefault(); const target = e.target as HTMLInputElement; setMessage(target.validationMessage); revealField(target); }} onSubmit={(e) => { e.preventDefault(); void execute(async () => {
-      const parsed = configuracaoDoServicoSchema.safeParse(draft);
+      const parsed = serviceConfigSchema.safeParse(draft);
       if (!parsed.success) {
         const issue = parsed.error.issues[0];
         setMessage(t(issue?.message ?? "Check the fields."));
@@ -136,11 +136,11 @@ export function ConfiguracaoDoServico({ typeId, name, pessoas, onClose, onEditTy
           <label className="block space-y-1">{t("When")}<select aria-label={t("When")} className={field} data-config-field="on_date" value={row.on_date ? "date" : "weekly"} onChange={(e) => rowChange(i, e.target.value === "date" ? { on_date: day, weekday: null } : { on_date: null, weekday: 1 })}><option value="weekly">{t("Every week")}</option><option value="date">{t("Only on this date")}</option></select></label>
           {row.on_date ? <label className="block space-y-1">{t("Date")}<input className={field} type="date" data-config-field="on_date" value={row.on_date} onChange={(e) => rowChange(i, { on_date: e.target.value })}/></label>
             : <label className="block space-y-1">{t("Day of the week")}<select aria-label={t("Day of the week")} className={field} value={row.weekday ?? 1} onChange={(e) => rowChange(i, { weekday: Number(e.target.value) })}>{days.map((label, n) => <option key={label} value={n}>{label}</option>)}</select></label>}
-          <label className="block space-y-1">{t("Time or range")}<select aria-label={t("Time or range")} className={field} value={row.timing_kind} onChange={(e) => rowChange(i, { timing_kind: e.target.value as HorarioDoServico["timing_kind"], end_minute: e.target.value === "window" ? Math.min(1440, row.start_minute + 120) : null })}><option value="fixed">{t("Fixed time")}</option><option value="window">{t("Service window")}</option></select></label>
+          <label className="block space-y-1">{t("Time or range")}<select aria-label={t("Time or range")} className={field} value={row.timing_kind} onChange={(e) => rowChange(i, { timing_kind: e.target.value as ServiceHours["timing_kind"], end_minute: e.target.value === "window" ? Math.min(1440, row.start_minute + 120) : null })}><option value="fixed">{t("Fixed time")}</option><option value="window">{t("Service window")}</option></select></label>
           <label className="block space-y-1">{t("Start")}<input className={field} type="time" value={hhmm(row.start_minute)} onChange={(e) => rowChange(i, { start_minute: minute(e.target.value) })}/></label>
           {row.timing_kind === "window" && <label className="block space-y-1">{t("End of window")}<input className={field} type="time" value={hhmm(row.end_minute ?? 1080)} onChange={(e) => rowChange(i, { end_minute: minute(e.target.value) })}/></label>}
           <label className="block space-y-1">{t("Different duration at this time (min)")}<input className={field} type="number" min={5} max={1440} data-config-field="duration_minutes" value={row.duration_minutes ?? ""} placeholder={String(data.service.duration_minutes)} onChange={(e) => rowChange(i, { duration_minutes: Number(e.target.value) || null })}/></label>
-          {draft.booking_mode !== "individual" && <><label className="block space-y-1">{t("Capacity at this time")}<select aria-label={t("Capacity at this time")} className={field} data-config-field="capacity_rule" value={row.capacity_rule} onChange={(e) => rowChange(i, { capacity_rule: e.target.value as HorarioDoServico["capacity_rule"], capacity_limit: e.target.value === "limited" ? 1 : null })}><option value="inherit">{t("Use the service rule")}</option><option value="limited">{t("Set a limit for this time")}</option><option value="unlimited">{t("No automatic limit at this time")}</option></select></label>
+          {draft.booking_mode !== "individual" && <><label className="block space-y-1">{t("Capacity at this time")}<select aria-label={t("Capacity at this time")} className={field} data-config-field="capacity_rule" value={row.capacity_rule} onChange={(e) => rowChange(i, { capacity_rule: e.target.value as ServiceHours["capacity_rule"], capacity_limit: e.target.value === "limited" ? 1 : null })}><option value="inherit">{t("Use the service rule")}</option><option value="limited">{t("Set a limit for this time")}</option><option value="unlimited">{t("No automatic limit at this time")}</option></select></label>
             {row.capacity_rule === "limited" && <label className="block space-y-1">{t("Limit at this time")}<input className={field} type="number" min={1} data-config-field="capacity_limit" value={row.capacity_limit ?? ""} onChange={(e) => rowChange(i, { capacity_limit: Number(e.target.value) || null })}/></label>}</>}
           <div className="flex gap-2"><Button type="button" variant="outline" onClick={() => change({ schedule: [...draft.schedule, { ...row, id: undefined, weekday: row.weekday == null ? null : (row.weekday + 1) % 7 }] })}>{t("Copy time")}</Button><Button type="button" variant="ghost" onClick={() => change({ schedule: draft.schedule.filter((_, n) => n !== i) })}>{t("Remove")}</Button></div>
         </div></details>)}
@@ -163,9 +163,9 @@ export function ConfiguracaoDoServico({ typeId, name, pessoas, onClose, onEditTy
       await apiClient.post("/api/v1/agenda/servicos", { action: "refresh", event_type_id: typeId });
       const start = new Date(`${day}T00:00:00Z`), de = new Date(start.getTime() - 14 * 3600000), ate = new Date(start.getTime() + 38 * 3600000);
       const result = (await apiClient.get<{ data: Data }>(`/api/v1/agenda/servicos?event_type_id=${typeId}&de=${encodeURIComponent(de.toISOString())}&ate=${encodeURIComponent(ate.toISOString())}`)).data;
-      setPreview((result.preview?.availability ?? []).filter((s) => diaLocalISO(new Date(s.starts_at), draft.service_timezone) === day));
+      setPreview((result.preview?.availability ?? []).filter((s) => localDayISO(new Date(s.starts_at), draft.service_timezone) === day));
     })}>{t("Refresh sources and check")}</Button>
-      {preview && <ul aria-label={t("Time slot preview")}>{preview.map((s) => <li key={s.starts_at} className="border-b py-2">{new Date(s.starts_at).toLocaleString(locale, { timeZone: draft.service_timezone })} · {s.available ? t("Available") : t(MOTIVOS_DO_SERVICO[s.reason ?? ""] ?? "Not available")}{s.available && ` · ${s.duration_minutes} ${t("min")} · ${s.booking_mode === "individual" ? t("Individual per professional") : s.capacity_limit == null ? t("No automatic limit") : `${s.remaining_capacity} ${t("spots left")}`}`}</li>)}{preview.length === 0 && <li>{t("No time slots scheduled in this period.")}</li>}</ul>}
+      {preview && <ul aria-label={t("Time slot preview")}>{preview.map((s) => <li key={s.starts_at} className="border-b py-2">{new Date(s.starts_at).toLocaleString(locale, { timeZone: draft.service_timezone })} · {s.available ? t("Available") : t(SERVICE_REASONS[s.reason ?? ""] ?? "Not available")}{s.available && ` · ${s.duration_minutes} ${t("min")} · ${s.booking_mode === "individual" ? t("Individual per professional") : s.capacity_limit == null ? t("No automatic limit") : `${s.remaining_capacity} ${t("spots left")}`}`}</li>)}{preview.length === 0 && <li>{t("No time slots scheduled in this period.")}</li>}</ul>}
     </div>
     <div role="tabpanel" id={`${panelId}-blocks`} aria-labelledby={`${panelId}-tab-blocks`} data-service-panel="blocks" hidden={tab !== "blocks"} className="space-y-4">
     <form className="space-y-2 border-t pt-3" onChange={() => setBlockImpact(null)} onSubmit={(e) => { e.preventDefault(); const values = new FormData(e.currentTarget); void execute(async () => {

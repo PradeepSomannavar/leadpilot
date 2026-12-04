@@ -15,7 +15,7 @@ import {
   MeetingDeliveryBlockedError,
 } from "@/lib/agenda/meet-delivery";
 import { meetVideoUrl } from "@/lib/agenda/google/meet";
-import { textoDoCompromisso, type MotivoDaEntrega } from "@/lib/agenda/texto-do-compromisso";
+import { appointmentText, type DeliveryReason } from "@/lib/agenda/texto-do-compromisso";
 import { normalizarIdioma, type Idioma } from "@/lib/i18n/idiomas";
 
 export function createMeetDeliveryHandler(deps: {
@@ -104,9 +104,9 @@ export function createMeetDeliveryHandler(deps: {
           meetingDelivery: context,
           channelSessionId: row.channel_session_id,
           crmDailyLimit: row.daily_message_limit,
-          body: textoDoCompromisso({
+          body: appointmentText({
 
-            motivo: (job.payload.motivo as MotivoDaEntrega | undefined) ?? "primeiro_envio",
+            motivo: (job.payload.motivo as DeliveryReason | undefined) ?? "primeiro_envio",
             startsAt: row.starts_at,
             timeZone: row.time_zone,
 
@@ -182,5 +182,5 @@ export function meetingDeliveryBody(
   url: string,
   language: Idioma,
 ): string {
-  return textoDoCompromisso({ startsAt, timeZone, url, idioma: language });
+  return appointmentText({ startsAt, timeZone, url, idioma: language });
 }

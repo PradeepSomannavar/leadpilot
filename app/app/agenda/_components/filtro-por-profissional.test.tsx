@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { FiltroDePessoas } from "@/components/agenda/FiltroDePessoas";
 import type { Pessoa } from "@/components/agenda/tipos";
-import { PAPEL_MINIMO_DA_LISTA } from "@/lib/agenda/lista-de-pessoas";
+import { MIN_PEOPLE_LIST_ROLE } from "@/lib/agenda/lista-de-pessoas";
 import { ROLE_RANK } from "@/lib/auth/types";
 
 vi.mock("@/hooks/i18n/useT", () => {
@@ -71,7 +71,7 @@ describe("FiltroDePessoas — when the filter is hidden", () => {
   });
 
   it("hides the filter when the staff endpoint returns 403 for a viewer", () => {
-    expect(ROLE_RANK.viewer).toBeLessThan(ROLE_RANK[PAPEL_MINIMO_DA_LISTA]);
-    expect(PAPEL_MINIMO_DA_LISTA).toBe("agent");
+    expect(ROLE_RANK.viewer).toBeLessThan(ROLE_RANK[MIN_PEOPLE_LIST_ROLE]);
+    expect(MIN_PEOPLE_LIST_ROLE).toBe("agent");
   });
 });

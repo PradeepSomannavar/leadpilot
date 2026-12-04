@@ -7,8 +7,8 @@ import { type NextRequest } from "next/server";
 
 import { audit } from "@/lib/audit";
 import type { AdminTenantRow } from "@/hooks/useAdminTenants";
-import { comIdDaRequisicao, fail } from "@/lib/api/wrappers";
-import { falhaDaEscritaDePlatformAdmin, requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
+import { withRequestId, fail } from "@/lib/api/wrappers";
+import { platformAdminWriteFailure, requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
 import { normalizarIdioma, parseAcceptLanguage } from "@/lib/i18n/idiomas";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -30,7 +30,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   try {
     adminCtx = await requirePlatformAdmin();
   } catch (err) {
-    return falhaDaEscritaDePlatformAdmin(err, requestId);
+    return platformAdminWriteFailure(err, requestId);
   }
 
   // Exporter's language: preference saved in the profile, with `Accept-Language`
@@ -111,7 +111,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     },
   });
 
-  return comIdDaRequisicao(new Response(body, {
+  return withRequestId(new Response(body, {
     status: 200,
     headers: {
       "Content-Type": "text/csv; charset=utf-8",

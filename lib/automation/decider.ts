@@ -2,28 +2,28 @@
 import { extrairObjetoJsonDoTexto } from "@/lib/agent-engine/texto/extrair-json-do-texto";
 
 
-export interface OpcaoDeDecisao {
+export interface DecisionOption {
   id: string;
   rotulo: string;
   acao: { type: string; config?: Record<string, unknown> };
 }
 
 
-export type MotivoDaDecisao =
+export type DecisionReason =
   | "resposta_vazia"
   | "sem_json"
   | "escolha_ausente"
   | "escolha_fora_do_conjunto";
 
-export type DecisaoDeAcao =
+export type ActionDecision =
   | { ok: true; escolha: string }
-  | { ok: false; motivo: MotivoDaDecisao };
+  | { ok: false; motivo: DecisionReason };
 
-export interface EntradaDaDecisao {
+export interface DecisionInput {
 
   instrucao: string;
 
-  opcoes: readonly OpcaoDeDecisao[];
+  opcoes: readonly DecisionOption[];
 
   contexto: Record<string, unknown>;
 }
@@ -34,7 +34,7 @@ const CONTEXT_LIMIT = 6000;
 const INSTRUCTION_FIXED =
   "You're the decision-maker for a CRM automation (you DON'T talk to the customer and DON'T execute anything yourself). Read the instruction from whoever built the rule, the event's context and the available options, and choose ONE option. Reply ONLY with JSON, without explanation: {\"escolha\": \"<id of ONE option, exactly as it is in the list>\"}. Choose an id that exists in the list; outside the list the automation doesn't execute anything.";
 
-function formatOptions(options: readonly OpcaoDeDecisao[]): string {
+function formatOptions(options: readonly DecisionOption[]): string {
   return options.map((o) => `- id: ${o.id} — ${o.rotulo} (action: ${o.acao.type})`).join("\n");
 }
 
@@ -56,7 +56,7 @@ function project(origin: unknown, fields: readonly string[]): Record<string, unk
 }
 
 
-export function fichaDaDecisao(context: Record<string, unknown>): Record<string, unknown> {
+export function decisionRecord(context: Record<string, unknown>): Record<string, unknown> {
   const record: Record<string, unknown> = {};
   const event = project(context.event, DECISION_RECORD.evento);
   const deal = project(context.lead, DECISION_RECORD.lead);
@@ -83,7 +83,7 @@ function formatContext(context: Record<string, unknown>): string {
 }
 
 
-export function montarMensagemDaDecisao(entry: EntradaDaDecisao): string {
+export function buildDecisionMessage(entry: DecisionInput): string {
   return [
     INSTRUCTION_FIXED,
     "",
@@ -94,15 +94,15 @@ export function montarMensagemDaDecisao(entry: EntradaDaDecisao): string {
     formatOptions(entry.opcoes),
     "",
     "## Event context",
-    formatContext(fichaDaDecisao(entry.contexto)),
+    formatContext(decisionRecord(entry.contexto)),
   ].join("\n");
 }
 
 
-export function interpretarDecisao(
+export function interpretDecision(
   rawResponse: string | null | undefined,
-  options: readonly OpcaoDeDecisao[],
-): DecisaoDeAcao {
+  options: readonly DecisionOption[],
+): ActionDecision {
   const response = (rawResponse ?? "").trim();
   if (!response) return { ok: false, motivo: "resposta_vazia" };
 

@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { proximaAberturaDoFollowup } from "@/lib/agent-engine/agent/janela-de-followup";
 import { janelaDeEnvioAberta, proximaAberturaDaJanela } from "@/lib/agent-engine/pacing/engine";
-import { knobsDoCanal } from "@/lib/automation/janela-do-canal";
+import { channelKnobs } from "@/lib/automation/janela-do-canal";
 import { fusoUtilizavel } from "@/lib/tempo/fusos";
 
 
@@ -93,7 +93,7 @@ export async function decidirAdiamentoPorJanela(
     input.conversationId,
     input.contactId,
   );
-  const knobs = sessionId === null ? null : await knobsDoCanal(admin, input.organizationId, sessionId);
+  const knobs = sessionId === null ? null : await channelKnobs(admin, input.organizationId, sessionId);
 
   const followup = await followupPublicadoSupabase(admin, input.organizationId, input.enrollmentId);
   let timeZone: string | null = null;

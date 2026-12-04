@@ -5,7 +5,7 @@
 import { revalidatePath } from "next/cache";
 
 import { audit } from "@/lib/audit";
-import { invalidarUsuario } from "@/lib/auth/cache-curto";
+import { invalidateUser } from "@/lib/auth/cache-curto";
 import { loadAuthUser } from "@/lib/auth/server";
 import { supportWriteError } from "@/lib/impersonate/support";
 import {
@@ -49,7 +49,7 @@ export async function salvarModulosDaLateral(
     data: { [CHAVE_DOS_MODULOS]: modules },
   });
   // #3696: `getUser` is briefly cached; another session for the same user would read stale metadata.
-  invalidarUsuario(authUser.id);
+  invalidateUser(authUser.id);
   if (error) {
     logger.error("[inbox-modulos] updateUser falhou", {
       user_id: authUser.id,

@@ -12,19 +12,19 @@ export const CODIGO_ORG_DIVERGENTE = ApiErrorCodes.org_divergente;
 export const ID_DO_AVISO_ORG_DIVERGENTE = "org-divergente";
 
 
-export interface OrgDaAba {
+export interface TabOrganization {
   orgId: string;
   nome: string | null;
   idioma: Idioma | null;
 }
 
 
-let currentTabOrg: OrgDaAba | null = null;
+let currentTabOrg: TabOrganization | null = null;
 
-export function definirOrgDaAba(org: OrgDaAba | null): void {
+export function setTabOrganization(org: TabOrganization | null): void {
   currentTabOrg = org;
 }
 
-export function orgDaAba(): OrgDaAba | null {
+export function tabOrganization(): TabOrganization | null {
   return currentTabOrg;
 }

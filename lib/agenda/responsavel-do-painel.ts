@@ -1,6 +1,6 @@
 import type { Pessoa } from "@/components/agenda/tipos";
 
-export function resolverResponsavelDoPainel(entry: {
+export function resolveDashboardOwner(entry: {
   pessoas: Pessoa[];
   donoId: string | null;
   usuarioId: string;
@@ -17,10 +17,10 @@ export function resolverResponsavelDoPainel(entry: {
   return { ...person, nome: person.id === userId ? "You" : person.nome };
 }
 
-export function oResponsavelEhQuemEstaLogado(entry: {
+export function isOwnerCurrentUser(entry: {
   pessoas: Pessoa[];
   donoId: string | null;
   usuarioId: string;
 }): boolean {
-  return resolverResponsavelDoPainel(entry).id === entry.usuarioId;
+  return resolveDashboardOwner(entry).id === entry.usuarioId;
 }

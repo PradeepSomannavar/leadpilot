@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { PainelDeMarcacao } from "@/components/agenda/PainelDeMarcacao";
 import type { HorarioLivre, Pessoa } from "@/components/agenda/tipos";
 import { ApiError } from "@/lib/api/types";
-import { mensagemDoDiaSemJanela } from "@/lib/agenda/o-que-falta-no-dia";
+import { dayWithoutWindowMessage } from "@/lib/agenda/o-que-falta-no-dia";
 
 afterEach(cleanup);
 
@@ -83,7 +83,7 @@ describe("the option exists only where the prop connects", () => {
     expect(sunday).toHaveAttribute("data-disponivel", "false");
     fireEvent.click(sunday);
     expect(screen.getByTestId("hora-do-encaixe")).toBeInTheDocument();
-    expect(screen.getByTestId("encaixe")).toHaveTextContent(mensagemDoDiaSemJanela(true));
+    expect(screen.getByTestId("encaixe")).toHaveTextContent(dayWithoutWindowMessage(true));
     expect(screen.queryByText("No published time slots on this day.")).toBeNull();
 
 

@@ -19,12 +19,12 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
 vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: async () => ({ id: "owner", is_platform_admin: true }),
-  mfaEmDivida: async () => false,
+  isMfaOutstanding: async () => false,
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/auth/requirePlatformAdmin", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/auth/requirePlatformAdmin")>()),
-  requirePlatformAdminEscrita: mocks.escrita,
+  requirePlatformAdminWrite: mocks.escrita,
 }));
 vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
 vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), info: vi.fn() } }));
@@ -104,7 +104,7 @@ it("does not disguise infrastructure failure as an extension conflict", async ()
 });
 
 it("support_readonly cannot trigger an update: 403 forbidden_scope without writing", async () => {
-  const { EscritaDePlatformAdminNegada: PlatformAdminWriteDenied } = await import("@/lib/auth/requirePlatformAdmin");
+  const { PlatformAdminWriteDenied } = await import("@/lib/auth/requirePlatformAdmin");
   mocks.escrita.mockRejectedValueOnce(
     new PlatformAdminWriteDenied("forbidden_scope", "read-only"),
   );
@@ -376,7 +376,7 @@ it("force does not replace a custom revision even with a recent capability annou
 });
 
 it("force preserves the MFA requirement before reading or inserting a request", async () => {
-  const { EscritaDePlatformAdminNegada: PlatformAdminWriteDenied } = await import("@/lib/auth/requirePlatformAdmin");
+  const { PlatformAdminWriteDenied } = await import("@/lib/auth/requirePlatformAdmin");
   mocks.escrita.mockRejectedValueOnce(
     new PlatformAdminWriteDenied("mfa_required", "confirme o código"),
   );

@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
-import { lerCorpoComTeto } from "@/lib/api/corpo-com-teto";
+import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
@@ -34,7 +34,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const t = (sourceText: string) => traduzir(sourceText, authz.user.idioma);
 
   // Allow an extra 64 KB for the multipart envelope; the file size is checked below.
-  const body = await lerCorpoComTeto(req, MAX_SIZE + 64 * 1024, {
+  const body = await readSizeLimitedBody(req, MAX_SIZE + 64 * 1024, {
     requestId,
     idioma: authz.user.idioma,
     acimaDoTeto: t("The file is over 5 MB."),

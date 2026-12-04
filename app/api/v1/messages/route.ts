@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { resolveAuthDual } from "@/lib/api/auth-dual";
-import { chaveDaRequisicao, comIdempotencia, type DesfechoIdempotente } from "@/lib/api/idempotency";
+import { requestKey, withIdempotency, type IdempotentOutcome } from "@/lib/api/idempotency";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { ApiError } from "@/lib/api/types";
 import { fail, ok } from "@/lib/api/wrappers";
@@ -151,7 +151,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   // Idempotency-Key, when present, must be a UUID — same rule as
   // `message-templates` and the contract (spec 01 §7.3).
-  const key = chaveDaRequisicao(req);
+  const key = requestKey(req);
   if (key !== null && !z.string().uuid().safeParse(key).success) {
     return fail("validation_error", "Idempotency-Key deve ser UUID", 400, { requestId });
   }
@@ -315,10 +315,10 @@ export async function POST(req: NextRequest): Promise<Response> {
   try {
     // Without a key, the usual path: send with no receipt — this is the case
     // that prevents the degenerate fix of "always require a key", which …
-    const outcome: DesfechoIdempotente<Message> =
+    const outcome: IdempotentOutcome<Message> =
       key === null
         ? { tipo: "executou", resposta: await send(), status: 201 }
-        : await comIdempotencia({
+        : await withIdempotency({
             db: supabase,
             organizationId,
             endpoint: ENDPOINT,

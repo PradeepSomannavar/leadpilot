@@ -1,9 +1,9 @@
 import {sendWithLedger,supabaseSendLedger} from "@/lib/agent-engine/edge/crm/send-ledger";
 import { randomUUID } from "node:crypto";
-import { assertAgendaEffectSupabase } from "@/lib/agenda/efeito";
-import { AgendaDeferredError } from "@/lib/agenda/protecao-followup";
-import { AgendaPuladoError, MOTIVO_DO_PULO } from "@/lib/agenda/escolha-no-envio";
-import { escolhaDoFluxo } from "@/lib/agenda/escolha-no-envio-leitura";
+import { assertCalendarEffectSupabase } from "@/lib/agenda/efeito";
+import { CalendarDeferredError } from "@/lib/agenda/protecao-followup";
+import { CalendarSkipError, MOTIVO_DO_PULO } from "@/lib/agenda/escolha-no-envio";
+import { flowChoice } from "@/lib/agenda/escolha-no-envio-leitura";
 import { parseServiceBoundary, StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
 import { assertServiceBoundarySupabase } from "@/lib/atendimento/origem";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -276,13 +276,13 @@ export async function enviarTextoFixoPendente(
       const proactiveContext={organizationId:job.organization_id as string,contactId,enrollmentId,nodeId,jobId:job.id,jobClaim};
 
 
-      const selectionFromCalendar = await escolhaDoFluxo(admin, job.organization_id as string, enrollmentId);
+      const selectionFromCalendar = await flowChoice(admin, job.organization_id as string, enrollmentId);
       try {
-        await assertAgendaEffectSupabase(admin, {...proactiveContext, escolhaNoEnvio: selectionFromCalendar});
+        await assertCalendarEffectSupabase(admin, {...proactiveContext, escolhaNoEnvio: selectionFromCalendar});
       } catch (err) {
 
 
-        if (!(err instanceof AgendaPuladoError)) throw err;
+        if (!(err instanceof CalendarSkipError)) throw err;
         logger.info("[followup] texto fixo pulado — contato com horário marcado", {
           organization_id: job.organization_id,
           conversation_id: conversationId,
@@ -356,7 +356,7 @@ export async function enviarTextoFixoPendente(
         if (failureOfDiscard) throw failureOfDiscard;
       }
       await settle(job.organization_id,job.id,jobClaim.acquired_at,err instanceof StaleServiceBoundaryError||err instanceof OrgNaoOperanteError,message,
-        err instanceof AgendaDeferredError
+        err instanceof CalendarDeferredError
           ? { retryAt: err.protection.reavaliar_em ?? null, hold: err.protection.motivo !== "leitura_indisponivel" }
           : undefined);
     }

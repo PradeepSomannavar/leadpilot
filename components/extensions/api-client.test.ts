@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { irAoDesafioDeMfa } from "@/lib/auth/ir-ao-desafio-de-mfa";
+import { goToMfaChallenge } from "@/lib/auth/ir-ao-desafio-de-mfa";
 
 import { requestExtensionApi } from "./api-client";
 
-vi.mock("@/lib/auth/ir-ao-desafio-de-mfa", () => ({ irAoDesafioDeMfa: vi.fn() }));
+vi.mock("@/lib/auth/ir-ao-desafio-de-mfa", () => ({ goToMfaChallenge: vi.fn() }));
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  vi.mocked(irAoDesafioDeMfa).mockReset();
+  vi.mocked(goToMfaChallenge).mockReset();
 });
 
 const response = (status: number, code: string) =>
@@ -23,7 +23,7 @@ describe("Rejection for a missing code", () => {
 
     const result = await requestExtensionApi("/api/v1/extensions/install", { method: "POST" });
 
-    expect(irAoDesafioDeMfa).toHaveBeenCalledTimes(1);
+    expect(goToMfaChallenge).toHaveBeenCalledTimes(1);
     expect(result).toMatchObject({ ok: false, status: 403, error: { code: "mfa_required" } });
   });
 
@@ -32,7 +32,7 @@ describe("Rejection for a missing code", () => {
 
     await requestExtensionApi("/api/v1/extensions/install", { method: "POST" });
 
-    expect(irAoDesafioDeMfa).not.toHaveBeenCalled();
+    expect(goToMfaChallenge).not.toHaveBeenCalled();
   });
 });
 

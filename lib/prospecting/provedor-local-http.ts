@@ -1,4 +1,4 @@
-import { motivoDaRecusaDeDestino } from "@/lib/automation/destinos-internos-autorizados";
+import { destinationRejectionReason } from "@/lib/automation/destinos-internos-autorizados";
 
 import { ProspectingError } from "./provider";
 import type { DadosDaExecucao, ProvedorDeBusca } from "./provedor";
@@ -26,7 +26,7 @@ export function baseDoEngine(url: string): string {
 
 export async function baseDoEngineDaInstalacao(): Promise<string> {
   const base = baseDoEngine(process.env.PROSPECTING_LOCAL_HTTP_URL ?? "");
-  const rejection = await motivoDaRecusaDeDestino(base, "instalacao");
+  const rejection = await destinationRejectionReason(base, "instalacao");
   if (rejection)
     throw new ProspectingError(
       `The local search engine's address isn't an authorized destination (${rejection}). Adjust PROSPECTING_LOCAL_HTTP_URL or allow the destination in /admin/destinos-internos.`,

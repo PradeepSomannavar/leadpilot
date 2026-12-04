@@ -1,11 +1,11 @@
-import { criarClienteAgenciaSchema } from "@/lib/agencias/schema";
-import { seAgenciasDesligado } from "@/lib/agencias/modulo";
+import { createAgencyClientSchema } from "@/lib/agencias/schema";
+import { ifAgenciesDisabled } from "@/lib/agencias/modulo";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { audit } from "@/lib/audit";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { type NextRequest } from "next/server";
-import { requireAgencia } from "@/lib/agencias/require-agencia";
+import { requireAgency } from "@/lib/agencias/require-agencia";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ok, fail } from "@/lib/api/wrappers";
 
@@ -14,11 +14,11 @@ const querySchema = z
   .strict();
 export async function GET(req: NextRequest) {
   const requestId = randomUUID();
-  const disabled = await seAgenciasDesligado(requestId);
+  const disabled = await ifAgenciesDisabled(requestId);
   if (disabled) return disabled;
   const input = querySchema.safeParse(Object.fromEntries(req.nextUrl.searchParams));
   if (!input.success) return fail("validation_error", "Invalid page.", 422, { requestId });
-  const auth = await requireAgencia(requestId);
+  const auth = await requireAgency(requestId);
   if (!auth.ok) return auth.response;
   const started = (input.data.pagina - 1) * 30;
   // RLS and an explicit predicate: never return other agencies' links.
@@ -67,9 +67,9 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   const requestId = randomUUID();
-  const disabled = await seAgenciasDesligado(requestId);
+  const disabled = await ifAgenciesDisabled(requestId);
   if (disabled) return disabled;
-  const input = criarClienteAgenciaSchema.safeParse(await req.json().catch(() => null));
+  const input = createAgencyClientSchema.safeParse(await req.json().catch(() => null));
   const key = z.string().uuid().safeParse(req.headers.get("Idempotency-Key"));
   if (!input.success || !key.success)
     return fail(
@@ -80,7 +80,7 @@ export async function POST(req: NextRequest) {
     );
   const denied = await requireSupportWrite();
   if (denied) return denied;
-  const auth = await requireAgencia(requestId);
+  const auth = await requireAgency(requestId);
   if (!auth.ok) return auth.response;
   const { data, error } = await auth.db.rpc("fn_agencia_criar_cliente", {
     p_agencia: auth.org.orgId,

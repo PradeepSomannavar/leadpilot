@@ -2,12 +2,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  TTL_CURTO_MS,
-  comCacheCurto,
-  etiquetaDeSessao,
-  esquecerTudo,
-  invalidarSessao,
-  sessaoDosCookies,
+  SHORT_TTL_MS,
+  withShortCache,
+  sessionTag,
+  clearAll,
+  invalidateSession,
+  cookieSession,
 } from "@/lib/auth/cache-curto";
 import { validarIdentidade, type RespostaDeIdentidade } from "@/lib/supabase/identidade-validada";
 
@@ -33,12 +33,12 @@ const ok = (): RespostaDeIdentidade => ({ data: { user: { id: USER_ID } }, error
 beforeEach(() => {
   clock.agora = Date.UTC(2026, 10, 11, 12, 0, 0);
   vi.spyOn(Date, "now").mockImplementation(() => clock.agora);
-  esquecerTudo();
+  clearAll();
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
-  esquecerTudo();
+  clearAll();
 });
 
 describe("Validate identity — proxy cache", () => {
@@ -61,7 +61,7 @@ describe("Validate identity — proxy cache", () => {
     const loadLocal2 = vi.fn(async () => ok());
     const cookies = [cookieOfSession()];
     await validarIdentidade(loadLocal2, cookies);
-    clock.agora += TTL_CURTO_MS + 1;
+    clock.agora += SHORT_TTL_MS + 1;
     await validarIdentidade(loadLocal2, cookies);
     expect(loadLocal2).toHaveBeenCalledTimes(2);
   });
@@ -103,12 +103,12 @@ describe("Validate identity — proxy cache", () => {
 
   it("Uses the SAME handler key so #3696 entries also serve the proxy", async () => {
     const cookies = [cookieOfSession()];
-    const session = sessaoDosCookies(cookies);
+    const session = cookieSession(cookies);
     expect(session).not.toBeNull();
 
-    await comCacheCurto<RespostaDeIdentidade>({
+    await withShortCache<RespostaDeIdentidade>({
       chave: `sessao:${session!.chave}`,
-      etiquetas: [etiquetaDeSessao(session!.chave)],
+      etiquetas: [sessionTag(session!.chave)],
       ate: session!.expiraEm ?? undefined,
       carregar: async () => ok(),
     });
@@ -123,7 +123,7 @@ describe("Validate identity — proxy cache", () => {
     const loadLocal7 = vi.fn(async () => ok());
     const cookies = [cookieOfSession()];
     await validarIdentidade(loadLocal7, cookies);
-    invalidarSessao(sessaoDosCookies(cookies)!.chave);
+    invalidateSession(cookieSession(cookies)!.chave);
     await validarIdentidade(loadLocal7, cookies);
     expect(loadLocal7).toHaveBeenCalledTimes(2);
   });

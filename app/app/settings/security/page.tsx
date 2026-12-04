@@ -2,12 +2,12 @@ import {
   requireAuth,
   isMfaEnrolled,
   resolveActiveOrg,
-  exigenciaDeMfa,
+  mfaRequirement,
 } from "@/lib/auth/server";
 import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { empresaExigeMfa, politicaDaEmpresa, type PapelMinimoDeMfa } from "@/lib/auth/politica-mfa";
-import { listarDispositivosConfiaveis } from "@/lib/auth/dispositivo-confiavel";
+import { companyRequiresMfa, companyPolicy, type MinimumMfaRole } from "@/lib/auth/politica-mfa";
+import { listTrustedDevices } from "@/lib/auth/dispositivo-confiavel";
 import { SecurityClient } from "./_client";
 import { traduzir } from "@/lib/i18n/dicionario";
 
@@ -21,7 +21,7 @@ export default async function SecurityPage() {
   const user = await requireAuth();
   const org = await resolveActiveOrg(user);
   const enrolled = await isMfaEnrolled();
-  const dispositivos = enrolled ? await listarDispositivosConfiaveis(user.id) : [];
+  const dispositivos = enrolled ? await listTrustedDevices(user.id) : [];
   // Quem tem a verificação ligada e nenhum código de recuperação por usar fica
   // sem saída se perder o celular — e é o estado de todo mundo depois da 0759 …
   let semCodigos = false;
@@ -34,7 +34,7 @@ export default async function SecurityPage() {
     semCodigos = !error && count === 0;
   }
 
-  let papelMinimo: PapelMinimoDeMfa = "none";
+  let papelMinimo: MinimumMfaRole = "none";
   let diasDeCarencia = 0;
   if (org) {
     const { data } = await createAdminClient()
@@ -42,15 +42,15 @@ export default async function SecurityPage() {
       .select("settings")
       .eq("id", org.orgId)
       .maybeSingle();
-    const cfg = politicaDaEmpresa(data?.settings);
+    const cfg = companyPolicy(data?.settings);
     // O fallback legado mora aqui, e não na leitura: `mfa_required:
-    papelMinimo = cfg.papelMinimo ?? (empresaExigeMfa(data?.settings) ? "admin" : "none");
+    papelMinimo = cfg.papelMinimo ?? (companyRequiresMfa(data?.settings) ? "admin" : "none");
     diasDeCarencia = cfg.diasDeCarencia;
   }
 
   // A mesma função que o layout usa para decidir o bloqueio — a tela não pode
   // ter uma segunda noção de "é obrigatório", ou ofereceria desligar o que o …
-  const exigencia = await exigenciaDeMfa(org?.role, user.is_platform_admin, user.id, org?.orgId);
+  const exigencia = await mfaRequirement(org?.role, user.is_platform_admin, user.id, org?.orgId);
   const obrigatorio = exigencia.exige;
   const idioma = user.idioma;
 

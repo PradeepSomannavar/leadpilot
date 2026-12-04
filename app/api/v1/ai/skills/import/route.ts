@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
-import { lerCorpoComTeto } from "@/lib/api/corpo-com-teto";
+import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -29,7 +29,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   // `parseSkillPackage`'s ≤5MB check is authoritative (defense in depth); this
   // keeps the body itself under the multipart envelope, with or without Content-Length.
   const MAX_UPLOAD_BYTES = 6 * 1024 * 1024; // 6MB: multipart envelope limit (5MB skill + overhead)
-  const body = await lerCorpoComTeto(req, MAX_UPLOAD_BYTES, {
+  const body = await readSizeLimitedBody(req, MAX_UPLOAD_BYTES, {
     requestId,
     idioma: authz.user.idioma,
     codigo: "skill_upload_too_large",

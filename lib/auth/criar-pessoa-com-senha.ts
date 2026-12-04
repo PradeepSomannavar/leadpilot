@@ -2,16 +2,16 @@ import { randomInt } from "node:crypto";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { senhaForteSchema } from "@/lib/auth/schemas";
-import { escreveComoPlatformAdmin, type AuthUser } from "@/lib/auth/types";
+import { strongPasswordSchema } from "@/lib/auth/schemas";
+import { canWriteAsPlatformAdmin, type AuthUser } from "@/lib/auth/types";
 import { logger } from "@/lib/logger";
 
 
-export async function podeCriarPessoaComSenha(
+export async function canCreateUserWithPassword(
   user: Pick<AuthUser, "is_platform_admin" | "platform_admin_scope" | "support">,
   admin: SupabaseClient,
 ): Promise<boolean> {
-  if (escreveComoPlatformAdmin(user) && !user.support) return true;
+  if (canWriteAsPlatformAdmin(user) && !user.support) return true;
 
   const { count, error } = await admin
     .from("organizations")
@@ -29,12 +29,12 @@ export async function podeCriarPessoaComSenha(
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
 
 
-export function gerarSenhaProvisoria(): string {
+export function generateTemporaryPassword(): string {
   for (;;) {
     const groups = Array.from({ length: 3 }, () =>
       Array.from({ length: 4 }, () => ALPHABET[randomInt(ALPHABET.length)]).join(""),
     );
     const password = groups.join("-");
-    if (senhaForteSchema.safeParse(password).success) return password;
+    if (strongPasswordSchema.safeParse(password).success) return password;
   }
 }

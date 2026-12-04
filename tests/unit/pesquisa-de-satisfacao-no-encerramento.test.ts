@@ -3,17 +3,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import { ApiError } from "@/lib/api/types";
-import { adiarAteAJanelaAbrir } from "@/lib/automation/janela-do-canal";
+import { deferUntilWindowOpens } from "@/lib/automation/janela-do-canal";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { OrgNaoOperanteError } from "@/lib/organizacao/operante";
 import {
-  capturarRespostaDeSatisfacao,
-  fecharPedidosVencidos,
-  lerNotaDaResposta,
-  lerOpcaoDaSatisfacao,
-  pedirSatisfacaoAoEncerrar,
-  resumoDaSatisfacao,
+  captureSatisfactionReply,
+  closeExpiredRequests,
+  readRatingFromReply,
+  readSatisfactionOption,
+  requestSatisfactionOnClose,
+  satisfactionSummary,
 } from "@/lib/atendimento/satisfacao";
 
 import { bancoFake } from "./_duplo-de-banco-692";
@@ -23,7 +23,7 @@ import { GET as metricsDaSatisfacao } from "@/app/api/v1/metrics/satisfacao/rout
 vi.mock("@/app/api/v1/messages/_handler", () => ({ sendMessageHandler: vi.fn() }));
 
 
-vi.mock("@/lib/automation/janela-do-canal", () => ({ adiarAteAJanelaAbrir: vi.fn() }));
+vi.mock("@/lib/automation/janela-do-canal", () => ({ deferUntilWindowOpens: vi.fn() }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/logger", () => ({
@@ -39,14 +39,14 @@ const ENABLED = { satisfacao: { ligado: true } };
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(sendMessageHandler).mockResolvedValue({ id: "msg-1", status: "sent" } as never);
-  vi.mocked(adiarAteAJanelaAbrir).mockResolvedValue(null);
+  vi.mocked(deferUntilWindowOpens).mockResolvedValue(null);
 });
 
 describe("#4023 — the question comes out ONCE, and only with the option turned on", () => {
   it("factory switched off: does not send a question and does not create an order", async () => {
     const database = bancoFake({ settings: {} });
 
-    const outcome = await pedirSatisfacaoAoEncerrar(database.client, {
+    const outcome = await requestSatisfactionOnClose(database.client, {
       organizationId: ORG,
       conversationId: CONVERSATION,
       contactId: CONTACT,
@@ -60,7 +60,7 @@ describe("#4023 — the question comes out ONCE, and only with the option turned
   it("on: sends the question once and stores the request waiting", async () => {
     const database = bancoFake({ settings: ENABLED });
 
-    const outcome = await pedirSatisfacaoAoEncerrar(database.client, {
+    const outcome = await requestSatisfactionOnClose(database.client, {
       organizationId: ORG,
       conversationId: CONVERSATION,
       contactId: CONTACT,
@@ -93,7 +93,7 @@ describe("#4023 — the question comes out ONCE, and only with the option turned
       ],
     });
 
-    const outcome = await pedirSatisfacaoAoEncerrar(database.client, {
+    const outcome = await requestSatisfactionOnClose(database.client, {
       organizationId: ORG,
       conversationId: CONVERSATION,
       contactId: CONTACT,
@@ -107,7 +107,7 @@ describe("#4023 — the question comes out ONCE, and only with the option turned
     vi.mocked(sendMessageHandler).mockResolvedValue({ id: "msg-2", status: "failed" } as never);
     const database = bancoFake({ settings: ENABLED });
 
-    const outcome = await pedirSatisfacaoAoEncerrar(database.client, {
+    const outcome = await requestSatisfactionOnClose(database.client, {
       organizationId: ORG,
       conversationId: CONVERSATION,
       contactId: CONTACT,
@@ -121,7 +121,7 @@ describe("#4023 — the question comes out ONCE, and only with the option turned
     vi.mocked(sendMessageHandler).mockRejectedValue(new OrgNaoOperanteError(ORG, "suspended"));
     const database = bancoFake({ settings: ENABLED });
 
-    const outcome = await pedirSatisfacaoAoEncerrar(database.client, {
+    const outcome = await requestSatisfactionOnClose(database.client, {
       organizationId: ORG,
       conversationId: CONVERSATION,
       contactId: CONTACT,
@@ -138,7 +138,7 @@ describe("#4023 — the question passes through the gates of any customer submis
   it("blocked contact (STOP) does not receive the question and no order is created", async () => {
     const database = bancoFake({ settings: ENABLED, contato: { is_blocked: true, is_personal: false } });
 
-    const outcome = await pedirSatisfacaoAoEncerrar(database.client, {
+    const outcome = await requestSatisfactionOnClose(database.client, {
       organizationId: ORG,
       conversationId: CONVERSATION,
       contactId: CONTACT,
@@ -152,7 +152,7 @@ describe("#4023 — the question passes through the gates of any customer submis
   it("personal contact does not receive the question and no order is born", async () => {
     const database = bancoFake({ settings: ENABLED, contato: { is_blocked: false, is_personal: true } });
 
-    const outcome = await pedirSatisfacaoAoEncerrar(database.client, {
+    const outcome = await requestSatisfactionOnClose(database.client, {
       organizationId: ORG,
       conversationId: CONVERSATION,
       contactId: CONTACT,
@@ -164,11 +164,11 @@ describe("#4023 — the question passes through the gates of any customer submis
   });
 
   it("outside the number submission window, the question does not appear (and is not postponed)", async () => {
-    vi.mocked(adiarAteAJanelaAbrir).mockResolvedValue("2026-11-13T10:00:00.000Z");
+    vi.mocked(deferUntilWindowOpens).mockResolvedValue("2026-11-13T10:00:00.000Z");
     const database = bancoFake({ settings: ENABLED });
     const now = new Date("2026-11-13T02:30:00.000Z");
 
-    const outcome = await pedirSatisfacaoAoEncerrar(database.client, {
+    const outcome = await requestSatisfactionOnClose(database.client, {
       organizationId: ORG,
       conversationId: CONVERSATION,
       contactId: CONTACT,
@@ -177,7 +177,7 @@ describe("#4023 — the question passes through the gates of any customer submis
     });
 
     expect(outcome).toEqual({ pedida: false, motivo: "fora_da_janela" });
-    expect(adiarAteAJanelaAbrir).toHaveBeenCalledWith(database.client, ORG, "sessao-1", now);
+    expect(deferUntilWindowOpens).toHaveBeenCalledWith(database.client, ORG, "sessao-1", now);
     expect(sendMessageHandler).not.toHaveBeenCalled();
     expect(database.estado.pedidos).toHaveLength(0);
   });
@@ -185,7 +185,7 @@ describe("#4023 — the question passes through the gates of any customer submis
   it("inside the window the question comes out", async () => {
     const database = bancoFake({ settings: ENABLED });
 
-    const outcome = await pedirSatisfacaoAoEncerrar(database.client, {
+    const outcome = await requestSatisfactionOnClose(database.client, {
       organizationId: ORG,
       conversationId: CONVERSATION,
       contactId: CONTACT,
@@ -193,7 +193,7 @@ describe("#4023 — the question passes through the gates of any customer submis
     });
 
     expect(outcome.pedida).toBe(true);
-    expect(adiarAteAJanelaAbrir).toHaveBeenCalledTimes(1);
+    expect(deferUntilWindowOpens).toHaveBeenCalledTimes(1);
     expect(sendMessageHandler).toHaveBeenCalledTimes(1);
   });
 
@@ -203,7 +203,7 @@ describe("#4023 — the question passes through the gates of any customer submis
     );
     const database = bancoFake({ settings: ENABLED });
 
-    const outcome = await pedirSatisfacaoAoEncerrar(database.client, {
+    const outcome = await requestSatisfactionOnClose(database.client, {
       organizationId: ORG,
       conversationId: CONVERSATION,
       contactId: CONTACT,
@@ -237,7 +237,7 @@ describe("#4023 — loose number does not swallow service", () => {
   it("the '2' right after the question is the NOTE", async () => {
     const database = bancoFake({ pedidos: [orderOpen()], mensagens: [question] });
 
-    const outcome = await capturarRespostaDeSatisfacao(database.client, {
+    const outcome = await captureSatisfactionReply(database.client, {
       organizationId: ORG,
       conversationId: CONVERSATION,
       texto: "2",
@@ -265,7 +265,7 @@ describe("#4023 — loose number does not swallow service", () => {
       ],
     });
 
-    const outcome = await capturarRespostaDeSatisfacao(database.client, {
+    const outcome = await captureSatisfactionReply(database.client, {
       organizationId: ORG,
       conversationId: CONVERSATION,
       texto: "2",
@@ -278,7 +278,7 @@ describe("#4023 — loose number does not swallow service", () => {
     expect(database.estado.pedidos[0]?.nota ?? null).toBeNull();
 
 
-    const after = await capturarRespostaDeSatisfacao(database.client, {
+    const after = await captureSatisfactionReply(database.client, {
       organizationId: ORG,
       conversationId: CONVERSATION,
       texto: "5",
@@ -291,7 +291,7 @@ describe("#4023 — loose number does not swallow service", () => {
   it("the number after the window does not become a note (limited time)", async () => {
     const database = bancoFake({ pedidos: [orderOpen()], mensagens: [question] });
 
-    const outcome = await capturarRespostaDeSatisfacao(database.client, {
+    const outcome = await captureSatisfactionReply(database.client, {
       organizationId: ORG,
       conversationId: CONVERSATION,
       texto: "4",
@@ -306,14 +306,14 @@ describe("#4023 — loose number does not swallow service", () => {
 
 describe("#4023 — the response becomes an order note", () => {
   it("reads the digit alone and rejects what is not a note", () => {
-    expect(lerNotaDaResposta("5")).toBe(5);
-    expect(lerNotaDaResposta(" 4. ")).toBe(4);
-    expect(lerNotaDaResposta("nota: 3")).toBe(3);
-    expect(lerNotaDaResposta("2 👍")).toBe(2);
-    expect(lerNotaDaResposta("50")).toBeNull();
-    expect(lerNotaDaResposta("quero 4 caixas")).toBeNull();
-    expect(lerNotaDaResposta("4 reais")).toBeNull();
-    expect(lerNotaDaResposta(null)).toBeNull();
+    expect(readRatingFromReply("5")).toBe(5);
+    expect(readRatingFromReply(" 4. ")).toBe(4);
+    expect(readRatingFromReply("nota: 3")).toBe(3);
+    expect(readRatingFromReply("2 👍")).toBe(2);
+    expect(readRatingFromReply("50")).toBeNull();
+    expect(readRatingFromReply("quero 4 caixas")).toBeNull();
+    expect(readRatingFromReply("4 reais")).toBeNull();
+    expect(readRatingFromReply(null)).toBeNull();
   });
 
   it("save the note in the order waiting for the conversation", async () => {
@@ -331,7 +331,7 @@ describe("#4023 — the response becomes an order note", () => {
       ],
     });
 
-    const outcome = await capturarRespostaDeSatisfacao(database.client, {
+    const outcome = await captureSatisfactionReply(database.client, {
       organizationId: ORG,
       conversationId: CONVERSATION,
       texto: "4",
@@ -361,7 +361,7 @@ describe("#4023 — the response becomes an order note", () => {
       ],
     });
 
-    const outcome = await capturarRespostaDeSatisfacao(database.client, {
+    const outcome = await captureSatisfactionReply(database.client, {
       organizationId: ORG,
       conversationId: CONVERSATION,
       texto: "1",
@@ -386,7 +386,7 @@ describe("#4023 — the response becomes an order note", () => {
       ],
     });
 
-    const outcome = await capturarRespostaDeSatisfacao(database.client, {
+    const outcome = await captureSatisfactionReply(database.client, {
       organizationId: ORG,
       conversationId: CONVERSATION,
       texto: "vcs demoraram bastante",
@@ -423,8 +423,8 @@ describe("#4023 — averaging and counting, and refusal for those who do not man
       ],
     });
 
-    expect(await fecharPedidosVencidos(database.client, ORG)).toBe(1);
-    const summary = await resumoDaSatisfacao(database.client, { organizationId: ORG });
+    expect(await closeExpiredRequests(database.client, ORG)).toBe(1);
+    const summary = await satisfactionSummary(database.client, { organizationId: ORG });
 
     expect(summary.respostas).toBe(1);
     expect(summary.media).toBe(4);
@@ -446,7 +446,7 @@ describe("#4023 — averaging and counting, and refusal for those who do not man
       ],
     });
 
-    const summary = await resumoDaSatisfacao(database.client, { organizationId: ORG });
+    const summary = await satisfactionSummary(database.client, { organizationId: ORG });
     expect(summary.media).toBeNull();
     expect(summary.respostas).toBe(0);
   });

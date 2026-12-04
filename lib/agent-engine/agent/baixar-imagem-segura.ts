@@ -8,7 +8,7 @@ import { request as httpsRequest } from 'node:https';
 import { isIPv4, isIPv6 } from 'node:net';
 
 import { assertSafeOutboundUrl } from '@/lib/automation/outbound-url';
-import { ipEhEspecial } from '@/lib/automation/outbound-ip';
+import { isSpecialIp } from '@/lib/automation/outbound-ip';
 import { isMediaPathOwnedBy } from '@/lib/messaging/media/upload-validation';
 
 import { formatoDeImagemPorUrl } from './imagem-por-url';
@@ -107,7 +107,7 @@ export async function escolherIpSeguro(
   resolveLocal: DepsDeDownload['resolver'],
 ): Promise<{ ok: true; ip: string; family: number } | { ok: false; motivo: string }> {
   if (isIPv4(host)) {
-    if (ipEhEspecial(host)) return { ok: false, motivo: 'destino_interno' };
+    if (isSpecialIp(host)) return { ok: false, motivo: 'destino_interno' };
     return { ok: true, ip: host, family: 4 };
   }
   if (isIPv6(host)) return { ok: false, motivo: 'destino_interno' };
@@ -118,7 +118,7 @@ export async function escolherIpSeguro(
     return { ok: false, motivo: 'dns_falhou' };
   }
   if (addressesLocal.length === 0) return { ok: false, motivo: 'dns_falhou' };
-  if (addressesLocal.some((e) => ipEhEspecial(e.address))) return { ok: false, motivo: 'destino_interno' };
+  if (addressesLocal.some((e) => isSpecialIp(e.address))) return { ok: false, motivo: 'destino_interno' };
   const selected = addressesLocal[0]!;
   return { ok: true, ip: selected.address, family: selected.family };
 }

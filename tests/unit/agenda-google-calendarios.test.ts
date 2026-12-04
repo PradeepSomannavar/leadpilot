@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { contaDaAgendaPrimaria } from "@/lib/agenda/google/calendarios";
-import { classificarErroDoGoogle } from "@/lib/agenda/google/erros";
+import { primaryCalendarAccount } from "@/lib/agenda/google/calendarios";
+import { classifyGoogleError } from "@/lib/agenda/google/erros";
 
 function answer(body: unknown, status = 200): Response {
   return { ok: status >= 200 && status < 300, status, json: async () => body } as unknown as Response;
@@ -20,7 +20,7 @@ describe("contaDaAgendaPrimaria", () => {
     vi.mocked(fetch).mockResolvedValue(
       answer({ id: "ana@clinica.com.br", summary: "Ana", timeZone: "America/Sao_Paulo" }),
     );
-    const r = await contaDaAgendaPrimaria("ya29.token");
+    const r = await primaryCalendarAccount("ya29.token");
     expect(r).toEqual({ ok: true, conta: { email: "ana@clinica.com.br", fuso: "America/Sao_Paulo" } });
     expect(vi.mocked(fetch).mock.calls[0]?.[1]?.headers).toMatchObject({
       authorization: "Bearer ya29.token",
@@ -31,13 +31,13 @@ describe("contaDaAgendaPrimaria", () => {
 
 
     vi.mocked(fetch).mockResolvedValue(answer({ id: "a@b.com" }));
-    const r = await contaDaAgendaPrimaria("t");
+    const r = await primaryCalendarAccount("t");
     expect(r).toEqual({ ok: true, conta: { email: "a@b.com", fuso: null } });
   });
 
   it("without `id` REFUSE — recording with an empty email would cause two accounts to collide", async () => {
     vi.mocked(fetch).mockResolvedValue(answer({ summary: "no id" }));
-    const r = await contaDaAgendaPrimaria("t");
+    const r = await primaryCalendarAccount("t");
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.detalhe).toContain("primary calendar without `id`");
   });
@@ -47,23 +47,23 @@ describe("contaDaAgendaPrimaria", () => {
       error: { code: 403, message: "insufficient", errors: [{ reason: "insufficientPermissions" }] },
     };
     vi.mocked(fetch).mockResolvedValue(answer(bodyRaw, 403));
-    const r = await contaDaAgendaPrimaria("t");
+    const r = await primaryCalendarAccount("t");
     expect(r.ok).toBe(false);
     if (r.ok) return;
-    expect(classificarErroDoGoogle(r.erro, "listar").desfecho).toBe("sem_permissao");
+    expect(classifyGoogleError(r.erro, "listar").desfecho).toBe("sem_permissao");
   });
 
   it("401 back classifiable as reconnection", async () => {
     vi.mocked(fetch).mockResolvedValue(answer({ error: { code: 401, errors: [] } }, 401));
-    const r = await contaDaAgendaPrimaria("t");
+    const r = await primaryCalendarAccount("t");
     expect(r.ok).toBe(false);
     if (r.ok) return;
-    expect(classificarErroDoGoogle(r.erro, "listar").desfecho).toBe("reautenticar");
+    expect(classifyGoogleError(r.erro, "listar").desfecho).toBe("reautenticar");
   });
 
   it("fallen net and unreadable body do not launch", async () => {
     vi.mocked(fetch).mockRejectedValue(new Error("fetch failed"));
-    await expect(contaDaAgendaPrimaria("t")).resolves.toMatchObject({ ok: false });
+    await expect(primaryCalendarAccount("t")).resolves.toMatchObject({ ok: false });
 
     vi.mocked(fetch).mockResolvedValue({
       ok: false,
@@ -72,7 +72,7 @@ describe("contaDaAgendaPrimaria", () => {
         throw new Error("nao e json");
       },
     } as unknown as Response);
-    const r = await contaDaAgendaPrimaria("t");
+    const r = await primaryCalendarAccount("t");
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.detalhe).toContain("502");
   });

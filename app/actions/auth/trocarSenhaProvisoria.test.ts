@@ -25,7 +25,7 @@ vi.mock("next/headers", () => ({
 vi.mock("next/navigation", () => ({ redirect: h.redirect }));
 vi.mock("@/lib/http/ip-do-cliente", () => ({ ipDoCliente: () => null }));
 vi.mock("@/lib/auth/server", () => ({ loadAuthUser: h.loadAuthUser }));
-vi.mock("@/lib/auth/cache-curto", () => ({ invalidarUsuario: h.invalidar }));
+vi.mock("@/lib/auth/cache-curto", () => ({ invalidateUser: h.invalidar }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
 vi.mock("@/lib/logger", () => ({ logger: { error: h.log, warn: vi.fn(), info: vi.fn() } }));
 vi.mock("@/lib/supabase/server", () => ({

@@ -54,7 +54,7 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 vi.mock("@/lib/auth/server", () => ({ loadAuthUser: async () => ({ id: CONVIDADA }) }));
 vi.mock("@/lib/auth/require-role", () => ({
-  orgAtivaDaApi: async () => ({ ok: true, org: { orgId: ORG, role: "manager" } }),
+  apiActiveOrganization: async () => ({ ok: true, org: { orgId: ORG, role: "manager" } }),
 }));
 vi.mock("@/lib/channels/desativado", () => ({ idsDosCanaisDesativados: async () => [] }));
 vi.mock("@/lib/ai/agents/org-tem-automatico", () => ({ orgTemAutomatico: async () => false }));

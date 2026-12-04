@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import type { ResultadoDaConsulta, ResultadoDosTipos, TipoDeAtendimento } from "@/lib/agenda/consulta";
+import type { AvailabilityQueryResult, AppointmentTypesResult, ServiceType } from "@/lib/agenda/consulta";
 import type { McpContext } from "@/lib/mcp/types";
 
 vi.mock("@/app/api/v1/agenda/agendamentos/_handler", () => ({
@@ -15,14 +15,14 @@ vi.mock("@/lib/agenda/consulta", async (original) => {
   const real = await original<typeof import("@/lib/agenda/consulta")>();
   return {
     ...real,
-    listaTiposDeAtendimento: vi.fn(),
-    horariosLivresDaOrg: vi.fn(),
-    listaAgendamentos: vi.fn(),
-    idDoTipoPorSlug: vi.fn(),
+    listServiceTypes: vi.fn(),
+    organizationAvailableSlots: vi.fn(),
+    listAppointments: vi.fn(),
+    typeIdBySlug: vi.fn(),
   };
 });
 
-const { listaTiposDeAtendimento: listTypesOfService, horariosLivresDaOrg: timesFreeOfOrg } = await import("@/lib/agenda/consulta");
+const { listServiceTypes: listTypesOfService, organizationAvailableSlots: timesFreeOfOrg } = await import("@/lib/agenda/consulta");
 const { crmListEventTypes, crmConfirmAppointment, crmSetAppointmentOutcome, crmFindFreeSlots } =
   await import("@/lib/mcp/tools/agendamento");
 const handlers = await import("@/app/api/v1/agenda/agendamentos/_handler");
@@ -38,7 +38,7 @@ const ctx: McpContext = {
 };
 
 
-function type(over: Partial<TipoDeAtendimento> = {}): TipoDeAtendimento {
+function type(over: Partial<ServiceType> = {}): ServiceType {
   return {
     id: "11111111-1111-4111-8111-111111111111",
     nome: "HOF e Botox",
@@ -67,7 +67,7 @@ function type(over: Partial<TipoDeAtendimento> = {}): TipoDeAtendimento {
   };
 }
 
-function typesRespond(r: ResultadoDosTipos): void {
+function typesRespond(r: AppointmentTypesResult): void {
   vi.mocked(listTypesOfService).mockResolvedValue(r);
 }
 
@@ -190,7 +190,7 @@ function rowOfDatabase(price: number | null): Record<string, unknown> {
 async function typesReadOfDatabase(price: number | null): Promise<void> {
   const real =
     await vi.importActual<typeof import("@/lib/agenda/consulta")>("@/lib/agenda/consulta");
-  typesRespond(await real.listaTiposDeAtendimento(databaseWithOneRow(rowOfDatabase(price)), "org-1"));
+  typesRespond(await real.listServiceTypes(databaseWithOneRow(rowOfDatabase(price)), "org-1"));
 }
 
 describe("crm_list_event_types — the price the front desk charges", () => {
@@ -303,7 +303,7 @@ function timesRespond(slots: { inicio: Date; fim: Date }[]): void {
     fontesDefasadas: [],
     agendaExternaNuncaLida: false,
     googleCoberturaParcial: false,
-  } as ResultadoDaConsulta);
+  } as AvailabilityQueryResult);
 }
 
 describe("crm_find_free_slots — what the model can read and choose", () => {

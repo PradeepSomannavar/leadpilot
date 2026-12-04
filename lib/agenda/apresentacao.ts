@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-export const tituloDaAgendaEntradaSchema = z.object({ title: z.string().trim().max(80) }).strict();
-export function tituloDaAgenda(settings: unknown): string | null {
+export const calendarTitleInputSchema = z.object({ title: z.string().trim().max(80) }).strict();
+export function calendarTitle(settings: unknown): string | null {
   if (!settings || typeof settings !== "object" || Array.isArray(settings)) return null;
   const presentation = (settings as Record<string, unknown>).agenda_presentation;
   if (!presentation || typeof presentation !== "object" || Array.isArray(presentation)) return null;

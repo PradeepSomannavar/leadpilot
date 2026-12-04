@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { armarProximaRevisao, mexeuNaQuilometragem } from "@/lib/revisao-por-km/decisao";
-import { casaNaData } from "@/lib/automation/gatilho-de-data-do-funil";
+import { matchesDate } from "@/lib/automation/gatilho-de-data-do-funil";
 import { configuracaoDeRevisaoPorKm, somarDias } from "@/lib/revisao-por-km/conta";
 
 const FIELDS_OF_PIPELINE = [
@@ -51,8 +51,8 @@ describe("Schedule next review", () => {
     const [fieldsStoredItems] = save.mock.calls[0] as unknown as [Record<string, unknown>];
     expect(fieldsStoredItems).toEqual({ proxima_revisao: PROJECTED_DATE });
 
-    expect(casaNaData(PROJECTED_DATE, "2026-09-28", 30)).toBe(true);
-    expect(casaNaData(PROJECTED_DATE, "2026-09-27", 30)).toBe(false);
+    expect(matchesDate(PROJECTED_DATE, "2026-09-28", 30)).toBe(true);
+    expect(matchesDate(PROJECTED_DATE, "2026-09-27", 30)).toBe(false);
   });
 
   it("BOUNDARY decreasing mileage writes nothing and preserves the scheduled date", async () => {
@@ -103,7 +103,7 @@ describe("Schedule next review", () => {
 
     expect(resultLocal3).toMatchObject({ status: "armada", data: "2026-12-12" });
     const [fieldsStoredItemsLocal] = saveLocal3.mock.calls[0] as unknown as [Record<string, unknown>];
-    expect(casaNaData(fieldsStoredItemsLocal.proxima_revisao, "2026-11-12", 30)).toBe(true);
+    expect(matchesDate(fieldsStoredItemsLocal.proxima_revisao, "2026-11-12", 30)).toBe(true);
   });
 
   it("An unchanged card date does not write or rearm reminders after a title PATCH", async () => {

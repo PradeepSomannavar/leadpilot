@@ -2,7 +2,7 @@
 import { termoSemAcento } from "@/lib/inbox/termo-de-busca";
 
 
-export function filtrarOpcoes<T extends { label: string }>(
+export function filterOptions<T extends { label: string }>(
   options: T[],
   search: string,
 ): T[] {

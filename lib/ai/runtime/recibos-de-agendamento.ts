@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { LOCAIS_DE_AGENDAMENTO } from "@/lib/agenda/tipos";
-import { rotuloDoLocal } from "@/lib/agenda/locais";
+import { APPOINTMENT_LOCATIONS } from "@/lib/agenda/tipos";
+import { locationLabel } from "@/lib/agenda/locais";
 import type { Queryable } from "@/lib/agent-engine/queue/queue";
 import { instanteDoBanco } from "@/lib/tempo/agora";
 
@@ -81,7 +81,7 @@ const rowSchema = receiptSchema.and(
     contact_id: z.uuid(),
     event_type_id: z.uuid(),
     time_zone: z.string().min(1),
-    location_kind: z.enum(LOCAIS_DE_AGENDAMENTO),
+    location_kind: z.enum(APPOINTMENT_LOCATIONS),
     location_details: z.string().nullable(),
     participant_name: z.string().trim().min(1).max(120).nullable(),
     service_requires_confirmation: z.boolean().nullable(),
@@ -138,7 +138,7 @@ function projectEvidence(row: BookingRow): EvidenciaDeAgendamento {
     contact_id: row.contact_id,
     event_type_id: row.event_type_id,
     tipo: row.calendar_event_types.name,
-    local: rotuloDoLocal(row.location_kind, row.location_details)!,
+    local: locationLabel(row.location_kind, row.location_details)!,
     time_zone: row.time_zone,
     beneficiario: row.participant_name,
   };

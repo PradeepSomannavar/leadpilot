@@ -8,9 +8,9 @@ import { z } from "zod";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { audit } from "@/lib/audit";
-import { loadAuthUser, mfaEmDivida, resolveActiveOrg } from "@/lib/auth/server";
-import { invalidarOrg } from "@/lib/auth/cache-curto";
-import { podeAdministrarEmpresa } from "@/lib/auth/pode-administrar-empresa";
+import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
+import { invalidateOrganization } from "@/lib/auth/cache-curto";
+import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import {
   interfaceSettingsSchema,
   interfaceTemDestino,
@@ -35,10 +35,10 @@ export async function atualizarInterfaceDaEmpresa(input: InterfaceSettings): Pro
   if (supportWriteError(authUser.support)) return { ok: false, error: "forbidden" };
   const activeOrg = await resolveActiveOrg(authUser);
   if (!activeOrg) return { ok: false, error: "forbidden_tenant" };
-  if (!podeAdministrarEmpresa(authUser, activeOrg)) {
+  if (!canManageCompany(authUser, activeOrg)) {
     return { ok: false, error: "forbidden_role" };
   }
-  if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
+  if (await isMfaOutstanding()) return { ok: false, error: "mfa_required" };
 
   // Same guard as the membership setting: reject a selection that would leave the company
   // with NO areas beyond the essential ones.
@@ -66,10 +66,10 @@ export async function atualizarBloqueioAteAssumir(isEnabled: boolean): Promise<I
   if (supportWriteError(authUser.support)) return { ok: false, error: "forbidden" };
   const activeOrg = await resolveActiveOrg(authUser);
   if (!activeOrg) return { ok: false, error: "forbidden_tenant" };
-  if (!podeAdministrarEmpresa(authUser, activeOrg)) {
+  if (!canManageCompany(authUser, activeOrg)) {
     return { ok: false, error: "forbidden_role" };
   }
-  if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
+  if (await isMfaOutstanding()) return { ok: false, error: "mfa_required" };
 
   return saveInterface(activeOrg.orgId, authUser.id, (saved) => {
     const { bloquearAteAssumir: _previous, ...menu } = lerInterface(saved).settings;
@@ -108,13 +108,13 @@ async function saveInterface(
 
   // #3696: the company's `interface_settings` is INSIDE the permissions snapshot
   // of EVERY member (the whole sidebar comes from it) — and the cache …
-  invalidarOrg(orgId);
+  invalidateOrganization(orgId);
   const { error } = await supabase
     .from("organizations")
     .update({ interface_settings: next })
     .eq("id", orgId);
   if (error) return { ok: false, error: "internal_error" };
-  invalidarOrg(orgId);
+  invalidateOrganization(orgId);
 
   await audit({
     action: "org.interface_changed",
