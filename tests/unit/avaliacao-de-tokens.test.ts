@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { z } from "zod";
 import { describe, expect, it } from "vitest";
 
-import type { AvaliacaoDaConversa, MedidaDoPar } from "@/lib/agent-engine/agent/abertura/comparar-fechamentos";
-import { esquemaParaOProvedor } from "@/lib/agent-engine/edge/llm/stable-prefix";
+import type { ConversationEvaluation, PairMeasurement } from "@/lib/agent-engine/agent/abertura/comparar-fechamentos";
+import { schemaForProvider } from "@/lib/agent-engine/edge/llm/stable-prefix";
 import {
   contarAterro,
   CRITERIOS_C,
@@ -62,8 +62,8 @@ describe("the validity of each call is that of the tool zod, not that of the wir
   });
 
   it("the on arm wire does not have a pattern next to format, and the off one does — the arm test reads this", async () => {
-    const off = await esquemaParaOProvedor(SCHEMA, { semPadrao: false });
-    const on = await esquemaParaOProvedor(SCHEMA, { semPadrao: true });
+    const off = await schemaForProvider(SCHEMA, { semPadrao: false });
+    const on = await schemaForProvider(SCHEMA, { semPadrao: true });
     expect(nosComPadraoEFormato(off)).toBeGreaterThanOrEqual(3);
     expect(nosComPadraoEFormato(on)).toBe(0);
   });
@@ -270,7 +270,7 @@ describe("veredito F5", () => {
 });
 
 describe("G verdict: shadow non-inferiority versus control", () => {
-  const measurement = (over: Partial<MedidaDoPar> = {}): MedidaDoPar => ({
+  const measurement = (over: Partial<PairMeasurement> = {}): PairMeasurement => ({
     promessas_atual: 1,
     promessas_braco: 1,
     promessas_em_comum: 1,
@@ -291,7 +291,7 @@ describe("G verdict: shadow non-inferiority versus control", () => {
     similaridade_resumo: 0.8,
     ...over,
   });
-  const conversation = (i: number, sombra: MedidaDoPar, formato: "ok" | "recusado" = "ok"): AvaliacaoDaConversa => ({
+  const conversation = (i: number, sombra: PairMeasurement, formato: "ok" | "recusado" = "ok"): ConversationEvaluation => ({
     conversa: `g${i}`,
     atual: { modelo: "claude-sonnet-5", formato: "ok" },
     bracos: [

@@ -98,7 +98,7 @@ const OF_CALL = new Set([
 ]);
 
 
-export function proximaAcaoGenerica(text: string): boolean {
+export function genericNextAction(text: string): boolean {
   const [verb, ...rest] = text
     .normalize('NFD')
     .replace(/\p{M}/gu, '')
@@ -222,7 +222,7 @@ export async function applyLeadStateUpdate(
 
 
 
-  const generic = typeof input.next_action === 'string' && proximaAcaoGenerica(input.next_action);
+  const generic = typeof input.next_action === 'string' && genericNextAction(input.next_action);
   const newNextAction = generic ? undefined : input.next_action;
 
   const current = await getLeadState(db, ids.tenantId, ids.leadId);

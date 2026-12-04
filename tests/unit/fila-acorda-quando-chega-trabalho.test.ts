@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import type { Logger } from "@/lib/agent-engine/obs/logger";
-import { rodarLoopDaFila } from "@/lib/agent-engine/queue/loop";
-import { criarSonecaDaFila, type SonecaDaFila } from "@/lib/agent-engine/queue/soneca";
+import { runQueueLoop } from "@/lib/agent-engine/queue/loop";
+import { createQueueSleep, type QueueSleep } from "@/lib/agent-engine/queue/soneca";
 
 const INTERVALOS = { ociosoMs: 2_000, retryMs: 250, ociosoMaxMs: 60_000 };
 
@@ -37,7 +37,7 @@ function buildWorld() {
     for (let i = 0; i < 4; i += 1) await new Promise((resolve) => setImmediate(resolve));
   };
 
-  const soneca = criarSonecaDaFila({
+  const soneca = createQueueSleep({
     dormirCru: (ms) =>
       new Promise<void>((resolve) => {
         state.sonecas.push({ pedida: ms, inicio: state.agora });
@@ -71,7 +71,7 @@ function buildWorld() {
       await drenar();
     },
     async rodar(): Promise<void> {
-      await rodarLoopDaFila<{ id: string }>({
+      await runQueueLoop<{ id: string }>({
         relogio: async () => {
           const inValue = next();
           return inValue === null ? null : inValue - state.agora;
@@ -152,7 +152,7 @@ describe("the queue wakes up when work arrives (#3688)", () => {
   it("wake without anyone sleeping is CONSUMED — the next nap sleeps completely", async () => {
     const requests: number[] = [];
     const conclude: (() => void)[] = [];
-    const soneca = criarSonecaDaFila({
+    const soneca = createQueueSleep({
       dormirCru: (ms) =>
         new Promise<void>((resolve) => {
           requests.push(ms);
@@ -179,7 +179,7 @@ describe("the queue wakes up when work arrives (#3688)", () => {
   it("two wakes in a row cut ONE nap, and do not carry over to the next", async () => {
     const requests: number[] = [];
     const conclude: (() => void)[] = [];
-    const soneca = criarSonecaDaFila({
+    const soneca = createQueueSleep({
       dormirCru: (ms) =>
         new Promise<void>((resolve) => {
           requests.push(ms);
@@ -210,14 +210,14 @@ describe("the queue wakes up when work arrives (#3688)", () => {
     const clock = async (): Promise<number | null> => 8_000;
     let claims = 0;
     let generation = 0;
-    const soneca: SonecaDaFila = {
+    const soneca: QueueSleep = {
       acordar: () => void (generation += 1),
       geracao: () => generation,
       dormir: async (ms) => void requests.push(ms),
     };
     let rodadas = 0;
 
-    await rodarLoopDaFila<{ id: string }>({
+    await runQueueLoop<{ id: string }>({
       relogio: clock,
       claimar: async () => {
         claims += 1;
@@ -242,7 +242,7 @@ describe("the queue wakes up when work arrives (#3688)", () => {
 describe("shutdown continues immediately (#2823)", () => {
   it("abort cuts the nap in progress, without waiting for the ceiling", async () => {
     const control = new AbortController();
-    const soneca = criarSonecaDaFila({ signal: control.signal });
+    const soneca = createQueueSleep({ signal: control.signal });
     const start = Date.now();
     const dormida = soneca.dormir(60_000);
     setTimeout(() => control.abort(), 20);
@@ -255,14 +255,14 @@ describe("shutdown continues immediately (#2823)", () => {
 
   it("the entire LOOP exits on abort in milliseconds, not at the end of the snooze", async () => {
     const control = new AbortController();
-    const soneca = criarSonecaDaFila({ signal: control.signal });
+    const soneca = createQueueSleep({ signal: control.signal });
     let stopped = false;
     control.signal.addEventListener("abort", () => {
       stopped = true;
     });
 
     const start = Date.now();
-    const loop = rodarLoopDaFila<{ id: string }>({
+    const loop = runQueueLoop<{ id: string }>({
       relogio: async () => null,
       claimar: async () => [],
       aoClaimar: () => undefined,
@@ -281,7 +281,7 @@ describe("shutdown continues immediately (#2823)", () => {
 
   it("wake before abort leaves no orphan rejection (the loser of the race)", async () => {
     const control = new AbortController();
-    const soneca = criarSonecaDaFila({ signal: control.signal });
+    const soneca = createQueueSleep({ signal: control.signal });
     const dormida = soneca.dormir(60_000);
     soneca.acordar();
     await expect(dormida).resolves.toBeUndefined();

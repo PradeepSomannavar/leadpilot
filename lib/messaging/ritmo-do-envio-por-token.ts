@@ -2,8 +2,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
-  criarPacingDoCanal,
-  type DecisaoDeEspacamento,
+  createChannelPacing,
+  type SpacingDecision,
 } from "@/lib/agent-engine/pacing/ledger-supabase";
 import { ApiError } from "@/lib/api/types";
 import { capabilitiesOf, DEFAULT_CHANNEL_PROVIDER } from "@/lib/channels/capabilities";
@@ -24,7 +24,7 @@ export interface DepsDoRitmo {
   lerCanalDaConversa(organizationId: string, conversationId: string): Promise<CanalDaConversa | null>;
   lerCanalDaSessao?(organizationId: string, channelSessionId: string): Promise<CanalDaConversa | null>;
   pacing: {
-    decide(organizationId: string, channelSessionId: string, now: Date): Promise<DecisaoDeEspacamento>;
+    decide(organizationId: string, channelSessionId: string, now: Date): Promise<SpacingDecision>;
     registraEnvio(organizationId: string, channelSessionId: string, when: Date): Promise<void>;
   };
   sleep(ms: number): Promise<void>;
@@ -132,7 +132,7 @@ export async function depsDoRitmo(admin: SupabaseClient): Promise<DepsDoRitmo> {
         provider: row.provider ?? null,
       };
     },
-    pacing: await criarPacingDoCanal(admin),
+    pacing: await createChannelPacing(admin),
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     agora: () => new Date(),
   };

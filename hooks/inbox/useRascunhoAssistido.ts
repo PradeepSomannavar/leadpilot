@@ -2,7 +2,7 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
-import { sugestaoParaMostrar } from "@/lib/agent-engine/agent/sugestao-de-resposta";
+import { suggestionToShow } from "@/lib/agent-engine/agent/sugestao-de-resposta";
 
 export interface RascunhoDeResposta {
   id: string;
@@ -32,7 +32,7 @@ export function useRascunhoAssistido(conversationId: string, active = true) {
     retry: false,
   });
   return {
-    sugestao: sugestaoParaMostrar(query.data?.data.drafts),
+    sugestao: suggestionToShow(query.data?.data.drafts),
     invalidar: () => qc.invalidateQueries({ queryKey: key }),
   };
 }

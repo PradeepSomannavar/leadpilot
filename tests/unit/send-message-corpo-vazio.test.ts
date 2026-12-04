@@ -14,14 +14,14 @@ const bodySend = (() => {
 
 describe("send_message never sends a blank bubble", () => {
   it("execute refuses empty body, with error that teaches the model", () => {
-    expect(bodySend).toMatch(/if \(semConteudoVisivel\(body\)\) \{\s*return \{\s*ok: false,/);
+    expect(bodySend).toMatch(/if \(hasNoVisibleContent\(body\)\) \{\s*return \{\s*ok: false,/);
     expect(bodySend).toContain("code: 'corpo_vazio'");
   });
 
   it("the lock uses the visible content function, not just trim(): U+200E does not exit as a bubble", () => {
 
     expect(bodySend).not.toMatch(/body\.trim\(\) === ''/);
-    expect(SOURCE).toContain("import { semConteudoVisivel } from './conteudo-visivel';");
+    expect(SOURCE).toContain("import { hasNoVisibleContent } from './conteudo-visivel';");
     expect("‎".trim()).toBe("‎");
   });
 

@@ -2,8 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
 import {
-  buildCompromissosBlock,
-  compromissosDoContato,
+  buildAppointmentsBlock,
+  contactAppointments,
 } from "@/lib/agent-engine/agent/compromissos-do-contato";
 
 const container = process.env.TEST_DB_CONTAINER;
@@ -89,15 +89,15 @@ describe("contact appointments, with two organizations in the bank", () => {
   it("positive control: the owner organization reads the contact's own commitment", async () => {
 
 
-    const ofB = await compromissosDoContato(pool, ORG_B, contactOfB, NOW);
+    const ofB = await contactAppointments(pool, ORG_B, contactOfB, NOW);
     expect(ofB.map((c) => c.title)).toEqual([TITULO_OF_B]);
 
-    const blockOf = await buildCompromissosBlock(pool, ORG, contactOf, NOW);
+    const blockOf = await buildAppointmentsBlock(pool, ORG, contactOf, NOW);
     expect(blockOf).toContain(TITULO_OF);
   });
 
   it("Organization A, called with B's contact, does not read B's commitment", async () => {
-    const leaked = await compromissosDoContato(pool, ORG, contactOfB, NOW);
+    const leaked = await contactAppointments(pool, ORG, contactOfB, NOW);
     expect(
       leaked.map((c) => c.title),
       "o motor da organização A leu compromisso da organização B",
@@ -106,7 +106,7 @@ describe("contact appointments, with two organizations in the bank", () => {
 
   it("and the block that goes to A's agent prompt is empty", async () => {
 
-    const block = await buildCompromissosBlock(pool, ORG, contactOfB, NOW);
+    const block = await buildAppointmentsBlock(pool, ORG, contactOfB, NOW);
     expect(block, "o prompt do agente da organização A recebeu compromisso da B").toBe("");
   });
 });

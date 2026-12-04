@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { etiquetasParaOMatcher } from "@/lib/agent-engine/agent/etiquetas-do-matcher";
+import { tagsForMatcher } from "@/lib/agent-engine/agent/etiquetas-do-matcher";
 import { matchSkills, type LoadedSkill } from "@/lib/agent-engine/agent/skills";
 
 const pool = new pg.Pool({
@@ -90,7 +90,7 @@ async function campaignBrand(contactId: string, labels: string[]) {
 
 async function readLabels(org: string, conversationId: string) {
   const { avisos: notices, log } = logThatNotes();
-  const tags = await etiquetasParaOMatcher(
+  const tags = await tagsForMatcher(
     pool,
     org,
     conversationId,

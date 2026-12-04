@@ -6,14 +6,14 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   CODIGO_DO_TETO_DE_RESPOSTAS,
-  JANELA_DO_TETO_DE_RESPOSTAS_MINUTOS_PADRAO,
-  TETO_DE_RESPOSTAS_PADRAO,
-  TITULO_DO_AVISO_DO_TETO_DE_RESPOSTAS,
-  avisarEquipeDoTetoDeRespostas,
-  carregarRespostasDaConversa,
-  contarRespostasAutomaticas,
-  knobsDoTetoDeRespostas,
-  tetoDeRespostasGate,
+  DEFAULT_REPLY_CAP_WINDOW_MINUTES,
+  DEFAULT_REPLY_CAP,
+  REPLY_CAP_NOTICE_TITLE,
+  notifyTeamOfReplyCap,
+  loadConversationReplies,
+  countAutomaticReplies,
+  replyCapSettings,
+  replyCapGate,
 } from "@/lib/agent-engine/agent/teto-de-respostas";
 import { BEFORE_SEND_GATES, runBeforeSend } from "@/lib/agent-engine/guardrails/before-send";
 import type { Logger } from "@/lib/agent-engine/obs/logger";
@@ -131,7 +131,7 @@ function triesSend(
       : {
           tetoDeRespostas: {
             conversationId: input.conversationId ?? CONVERSATION,
-            ...knobsDoTetoDeRespostas(input.knobs),
+            ...replyCapSettings(input.knobs),
           },
         }),
     send: async () => ({ kind: "sent", idempotencyKey: "k", messageId: "m" }),
@@ -145,7 +145,7 @@ describe("N+2 consecutive replies in the window stop at N", () => {
     const b = harness({ linhas: [] });
     const outcomes: string[] = [];
 
-    for (let i = 0; i < TETO_DE_RESPOSTAS_PADRAO + 2; i += 1) {
+    for (let i = 0; i < DEFAULT_REPLY_CAP + 2; i += 1) {
       const now = new Date(START.getTime() + i * 30_000);
       const r = await triesSend(b, { now });
       outcomes.push(r.status === "sent" ? "sent" : r.code);
@@ -154,7 +154,7 @@ describe("N+2 consecutive replies in the window stop at N", () => {
     }
 
     expect(outcomes).toEqual([
-      ...Array.from({ length: TETO_DE_RESPOSTAS_PADRAO }, () => "sent"),
+      ...Array.from({ length: DEFAULT_REPLY_CAP }, () => "sent"),
       CODIGO_DO_TETO_DE_RESPOSTAS,
       CODIGO_DO_TETO_DE_RESPOSTAS,
     ]);
@@ -162,7 +162,7 @@ describe("N+2 consecutive replies in the window stop at N", () => {
 
   it("veto is RECORDED: veto trace row and insert in before_send_traces", async () => {
     const b = harness({
-      linhas: Array.from({ length: TETO_DE_RESPOSTAS_PADRAO }, (_, i) =>
+      linhas: Array.from({ length: DEFAULT_REPLY_CAP }, (_, i) =>
         replyFromAi(CONVERSATION, new Date(START.getTime() - (i + 1) * 60_000)),
       ),
     });
@@ -174,7 +174,7 @@ describe("N+2 consecutive replies in the window stop at N", () => {
     expect(r.gate).toBe("teto_de_respostas");
     expect(r.code).toBe(CODIGO_DO_TETO_DE_RESPOSTAS);
 
-    expect(r.message).toContain(`${TETO_DE_RESPOSTAS_PADRAO} resposta(s)`);
+    expect(r.message).toContain(`${DEFAULT_REPLY_CAP} resposta(s)`);
     expect(r.message).toContain("60 min");
     expect(r.message).toMatch(/Encerre o turno/);
 
@@ -182,7 +182,7 @@ describe("N+2 consecutive replies in the window stop at N", () => {
       gate: "teto_de_respostas",
       verdict: "veto",
       code: CODIGO_DO_TETO_DE_RESPOSTAS,
-      detail: { na_janela: TETO_DE_RESPOSTAS_PADRAO, teto: TETO_DE_RESPOSTAS_PADRAO, janela_minutos: 60 },
+      detail: { na_janela: DEFAULT_REPLY_CAP, teto: DEFAULT_REPLY_CAP, janela_minutos: 60 },
     });
 
     const inserts = (b.pool.query as unknown as ReturnType<typeof vi.fn>).mock.calls.filter((c) =>
@@ -194,7 +194,7 @@ describe("N+2 consecutive replies in the window stop at N", () => {
 
   it("immediately below the cap nothing changes; reply N still sends", async () => {
     const b = harness({
-      linhas: Array.from({ length: TETO_DE_RESPOSTAS_PADRAO - 1 }, (_, i) =>
+      linhas: Array.from({ length: DEFAULT_REPLY_CAP - 1 }, (_, i) =>
         replyFromAi(CONVERSATION, new Date(START.getTime() - (i + 1) * 60_000)),
       ),
     });
@@ -207,7 +207,7 @@ describe("count is PER CONVERSATION, not per contact or number", () => {
   it("different conversations do not inherit counts", async () => {
 
     const b = harness({
-      linhas: Array.from({ length: TETO_DE_RESPOSTAS_PADRAO + 5 }, (_, i) =>
+      linhas: Array.from({ length: DEFAULT_REPLY_CAP + 5 }, (_, i) =>
         replyFromAi(CONVERSATION, new Date(START.getTime() - (i + 1) * 30_000)),
       ),
     });
@@ -235,7 +235,7 @@ describe("count is PER CONVERSATION, not per contact or number", () => {
     expect(sql).toMatch(/sent_at >= \$3/);
 
     expect(new Date(count?.params[2] as Date).toISOString()).toBe(
-      new Date(START.getTime() - JANELA_DO_TETO_DE_RESPOSTAS_MINUTOS_PADRAO * 60_000).toISOString(),
+      new Date(START.getTime() - DEFAULT_REPLY_CAP_WINDOW_MINUTES * 60_000).toISOString(),
     );
   });
 });
@@ -244,7 +244,7 @@ describe("sliding window: once expired, the conversation can reply again", () =>
   it("messages outside the window do not count", async () => {
 
     const b = harness({
-      linhas: Array.from({ length: TETO_DE_RESPOSTAS_PADRAO }, (_, i) =>
+      linhas: Array.from({ length: DEFAULT_REPLY_CAP }, (_, i) =>
         replyFromAi(CONVERSATION, new Date(START.getTime() - 120 * 60_000 - i * 1000)),
       ),
     });
@@ -253,7 +253,7 @@ describe("sliding window: once expired, the conversation can reply again", () =>
 
   it("after window expiry, saturated conversations pass again", async () => {
     const b = harness({
-      linhas: Array.from({ length: TETO_DE_RESPOSTAS_PADRAO }, (_, i) =>
+      linhas: Array.from({ length: DEFAULT_REPLY_CAP }, (_, i) =>
         replyFromAi(CONVERSATION, new Date(START.getTime() - (i + 1) * 60_000)),
       ),
     });
@@ -306,7 +306,7 @@ describe("gate never throws; broken reads do not crash the turn", () => {
       }),
     };
     await expect(
-      contarRespostasAutomaticas(db as unknown as Pick<pg.Pool, "query">, {
+      countAutomaticReplies(db as unknown as Pick<pg.Pool, "query">, {
         organizationId: ORG,
         conversationId: CONVERSATION,
         now: START,
@@ -329,13 +329,13 @@ describe("gate never throws; broken reads do not crash the turn", () => {
 
   it("carregarRespostasDaConversa returns `naJanela: null` instead of crashing", async () => {
     const log = loggerFake();
-    const state = await carregarRespostasDaConversa(
+    const state = await loadConversationReplies(
       {
         query: async () => {
           throw new Error("timeout");
         },
       } as unknown as Pick<pg.Pool, "query">,
-      { organizationId: ORG, armado: { conversationId: CONVERSATION, ...knobsDoTetoDeRespostas(null) }, now: START, log },
+      { organizationId: ORG, armado: { conversationId: CONVERSATION, ...replyCapSettings(null) }, now: START, log },
     );
     expect(state.naJanela).toBeNull();
     expect(log.warn).toHaveBeenCalled();
@@ -358,21 +358,21 @@ describe("armed only where the defect originates", () => {
 
   it("global chain places it between window and spinning", () => {
     const names = BEFORE_SEND_GATES.map((g) => g.name);
-    expect(names).toContain(tetoDeRespostasGate.name);
+    expect(names).toContain(replyCapGate.name);
     expect(names.indexOf("teto_de_respostas")).toBe(names.indexOf("messaging_window") + 1);
     expect(names.indexOf("teto_de_respostas")).toBeLessThan(names.indexOf("spinning"));
   });
 
   it("invalid knobs use the conservative default", () => {
-    expect(knobsDoTetoDeRespostas(null)).toEqual({
-      porConversa: TETO_DE_RESPOSTAS_PADRAO,
-      janelaMinutos: JANELA_DO_TETO_DE_RESPOSTAS_MINUTOS_PADRAO,
+    expect(replyCapSettings(null)).toEqual({
+      porConversa: DEFAULT_REPLY_CAP,
+      janelaMinutos: DEFAULT_REPLY_CAP_WINDOW_MINUTES,
     });
-    expect(knobsDoTetoDeRespostas({ porConversa: 0, janelaMinutos: -5 })).toEqual({
-      porConversa: TETO_DE_RESPOSTAS_PADRAO,
-      janelaMinutos: JANELA_DO_TETO_DE_RESPOSTAS_MINUTOS_PADRAO,
+    expect(replyCapSettings({ porConversa: 0, janelaMinutos: -5 })).toEqual({
+      porConversa: DEFAULT_REPLY_CAP,
+      janelaMinutos: DEFAULT_REPLY_CAP_WINDOW_MINUTES,
     });
-    expect(knobsDoTetoDeRespostas({ porConversa: 3.9, janelaMinutos: 15 })).toEqual({
+    expect(replyCapSettings({ porConversa: 3.9, janelaMinutos: 15 })).toEqual({
       porConversa: 3,
       janelaMinutos: 15,
     });
@@ -442,10 +442,10 @@ function centralFake(optionsLocal: { quebrada?: boolean } = {}) {
 
 describe("hitting the cap notifies the team once per conversation", () => {
   const notify = (db: Pick<pg.Pool, "query">, conversationId: string, log?: Logger) =>
-    avisarEquipeDoTetoDeRespostas(db, {
+    notifyTeamOfReplyCap(db, {
       organizationId: ORG,
       conversationId,
-      ...knobsDoTetoDeRespostas(null),
+      ...replyCapSettings(null),
       ...(log ? { log } : {}),
     });
 
@@ -458,7 +458,7 @@ describe("hitting the cap notifies the team once per conversation", () => {
         kind: "other",
         refKind: "conversation",
         refId: CONVERSATION,
-        title: TITULO_DO_AVISO_DO_TETO_DE_RESPOSTAS,
+        title: REPLY_CAP_NOTICE_TITLE,
       },
     ]);
     expect(c.consultas).toHaveLength(1);
@@ -466,7 +466,7 @@ describe("hitting the cap notifies the team once per conversation", () => {
     expect(sql).toMatch(/where not exists/);
 
     expect(params.slice(7)).toEqual([true, true]);
-    expect(params[4]).toContain(`${TETO_DE_RESPOSTAS_PADRAO} respostas`);
+    expect(params[4]).toContain(`${DEFAULT_REPLY_CAP} respostas`);
   });
 
   it("second veto in the same conversation does not duplicate; another conversation opens its own", async () => {

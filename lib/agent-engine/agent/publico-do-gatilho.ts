@@ -2,7 +2,7 @@
 import type pg from 'pg';
 
 
-export interface PublicoDoAgente {
+export interface AgentAudience {
 
   incluirEtiquetas: readonly string[];
 
@@ -18,7 +18,7 @@ export interface PublicoDoAgente {
 }
 
 
-export interface FatosDoContato {
+export interface ContactFacts {
   /** `contacts.tags`. */
   etiquetas: readonly string[];
 
@@ -28,7 +28,7 @@ export interface FatosDoContato {
 }
 
 
-export const TETO_DO_PUBLICO = 50;
+export const AUDIENCE_CAP = 50;
 
 function listOfText(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
@@ -44,18 +44,18 @@ function listOfText(raw: unknown): string[] {
     if (seen.has(key)) continue;
     seen.add(key);
     output.push(clean);
-    if (output.length >= TETO_DO_PUBLICO) break;
+    if (output.length >= AUDIENCE_CAP) break;
   }
   return output;
 }
 
 
-export function lerPublicoDoGatilho(triggerConfig: unknown): PublicoDoAgente | null {
+export function readTriggerAudience(triggerConfig: unknown): AgentAudience | null {
   if (triggerConfig === null || typeof triggerConfig !== 'object') return null;
   const filters = (triggerConfig as { filters?: unknown }).filters;
   if (filters === null || typeof filters !== 'object') return null;
   const f = filters as Record<string, unknown>;
-  const audience: PublicoDoAgente = {
+  const audience: AgentAudience = {
     incluirEtiquetas: listOfText(f.include_tags),
     excluirEtiquetas: listOfText(f.exclude_tags),
     incluirFunis: listOfText(f.include_pipeline_ids),
@@ -78,7 +78,7 @@ function keyLocal(tag: string): string {
 }
 
 
-export type RegraDoPublico =
+export type AudienceRule =
   | 'passou'
   | 'barrado_por_etiqueta_excluida'
   | 'barrado_por_funil_excluido'
@@ -88,15 +88,15 @@ export type RegraDoPublico =
   | 'barrado_por_origem_exigida';
 
 
-export interface DecisaoDoPublico {
+export interface AudienceDecision {
   passa: boolean;
-  regra: RegraDoPublico;
+  regra: AudienceRule;
 
   valor: string | null;
 }
 
 
-export function avaliarPublico(audienceLocal: PublicoDoAgente, facts: FatosDoContato): DecisaoDoPublico {
+export function evaluateAudience(audienceLocal: AgentAudience, facts: ContactFacts): AudienceDecision {
   const hasTag = new Set(facts.etiquetas.map(keyLocal));
   const open = new Set(facts.funisAbertos);
   const origin = typeof facts.origem === 'string' && facts.origem.trim() !== '' ? keyLocal(facts.origem) : null;
@@ -135,16 +135,16 @@ export function avaliarPublico(audienceLocal: PublicoDoAgente, facts: FatosDoCon
 }
 
 
-export function passaNoPublico(audienceLocal2: PublicoDoAgente, factsLocal: FatosDoContato): boolean {
-  return avaliarPublico(audienceLocal2, factsLocal).passa;
+export function matchesAudience(audienceLocal2: AgentAudience, factsLocal: ContactFacts): boolean {
+  return evaluateAudience(audienceLocal2, factsLocal).passa;
 }
 
 
-export async function carregarFatosDoContato(
+export async function loadContactFacts(
   db: Pick<pg.Pool, 'query'>,
   organizationId: string,
   contactId: string,
-): Promise<FatosDoContato> {
+): Promise<ContactFacts> {
   const { rows } = await db.query<{ tags: string[] | null; source: string | null; funis: string[] | null }>(
     `select c.tags,
             c.source,

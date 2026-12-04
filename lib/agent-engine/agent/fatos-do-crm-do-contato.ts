@@ -8,7 +8,7 @@ import { FATOS_VAZIOS, montarFatosDoCrm, type LeituraDosFatosDoCrm } from '@/lib
 export * from '@/lib/leads/fatos-do-crm-no-prompt';
 
 
-export async function carregarFatosDoCrmDoContato(
+export async function loadContactCrmFacts(
   db: Pick<pg.Pool, 'query'>,
   organizationId: string,
   contactId: string,

@@ -19,7 +19,7 @@ const POINT_OF_AUTOMATIONS = 'automation_ai_message';
 
 const CAP_OF_OUTPUT = 300;
 
-export interface EntradaDaDecisaoDeAcao extends DecisionInput {
+export interface ActionDecisionInput extends DecisionInput {
 
   tenantId: string;
 
@@ -27,7 +27,7 @@ export interface EntradaDaDecisaoDeAcao extends DecisionInput {
 }
 
 
-export async function decidirAcao(input: EntradaDaDecisaoDeAcao): Promise<ActionDecision> {
+export async function decideAction(input: ActionDecisionInput): Promise<ActionDecision> {
   const pool: pg.Pool = getRequestPool();
   const cfg: LlmEdgeConfig = llmEdgeConfigFromEnv(env);
 

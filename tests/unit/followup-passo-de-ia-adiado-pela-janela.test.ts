@@ -22,7 +22,7 @@ vi.mock("@/lib/agent-engine/agent/inbound-turn", async (original) => ({
   runAgentTurn,
 }));
 vi.mock("@/lib/agent-engine/edge/crm/send-ledger", () => ({
-  resultadoDoEnvioDoFollowup: vi.fn(async () => ({ kind: "sent" })),
+  followUpSendResult: vi.fn(async () => ({ kind: "sent" })),
 }));
 
 

@@ -5,9 +5,9 @@ import { camposDoFunil, camposPorEscopo } from '@/lib/leads/campos-do-funil';
 import type { CustomFieldDef } from '@/lib/schemas/settings';
 
 
-export const TETO_DA_DESCRICAO = 2000;
+export const DESCRIPTION_CAP = 2000;
 
-export interface NegocioDoFollowup {
+export interface FollowUpDeal {
   title: string | null;
   description: string | null;
   stage_name: string | null;
@@ -27,7 +27,7 @@ function labelFromOption(field: CustomFieldDef, valueLocal: unknown): string {
 }
 
 
-export function valorLegivel(fieldLocal: CustomFieldDef, valueLocal2: unknown): string | null {
+export function readableValue(fieldLocal: CustomFieldDef, valueLocal2: unknown): string | null {
   if (valueLocal2 === null || valueLocal2 === undefined) return null;
   if (fieldLocal.type === 'file') return null;
   if (fieldLocal.type === 'boolean') return valueLocal2 === true ? 'Yes' : valueLocal2 === false ? 'No' : null;
@@ -43,7 +43,7 @@ export function valorLegivel(fieldLocal: CustomFieldDef, valueLocal2: unknown): 
 }
 
 
-export function blocoDoNegocio(deal: NegocioDoFollowup | null): string {
+export function dealBlock(deal: FollowUpDeal | null): string {
   if (!deal) return '';
   const rowsLocal: string[] = [];
   const titleLocal = textClean(deal.title);
@@ -54,15 +54,15 @@ export function blocoDoNegocio(deal: NegocioDoFollowup | null): string {
   const custom = deal.custom_fields ?? {};
   const fieldsLocal = camposPorEscopo(camposDoFunil(deal.pipeline_settings), 'negocio');
   for (const fieldLocal2 of fieldsLocal) {
-    const v = valorLegivel(fieldLocal2, custom[fieldLocal2.key]);
+    const v = readableValue(fieldLocal2, custom[fieldLocal2.key]);
     if (v !== null) rowsLocal.push(`${fieldLocal2.label}: ${v}`);
   }
 
   const descriptionEntire = textClean(deal.description);
   if (descriptionEntire) {
     const descriptionLocal =
-      descriptionEntire.length > TETO_DA_DESCRICAO
-        ? `${descriptionEntire.slice(0, TETO_DA_DESCRICAO)}… (description cut off)`
+      descriptionEntire.length > DESCRIPTION_CAP
+        ? `${descriptionEntire.slice(0, DESCRIPTION_CAP)}… (description cut off)`
         : descriptionEntire;
     rowsLocal.push('Description (team notes):', descriptionLocal);
   }
@@ -80,14 +80,14 @@ export function blocoDoNegocio(deal: NegocioDoFollowup | null): string {
 }
 
 
-export async function carregarBlocoDoNegocio(
+export async function loadDealBlock(
   pool: Pick<pg.Pool, 'query'>,
   tenantId: string,
   contactId: string,
   log?: { warn: (msg: string, fields?: Record<string, unknown>) => void },
 ): Promise<string> {
   try {
-    const { rows } = await pool.query<NegocioDoFollowup>(
+    const { rows } = await pool.query<FollowUpDeal>(
       `select l.title, l.description, s.name as stage_name, l.custom_fields, p.settings as pipeline_settings
          from crm_leads l
          left join crm_stages s on s.id = l.stage_id and s.organization_id = l.organization_id
@@ -97,7 +97,7 @@ export async function carregarBlocoDoNegocio(
         limit 1`,
       [tenantId, contactId],
     );
-    return blocoDoNegocio(rows?.[0] ?? null);
+    return dealBlock(rows?.[0] ?? null);
   } catch (err) {
     log?.warn('bloco do negócio fora do turno de follow-up — leitura falhou', {
       error: err instanceof Error ? err.message : String(err),

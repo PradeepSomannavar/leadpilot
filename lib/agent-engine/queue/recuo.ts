@@ -6,7 +6,7 @@ const MAX_EXPONENT = 30;
 
 const DEFAULT_JITTER_FRACTION = 0.2;
 
-export interface RecuoDoPolling {
+export interface PollingBackoff {
 
   passadasVazias: number;
 
@@ -20,7 +20,7 @@ export interface RecuoDoPolling {
 }
 
 
-export function proximoIntervaloOcioso(backoff: RecuoDoPolling): number {
+export function nextIdleInterval(backoff: PollingBackoff): number {
   const base = backoff.baseMs;
   if (!Number.isFinite(base) || base <= 0) {
     throw new RangeError(`invalid polling floor: ${String(base)}`);
@@ -57,7 +57,7 @@ export function proximoIntervaloOcioso(backoff: RecuoDoPolling): number {
 }
 
 
-export type Avisar = (message: string) => void;
+export type Notify = (message: string) => void;
 
 
 function positiveIntegerFromEnv(raw: string | undefined): number | null | undefined {
@@ -77,9 +77,9 @@ function cite(raw: string | undefined): string {
 }
 
 
-export function tetoDoRecuoDoEnv(
+export function backoffCapFromEnv(
   raw: string | undefined,
-  options: { nome: string; avisar: Avisar },
+  options: { nome: string; avisar: Notify },
 ): number | undefined {
   const value = positiveIntegerFromEnv(raw);
   if (value === undefined) return undefined;
@@ -93,9 +93,9 @@ export function tetoDoRecuoDoEnv(
 }
 
 
-export function intervaloDoPollingDoEnv(
+export function pollingIntervalFromEnv(
   raw: string | undefined,
-  options: { nome: string; padraoMs: number; avisar: Avisar },
+  options: { nome: string; padraoMs: number; avisar: Notify },
 ): number {
   const value = positiveIntegerFromEnv(raw);
   if (value === undefined) return options.padraoMs;

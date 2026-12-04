@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  CAPACIDADES_DE_OPERACAO,
-  EQUIVALENTE_NO_OPERADOR,
-  capacidadesEntreguesAoOperador,
-  catalogoEntregueAoOperador,
+  OPERATION_CAPABILITIES,
+  OPERATOR_EQUIVALENT,
+  capabilitiesDeliveredToOperator,
+  catalogDeliveredToOperator,
 } from "@/lib/agent-engine/agent/entrega-de-capacidade";
 import { AGENT_TOOL_DEFS, buildOpeningMessage } from "@/lib/agent-engine/agent/inbound-turn";
 import type { LeadContext } from "@/lib/agent-engine/edge/crm/get-lead-context";
@@ -15,7 +15,7 @@ describe("delivery of capacity to the Operator", () => {
 
 
     expect(
-      capacidadesEntreguesAoOperador({
+      capabilitiesDeliveredToOperator({
         operadorLigado: false,
         ferramentasDoOperador: ["crm_move_lead_stage"],
       }),
@@ -24,12 +24,12 @@ describe("delivery of capacity to the Operator", () => {
 
   it("paper ON but WITHOUT the marked equivalent: nothing comes out — the rule that prevents the hole", () => {
     expect(
-      capacidadesEntreguesAoOperador({ operadorLigado: true, ferramentasDoOperador: [] }),
+      capabilitiesDeliveredToOperator({ operadorLigado: true, ferramentasDoOperador: [] }),
     ).toEqual([]);
   });
 
   it("LINKED paper with the equivalent marked: the capacity changes owner", () => {
-    const leave = capacidadesEntreguesAoOperador({
+    const leave = capabilitiesDeliveredToOperator({
       operadorLigado: true,
       ferramentasDoOperador: ["crm_move_lead_stage"],
     });
@@ -37,7 +37,7 @@ describe("delivery of capacity to the Operator", () => {
   });
 
   it("each capacity comes out on its own — marking one does not lead to the other along with it", () => {
-    const leave = capacidadesEntreguesAoOperador({
+    const leave = capabilitiesDeliveredToOperator({
       operadorLigado: true,
       ferramentasDoOperador: ["crm_move_lead_stage"],
     });
@@ -48,7 +48,7 @@ describe("delivery of capacity to the Operator", () => {
 
   it("either equivalent will do — the user does not have to guess which", () => {
     expect(
-      capacidadesEntreguesAoOperador({
+      capabilitiesDeliveredToOperator({
         operadorLigado: true,
         ferramentasDoOperador: ["crm_update_lead"],
       }),
@@ -61,9 +61,9 @@ describe("delivery of capacity to the Operator", () => {
       (native) => {
 
 
-        expect(Object.keys(EQUIVALENTE_NO_OPERADOR)).not.toContain(native);
+        expect(Object.keys(OPERATOR_EQUIVALENT)).not.toContain(native);
         expect(
-          capacidadesEntreguesAoOperador({
+          capabilitiesDeliveredToOperator({
             operadorLigado: true,
             ferramentasDoOperador: TOOL_CATALOG.map((t) => t.name),
           }),
@@ -74,7 +74,7 @@ describe("delivery of capacity to the Operator", () => {
 
     it("request_human_handoff remains — and not for lack of equivalent", () => {
       expect(TOOL_CATALOG.map((t) => t.name)).toContain("crm_request_human_handoff");
-      expect(Object.keys(EQUIVALENTE_NO_OPERADOR)).not.toContain("request_human_handoff");
+      expect(Object.keys(OPERATOR_EQUIVALENT)).not.toContain("request_human_handoff");
     });
   });
 
@@ -82,7 +82,7 @@ describe("delivery of capacity to the Operator", () => {
     it("every native listed actually exists on Conversador", () => {
 
 
-      for (const native of Object.keys(EQUIVALENTE_NO_OPERADOR)) {
+      for (const native of Object.keys(OPERATOR_EQUIVALENT)) {
         expect(Object.keys(AGENT_TOOL_DEFS), `${native} não é tool nativa`).toContain(native);
       }
     });
@@ -91,7 +91,7 @@ describe("delivery of capacity to the Operator", () => {
 
 
       const names = TOOL_CATALOG.map((t) => t.name);
-      for (const [native, equivalentes] of Object.entries(EQUIVALENTE_NO_OPERADOR)) {
+      for (const [native, equivalentes] of Object.entries(OPERATOR_EQUIVALENT)) {
         for (const e of equivalentes) {
           expect(names, `equivalente de ${native} não existe no catálogo: ${e}`).toContain(e);
         }
@@ -99,9 +99,9 @@ describe("delivery of capacity to the Operator", () => {
     });
 
     it("send_message is NEVER delivered — talking is from the Conversator, by definition", () => {
-      expect(Object.keys(EQUIVALENTE_NO_OPERADOR)).not.toContain("send_message");
+      expect(Object.keys(OPERATOR_EQUIVALENT)).not.toContain("send_message");
       expect(
-        capacidadesEntreguesAoOperador({
+        capabilitiesDeliveredToOperator({
           operadorLigado: true,
           ferramentasDoOperador: TOOL_CATALOG.map((t) => t.name),
         }),
@@ -158,9 +158,9 @@ describe("delivery of capacity to the Operator", () => {
 
     it("paper turned off: nothing comes out, not even the operating ones", () => {
       expect(
-        catalogoEntregueAoOperador({
+        catalogDeliveredToOperator({
           operadorLigado: false,
-          ferramentasDoOperador: CAPACIDADES_DE_OPERACAO,
+          ferramentasDoOperador: OPERATION_CAPABILITIES,
           ferramentasDoConversador: CONVERSADOR,
         }),
       ).toEqual([]);
@@ -168,7 +168,7 @@ describe("delivery of capacity to the Operator", () => {
 
     it("on but without the tool checked: it DOES NOT come out — the capacity is never orphaned", () => {
       expect(
-        catalogoEntregueAoOperador({
+        catalogDeliveredToOperator({
           operadorLigado: true,
           ferramentasDoOperador: [],
           ferramentasDoConversador: CONVERSADOR,
@@ -177,9 +177,9 @@ describe("delivery of capacity to the Operator", () => {
     });
 
     it("on and with them marked: the SEVEN leave the Conversador", () => {
-      const leave = catalogoEntregueAoOperador({
+      const leave = catalogDeliveredToOperator({
         operadorLigado: true,
-        ferramentasDoOperador: CAPACIDADES_DE_OPERACAO,
+        ferramentasDoOperador: OPERATION_CAPABILITIES,
         ferramentasDoConversador: CONVERSADOR,
       });
 
@@ -188,9 +188,9 @@ describe("delivery of capacity to the Operator", () => {
     });
 
     it("the CONVERSATION context remains — removing the funnel/step/marker would make service worse", () => {
-      const leave = catalogoEntregueAoOperador({
+      const leave = catalogDeliveredToOperator({
         operadorLigado: true,
-        ferramentasDoOperador: [...CAPACIDADES_DE_OPERACAO, "crm_list_pipelines", "crm_list_stages"],
+        ferramentasDoOperador: [...OPERATION_CAPABILITIES, "crm_list_pipelines", "crm_list_stages"],
         ferramentasDoConversador: CONVERSADOR,
       });
 
@@ -201,9 +201,9 @@ describe("delivery of capacity to the Operator", () => {
     });
 
     it("the remaining toolset is EXACTLY what was measured at 10%", () => {
-      const leave = catalogoEntregueAoOperador({
+      const leave = catalogDeliveredToOperator({
         operadorLigado: true,
-        ferramentasDoOperador: CAPACIDADES_DE_OPERACAO,
+        ferramentasDoOperador: OPERATION_CAPABILITIES,
         ferramentasDoConversador: CONVERSADOR,
       });
       const surplus = CONVERSADOR.filter((t) => !leave.includes(t));

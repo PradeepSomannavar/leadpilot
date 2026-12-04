@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { createOpenAI } from '@ai-sdk/openai';
 import { APICallError, generateText } from 'ai';
 
-import { comCacheDaAnthropicNoOpenRouter } from '@/lib/agent-engine/edge/llm/cache-da-openrouter';
+import { withAnthropicCachingOnOpenRouter } from '@/lib/agent-engine/edge/llm/cache-da-openrouter';
 import { buildStablePrefix } from '@/lib/agent-engine/edge/llm/stable-prefix';
 
 
@@ -132,7 +132,7 @@ export async function provarTag(opts: {
   const system = prefixoDaProva(`${opts.salt}|${opts.endpoint.tag}`);
   const tryValue = async (tag: string): Promise<ResultadoDaChamada[]> => {
 
-    const f = comCacheDaAnthropicNoOpenRouter(fixarEndpoint(opts.fetch, tag), {
+    const f = withAnthropicCachingOnOpenRouter(fixarEndpoint(opts.fetch, tag), {
       ttl: '1h',
       cauda: true,
       sessao: randomUUID().replace(/-/g, ''),

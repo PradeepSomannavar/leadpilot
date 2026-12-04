@@ -3,10 +3,10 @@ import http from "node:http";
 
 import type pg from "pg";
 
-import { prontidaoDoDrainDaIa } from "@/lib/agent-engine/edge/crm/drain";
+import { aiDrainReadiness } from "@/lib/agent-engine/edge/crm/drain";
 import { sessionHealthMetrics } from "@/lib/agent-engine/edge/crm/session-watchdog";
 import { prontidaoDoLacoDeEventLog } from "@/lib/event-log/drain-loop";
-import { metricsSnapshot, profundidadeDaFilaViva } from "@/lib/agent-engine/obs/metrics";
+import { metricsSnapshot, liveQueueDepth } from "@/lib/agent-engine/obs/metrics";
 import type { Logger } from "@/lib/agent-engine/obs/logger";
 
 
@@ -42,9 +42,9 @@ export function createHealthzServer(
     const uptime_s = Math.round(process.uptime());
 
 
-    const ia_drain = prontidaoDoDrainDaIa();
+    const ia_drain = aiDrainReadiness();
     try {
-      const queue = await profundidadeDaFilaViva(pool);
+      const queue = await liveQueueDepth(pool);
       const sessions = await sessionHealthMetrics(pool);
 
       if (ia_drain.parado) {

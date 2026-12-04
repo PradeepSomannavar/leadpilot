@@ -205,7 +205,7 @@ vi.mock("@/lib/escalacao/aviso-ao-lead", () => ({
   ),
 }));
 
-import { avisarLeadDaEscalacao } from "@/lib/agent-engine/agent/aviso-de-escalacao";
+import { notifyLeadOfEscalation } from "@/lib/agent-engine/agent/aviso-de-escalacao";
 
 const poolSimple = {
   query: async () => ({ rows: [] }),
@@ -214,7 +214,7 @@ const poolSimple = {
 describe("escalation notice: sends as a RESPONSE when the person who requested it wrote", () => {
   it("passes `resposta: true` to runBeforeSend", async () => {
     const before = argsOfRunBeforeSend.values.length;
-    await avisarLeadDaEscalacao(
+    await notifyLeadOfEscalation(
       poolSimple,
       {
         tenantId: ORG,

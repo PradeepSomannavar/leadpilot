@@ -38,7 +38,7 @@ const STOP_WORDS = new Set([
   "mais",
 ]);
 
-export function consultaDaCandidata(candidate: string): string {
+export function candidateQuery(candidate: string): string {
   const words =
     candidate
       .toLowerCase()
@@ -58,7 +58,7 @@ export function consultaDaCandidata(candidate: string): string {
     .join(" OR ");
 }
 
-export function criarRecuperadorDeEvidencias(
+export function createEvidenceRetriever(
   db: Queryable,
   args: {
     tenantId: string;
@@ -69,7 +69,7 @@ export function criarRecuperadorDeEvidencias(
 ): (candidate: string) => Promise<void> {
   const queries = new Map<string, Promise<void>>();
   return async (candidate) => {
-    const query = consultaDaCandidata(candidate);
+    const query = candidateQuery(candidate);
     if (!query || args.fontes.length === 0) return;
     const existing = queries.get(query);
     if (existing) return existing;

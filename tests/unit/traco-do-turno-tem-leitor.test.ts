@@ -9,7 +9,7 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/env", () => ({ env: { AI_TELEMETRY_RETENTION_DAYS: undefined } }));
 
 const { GET } = await import("@/app/api/v1/ai/turn-traces/route");
-const { COLUNAS_DO_TRACO: COLUMNS_TRACO, LIMITE_MAXIMO: LIMIT_MAXIMUM } =
+const { TRACE_COLUMNS: COLUMNS_TRACO, MAX_LIMIT: LIMIT_MAXIMUM } =
   await import("@/lib/agent-engine/agent/recibo-do-traco");
 const { JANELA_PADRAO_DIAS: WINDOW_PATTERN_DAYS, janelaDaLeitura: windowOfReading } = await import("@/lib/retencao/janela-do-traco");
 

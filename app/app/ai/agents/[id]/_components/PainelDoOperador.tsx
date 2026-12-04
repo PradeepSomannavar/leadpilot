@@ -11,7 +11,7 @@ import { useOperatorMetrics } from "@/hooks/ai/useOperatorMetrics";
 
 import { ModelPicker } from "./ModelPicker";
 import { ToolPicker } from "./ToolPicker";
-import { FORA_DO_OPERADOR } from "@/lib/agent-engine/agent/entrega-de-capacidade";
+import { EXCLUDED_FROM_OPERATOR } from "@/lib/agent-engine/agent/entrega-de-capacidade";
 import type { Provider } from "@/hooks/ai/useCredentials";
 
 interface Props {
@@ -193,7 +193,7 @@ export function PainelDoOperador(props: Props) {
                 value={props.toolIds}
                 onChange={props.onToolIdsChange}
                 disabled={disabled}
-                ocultar={FORA_DO_OPERADOR}
+                ocultar={EXCLUDED_FROM_OPERATOR}
               />
             </div>
             <p data-testid="operador-sem-proposta" className="text-xs text-muted-foreground">

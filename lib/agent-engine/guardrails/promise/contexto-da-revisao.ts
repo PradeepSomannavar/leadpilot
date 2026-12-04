@@ -1,5 +1,5 @@
 /** Conversa informa pedido/perfil, nunca autoriza política da empresa. */
-export interface ContextoDaRevisao {
+export interface ReviewContext {
   mensagens: ReadonlyArray<{ papel: "cliente" | "atendente"; texto: string }>;
   resumo: string | null;
   limitado: boolean;
@@ -8,12 +8,12 @@ export interface ContextoDaRevisao {
 }
 
 
-export function montarContextoDaRevisao(
+export function buildReviewContext(
   messages: readonly { direction: string; body: string }[],
   summary: string | null | undefined,
   moment: string,
   timezone: string,
-): ContextoDaRevisao {
+): ReviewContext {
 
 
   let bounded = messages.length > 100;

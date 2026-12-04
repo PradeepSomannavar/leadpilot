@@ -19,7 +19,7 @@ import { reportSend, type SentMessage } from "@/lib/automation/desfecho-do-envio
 import { formDataFromContext } from "@/lib/automation/dados-do-formulario";
 import { checkContactGuards } from "@/lib/automation/guarda-do-contato";
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
-import { gerarAbordagemDeFormulario } from "@/lib/agent-engine/agent/abordagem-de-formulario";
+import { generateFormOutreach } from "@/lib/agent-engine/agent/abordagem-de-formulario";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { llmEdgeConfigFromEnv } from "@/lib/agent-engine/edge/llm/credentials";
 import { env } from "@/lib/env";
@@ -153,7 +153,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
   let text: string;
   try {
     await assertCalendarEffectSupabase(ctx.admin, contextOfSending);
-    const gerado = await gerarAbordagemDeFormulario(pool, llmEdgeConfigFromEnv(env), {
+    const gerado = await generateFormOutreach(pool, llmEdgeConfigFromEnv(env), {
       tenantId: ctx.organizationId,
       agentId,
       leadId: contact.id,
@@ -247,9 +247,9 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
         ruleId: ctx.ruleId,
         conversationId,
       });
-      let gerado: Awaited<ReturnType<typeof gerarAbordagemDeFormulario>>;
+      let gerado: Awaited<ReturnType<typeof generateFormOutreach>>;
       try {
-        gerado = await gerarAbordagemDeFormulario(pool, llmEdgeConfigFromEnv(env), {
+        gerado = await generateFormOutreach(pool, llmEdgeConfigFromEnv(env), {
           tenantId: ctx.organizationId,
           agentId,
           leadId: contact.id,

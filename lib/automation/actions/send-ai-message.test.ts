@@ -8,7 +8,7 @@ const sendMessageHandler = vi.fn();
 const spaceSending = vi.fn();
 
 vi.mock("@/lib/agent-engine/agent/abordagem-de-formulario", () => ({
-  gerarAbordagemDeFormulario: (...args: unknown[]) => generateApproachOfForm(...args),
+  generateFormOutreach: (...args: unknown[]) => generateApproachOfForm(...args),
 }));
 
 

@@ -11,7 +11,7 @@ vi.mock("@/lib/agent-engine/edge/llm/credentials", () => ({
   resolveOrgLlmConfig: resolveOrgLlmConfigMock,
 }));
 vi.mock("@/lib/agent-engine/edge/llm/run-model-call", () => ({
-  aplicarOrcamento: applyBudgetMock,
+  applyBudget: applyBudgetMock,
   LlmBudgetExceededError: class LlmBudgetExceededError extends Error {
     constructor() {
       super("llm_budget_exceeded");
@@ -21,7 +21,7 @@ vi.mock("@/lib/agent-engine/edge/llm/run-model-call", () => ({
 }));
 
 import { loadPublishedAgentConfigById } from "@/lib/agent-engine/agent/agent-config";
-import { resolverVozDoTurno } from "@/lib/agent-engine/agent/voz-do-turno";
+import { resolveTurnVoice } from "@/lib/agent-engine/agent/voz-do-turno";
 
 type Settings = Record<string, unknown> | null;
 
@@ -53,7 +53,7 @@ beforeEach(() => {
 describe("voice per agent — legacy of the organization's voice", () => {
   it("agent WITHOUT his own voice uses that of the organization, byte by byte", async () => {
     const voiceIdOfOrg = "Voz-Da-Org_9X.y";
-    const r = await resolverVozDoTurno({
+    const r = await resolveTurnVoice({
       ...base,
       pool: poolByOrg({ "org-a": { voz: { voice_id: voiceIdOfOrg, model_id: "eleven_turbo_v2" } } }),
       tenantId: "org-a",
@@ -69,12 +69,12 @@ describe("voice per agent — legacy of the organization's voice", () => {
   });
 
   it("backwards compatible: whoever does not pass `vozVoiceId` (old caller) has the SAME result as before", async () => {
-    const withoutField = await resolverVozDoTurno({
+    const withoutField = await resolveTurnVoice({
       ...base,
       pool: poolByOrg({ "org-a": { voz: { voice_id: "voz-unica" } } }),
       tenantId: "org-a",
     });
-    const withFieldNull = await resolverVozDoTurno({
+    const withFieldNull = await resolveTurnVoice({
       ...base,
       pool: poolByOrg({ "org-a": { voz: { voice_id: "voz-unica" } } }),
       tenantId: "org-a",
@@ -85,7 +85,7 @@ describe("voice per agent — legacy of the organization's voice", () => {
   });
 
   it("The agent's own voice beats the organization's — without touching the organization's model_id", async () => {
-    const r = await resolverVozDoTurno({
+    const r = await resolveTurnVoice({
       ...base,
       pool: poolByOrg({ "org-a": { voz: { voice_id: "voz-da-org", model_id: "eleven_turbo_v2" } } }),
       tenantId: "org-a",
@@ -96,7 +96,7 @@ describe("voice per agent — legacy of the organization's voice", () => {
   });
 
   it("blank voice (only space) inherits instead of becoming an invalid id in ElevenLabs", async () => {
-    const r = await resolverVozDoTurno({
+    const r = await resolveTurnVoice({
       ...base,
       pool: poolByOrg({ "org-a": { voz: { voice_id: "voz-da-org" } } }),
       tenantId: "org-a",
@@ -106,7 +106,7 @@ describe("voice per agent — legacy of the organization's voice", () => {
   });
 
   it("agent with its own voice speaks even when the ORGANIZATION never chose a voice", async () => {
-    const r = await resolverVozDoTurno({
+    const r = await resolveTurnVoice({
       ...base,
       pool: poolByOrg({ "org-a": { voz: {} } }),
       tenantId: "org-a",
@@ -116,7 +116,7 @@ describe("voice per agent — legacy of the organization's voice", () => {
   });
 
   it("neither the organization nor the agent with voice: continues in text (null), as before", async () => {
-    const r = await resolverVozDoTurno({
+    const r = await resolveTurnVoice({
       ...base,
       pool: poolByOrg({ "org-a": { voz: {} } }),
       tenantId: "org-a",
@@ -133,13 +133,13 @@ describe("voice per agent — isolation between companies", () => {
   };
 
   it("the voice of another company's agent does not enter this company's shift", async () => {
-    const ofOrg = await resolverVozDoTurno({
+    const ofOrg = await resolveTurnVoice({
       ...base,
       pool: poolByOrg(settings),
       tenantId: "org-a",
       vozVoiceId: null,
     });
-    const ofOrgB = await resolverVozDoTurno({
+    const ofOrgB = await resolveTurnVoice({
       ...base,
       pool: poolByOrg(settings),
       tenantId: "org-b",

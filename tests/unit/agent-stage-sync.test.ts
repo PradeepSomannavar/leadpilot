@@ -8,7 +8,7 @@ import {
   type EstagioCandidato,
 } from "@/lib/leads/agent-stage-sync";
 import {
-  avisoDoEspelhoRecusado,
+  mirrorRejectedNotice,
   MIRROR_WARN_ONLY,
   mirrorLeadStageToCrm,
 } from "@/lib/agent-engine/edge/crm/move-lead-stage";
@@ -333,7 +333,7 @@ describe("the assistant moves by the SAME ruler as the other paths (#1536)", () 
   it("the mirror becomes an ACTIONABLE warning: it is neither warn-only nor an incident", () => {
     expect(MIRROR_WARN_ONLY.has("campos_obrigatorios" as never)).toBe(false);
 
-    const notice = avisoDoEspelhoRecusado({
+    const notice = mirrorRejectedNotice({
       motivo: "campos_obrigatorios",
       detalhe: "Fill in the required fields before continuing: Concorrente.",
       etapaDeDestino: "negotiating",

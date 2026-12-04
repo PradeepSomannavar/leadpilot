@@ -3,7 +3,7 @@ import { withCalendarEffect, guardCalendarEffect } from "@/lib/agenda/efeito";
 import { CalendarDeferredError } from "@/lib/agenda/protecao-followup";
 import { StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
 import { logger } from "@/lib/logger";
-import { resultadoDoEnvioDoFollowup } from "@/lib/agent-engine/edge/crm/send-ledger";
+import { followUpSendResult } from "@/lib/agent-engine/edge/crm/send-ledger";
 describe("última borda de efeito do follow-up", () => {
   it("compromisso criado durante preparo impede o efeito final", async () => {
     let busy = false;
@@ -78,7 +78,7 @@ describe("última borda de efeito do follow-up", () => {
   it.each([{ rows: [] }, { rows: [{ status: "vetoed" }] }])(
     "sem envio ou veto tem desfecho terminal, sem repetir o turno",
     async ({ rows }) => {
-      const result = await resultadoDoEnvioDoFollowup(
+      const result = await followUpSendResult(
         { query: vi.fn(async () => ({ rows })) } as never,
         "org",
         "job",
@@ -88,7 +88,7 @@ describe("última borda de efeito do follow-up", () => {
   );
   it.each(["queued", "failed", "requested"])("%s não autoriza callback sent", async (status) => {
     await expect(
-      resultadoDoEnvioDoFollowup(
+      followUpSendResult(
         { query: vi.fn(async () => ({ rows: [{ status }] })) } as never,
         "org",
         "job",
@@ -97,7 +97,7 @@ describe("última borda de efeito do follow-up", () => {
   });
   it("somente recibos aceitos permitem sent", async () => {
     expect(
-      await resultadoDoEnvioDoFollowup(
+      await followUpSendResult(
         { query: vi.fn(async () => ({ rows: [{ status: "accepted" }] })) } as never,
         "org",
         "job",

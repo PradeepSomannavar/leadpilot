@@ -4,7 +4,7 @@ import type pg from 'pg';
 import { DERIVACAO_TERMINADA, TIPOS_DERIVAVEIS } from '@/lib/messaging/media/derivable';
 import { ANCORA_ISO_8601 } from '@/lib/messaging/media/leitura-adiada';
 
-export interface MidiaDerivavelPendente {
+export interface PendingDerivableMedia {
   type: string;
 
   status: string | null;
@@ -35,10 +35,10 @@ function isPending(m: { type?: unknown; media_derived_status?: unknown; quando?:
 }
 
 
-export async function midiaDerivavelPendente(
+export async function pendingDerivableMedia(
   pool: pg.Pool,
   input: { organizationId: string; conversationId: string },
-): Promise<MidiaDerivavelPendente | null> {
+): Promise<PendingDerivableMedia | null> {
   const { rows } = await pool.query<{
     type: string;
     media_derived_status: string | null;

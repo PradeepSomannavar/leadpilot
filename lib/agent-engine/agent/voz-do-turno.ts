@@ -2,20 +2,20 @@
 import type pg from 'pg';
 
 import { resolveOrgLlmConfig, type LlmEdgeConfig } from '../edge/llm/credentials';
-import { aplicarOrcamento, LlmBudgetExceededError, type RastroDaChamada } from '../edge/llm/run-model-call';
+import { applyBudget, LlmBudgetExceededError, type CallTrace } from '../edge/llm/run-model-call';
 import { chaveDeOrcamentoDaInstalacao } from '@/lib/instalacao/comportamento';
 import { logger } from '@/lib/logger';
 import type { ChannelCapabilities } from '@/lib/channels/types';
 import { formatoDaVozParaCanal, type FormatoDaVoz } from '@/lib/ai/voz/formato';
-import { lerPedidoDeAudio } from './pedido-de-audio';
+import { readAudioRequest } from './pedido-de-audio';
 
-export type VozQuando = 'nunca' | 'espelhar' | 'sempre' | 'quando_pede';
+export type VoiceReplyPolicy = 'nunca' | 'espelhar' | 'sempre' | 'quando_pede';
 
-export interface ResolverVozDoTurnoInput {
+export interface ResolveTurnVoiceInput {
   pool: pg.Pool;
   tenantId: string;
   vozEnabled: boolean;
-  vozQuando: VozQuando;
+  vozQuando: VoiceReplyPolicy;
 
   voiceNote: ChannelCapabilities['voiceNote'];
 
@@ -34,7 +34,7 @@ export interface ResolverVozDoTurnoInput {
   agentId?: string | null;
 }
 
-export interface VozResolvidaDoTurno {
+export interface ResolvedTurnVoice {
   apiKey: string;
   voiceId: string;
   modelId?: string;
@@ -50,7 +50,7 @@ interface VozSettings {
 
 
 function shouldSpeak(
-  voiceWhen: VozQuando,
+  voiceWhen: VoiceReplyPolicy,
   inboundType: string | null,
   inboundTexts: readonly (string | null | undefined)[],
 ): boolean {
@@ -59,7 +59,7 @@ function shouldSpeak(
   if (voiceWhen === 'quando_pede') {
 
 
-    const request = lerPedidoDeAudio(inboundTexts);
+    const request = readAudioRequest(inboundTexts);
     if (request === 'texto') return false;
     return request === 'audio' || inboundType === 'audio';
   }
@@ -68,7 +68,7 @@ function shouldSpeak(
 }
 
 
-export const BLOCO_DA_RESPOSTA_FALADA =
+export const VOICE_REPLY_BLOCK =
   `## This reply will go out as a VOICE NOTE
 The customer will HEAR what you send with send_message: the voice is generated from your text. Write to be heard, in the conversation's language:
 - short: at most about 20 seconds of speech (around 300 characters);
@@ -78,13 +78,13 @@ The customer will HEAR what you send with send_message: the voice is generated f
 A link, long address or data to copy doesn't fit in audio: if you need to send it, send it in writing.`;
 
 
-export function blocoDaRespostaFalada(voice: VozResolvidaDoTurno | null): string | null {
-  return voice ? BLOCO_DA_RESPOSTA_FALADA : null;
+export function voiceReplyBlock(voice: ResolvedTurnVoice | null): string | null {
+  return voice ? VOICE_REPLY_BLOCK : null;
 }
 
-export async function resolverVozDoTurno(
-  input: ResolverVozDoTurnoInput,
-): Promise<VozResolvidaDoTurno | null> {
+export async function resolveTurnVoice(
+  input: ResolveTurnVoiceInput,
+): Promise<ResolvedTurnVoice | null> {
   if (!input.vozEnabled) return null;
 
   const format = formatoDaVozParaCanal(input.voiceNote);
@@ -117,14 +117,14 @@ export async function resolverVozDoTurno(
     });
 
     const modelId = voiceLocal.model_id ?? 'eleven_multilingual_v2';
-    const budgetInput: RastroDaChamada = {
+    const budgetInput: CallTrace = {
       tenantId: input.tenantId,
       leadId: input.leadId ?? null,
       jobId: input.jobId ?? null,
       agentId: input.agentId ?? null,
     };
 
-    await aplicarOrcamento({
+    await applyBudget({
       db: input.pool,
       organizationId: input.tenantId,
       orcamentoDaConfig: elevenlabs.orcamento,

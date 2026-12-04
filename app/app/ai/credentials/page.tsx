@@ -18,7 +18,7 @@ import {
   tarefaSemFluxo,
   tarefaSemRoteador,
 } from "@/lib/ai/decisao/tarefas";
-import { camadasEfetivas } from "@/lib/agent-engine/guardrails/camadas-da-org";
+import { effectiveLayers } from "@/lib/agent-engine/guardrails/camadas-da-org";
 import { DEFAULT_CLASSIFIER_MODEL } from "@/lib/ai/gateway";
 import { resolverModeloDoPonto } from "@/lib/ai/gateway-binding";
 import { lerAmbiente } from "@/lib/instalacao/ambiente";
@@ -128,7 +128,7 @@ export default async function CredentialsPage() {
   const { data: layerRows, error: layersError } = jevEnabled
     ? await supabase.from("org_guardrail_layers").select("layer, enabled").eq("organization_id", activeOrg.orgId)
     : { data: null, error: null };
-  const camadas = layersError ? null : camadasEfetivas(layerRows ?? []);
+  const camadas = layersError ? null : effectiveLayers(layerRows ?? []);
   // Jev cannot choose an agent without an active router. Omit the task
   // when the read fails for the same reason.
   const { data: activeRouters, error: routersError } = jevEnabled

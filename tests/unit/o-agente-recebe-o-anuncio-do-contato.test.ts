@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { buildOrigemBlock, montarBlocoDeOrigem } from "@/lib/agent-engine/agent/abertura/origem-do-contato";
+import { buildContactSourceBlock, buildSourceBlock } from "@/lib/agent-engine/agent/abertura/origem-do-contato";
 import { buildOpeningMessage, ritualBlocks } from "@/lib/agent-engine/agent/abertura/ritual";
 import { runAgentTurn } from "@/lib/agent-engine/agent/inbound-turn";
 import { logger } from "@/lib/logger";
@@ -33,7 +33,7 @@ describe("the origin block arrives at the opening ritual", () => {
 
 describe("the label treats the ad as unverified data", () => {
   it("doesn't present it as something the client didn't write", () => {
-    const block = montarBlocoDeOrigem(
+    const block = buildSourceBlock(
       { source: "meta_ads", title: TITULO, body: "Saídas em outubro", created_at: new Date() },
       new Date(),
     );
@@ -46,7 +46,7 @@ describe("consultation isolates the organization", () => {
   it("filters organization_id = $1 and id = $2 — engine pool does not have RLS", async () => {
     let sql = "";
     const db = { query: async (s: string) => { sql = s; return { rows: [] }; } };
-    await buildOrigemBlock(db as never, ORG, CONTACT, new Date());
+    await buildContactSourceBlock(db as never, ORG, CONTACT, new Date());
     expect(sql.replace(/\s+/g, " ")).toContain("where organization_id = $1 and id = $2");
   });
 });
@@ -55,7 +55,7 @@ describe("reading failure is tolerated, not silenced", () => {
   it("returns '' and leaves a notice with the organization and contact", async () => {
     const notice = vi.spyOn(logger, "warn").mockImplementation(() => {});
     const db = { query: async () => { throw new Error("db caiu"); } };
-    await expect(buildOrigemBlock(db as never, ORG, CONTACT, new Date())).resolves.toBe("");
+    await expect(buildContactSourceBlock(db as never, ORG, CONTACT, new Date())).resolves.toBe("");
     expect(notice).toHaveBeenCalledWith(
       expect.stringContaining("origem-do-contato"),
       expect.objectContaining({ organization_id: ORG, contact_id: CONTACT }),

@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { carregarContextoDoAtendimento, projetarContextoDoAtendimento } from "@/lib/agent-engine/agent/contexto-do-atendimento";
-import { pacoteFactualDaRevisao } from "@/lib/agent-engine/guardrails/promise/contrato-contexto";
+import { loadCustomerServiceContext, projectCustomerServiceContext } from "@/lib/agent-engine/agent/contexto-do-atendimento";
+import { reviewFactualBundle } from "@/lib/agent-engine/guardrails/promise/contrato-contexto";
 import { serviceReceipt } from "@/lib/agenda/servicos/escrita";
 
 
@@ -153,18 +153,18 @@ describe("opt-in services and factual availability", () => {
     await pool.query("insert into channel_sessions(id,organization_id,waha_session_name,status,webhook_secret_encrypted) values($1::uuid,$2,$1::text,'WORKING','\\x00')", [session, org]);
     await pool.query("insert into conversations(id,organization_id,contact_id,channel_session_id,status,is_group) values($1,$2,$3,$4,'ai_handling',false)", [conv, org, c, session]);
     const ids = { tenantId: org, leadId: c, conversationId: conv };
-    const before = await carregarContextoDoAtendimento(pool, ids); expect(before.operacoes).toEqual([]);
+    const before = await loadCustomerServiceContext(pool, ids); expect(before.operacoes).toEqual([]);
     const a = await book(id, c, randomUUID(), { conversation_id: conv, participant_name: "Pessoa do pedido" });
     await book(id, await contact(), randomUUID(), { participant_name: "OUTRO_CLIENTE_PRIVADO" });
-    const after = await carregarContextoDoAtendimento(pool, ids);
+    const after = await loadCustomerServiceContext(pool, ids);
     const fact = after.operacoes.find((o) => o.origem === "agenda_persistida");
     expect(fact?.dados).toMatchObject({ participante: "Pessoa do pedido", modo: "collective_unlimited", publicacao_google: "not_configured", comunicacao: "nao_comprovada_pela_reserva" });
-    const common = pacoteFactualDaRevisao({ candidate: "Reserva registrada no CRM.", serviceContext: after });
-    expect(common.contexto_atendimento).toEqual(projetarContextoDoAtendimento(after));
+    const common = reviewFactualBundle({ candidate: "Reserva registrada no CRM.", serviceContext: after });
+    expect(common.contexto_atendimento).toEqual(projectCustomerServiceContext(after));
     expect(JSON.stringify(common)).not.toContain("OUTRO_CLIENTE_PRIVADO"); expect(JSON.stringify(common)).not.toContain(c);
     const fingerprint = after.fingerprint;
     await pool.query("select fn_appointment_change($1,$2,$3,$4)", [org, a.id, a.revision, { status: "cancelled", cancellation_reason: "Pedido fictício encerrado." }]);
-    const cancelled = await carregarContextoDoAtendimento(pool, ids);
+    const cancelled = await loadCustomerServiceContext(pool, ids);
     expect(cancelled.operacoes[0]?.dados.estado).toBe("cancelled"); expect(cancelled.fingerprint).not.toBe(fingerprint);
   });
   it("transition waits for stock before locking contact, preserving the reservation order", async () => {

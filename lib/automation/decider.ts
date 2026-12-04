@@ -1,5 +1,5 @@
 
-import { extrairObjetoJsonDoTexto } from "@/lib/agent-engine/texto/extrair-json-do-texto";
+import { extractJsonObjectFromText } from "@/lib/agent-engine/texto/extrair-json-do-texto";
 
 
 export interface DecisionOption {
@@ -106,7 +106,7 @@ export function interpretDecision(
   const response = (rawResponse ?? "").trim();
   if (!response) return { ok: false, motivo: "resposta_vazia" };
 
-  const obj = extrairObjetoJsonDoTexto(response);
+  const obj = extractJsonObjectFromText(response);
   if (obj === null) return { ok: false, motivo: "sem_json" };
 
   const choice = typeof obj.escolha === "string" ? obj.escolha.trim() : null;

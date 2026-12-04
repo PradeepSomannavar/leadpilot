@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { extrairJsonDoTexto } from "@/lib/agent-engine/texto/extrair-json-do-texto";
+import { extractJsonFromText } from "@/lib/agent-engine/texto/extrair-json-do-texto";
 
 export const MAX_ANALYSIS_MESSAGES = 160;
 export const MAX_ANALYSIS_CHARACTERS = 48_000;
@@ -80,7 +80,7 @@ export function parseHistoryAnalysisResult(
   text: string,
   idsAvailable: ReadonlySet<string>,
 ): HistoryAnalysisResult {
-  const raw = extrairJsonDoTexto(text);
+  const raw = extractJsonFromText(text);
   const parsed = historyAnalysisResultSchema.safeParse(raw);
   if (!parsed.success) {
     const problems = parsed.error.issues

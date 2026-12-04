@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { CAMADA_RESTRICAO_COMERCIAL } from "@/lib/agent-engine/guardrails/camadas-da-org";
+import { COMMERCIAL_RESTRICTION_LAYER } from "@/lib/agent-engine/guardrails/camadas-da-org";
 
 
 const normalizeLocal = (text: string): string => text.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
@@ -85,7 +85,7 @@ export async function comercialExigeHumano(
 ): Promise<boolean> {
   const { rows } = await db.query(
     "select enabled from org_guardrail_layers where organization_id = $1 and layer = $2",
-    [organizationId, CAMADA_RESTRICAO_COMERCIAL],
+    [organizationId, COMMERCIAL_RESTRICTION_LAYER],
   );
   return rows[0]?.enabled === true;
 }
@@ -96,7 +96,7 @@ export async function comercialExigeHumanoViaSupabase(admin: SupabaseClient, org
     .from("org_guardrail_layers")
     .select("enabled")
     .eq("organization_id", organizationId)
-    .eq("layer", CAMADA_RESTRICAO_COMERCIAL)
+    .eq("layer", COMMERCIAL_RESTRICTION_LAYER)
     .maybeSingle();
   if (error) throw new Error(error.message);
   return (data as { enabled?: unknown } | null)?.enabled === true;

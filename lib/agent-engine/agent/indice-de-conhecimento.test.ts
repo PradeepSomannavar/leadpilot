@@ -2,16 +2,16 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { countPayloadTokens } from "@/lib/ai/estimativa-de-tokens";
 import {
-  CACHE_MAX_ENTRADAS,
+  CACHE_MAX_ENTRIES,
   CACHE_TTL_MS,
-  RESUMO_CURTO_MAX_CHARS,
+  SHORT_SUMMARY_MAX_CHARS,
   buildKnowledgeIndexBlock,
-  cortarTexto,
-  limparCacheDoIndiceDeConhecimento,
-  renderizarIndiceComOrcamento,
-  resumoDoMaterial,
-  tamanhoDoCacheDoIndiceDeConhecimento,
-  type MaterialDoIndice,
+  truncateText,
+  clearKnowledgeIndexCache,
+  renderIndexWithinBudget,
+  materialSummary,
+  knowledgeIndexCacheSize,
+  type IndexMaterial,
 } from "./indice-de-conhecimento";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
@@ -103,17 +103,17 @@ function stateInitial(): EstadoFalso {
 }
 
 beforeEach(() => {
-  limparCacheDoIndiceDeConhecimento();
+  clearKnowledgeIndexCache();
 });
 
 describe("knowledge base index — one line per material", () => {
   it("renders id, name and summary in stable name order", () => {
-    const materials: MaterialDoIndice[] = [
+    const materials: IndexMaterial[] = [
       { id: "c3", nome: "Product catalog", resumo: "Product catalog" },
       { id: "a1", nome: "Horários de atendimento", resumo: "que horas vocês abrem?" },
       { id: "b2", nome: "Exchange policy", resumo: "Trocas em até 30 dias" },
     ];
-    const block = renderizarIndiceComOrcamento(
+    const block = renderIndexWithinBudget(
       [...materials].sort((a, b) => (a.nome < b.nome ? -1 : 1)),
       10_000,
     );
@@ -128,17 +128,17 @@ describe("knowledge base index — one line per material", () => {
 
   it("summary comes from FAQ, then first excerpt, then type", () => {
     expect(
-      resumoDoMaterial({ tipo: "faq", perguntaDoFaq: "  que horas abrem?  ", primeiroTrecho: "x" }),
+      materialSummary({ tipo: "faq", perguntaDoFaq: "  que horas abrem?  ", primeiroTrecho: "x" }),
     ).toBe("que horas abrem?");
     expect(
-      resumoDoMaterial({
+      materialSummary({
         tipo: "documento",
         perguntaDoFaq: null,
         primeiroTrecho: "## Política de troca\nTrocas em até 30 dias.",
       }),
     ).toBe("Exchange policy");
     expect(
-      resumoDoMaterial({ tipo: "conversations", perguntaDoFaq: null, primeiroTrecho: null }),
+      materialSummary({ tipo: "conversations", perguntaDoFaq: null, primeiroTrecho: null }),
     ).toBe("Previous conversations");
   });
 
@@ -177,7 +177,7 @@ describe("knowledge base index — one line per material", () => {
 });
 
 describe("knowledge base index — DECLARED truncation, never silent", () => {
-  const materialsLocal: MaterialDoIndice[] = Array.from({ length: 12 }, (_, i) => ({
+  const materialsLocal: IndexMaterial[] = Array.from({ length: 12 }, (_, i) => ({
     id: `id-${String(i).padStart(2, "0")}`,
     nome: `Material ${String(i).padStart(2, "0")}`,
     resumo:
@@ -186,14 +186,14 @@ describe("knowledge base index — DECLARED truncation, never silent", () => {
   }));
 
   it("deg1: ample budget fits everything with full summaries", () => {
-    const blockLocal3 = renderizarIndiceComOrcamento(materialsLocal, 100_000);
+    const blockLocal3 = renderIndexWithinBudget(materialsLocal, 100_000);
     expect(blockLocal3.split("\n").filter((l) => l.startsWith("- "))).toHaveLength(12);
     expect(blockLocal3).not.toContain("fora do índice");
   });
 
   it("deg2: tight budget shortens summaries before cutting materials", () => {
-    const ample = renderizarIndiceComOrcamento(materialsLocal, 100_000);
-    const tight = renderizarIndiceComOrcamento(
+    const ample = renderIndexWithinBudget(materialsLocal, 100_000);
+    const tight = renderIndexWithinBudget(
       materialsLocal,
       Math.floor(countPayloadTokens(ample) * 0.6),
     );
@@ -205,12 +205,12 @@ describe("knowledge base index — DECLARED truncation, never silent", () => {
       const row = rowsLocal2.find((l) => l.includes(`[${material.id}]`))!;
       expect(row).toBeTruthy();
       const summary = row.split(" — ")[1] ?? "";
-      expect(summary.length).toBeLessThanOrEqual(RESUMO_CURTO_MAX_CHARS);
+      expect(summary.length).toBeLessThanOrEqual(SHORT_SUMMARY_MAX_CHARS);
     }
   });
 
   it("deg3: no summary space means id and name, counting omissions", () => {
-    const blockLocal4 = renderizarIndiceComOrcamento(materialsLocal, 200);
+    const blockLocal4 = renderIndexWithinBudget(materialsLocal, 200);
     expect(blockLocal4).toContain("(the last lines go with only id and name — their summary didn't fit in this turn's budget)");
     const rowsLocal3 = blockLocal4.split("\n").filter((l) => /^- \[\S+\] [^—-]+$/.test(l));
     const footer = blockLocal4.split("\n").find((l) => l.startsWith("+"));
@@ -226,14 +226,14 @@ describe("knowledge base index — DECLARED truncation, never silent", () => {
   });
 
   it("minimal budget: WARNING alone still reveals the collection exists", () => {
-    const blockLocal5 = renderizarIndiceComOrcamento(materialsLocal, 5);
+    const blockLocal5 = renderIndexWithinBudget(materialsLocal, 5);
     expect(blockLocal5).toBe("+12 materiais outside the index — ask for it by name.");
   });
 
   it("cortarTexto declares truncation with an ellipsis", () => {
-    expect(cortarTexto("a".repeat(200), 20)).toHaveLength(20);
-    expect(cortarTexto("a".repeat(200), 20).endsWith("…")).toBe(true);
-    expect(cortarTexto("  curto \n demais  ", 50)).toBe("curto demais");
+    expect(truncateText("a".repeat(200), 20)).toHaveLength(20);
+    expect(truncateText("a".repeat(200), 20).endsWith("…")).toBe(true);
+    expect(truncateText("  curto \n demais  ", 50)).toBe("curto demais");
   });
 });
 
@@ -317,16 +317,16 @@ describe("knowledge base index — in-process cache", () => {
         return { rows: [] };
       },
     } as never;
-    for (let i = 0; i < CACHE_MAX_ENTRADAS + 5; i += 1) {
+    for (let i = 0; i < CACHE_MAX_ENTRIES + 5; i += 1) {
 
       await buildKnowledgeIndexBlock(db, `org-${i}`, ["a1"], 600);
     }
-    expect(tamanhoDoCacheDoIndiceDeConhecimento()).toBeLessThanOrEqual(CACHE_MAX_ENTRADAS);
+    expect(knowledgeIndexCacheSize()).toBeLessThanOrEqual(CACHE_MAX_ENTRIES);
   });
 });
 
 describe("knowledge base index — measures 50 / 200 / 1,000 documents", () => {
-  function collection(n: number): MaterialDoIndice[] {
+  function collection(n: number): IndexMaterial[] {
     return Array.from({ length: n }, (_, i) => ({
       id: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
       nome: `Documento ${String(i).padStart(4, "0")} da empresa`,
@@ -337,8 +337,8 @@ describe("knowledge base index — measures 50 / 200 / 1,000 documents", () => {
   it("respects default budget (600) and counts omissions with 50, 200 and 1,000 documents", () => {
     for (const n of [50, 200, 1000]) {
       const materialsLocal2 = collection(n);
-      const natural = renderizarIndiceComOrcamento(materialsLocal2, 10_000_000);
-      const withDefault = renderizarIndiceComOrcamento(materialsLocal2, 600);
+      const natural = renderIndexWithinBudget(materialsLocal2, 10_000_000);
+      const withDefault = renderIndexWithinBudget(materialsLocal2, 600);
       const rowsComplete = withDefault
         .split("\n")
         .filter((l) => l.startsWith("- ") && l.includes(" — ")).length;

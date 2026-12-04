@@ -59,7 +59,7 @@ export const MIRROR_WARN_ONLY: ReadonlySet<MirrorReason> = new Set<MirrorReason>
 ]);
 
 
-export interface AvisoDoEspelho {
+export interface MirrorNotice {
   title: string;
   body: string;
 
@@ -76,14 +76,14 @@ function stageAsCallerReads(pipelineStage: string | undefined): string {
 }
 
 
-export function avisoDoEspelhoRecusado(input: {
+export function mirrorRejectedNotice(input: {
   motivo: MirrorReason;
   detalhe: string;
 
   etapaDeDestino: string;
 
   etapaDoFunil?: string;
-}): AvisoDoEspelho | null {
+}): MirrorNotice | null {
   const { motivo: reason, detalhe: detail, etapaDeDestino: destinationStage, etapaDoFunil: pipelineStage } = input;
 
   if (reason === 'fora_do_escopo') {
@@ -132,7 +132,7 @@ export function avisoDoEspelhoRecusado(input: {
 }
 
 
-export async function abreAvisoDoEspelhoRecusado(
+export async function openMirrorRejectedNotice(
   db: Parameters<typeof insertInboxItem>[0],
   tenantId: string,
   input: {
@@ -146,7 +146,7 @@ export async function abreAvisoDoEspelhoRecusado(
     etapaDoFunil?: string;
   },
 ): Promise<void> {
-  const warning = avisoDoEspelhoRecusado(input);
+  const warning = mirrorRejectedNotice(input);
 
   if (warning === null) return;
   const ref = input.negocioId !== undefined ? { refKind: 'lead', refId: input.negocioId } : {};

@@ -4,11 +4,11 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import {
-  avisarClienteDaTrocaDeAgente,
-  montarBlocoDePassagemDoRoteador,
-  textoDaPassagemAoCliente,
-  type DesfechoDoEnvioDaPassagem,
-  type TrocaQuePedeAviso,
+  notifyCustomerOfAgentChange,
+  buildRouterHandoffBlock,
+  customerHandoffText,
+  type HandoffSendOutcome,
+  type AgentChangeRequiringNotice,
 } from '@/lib/agent-engine/agent/passagem-do-roteador';
 
 const PHRASE = 'Só um instante: agora quem continua o atendimento é o time de suporte.';
@@ -25,7 +25,7 @@ function logOfTest() {
 }
 
 
-function sender(outcomeLocal: DesfechoDoEnvioDaPassagem = 'sent') {
+function sender(outcomeLocal: HandoffSendOutcome = 'sent') {
   const sent: string[] = [];
   return {
     enviados: sent,
@@ -36,7 +36,7 @@ function sender(outcomeLocal: DesfechoDoEnvioDaPassagem = 'sent') {
   };
 }
 
-function change(over: Partial<TrocaQuePedeAviso> = {}): TrocaQuePedeAviso {
+function change(over: Partial<AgentChangeRequiringNotice> = {}): AgentChangeRequiringNotice {
   return {
     outcome: 'reclassified',
     textoConfigurado: PHRASE,
@@ -51,7 +51,7 @@ describe('automatic handoff message to the CUSTOMER (#4363)', () => {
     const { enviados: sentLocal, enviar: send } = sender('sent');
     const { log } = logOfTest();
 
-    const outcomeLocal2 = await avisarClienteDaTrocaDeAgente({ enviar: send, log }, change());
+    const outcomeLocal2 = await notifyCustomerOfAgentChange({ enviar: send, log }, change());
 
     expect(sentLocal).toHaveLength(1);
     expect(sentLocal[0]).toBe(PHRASE);
@@ -62,7 +62,7 @@ describe('automatic handoff message to the CUSTOMER (#4363)', () => {
     for (const disabled of [null, undefined, '', '   '] as const) {
       const { enviados: sentLocal2, enviar: sendLocal } = sender();
       const { log } = logOfTest();
-      const outcomeLocal3 = await avisarClienteDaTrocaDeAgente(
+      const outcomeLocal3 = await notifyCustomerOfAgentChange(
         { enviar: sendLocal, log },
         change({ textoConfigurado: disabled }),
       );
@@ -79,7 +79,7 @@ describe('automatic handoff message to the CUSTOMER (#4363)', () => {
     ]) {
       const { enviados: sentLocal3, enviar: sendLocal2 } = sender();
       const { log } = logOfTest();
-      const outcomeLocal4 = await avisarClienteDaTrocaDeAgente({ enviar: sendLocal2, log }, change(over));
+      const outcomeLocal4 = await notifyCustomerOfAgentChange({ enviar: sendLocal2, log }, change(over));
       expect(sentLocal3, JSON.stringify(over)).toHaveLength(0);
       expect(outcomeLocal4).toEqual({ enviado: false, motivo: 'mesmo_agente' });
     }
@@ -89,10 +89,10 @@ describe('automatic handoff message to the CUSTOMER (#4363)', () => {
     for (const outcome of ['sticky', 'classified', 'fallback', 'no_match', 'classifier_failed']) {
       const { enviados: sentLocal4, enviar: sendLocal3 } = sender();
       const { log } = logOfTest();
-      const outcomeLocal5 = await avisarClienteDaTrocaDeAgente({ enviar: sendLocal3, log }, change({ outcome }));
+      const outcomeLocal5 = await notifyCustomerOfAgentChange({ enviar: sendLocal3, log }, change({ outcome }));
       expect(sentLocal4, outcome).toHaveLength(0);
       expect(outcomeLocal5).toEqual({ enviado: false, motivo: 'nao_e_troca' });
-      expect(textoDaPassagemAoCliente(change({ outcome }))).toBeNull();
+      expect(customerHandoffText(change({ outcome }))).toBeNull();
     }
 
     const sourceFromExplicit = readFileSync(
@@ -104,7 +104,7 @@ describe('automatic handoff message to the CUSTOMER (#4363)', () => {
   });
 
   it('chain veto or channel failure does NOT throw and reports an honest outcome', async () => {
-    const cases: Array<[DesfechoDoEnvioDaPassagem, string]> = [
+    const cases: Array<[HandoffSendOutcome, string]> = [
       ['queued', 'na_fila'],
       ['blocked', 'contato_bloqueado'],
       ['failed', 'canal_falhou'],
@@ -113,12 +113,12 @@ describe('automatic handoff message to the CUSTOMER (#4363)', () => {
     for (const [outcomeOfSend, reason] of cases) {
       const { enviar: sendLocal4 } = sender(outcomeOfSend);
       const { log } = logOfTest();
-      const outcomeLocal6 = await avisarClienteDaTrocaDeAgente({ enviar: sendLocal4, log }, change());
+      const outcomeLocal6 = await notifyCustomerOfAgentChange({ enviar: sendLocal4, log }, change());
       expect(outcomeLocal6).toEqual({ enviado: false, motivo: reason });
     }
 
     const { log } = logOfTest();
-    const outcomeLocal7 = await avisarClienteDaTrocaDeAgente(
+    const outcomeLocal7 = await notifyCustomerOfAgentChange(
       { enviar: async () => { throw new Error('canal explodiu'); }, log },
       change(),
     );
@@ -128,7 +128,7 @@ describe('automatic handoff message to the CUSTOMER (#4363)', () => {
   it('sends the owner\'s exact phrase with only outer whitespace trimmed', async () => {
     const { enviados: sentLocal5, enviar: sendLocal5 } = sender();
     const { log } = logOfTest();
-    await avisarClienteDaTrocaDeAgente(
+    await notifyCustomerOfAgentChange(
       { enviar: sendLocal5, log },
       change({ textoConfigurado: `\n  ${PHRASE}  \n` }),
     );
@@ -140,13 +140,13 @@ describe('AGENT block when the customer has ALREADY been notified (#4363)', () =
   const handoff = { agenteAnteriorId: 'agent-vendas', agenteAnteriorNome: 'Ana, do comercial' };
 
   it('disabled (default): new agent introduces itself as before', () => {
-    const block = montarBlocoDePassagemDoRoteador(handoff, 'en');
+    const block = buildRouterHandoffBlock(handoff, 'en');
     expect(block).toMatch(/The customer has NOT been told about the switch yet\./);
     expect(block).toMatch(/- Introduce yourself to the customer by your name and say, in one sentence, that you'll continue the conversation\./);
   });
 
   it('notified: instructs NOT to repeat the notice, preventing duplicate handoff messages', () => {
-    const blockLocal = montarBlocoDePassagemDoRoteador(handoff, 'en', true);
+    const blockLocal = buildRouterHandoffBlock(handoff, 'en', true);
     expect(blockLocal).toMatch(/The customer was ALREADY told about the switch by an automatic message from this number\./);
     expect(blockLocal).not.toMatch(/ainda NÃO foi avisado/);
     expect(blockLocal).not.toMatch(/Apresente-se ao cliente/);

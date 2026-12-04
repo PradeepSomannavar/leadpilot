@@ -293,7 +293,7 @@ describe("the discarded answer has someone who will respond later", () => {
 
     await inbound("mensagem atrasada", agoSeconds(2), agoSeconds(35));
     expect(
-      await m.regua.respostaFicouObsoleta(
+      await m.regua.hasReplyBecomeStale(
         pool,
         { organizationId: ORG, conversationId: CONV, jobId: job },
         CEILING,

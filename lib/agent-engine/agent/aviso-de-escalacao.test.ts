@@ -18,9 +18,9 @@ vi.mock("@/lib/agent-engine/guardrails/lgpd/legal-basis", () => ({
 }));
 
 import {
-  avisarLeadDaEscalacao,
-  avisarLeadLendoOContato,
-  type AvisoDeEscalacaoOpts,
+  notifyLeadOfEscalation,
+  notifyLeadAfterLoadingContact,
+  type EscalationNoticeOptions,
 } from "./aviso-de-escalacao";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
@@ -36,7 +36,7 @@ const ids = {
 
 const pool = { query: async () => ({ rows: [] }) } as never;
 
-function opts(extra: Partial<AvisoDeEscalacaoOpts> = {}): AvisoDeEscalacaoOpts {
+function opts(extra: Partial<EscalationNoticeOptions> = {}): EscalationNoticeOptions {
   return {
     motivo: "pediu_humano",
     channel: {} as never,
@@ -63,26 +63,26 @@ beforeEach(() => {
 
 describe("escalation notice: which window the chain evaluates", () => {
   it("no declared origin sends as a REPLY; the #1984 default is unchanged", async () => {
-    await avisarLeadDaEscalacao(pool, ids, opts());
+    await notifyLeadOfEscalation(pool, ids, opts());
     expect(runBeforeSend).toHaveBeenCalledTimes(1);
     expect(lastSend().resposta).toBe(true);
   });
 
   it("explicit `resposta` origin → `resposta: true` (`resposta_*` window)", async () => {
-    await avisarLeadDaEscalacao(pool, ids, opts({ origem: "resposta" }));
+    await notifyLeadOfEscalation(pool, ids, opts({ origem: "resposta" }));
     expect(lastSend().resposta).toBe(true);
   });
 
   it("`disparo` origin (escalation in a follow-up) → `resposta: FALSE`", async () => {
 
 
-    await avisarLeadDaEscalacao(pool, ids, opts({ origem: "disparo" }));
+    await notifyLeadOfEscalation(pool, ids, opts({ origem: "disparo" }));
     expect(runBeforeSend).toHaveBeenCalledTimes(1);
     expect(lastSend().resposta).toBe(false);
   });
 
   it("the trigger still passes the remaining contract; only the window changes", async () => {
-    await avisarLeadDaEscalacao(pool, ids, opts({ origem: "disparo" }));
+    await notifyLeadOfEscalation(pool, ids, opts({ origem: "disparo" }));
     const args = lastSend();
     expect(args.resposta).toBe(false);
 
@@ -93,10 +93,10 @@ describe("escalation notice: which window the chain evaluates", () => {
   });
 
   it("`avisarLeadLendoOContato` (budget, path without a turn) forwards the origin", async () => {
-    await avisarLeadLendoOContato(pool, ids, opts({ origem: "disparo" }));
+    await notifyLeadAfterLoadingContact(pool, ids, opts({ origem: "disparo" }));
     expect(lastSend().resposta).toBe(false);
 
-    await avisarLeadLendoOContato(pool, ids, opts());
+    await notifyLeadAfterLoadingContact(pool, ids, opts());
     expect(lastSend().resposta).toBe(true);
   });
 
@@ -106,7 +106,7 @@ describe("escalation notice: which window the chain evaluates", () => {
       code: "messaging_window_closed",
       trace: [],
     } as never);
-    const outcomeLocal = await avisarLeadDaEscalacao(pool, ids, opts({ origem: "disparo" }));
+    const outcomeLocal = await notifyLeadOfEscalation(pool, ids, opts({ origem: "disparo" }));
     expect(lastSend().resposta).toBe(false);
     expect(outcomeLocal).toEqual({
       avisado: false,

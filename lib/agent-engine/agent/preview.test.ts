@@ -4,8 +4,8 @@ import { tool } from '../edge/llm/run-model-call';
 import { z } from 'zod';
 import {
   applyPreviewPolicy,
-  blocoDeNotasDaPrevia,
-  lerNotaDaPrevia,
+  previewNotesBlock,
+  readPreviewNote,
   newPreviewResult,
   PREVIEW_NOTES_INLINE_MAX_TOKENS,
   scenarioContext,
@@ -285,7 +285,7 @@ describe('preview notes: inline cap and index', () => {
   });
 
   it('no notes means an empty inline block, matching previous output', () => {
-    expect(blocoDeNotasDaPrevia([], 500)).toEqual({ bloco: '', inline: true });
+    expect(previewNotesBlock([], 500)).toEqual({ bloco: '', inline: true });
   });
 
   it('short notes appear whole in the previous "headline: corpo" format', () => {
@@ -293,7 +293,7 @@ describe('preview notes: inline cap and index', () => {
       { id: 'n1', headline: 'Prefere manhã', body: 'CORPO-SENTINELA-91' },
       { id: 'n2', headline: 'Tem filho', body: 'Dois anos' },
     ];
-    expect(blocoDeNotasDaPrevia(notesLocal, 500)).toEqual({
+    expect(previewNotesBlock(notesLocal, 500)).toEqual({
       bloco: 'Prefere manhã: CORPO-SENTINELA-91\nTem filho: Dois anos',
       inline: true,
     });
@@ -303,7 +303,7 @@ describe('preview notes: inline cap and index', () => {
     const notesLocal2 = [0, 1, 2, 3].map(long);
     const inline = notesLocal2.map((n) => n.headline + ': ' + n.body).join('\n');
     expect(countPayloadTokens(inline)).toBeGreaterThan(PREVIEW_NOTES_INLINE_MAX_TOKENS);
-    const r = blocoDeNotasDaPrevia(notesLocal2, 500);
+    const r = previewNotesBlock(notesLocal2, 500);
     expect(r.inline).toBe(false);
     expect(r.bloco).toBe(renderNotesIndexBlock(notesLocal2, 500));
     expect(r.bloco).toContain('- [n0] Nota 0');
@@ -312,7 +312,7 @@ describe('preview notes: inline cap and index', () => {
 
   it('inline get_lead_note returns all notes without ids, matching previous response', () => {
     const notesLocal3 = [{ id: 'n1', headline: 'Prefere manhã', body: 'CORPO-SENTINELA-91' }];
-    expect(lerNotaDaPrevia(notesLocal3, true, { note_id: 'qualquer' })).toEqual({
+    expect(readPreviewNote(notesLocal3, true, { note_id: 'qualquer' })).toEqual({
       ok: true,
       notes: [{ headline: 'Prefere manhã', body: 'CORPO-SENTINELA-91' }],
     });
@@ -320,7 +320,7 @@ describe('preview notes: inline cap and index', () => {
 
   it('indexed get_lead_note returns ONE body by id in real-tool format', () => {
     const notesLocal4 = [0, 1].map(long);
-    expect(lerNotaDaPrevia(notesLocal4, false, { note_id: ' n1 ' })).toEqual({
+    expect(readPreviewNote(notesLocal4, false, { note_id: ' n1 ' })).toEqual({
       ok: true,
       note_id: 'n1',
       body: notesLocal4[1]!.body,
@@ -330,7 +330,7 @@ describe('preview notes: inline cap and index', () => {
   it('unknown or missing id in the index becomes note_not_found', () => {
     const notesLocal5 = [long(0)];
     for (const args of [{ note_id: 'nao-existe' }, {}, null]) {
-      const r = lerNotaDaPrevia(notesLocal5, false, args);
+      const r = readPreviewNote(notesLocal5, false, args);
       expect(r.ok).toBe(false);
       expect(r).toMatchObject({ error: { code: 'note_not_found' } });
     }

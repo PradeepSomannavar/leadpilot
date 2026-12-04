@@ -3,13 +3,13 @@ import { catalogEntry } from '@/lib/mcp/tools/catalogo';
 import { PREFIXO_TOOL_ID_MCP_EXTERNO, lerToolIdRemoto } from '@/lib/mcp/servidor-externo/ids';
 
 
-export const EQUIVALENTE_NO_OPERADOR: Readonly<Record<string, readonly string[]>> = {
+export const OPERATOR_EQUIVALENT: Readonly<Record<string, readonly string[]>> = {
   update_lead_state: ['crm_move_lead_stage', 'crm_update_lead'],
   schedule_followup: ['crm_schedule_followup'],
 };
 
 
-export const CAPACIDADES_DE_OPERACAO: readonly string[] = [
+export const OPERATION_CAPABILITIES: readonly string[] = [
   'crm_list_webhook_sources',
   'crm_list_webhook_source_events',
   'crm_list_automation_rules',
@@ -20,7 +20,7 @@ export const CAPACIDADES_DE_OPERACAO: readonly string[] = [
 ];
 
 
-export function catalogoEntregueAoOperador(input: {
+export function catalogDeliveredToOperator(input: {
   operadorLigado: boolean;
   ferramentasDoOperador: readonly string[];
   ferramentasDoConversador: readonly string[];
@@ -28,24 +28,24 @@ export function catalogoEntregueAoOperador(input: {
   if (!input.operadorLigado) return [];
   const ofOperator = new Set(input.ferramentasDoOperador);
   return input.ferramentasDoConversador.filter(
-    (t) => CAPACIDADES_DE_OPERACAO.includes(t) && ofOperator.has(t),
+    (t) => OPERATION_CAPABILITIES.includes(t) && ofOperator.has(t),
   );
 }
 
 
-export function capacidadesEntreguesAoOperador(input: {
+export function capabilitiesDeliveredToOperator(input: {
   operadorLigado: boolean;
   ferramentasDoOperador: readonly string[];
 }): string[] {
   if (!input.operadorLigado) return [];
   const ofOperatorLocal = new Set(input.ferramentasDoOperador);
-  return Object.entries(EQUIVALENTE_NO_OPERADOR)
+  return Object.entries(OPERATOR_EQUIVALENT)
     .filter(([, equivalent]) => equivalent.some((e) => ofOperatorLocal.has(e)))
     .map(([native]) => native);
 }
 
 
-export const FORA_DO_OPERADOR: readonly string[] = ['crm_draft_proposal', 'crm_preparar_proposta'];
+export const EXCLUDED_FROM_OPERATOR: readonly string[] = ['crm_draft_proposal', 'crm_preparar_proposta'];
 
 
 const RETURN_THAT_SPEAKS_WITH_CUSTOMER: readonly string[] = [
@@ -60,7 +60,7 @@ const RETURN_THAT_SPEAKS_WITH_CUSTOMER: readonly string[] = [
 ];
 
 
-export function saiSemAprovacao(id: string): boolean {
+export function canSendWithoutApproval(id: string): boolean {
   if (id.startsWith(PREFIXO_TOOL_ID_MCP_EXTERNO)) return lerToolIdRemoto(id)?.leitura !== true;
   const inputLocal = catalogEntry(id);
   return (
@@ -71,14 +71,14 @@ export function saiSemAprovacao(id: string): boolean {
 }
 
 
-export function maoDoOperador<
+export function operatorToolset<
   T extends { operatorToolIds: readonly string[]; operationMode?: 'automatic' | 'assisted' },
 >(cfg: T): T & { toolIds: string[]; proposalAiDraftEnabled: false } {
   const assisted = cfg.operationMode === 'assisted';
   return {
     ...cfg,
     toolIds: cfg.operatorToolIds.filter(
-      (t) => !FORA_DO_OPERADOR.includes(t) && !(assisted && saiSemAprovacao(t)),
+      (t) => !EXCLUDED_FROM_OPERATOR.includes(t) && !(assisted && canSendWithoutApproval(t)),
     ),
     proposalAiDraftEnabled: false,
   };

@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { corpoDoEnvio } from "../edge/crm/send-message";
+import { sendBody } from "../edge/crm/send-message";
 import {
-  descreverMateriais,
-  historicoDoMaterial,
-  listarMateriaisDoAgente,
-  prepararMaterialDaEmpresa,
+  describeMaterials,
+  materialHistory,
+  listAgentMaterials,
+  prepareCompanyMaterial,
 } from "./materiais-da-empresa";
 import {
   materialCompativelComCanal,
@@ -70,7 +70,7 @@ function prepare(
 ) {
   const { db } = database(material, options.historico);
   const copy = vi.fn(options.copiar ?? (async () => true));
-  const result = prepararMaterialDaEmpresa(db, copy, {
+  const result = prepareCompanyMaterial(db, copy, {
     tenantId: ORG,
     agentId: AGENT,
     conversationId: CONVERSATION,
@@ -211,7 +211,7 @@ describe("listarMateriaisDoAgente — active, allowed and channel-compatible onl
   }
 
   it("lists only materials passing every filter", async () => {
-    const list = await listarMateriaisDoAgente(dbWith(rowsLocal), {
+    const list = await listAgentMaterials(dbWith(rowsLocal), {
       tenantId: ORG,
       agentId: AGENT,
       canal: "whatsapp",
@@ -221,7 +221,7 @@ describe("listarMateriaisDoAgente — active, allowed and channel-compatible onl
   });
 
   it("Instagram offers PDFs but not spreadsheets", async () => {
-    const listLocal = await listarMateriaisDoAgente(
+    const listLocal = await listAgentMaterials(
       dbWith([
         { ...MATERIAL_READY, quando_enviar: "" },
         {
@@ -240,12 +240,12 @@ describe("listarMateriaisDoAgente — active, allowed and channel-compatible onl
 
 describe("descreverMateriais — the only place the model learns", () => {
   it("an empty list says NOT to use material_id", () => {
-    expect(descreverMateriais([])).toContain("NENHUM");
-    expect(descreverMateriais([])).toContain("Não use `material_id`");
+    expect(describeMaterials([])).toContain("NENHUM");
+    expect(describeMaterials([])).toContain("Não use `material_id`");
   });
 
   it("materials show id, name and when to send", () => {
-    const text = descreverMateriais([
+    const text = describeMaterials([
       { id: MATERIAL, nome: "Catálogo 2026", quandoEnviar: "quando pedirem preço", mime: "application/pdf", type: "document" },
     ]);
     expect(text).toContain(MATERIAL);
@@ -255,7 +255,7 @@ describe("descreverMateriais — the only place the model learns", () => {
   });
 
   it("long phrases do not become prompt paragraphs", () => {
-    const textLocal = descreverMateriais([
+    const textLocal = describeMaterials([
       { id: MATERIAL, nome: "x".repeat(300), quandoEnviar: "y".repeat(300), mime: "application/pdf", type: "document" },
     ]);
     expect(textLocal.split("\n").filter((l) => l.startsWith("- "))[0]!.length).toBeLessThan(300);
@@ -381,7 +381,7 @@ describe("prepararMaterialDaEmpresa — safeguards", () => {
 describe("historicoDoMaterial — queries the correct organization and conversation", () => {
   it("counts only outbounds with the same material_id in metadata", async () => {
     const { db, query } = database(null, { nas_ultimas_24h: "2", ultimo: "2026-11-06T12:00:00.000Z" });
-    const r = await historicoDoMaterial(db, {
+    const r = await materialHistory(db, {
       tenantId: ORG,
       conversationId: CONVERSATION,
       materialId: MATERIAL,
@@ -405,7 +405,7 @@ describe("corpoDoEnvio — material reaches the handler as a DOCUMENT", () => {
 
   it("document type, path, MIME and material_id in metadata", () => {
     expect(
-      corpoDoEnvio(
+      sendBody(
         {
           ...base,
           body: "Segue o catálogo",
@@ -425,7 +425,7 @@ describe("corpoDoEnvio — material reaches the handler as a DOCUMENT", () => {
   });
 
   it("document name reaches the handler as `media_filename`", () => {
-    const bodyLocal = corpoDoEnvio(
+    const bodyLocal = sendBody(
       {
         ...base,
         body: "",
@@ -438,7 +438,7 @@ describe("corpoDoEnvio — material reaches the handler as a DOCUMENT", () => {
   });
 
   it("documents without captions have NO body", () => {
-    const bodyLocal2 = corpoDoEnvio(
+    const bodyLocal2 = sendBody(
       { ...base, body: "", media: { storagePath: "m.pdf", mime: "application/pdf", type: "document" } },
       "k",
     );
@@ -446,7 +446,7 @@ describe("corpoDoEnvio — material reaches the handler as a DOCUMENT", () => {
   });
 
   it("product photos do not declare material_id in metadata", () => {
-    const bodyLocal3 = corpoDoEnvio(
+    const bodyLocal3 = sendBody(
       { ...base, body: "foto", media: { storagePath: "p.jpg", mime: "image/jpeg" } },
       "k",
     );

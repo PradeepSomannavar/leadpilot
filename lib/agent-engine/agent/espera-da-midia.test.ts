@@ -4,9 +4,9 @@ const { acordarLacoDeEventLog: wakeLoopOfEventLog } = vi.hoisted(() => ({ acorda
 vi.mock("@/lib/event-log/sinal-de-trabalho", () => ({ acordarLacoDeEventLog: wakeLoopOfEventLog }));
 
 import {
-  INTERVALO_DA_ESPERA_MS,
-  esperarMidiaDerivavel,
-  type ResultadoDaEsperaDaMidia,
+  WAIT_INTERVAL_MS,
+  waitForDerivableMedia,
+  type MediaWaitResult,
 } from "@/lib/agent-engine/agent/espera-da-midia";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
@@ -38,7 +38,7 @@ function poolInQueue(states: ({ tipo: string; quando: string } | null)[]) {
 }
 
 
-const outcome = (r: ResultadoDaEsperaDaMidia): string => r.desfecho;
+const outcome = (r: MediaWaitResult): string => r.desfecho;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -54,7 +54,7 @@ describe("esperarMidiaDerivavel", () => {
     const sleepLocal = vi.fn(async () => {});
     const log = logFake();
 
-    const r = await esperarMidiaDerivavel(pool, {
+    const r = await waitForDerivableMedia(pool, {
       organizationId: ORG,
       conversationId: CONVERSATION,
       prazoMs: Date.now() + 60_000,
@@ -81,7 +81,7 @@ describe("esperarMidiaDerivavel", () => {
     });
     const log = logFake();
 
-    const r = await esperarMidiaDerivavel(pool, {
+    const r = await waitForDerivableMedia(pool, {
       organizationId: ORG,
       conversationId: CONVERSATION,
       prazoMs: Date.now() + 60_000,
@@ -93,7 +93,7 @@ describe("esperarMidiaDerivavel", () => {
     expect(r.tipo).toBe("audio");
     expect(r.recheques).toBe(2);
     expect(queriesLocal()).toBe(3);
-    expect(slept).toEqual([INTERVALO_DA_ESPERA_MS, INTERVALO_DA_ESPERA_MS]);
+    expect(slept).toEqual([WAIT_INTERVAL_MS, WAIT_INTERVAL_MS]);
 
 
     expect(wakeLoopOfEventLog).toHaveBeenCalledTimes(2);
@@ -110,7 +110,7 @@ describe("esperarMidiaDerivavel", () => {
     });
     const log = logFake();
 
-    const r = await esperarMidiaDerivavel(pool, {
+    const r = await waitForDerivableMedia(pool, {
       organizationId: ORG,
       conversationId: CONVERSATION,
       prazoMs: clock + 3_000,
@@ -134,7 +134,7 @@ describe("esperarMidiaDerivavel", () => {
     const sleepLocal4 = vi.fn(async () => {});
     const log = logFake();
 
-    const r = await esperarMidiaDerivavel(pool, {
+    const r = await waitForDerivableMedia(pool, {
       organizationId: ORG,
       conversationId: CONVERSATION,
       prazoMs: Date.now() + 60_000,
@@ -153,7 +153,7 @@ describe("esperarMidiaDerivavel", () => {
     const { pool, consultas: queriesLocal2 } = poolInQueue([{ tipo: "audio", quando: nowLocal3 }]);
     const log = logFake();
 
-    const r = await esperarMidiaDerivavel(pool, {
+    const r = await waitForDerivableMedia(pool, {
       organizationId: ORG,
       conversationId: CONVERSATION,
       prazoMs: Number.MAX_SAFE_INTEGER,

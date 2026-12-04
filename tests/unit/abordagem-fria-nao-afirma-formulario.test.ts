@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 
-import { blocoDeModo, type OrigemDaAbordagem } from "@/lib/agent-engine/agent/abordagem-de-formulario";
+import { modeBlock, type OutreachSource } from "@/lib/agent-engine/agent/abordagem-de-formulario";
 
 const ROOT = path.resolve(__dirname, "../..");
 
-function prompt(origin: OrigemDaAbordagem): string {
-  return blocoDeModo(origin, "abcd1234", "Ofereça uma conversa rápida.");
+function prompt(origin: OutreachSource): string {
+  return modeBlock(origin, "abcd1234", "Ofereça uma conversa rápida.");
 }
 
 const ASSERTIONS_OF_DEFECT = [
@@ -76,7 +76,7 @@ describe("the cold branch does not assert anything that the person did not do", 
 
 
     const [f, a, p] = ["formulario", "automacao", "prospeccao_fria"].map((o) =>
-      prompt(o as OrigemDaAbordagem),
+      prompt(o as OutreachSource),
     );
     expect(f).not.toBe(a);
     expect(a).not.toBe(p);

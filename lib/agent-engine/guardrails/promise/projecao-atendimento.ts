@@ -1,9 +1,9 @@
-import type { ContextoDoAtendimento, FonteDoAtendimento } from '../../agent/contexto-do-atendimento';
+import type { CustomerServiceContext, CustomerServiceSource } from '../../agent/contexto-do-atendimento';
 import { scrubMessage } from '@/lib/sentry/scrub';
 
 /** Allowlist externa: aliases locais, sem IDs correlacionáveis ou referências internas. */
-export function projetarContextoDoAtendimento(ctx: ContextoDoAtendimento): Record<string, unknown> {
-  const source = (item: FonteDoAtendimento, i: number) => ({ referencia: `fonte_${i + 1}`, origem: item.origem, sujeito: item.sujeito, em: item.em, estado: item.estado, dados: item.dados });
+export function projectCustomerServiceContext(ctx: CustomerServiceContext): Record<string, unknown> {
+  const source = (item: CustomerServiceSource, i: number) => ({ referencia: `fonte_${i + 1}`, origem: item.origem, sujeito: item.sujeito, em: item.em, estado: item.estado, dados: item.dados });
   const result = { versao: 1, perfil: ctx.perfil.map(source), decisoes: ctx.decisoes.map(source), operacoes: ctx.operacoes.map(source), continuidade: ctx.continuidade.map(source), cobertura: ctx.cobertura,
     ...(ctx.pedido ? { pedido_canonico: { estado:ctx.pedido.estado,tipo_turno:ctx.pedido.tipoTurno,gatilho_em:ctx.pedido.gatilhoEm,
       significado:ctx.pedido.tipoTurno==='case_reply_turn'?'evento_humano_sobre_pedido_original_nao_nova_mensagem_cliente':'gatilho_real_do_job',

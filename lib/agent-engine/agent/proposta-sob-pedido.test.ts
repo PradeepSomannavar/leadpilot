@@ -1,15 +1,15 @@
 import type { FinishReason } from "ai";
 import { describe, expect, it } from "vitest";
 
-import { previaPedeCorrecaoDoTurnoMudo } from "./desfecho-da-previa";
+import { previewNeedsSilentTurnCorrection } from "./desfecho-da-previa";
 import {
-  INSTRUCAO_DO_PEDIDO_HUMANO,
-  previaContinuaAtePropor,
-  type SinaisDoPedidoHumano,
+  HUMAN_REQUEST_INSTRUCTION,
+  previewContinuesUntilProposal,
+  type HumanRequestSignals,
 } from "./proposta-sob-pedido";
 
-const signals = (over: Partial<SinaisDoPedidoHumano> = {}) =>
-  previaContinuaAtePropor({
+const signals = (over: Partial<HumanRequestSignals> = {}) =>
+  previewContinuesUntilProposal({
     candidatos: 0,
     propostas: 0,
     impedimentos: [],
@@ -67,7 +67,7 @@ describe("human request: one recovery only for initial silence without offer or 
   it("loose text retains canonical correction without a later human phase", () => {
     const text = "Good morning! Can I help with your order?";
     expect(signals({ textoEscrito: text })).toBe(false);
-    expect(previaPedeCorrecaoDoTurnoMudo({
+    expect(previewNeedsSilentTurnCorrection({
       textoEscrito: text,
       candidatos: 0,
       tentativasDeEnvio: 0,
@@ -92,15 +92,15 @@ describe("human request: one recovery only for initial silence without offer or 
 
 describe("instruction requests only the customer-facing message", () => {
   it("identifies the click and preserves content rules and approval", () => {
-    expect(INSTRUCAO_DO_PEDIDO_HUMANO).toContain("Suggest reply");
-    expect(INSTRUCAO_DO_PEDIDO_HUMANO).toContain("A team member clicked \"Suggest reply\" and asked for a text for this conversation.");
-    expect(INSTRUCAO_DO_PEDIDO_HUMANO).toMatch(/The content rules and the sending chain still apply:/);
-    expect(INSTRUCAO_DO_PEDIDO_HUMANO).toMatch(/cadeia de envio/);
-    expect(INSTRUCAO_DO_PEDIDO_HUMANO).toMatch(/approval/);
+    expect(HUMAN_REQUEST_INSTRUCTION).toContain("Suggest reply");
+    expect(HUMAN_REQUEST_INSTRUCTION).toContain("A team member clicked \"Suggest reply\" and asked for a text for this conversation.");
+    expect(HUMAN_REQUEST_INSTRUCTION).toMatch(/The content rules and the sending chain still apply:/);
+    expect(HUMAN_REQUEST_INSTRUCTION).toMatch(/cadeia de envio/);
+    expect(HUMAN_REQUEST_INSTRUCTION).toMatch(/approval/);
   });
 
   it("does not request private reasoning in the approvable body", () => {
-    expect(INSTRUCAO_DO_PEDIDO_HUMANO).not.toMatch(/diga|explique|motivo|para quem vai revisar/i);
-    expect(INSTRUCAO_DO_PEDIDO_HUMANO).toContain("Call send_message once, in the conversation's language, with only the message meant for the customer.");
+    expect(HUMAN_REQUEST_INSTRUCTION).not.toMatch(/diga|explique|motivo|para quem vai revisar/i);
+    expect(HUMAN_REQUEST_INSTRUCTION).toContain("Call send_message once, in the conversation's language, with only the message meant for the customer.");
   });
 });

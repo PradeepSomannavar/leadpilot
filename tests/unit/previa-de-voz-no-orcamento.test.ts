@@ -24,11 +24,11 @@ vi.mock("@/lib/agent-engine/edge/llm/credentials", () => ({
   LlmNotConfiguredError: class LlmNotConfiguredError extends Error {},
 }));
 vi.mock("@/lib/agent-engine/edge/llm/run-model-call", () => ({
-  aplicarOrcamento: deps.aplicarOrcamento,
+  applyBudget: deps.aplicarOrcamento,
   llmEdgeConfigFromEnv: () => ({ budgetEnforcement: "on" }),
   LlmBudgetExceededError: class LlmBudgetExceededError extends Error {},
 }));
-vi.mock("@/lib/agent-engine/edge/crm/send-voice", () => ({ registrarCustoDeVoz: deps.registrarCustoDeVoz }));
+vi.mock("@/lib/agent-engine/edge/crm/send-voice", () => ({ recordVoiceCost: deps.registrarCustoDeVoz }));
 vi.mock("@/lib/ai/voz/sintetizar", () => ({ sintetizarVoz: deps.sintetizarVoz }));
 vi.mock("@/lib/i18n/dicionario", () => ({ traduzir: (text: string) => text }));
 

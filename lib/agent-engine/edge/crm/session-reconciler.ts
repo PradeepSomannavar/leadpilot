@@ -27,7 +27,7 @@ interface WahaSession {
 }
 
 
-export function deveRetomarSessao(status: string): boolean {
+export function shouldResumeSession(status: string): boolean {
   return status.toUpperCase() === 'STOPPED';
 }
 
@@ -93,7 +93,7 @@ export async function reconcileSessions(
     if (ourItems.length === 0) continue;
 
     let nextStatus = wahaStatus;
-    if (deveRetomarSessao(wahaStatus)) {
+    if (shouldResumeSession(wahaStatus)) {
       const started = await startWahaSession(cfg, s.name);
       if (started) {
         nextStatus = 'STARTING';

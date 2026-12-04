@@ -9,9 +9,9 @@ import { z } from "zod";
 
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import {
-  TransferenciaDeAgenteRecusada,
-  transferirAgenteDaConversa,
-  type CodigoDeRecusaDaTransferencia,
+  AgentTransferRejected,
+  transferConversationAgent,
+  type TransferRejectionCode,
 } from "@/lib/agent-engine/agent/transferir-agente";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
@@ -36,7 +36,7 @@ const bodySchema = z
   .strict();
 
 /** Action refusal → HTTP status. A refusal is not a failure: each one has its own. */
-const REFUSAL_STATUS: Record<CodigoDeRecusaDaTransferencia, number> = {
+const REFUSAL_STATUS: Record<TransferRejectionCode, number> = {
   conversa_nao_encontrada: 404,
   agente_inexistente: 422,
   sem_roteador: 409,
@@ -91,7 +91,7 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
 
   let result;
   try {
-    result = await transferirAgenteDaConversa(getRequestPool(), {
+    result = await transferConversationAgent(getRequestPool(), {
       organizationId: org.orgId,
       conversationId: id,
       agenteDestinoId: body.agente_id,
@@ -99,7 +99,7 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
       solicitadoPor: user.id,
     });
   } catch (error) {
-    if (error instanceof TransferenciaDeAgenteRecusada) {
+    if (error instanceof AgentTransferRejected) {
       const status = REFUSAL_STATUS[error.codigo];
       return fail(error.codigo, t(error.message), status, { requestId });
     }

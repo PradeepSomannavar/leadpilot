@@ -5,7 +5,7 @@ import {
   claimJobs,
   enqueueJob,
   failJob,
-  faltaParaOProximoJob,
+  timeUntilNextJob,
   rescheduleJob,
 } from "@/lib/agent-engine/queue/queue";
 
@@ -125,7 +125,7 @@ describe("failJob: backoff exponencial no retry", () => {
     await claimJobs(pool, { workerId: "relogio", maxConcurrency: 8 });
     await failJob(pool, job.id, "relogio", ERROR_TRANSIENT);
 
-    const missing = await faltaParaOProximoJob(pool);
+    const missing = await timeUntilNextJob(pool);
     expect(typeof missing).toBe("number");
     expect(missing, "o relógio tem de mandar o laço dormir ~10 s").toBeGreaterThan(8_000);
     expect(missing, "e 10 s, não 20 — a escala dobrada reprova aqui").toBeLessThanOrEqual(10_000);

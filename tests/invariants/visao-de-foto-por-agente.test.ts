@@ -35,7 +35,7 @@ type Modules = {
   createLogger: typeof ObsLogger.createLogger;
   createFakeRegistry: typeof Providers.createFakeRegistry;
   loadAgentVersionConfig: typeof AgentConfig.loadAgentVersionConfig;
-  MARCADOR_IMAGEM_NAO_VISTA: typeof LeadContext.MARCADOR_IMAGEM_NAO_VISTA;
+  UNSEEN_IMAGE_MARKER: typeof LeadContext.UNSEEN_IMAGE_MARKER;
 };
 let m: Modules;
 
@@ -200,7 +200,7 @@ beforeAll(async () => {
     createLogger: (await import("@/lib/agent-engine/obs/logger")).createLogger,
     createFakeRegistry: (await import("@/lib/agent-engine/edge/llm/providers")).createFakeRegistry,
     loadAgentVersionConfig: (await import("@/lib/agent-engine/agent/agent-config")).loadAgentVersionConfig,
-    MARCADOR_IMAGEM_NAO_VISTA: (await import("@/lib/agent-engine/edge/crm/get-lead-context")).MARCADOR_IMAGEM_NAO_VISTA,
+    UNSEEN_IMAGE_MARKER: (await import("@/lib/agent-engine/edge/crm/get-lead-context")).UNSEEN_IMAGE_MARKER,
   };
   await pool.query(
     `insert into organizations (id, slug, legal_name, display_name)
@@ -273,7 +273,7 @@ describe("the agent's turn", () => {
     expect(prompts.length, "o turno não chamou o modelo").toBeGreaterThan(0);
     const first = prompts[0]!;
     expect(first, "o agente que desligou a visão recebeu a descrição da foto").not.toContain("Tênis vermelho");
-    expect(first).toContain(inPrompt(m.MARCADOR_IMAGEM_NAO_VISTA));
+    expect(first).toContain(inPrompt(m.UNSEEN_IMAGE_MARKER));
     expect(first, "a legenda que o cliente digitou some junto").toContain("quero esse");
     expect(first, "a imagem nativa foi ao modelo do agente que desligou a visão").not.toContain(IMAGE_NATIVE);
   });
@@ -285,7 +285,7 @@ describe("the agent's turn", () => {
     await shift(a.session, a.conv, photo, fake);
 
     expect(prompts[0]).toContain("Tênis vermelho");
-    expect(prompts[0]).not.toContain(inPrompt(m.MARCADOR_IMAGEM_NAO_VISTA));
+    expect(prompts[0]).not.toContain(inPrompt(m.UNSEEN_IMAGE_MARKER));
     expect(prompts[0], "controle: com a visão ligada, a imagem nativa vai").toContain(IMAGE_NATIVE);
   });
 });

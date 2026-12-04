@@ -1,7 +1,7 @@
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { avisarCapacidadesAusentes } from "@/lib/agent-engine/agent/inbound-turn";
+import { notifyMissingCapabilities } from "@/lib/agent-engine/agent/inbound-turn";
 import { buildEphemeralPrefix } from "@/lib/ai/runtime/mcp_token";
 
 import { GOV_ORG, GOV_ADMIN, seedGov, sql } from "./gov-helpers";
@@ -103,13 +103,13 @@ describe("the missing capabilities warning", () => {
     );
     const CONV = "cccccccc-4444-4000-8000-000000000001";
 
-    await avisarCapacidadesAusentes(pool, GOV_ORG, CONV, "ephemeral_token_insert_failed", mudo);
+    await notifyMissingCapabilities(pool, GOV_ORG, CONV, "ephemeral_token_insert_failed", mudo);
     expect(await count()).toBe(1);
 
 
 
-    await avisarCapacidadesAusentes(pool, GOV_ORG, CONV, "de novo", mudo);
-    await avisarCapacidadesAusentes(pool, GOV_ORG, CONV, "e de novo", mudo);
+    await notifyMissingCapabilities(pool, GOV_ORG, CONV, "de novo", mudo);
+    await notifyMissingCapabilities(pool, GOV_ORG, CONV, "e de novo", mudo);
     expect(await count()).toBe(1);
 
 
@@ -119,7 +119,7 @@ describe("the missing capabilities warning", () => {
         where organization_id = $1 and kind = 'capabilities_missing'`,
       [GOV_ORG],
     );
-    await avisarCapacidadesAusentes(pool, GOV_ORG, CONV, "voltou", mudo);
+    await notifyMissingCapabilities(pool, GOV_ORG, CONV, "voltou", mudo);
     expect(await count()).toBe(1);
   });
 });

@@ -15,9 +15,9 @@ import {
 import { createClient } from "@/lib/supabase/server";
 import { diaIso, janelaDaLeitura } from "@/lib/retencao/janela-do-traco";
 import {
-  COLUNAS_DO_TRACO,
-  LIMITE_MAXIMO,
-  reciboDoTraco,
+  TRACE_COLUMNS,
+  MAX_LIMIT,
+  traceReceipt,
 } from "@/lib/agent-engine/agent/recibo-do-traco";
 
 export const dynamic = "force-dynamic";
@@ -34,7 +34,7 @@ const queryFilters = z.object({
   tipo: z.enum(["real", "previa"]).optional(),
   desde: z.iso.date().optional(),
   ate: z.iso.date().optional(),
-  limite: z.coerce.number().int().min(1).max(LIMITE_MAXIMO).default(DEFAULT_LIMIT),
+  limite: z.coerce.number().int().min(1).max(MAX_LIMIT).default(DEFAULT_LIMIT),
 });
 
 /** Why the response came with no trace at all. Never `null` silently. */
@@ -91,7 +91,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     const db = await createClient();
     let query = db
       .from("agent_turn_traces")
-      .select(COLUNAS_DO_TRACO)
+      .select(TRACE_COLUMNS)
       // The organization comes from the SESSION (the gate already resolved it against the memberships),
       // never from a request filter. RLS from 0721 isolates the same; this is the second one.
       .eq("organization_id", authz.org.orgId)
@@ -108,7 +108,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
     const { data, error } = await query;
     if (error) return queryFailure();
-    const tracos = (data ?? []).map(reciboDoTraco);
+    const tracos = (data ?? []).map(traceReceipt);
 
     // The opposite of silence: an empty list always comes with the why. The screen (next
     // slice) writes the sentence; the route doesn't invent translatable prose.

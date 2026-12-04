@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
-  normalizarChaveDeOrcamento,
-  normalizarModoDeOrcamento,
+  normalizeBudgetKey,
+  normalizeBudgetMode,
 } from "@/lib/agent-engine/edge/llm/orcamento";
 import { llmEdgeConfigFromEnv } from "@/lib/agent-engine/edge/llm/credentials";
 import { loadEnv } from "@/lib/agent-engine/env";
@@ -18,47 +18,47 @@ describe("normalizeChaveDeOrcamento — the operator writes, and the product und
   it.each(["off", "false", "0", "no", "nao", "não", "disabled"])(
     "%s turns off protection",
     (grafia) => {
-      expect(normalizarChaveDeOrcamento(grafia)).toBe("off");
+      expect(normalizeBudgetKey(grafia)).toBe("off");
     },
   );
 
   it("box and space don't change the meaning — it's a hand-edited .env", () => {
-    expect(normalizarChaveDeOrcamento("OFF")).toBe("off");
-    expect(normalizarChaveDeOrcamento("  off  ")).toBe("off");
-    expect(normalizarChaveDeOrcamento("False")).toBe("off");
-    expect(normalizarChaveDeOrcamento("NÃO")).toBe("off");
+    expect(normalizeBudgetKey("OFF")).toBe("off");
+    expect(normalizeBudgetKey("  off  ")).toBe("off");
+    expect(normalizeBudgetKey("False")).toBe("off");
+    expect(normalizeBudgetKey("NÃO")).toBe("off");
   });
 
   it("warn and warn downgrade, without turning off", () => {
-    expect(normalizarChaveDeOrcamento("avisar")).toBe("avisar");
-    expect(normalizarChaveDeOrcamento("warn")).toBe("avisar");
-    expect(normalizarChaveDeOrcamento("WARN")).toBe("avisar");
+    expect(normalizeBudgetKey("avisar")).toBe("avisar");
+    expect(normalizeBudgetKey("warn")).toBe("avisar");
+    expect(normalizeBudgetKey("WARN")).toBe("avisar");
   });
 
   it.each([undefined, "", "on", "ON", "xpto", "yes", "true"])(
     "%s falls on the side that respects the organization's choice",
     (bruto) => {
-      expect(normalizarChaveDeOrcamento(bruto)).toBe("on");
+      expect(normalizeBudgetKey(bruto)).toBe("on");
     },
   );
 
   it("all three outputs are reachable (negative control)", () => {
-    const exits = new Set(["off", "avisar", "qualquer-coisa"].map(normalizarChaveDeOrcamento));
+    const exits = new Set(["off", "avisar", "qualquer-coisa"].map(normalizeBudgetKey));
     expect([...exits].sort()).toEqual(["avisar", "off", "on"]);
   });
 });
 
 describe("normalizeBudgetMode — null is always the loosest answer", () => {
   it("the three CHECK values pass intact", () => {
-    expect(normalizarModoDeOrcamento("off")).toBe("off");
-    expect(normalizarModoDeOrcamento("avisar")).toBe("avisar");
-    expect(normalizarModoDeOrcamento("bloquear")).toBe("bloquear");
+    expect(normalizeBudgetMode("off")).toBe("off");
+    expect(normalizeBudgetMode("avisar")).toBe("avisar");
+    expect(normalizeBudgetMode("bloquear")).toBe("bloquear");
   });
 
   it.each([null, undefined, "", "OFF", "Bloquear", "xpto"])(
     "%s (what the left join returns for organization without a line, or garbage) turns off",
     (bruto) => {
-      expect(normalizarModoDeOrcamento(bruto)).toBe("off");
+      expect(normalizeBudgetMode(bruto)).toBe("off");
     },
   );
 });
@@ -72,7 +72,7 @@ describe("the key arrives at the product by TWO env owners", () => {
       const { env } = await import("@/lib/env");
       expect(env.AI_BUDGET_ENFORCEMENT).toBe("lixo-que-o-operador-digitou");
 
-      expect(normalizarChaveDeOrcamento(env.AI_BUDGET_ENFORCEMENT)).toBe("on");
+      expect(normalizeBudgetKey(env.AI_BUDGET_ENFORCEMENT)).toBe("on");
     } finally {
       if (previous === undefined) delete process.env.AI_BUDGET_ENFORCEMENT;
       else process.env.AI_BUDGET_ENFORCEMENT = previous;
@@ -105,7 +105,7 @@ describe("the key arrives at the product by TWO env owners", () => {
 
   it("unrecognized value does not crash WORKER boot", () => {
     const env = loadEnv({ ...ENV_MINIMUM_DO_WORKER, AI_BUDGET_ENFORCEMENT: "lixo" });
-    expect(normalizarChaveDeOrcamento(env.AI_BUDGET_ENFORCEMENT)).toBe("on");
+    expect(normalizeBudgetKey(env.AI_BUDGET_ENFORCEMENT)).toBe("on");
   });
 
   it("llmEdgeConfigFromEnv takes the normalized key to the seam", () => {

@@ -16,12 +16,12 @@ import { perguntaDoTeste, respostaDoTeste } from "@/lib/ai/agents/texto-do-teste
 import { avaliarRespostaDeTeste } from "@/lib/ai/agents/avaliar-resposta-de-teste";
 import { ehFalhaDoBanco } from "@/lib/ai/agents/falha-do-banco";
 import { testAgentVersion } from "@/lib/agent-engine/agent/sandbox";
-import { codigo } from "@/lib/agent-engine/agent/recibo-do-traco";
+import { readCode } from "@/lib/agent-engine/agent/recibo-do-traco";
 import { requestTurnDeps } from "@/lib/agent-engine/agent/request-deps";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { logger } from "@/lib/logger";
-import { LlmConteudoBloqueadoError } from "@/lib/agent-engine/edge/llm/conteudo-bloqueado";
+import { LlmContentBlockedError } from "@/lib/agent-engine/edge/llm/conteudo-bloqueado";
 
 export const dynamic = "force-dynamic";
 
@@ -212,7 +212,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       ...result,
       // #4424 — each tool's `erro` is free text from the collector; the screen
       // receives the same closed vocabulary as the trace reader (`codigo()`).
-      ferramentas: (result.ferramentas ?? []).map((f) => ({ ...f, erro: codigo(f.erro) })),
+      ferramentas: (result.ferramentas ?? []).map((f) => ({ ...f, erro: readCode(f.erro) })),
       stub: process.env.INTERNAL_AGENT_RUN_STUB === "true",
       guardrails: avaliarRespostaDeTeste(finalText, result.midia),
     };
@@ -251,7 +251,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       // Stored in the row for later diagnosis. The screen NEVER reads this text:
       error_message: message.slice(0, 2000),
     });
-    if (err instanceof LlmConteudoBloqueadoError) {
+    if (err instanceof LlmContentBlockedError) {
       // Our rejection, with its own message and no internal details — this is
       // neither a database nor credential issue, and the message explains it.
       return fail("preview_failed", err.message, 422, { requestId });

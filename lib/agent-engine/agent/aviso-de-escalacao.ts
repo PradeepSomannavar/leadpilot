@@ -13,12 +13,12 @@ import type {
 } from '@/lib/escalacao/passagem';
 
 import type { ChannelAdapter } from '../channel-adapter';
-import { runBeforeSend, type TipoDeEnvio } from '../guardrails/before-send';
+import { runBeforeSend, type SendType } from '../guardrails/before-send';
 import type { LgpdInput } from '../guardrails/lgpd/legal-basis';
 import type { Logger } from '../obs/logger';
 
 
-export const SEQ_DO_AVISO = 0;
+export const NOTICE_SEQUENCE = 0;
 
 
 const CODE_OF_VETO: Readonly<Record<string, CodigoDeAvisoNaoEntregue>> = {
@@ -30,9 +30,9 @@ const CODE_OF_VETO: Readonly<Record<string, CodigoDeAvisoNaoEntregue>> = {
 };
 
 
-export type DesfechoDoAviso = DesfechoDoAvisoAoCliente;
+export type NoticeOutcome = DesfechoDoAvisoAoCliente;
 
-export interface AvisoDeEscalacaoIds {
+export interface EscalationNoticeIds {
   jobClaim?:JobClaim;
   tenantId: string;
   leadId: string;
@@ -41,7 +41,7 @@ export interface AvisoDeEscalacaoIds {
   jobId: string;
 }
 
-export interface AvisoDeEscalacaoOpts {
+export interface EscalationNoticeOptions {
   motivo: MotivoDoAviso;
   channel: ChannelAdapter;
 
@@ -56,15 +56,15 @@ export interface AvisoDeEscalacaoOpts {
   disclosureMode?: 'inject' | 'veto';
   sleep?: (ms: number) => Promise<void>;
 
-  origem?: TipoDeEnvio;
+  origem?: SendType;
 }
 
 
-export async function avisarLeadDaEscalacao(
+export async function notifyLeadOfEscalation(
   pool: pg.Pool,
-  ids: AvisoDeEscalacaoIds,
-  opts: AvisoDeEscalacaoOpts,
-): Promise<DesfechoDoAviso> {
+  ids: EscalationNoticeIds,
+  opts: EscalationNoticeOptions,
+): Promise<NoticeOutcome> {
   let body: string;
 
 
@@ -122,7 +122,7 @@ export async function avisarLeadDaEscalacao(
           leadId: ids.leadId,
           jobId: ids.jobId,
           jobClaim:ids.jobClaim,
-          seq: SEQ_DO_AVISO,
+          seq: NOTICE_SEQUENCE,
           conversationId: ids.conversationId,
           body: finalBody,
         }),
@@ -174,11 +174,11 @@ export async function avisarLeadDaEscalacao(
 
 
 
-export async function avisarLeadLendoOContato(
+export async function notifyLeadAfterLoadingContact(
   pool: pg.Pool,
-  ids: AvisoDeEscalacaoIds,
-  opts: Omit<AvisoDeEscalacaoOpts, 'optedOutThisTurn' | 'lgpd'>,
-): Promise<DesfechoDoAviso> {
+  ids: EscalationNoticeIds,
+  opts: Omit<EscalationNoticeOptions, 'optedOutThisTurn' | 'lgpd'>,
+): Promise<NoticeOutcome> {
   let optedOutThisTurn = false;
   let lgpd: LgpdInput | undefined;
   try {
@@ -208,7 +208,7 @@ export async function avisarLeadLendoOContato(
       error: err instanceof Error ? err.message.slice(0, 120) : 'erro desconhecido',
     });
   }
-  return avisarLeadDaEscalacao(pool, ids, {
+  return notifyLeadOfEscalation(pool, ids, {
     ...opts,
     optedOutThisTurn,
     ...(lgpd !== undefined ? { lgpd } : {}),

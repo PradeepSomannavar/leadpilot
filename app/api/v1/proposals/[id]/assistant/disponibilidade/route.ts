@@ -5,7 +5,7 @@ import { type NextRequest } from "next/server";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { env } from "@/lib/env";
-import { normalizarChaveDeOrcamento } from "@/lib/agent-engine/edge/llm/orcamento";
+import { normalizeBudgetKey } from "@/lib/agent-engine/edge/llm/orcamento";
 import { orcamentoDeIaDisponivel } from "@/lib/propostas/orcamento-de-ia-disponivel";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { traduzir } from "@/lib/i18n/dicionario";
@@ -39,7 +39,7 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
   const result = await orcamentoDeIaDisponivel(
     admin,
     authz.org.orgId,
-    normalizarChaveDeOrcamento(env.AI_BUDGET_ENFORCEMENT),
+    normalizeBudgetKey(env.AI_BUDGET_ENFORCEMENT),
   );
   return ok(result, { requestId });
 }

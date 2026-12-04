@@ -19,9 +19,9 @@ vi.mock("@/lib/atendimento/fronteira-server", () => ({
 
 const { buildMcpTurnTools } = await import("@/lib/agent-engine/edge/crm/mcp-tools");
 const { COBERTA_PELA_NATIVA: COBERTA_BY_NATIVE } = await import("@/lib/mcp/tools/ferramentas-do-harness");
-const { EQUIVALENTE_NO_OPERADOR: EQUIVALENT_IN_OPERATOR } = await import("@/lib/agent-engine/agent/entrega-de-capacidade");
-const { turnoProjeta: shiftProjeta } = await import("@/lib/agent-engine/agent/projecao");
-const { idsDoCatalogoQueContamParaAProjecao: idsCatalogThatCountToProjection } = await import("@/lib/agent-engine/edge/crm/mcp-tools");
+const { OPERATOR_EQUIVALENT: EQUIVALENT_IN_OPERATOR } = await import("@/lib/agent-engine/agent/entrega-de-capacidade");
+const { shouldProjectTurn: shiftProjeta } = await import("@/lib/agent-engine/agent/projecao");
+const { catalogIdsForProjection: idsCatalogThatCountToProjection } = await import("@/lib/agent-engine/edge/crm/mcp-tools");
 
 const TOOLS = ["crm_search_knowledge", "crm_schedule_followup", "crm_list_tags"];
 
@@ -116,7 +116,7 @@ describe("the binding in runAgentTurn (source guard)", () => {
   });
 
   it("⭐ what counts for the projection adds up to the coverage (by the same helper tested above)", () => {
-    expect(SOURCE).toMatch(/mcpToolIdsDoTurno\.push\(\.\.\.idsDoCatalogoQueContamParaAProjecao\(mcp\)\);/);
+    expect(SOURCE).toMatch(/mcpToolIdsDoTurno\.push\(\.\.\.catalogIdsForProjection\(mcp\)\);/);
     expect(SOURCE).not.toMatch(/mcpToolIdsDoTurno\.push\(\.\.\.mcp\.toolIds\)/);
   });
 });

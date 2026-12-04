@@ -5,9 +5,9 @@ import { z } from "zod";
 import { loadPublishedAgentConfigById } from "@/lib/agent-engine/agent/agent-config";
 import {
   AGENT_TOOL_DEFS,
-  blocosDeAgendaResidentes,
+  residentCalendarBlocks,
   CASES_SYSTEM_BLOCK,
-  TRANSPARENCIA_SYSTEM_BLOCK,
+  TRANSPARENCY_SYSTEM_BLOCK,
 } from "@/lib/agent-engine/agent/inbound-turn";
 import { composeSystemPrompt, loadOrgMemory, renderOrgMemory } from "@/lib/agent-engine/agent/org-memory";
 import { loadPlaybook } from "@/lib/agent-engine/agent/playbook";
@@ -108,12 +108,12 @@ async function main(): Promise<void> {
     ]);
     const memory = renderOrgMemory(orgMemory);
     const index = renderSkillIndex(skills);
-    const calendar = blocosDeAgendaResidentes(cfg.toolIds);
+    const calendar = residentCalendarBlocks(cfg.toolIds);
     const blocks: Array<[string, string]> = [
       ["playbook (plataforma + agente)", playbook.prompt],
       ["memória da organização", memory],
       ["índice de skills", index],
-      ["transparência", TRANSPARENCIA_SYSTEM_BLOCK],
+      ["transparência", TRANSPARENCY_SYSTEM_BLOCK],
       ...(cfg.casesEnabled ? [["casos", CASES_SYSTEM_BLOCK] as [string, string]] : []),
       ...calendar.map((b, i): [string, string] => [`agenda ${i + 1}`, b]),
     ];
@@ -148,7 +148,7 @@ async function main(): Promise<void> {
 
     const reconstructed = [
       composeSystemPrompt({ playbookPrompt: playbook.prompt, orgMemoryBlock: memory, skillIndex: index }),
-      TRANSPARENCIA_SYSTEM_BLOCK,
+      TRANSPARENCY_SYSTEM_BLOCK,
       ...(cfg.casesEnabled ? [CASES_SYSTEM_BLOCK] : []),
       ...calendar,
     ].join("\n\n").length;

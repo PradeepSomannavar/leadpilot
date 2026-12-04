@@ -8,8 +8,8 @@ vi.mock("./agent-config", () => ({ loadAgentVersionConfig: loadConfig }));
 
 vi.mock("./inbound-turn", () => ({
   runAgentPreview: runPreview,
-  ferramentasDeAgendaDoAgente: () => [],
-  temFerramentaDeAgenda: () => false,
+  agentCalendarTools: () => [],
+  hasCalendarTool: () => false,
 }));
 
 import { testAgentVersion } from "./sandbox";

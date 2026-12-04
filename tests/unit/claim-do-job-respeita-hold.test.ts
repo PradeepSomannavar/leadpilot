@@ -1,7 +1,7 @@
 import type { Pool } from "pg";
 import { describe, expect, it } from "vitest";
 
-import { claimJobs, faltaParaOProximoJob } from "@/lib/agent-engine/queue/queue";
+import { claimJobs, timeUntilNextJob } from "@/lib/agent-engine/queue/queue";
 
 async function queries(): Promise<{ claim: string; relogio: string }> {
   const calls: string[] = [];
@@ -20,7 +20,7 @@ async function queries(): Promise<{ claim: string; relogio: string }> {
     },
   } as unknown as Pool;
   await claimJobs(pool, { workerId: "worker-de-teste", maxConcurrency: 1 });
-  await faltaParaOProximoJob(pool);
+  await timeUntilNextJob(pool);
   return {
     claim: calls.find((sql) => sql.includes("select distinct on")) ?? "",
     relogio: calls.find((sql) => /as falta_ms/i.test(sql)) ?? "",

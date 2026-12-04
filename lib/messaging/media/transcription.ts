@@ -2,7 +2,7 @@
  * Transcrição de áudio plugável (Onda 3). Default: API speech-to-text
  * OpenAI-compatível (Whisper) via BYOK.
  */
-import { custoDeAudioCents, type TokenUsage } from "@/lib/agent-engine/edge/llm/pricing";
+import { audioCostCents, type TokenUsage } from "@/lib/agent-engine/edge/llm/pricing";
 
 export interface TranscriptionProvider {
   transcribe(audio: Buffer, mime: string): Promise<string>;
@@ -129,7 +129,7 @@ export function apiTranscriptionProvider(
       && Number.isFinite(costAtUsd * 100) ? costAtUsd * 100 : null;
     // O preço da OpenAI só vale para pedido que FOI à OpenAI: um servidor
     // compatível (Groq, local) que aceite o nome `whisper-1` cobra outra coisa.
-    const byDuration = base === DEFAULT_BASE ? custoDeAudioCents(model, json.usage?.seconds) : null;
+    const byDuration = base === DEFAULT_BASE ? audioCostCents(model, json.usage?.seconds) : null;
     return { texto: json.text ?? "", uso: null, custoCents: provided ?? byDuration };
   };
   return {

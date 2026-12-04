@@ -1,9 +1,9 @@
 
 import { getBudgetStatus } from "@/lib/ai/budget/check";
 import {
-  decidirOrcamento,
-  normalizarModoDeOrcamento,
-  type RazaoDeSeguir,
+  decideBudget,
+  normalizeBudgetMode,
+  type ReasonToProceed,
 } from "@/lib/agent-engine/edge/llm/orcamento";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -12,7 +12,7 @@ export type ConsultaDeOrcamento =
   | {
       pode: true;
 
-      porque: RazaoDeSeguir | "avisar_e_seguir" | "leitura_falhou";
+      porque: ReasonToProceed | "avisar_e_seguir" | "leitura_falhou";
     }
   | { pode: false; porque: "teto_atingido"; gastoCents: number; tetoCents: number };
 
@@ -39,7 +39,7 @@ export async function podeGastarComIa(
       });
       return { pode: true, porque: "leitura_falhou" };
     }
-    const mode = normalizarModoDeOrcamento(
+    const mode = normalizeBudgetMode(
       (row as { enforcement_mode?: string | null } | null)?.enforcement_mode ?? null,
     );
     if (mode === "off") return { pode: true, porque: "modo_desligado" };
@@ -68,7 +68,7 @@ export async function podeGastarComIa(
       });
     }
 
-    const verdict = decidirOrcamento({
+    const verdict = decideBudget({
       modo: status.enforcement_mode,
       tetoCents: status.monthly_limit_cents,
       gastoCents: status.current_month_consumed_cents,

@@ -16,7 +16,7 @@ vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: deps.pool
 vi.mock("@/lib/agent-engine/agent/request-deps", () => ({ requestTurnDeps: () => ({}) }));
 vi.mock("@/lib/agent-engine/agent/reply-drafts", () => ({ generateReplyDraft: vi.fn() }));
 vi.mock("@/lib/agent-engine/agent/sugestoes-da-conversa", () => ({
-  listarSugestoesDaConversa: deps.listar,
+  listConversationSuggestions: deps.listar,
 }));
 vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },

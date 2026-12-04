@@ -28,7 +28,7 @@ import { parseServiceBoundary } from '@/lib/atendimento/fronteira';
  *      rotaciona o id (tentativa lógica nova).
  */
 import { sendWithLedger, pgSendLedger, type SendOutcome } from './send-ledger';
-import { registrarCustoDeVoz, resolverCaminhoDeVoz, VozLedgerTerminalError } from './send-voice';
+import { recordVoiceCost, resolveVoicePath, VoiceLedgerTerminalError } from './send-voice';
 import type { FormatoDaVoz } from '@/lib/ai/voz/formato';
 import { logger } from '@/lib/logger';
 export type { SendOutcome, SendLedgerStatus } from './send-ledger';
@@ -112,7 +112,7 @@ export interface SendMessageInput {
 }
 
 
-export function corpoDoEnvio(
+export function sendBody(
   input: SendMessageInput,
   idempotencyKey: string,
 
@@ -247,7 +247,7 @@ export async function sendTurnMessage(
   let resolvedVoice: { mediaStoragePath: string; mimeType: string } | undefined;
   if (input.voz) {
     try {
-      const r = await resolverCaminhoDeVoz({
+      const r = await resolveVoicePath({
         store: pgSendLedger(db),
         identidade: { tenantId: input.tenantId, leadId: input.leadId, jobId: input.jobId, seq: input.seq },
         textoFalado: input.body,
@@ -265,7 +265,7 @@ export async function sendTurnMessage(
 
 
       if (r.sintetizouAgora) {
-        registrarCustoDeVoz({
+        recordVoiceCost({
           supabase: cfg.supabase,
           organizationId: input.tenantId,
           jobId: input.jobId,
@@ -276,7 +276,7 @@ export async function sendTurnMessage(
     } catch (err) {
 
 
-      if (err instanceof VozLedgerTerminalError) {
+      if (err instanceof VoiceLedgerTerminalError) {
         return err.kind === 'already_sent'
           ? { kind: 'already_sent', idempotencyKey: err.key, crmMessageId: err.crmMessageId }
           : { kind: 'blocked', idempotencyKey: err.key };
@@ -318,7 +318,7 @@ export async function sendTurnMessage(
           // `aiVoiceDerivedText` em `HandlerCtx`) — só este seam a preenche.
           ...(input.voz && resolvedVoice ? { aiVoiceDerivedText: input.voz.textoOriginal } : {}),
         },
-        corpoDoEnvio(input, idempotencyKey, resolvedVoice),
+        sendBody(input, idempotencyKey, resolvedVoice),
       );
     } catch (err) {
 

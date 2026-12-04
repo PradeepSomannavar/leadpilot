@@ -23,7 +23,7 @@ vi.mock("@/lib/env", () => ({ env: { ANTHROPIC_API_KEY: "test-key" } }));
 const { temIaDeSempre: hasAlwaysOnAi } = vi.hoisted(() => ({ temIaDeSempre: vi.fn(async () => true) }));
 vi.mock("@/lib/agent-engine/edge/llm/credentials", async (original) => ({
   ...(await original<typeof Credenciais>()),
-  temIaDeSempre: hasAlwaysOnAi,
+  hasUsualAi: hasAlwaysOnAi,
 }));
 vi.mock("@/lib/ai/decisao/roteador", () => ({
   consultarJevNoRoteador: vi.fn(),

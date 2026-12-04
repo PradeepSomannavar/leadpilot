@@ -23,7 +23,7 @@ vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
-import { avisarLeadDaEscalacao } from "@/lib/agent-engine/agent/aviso-de-escalacao";
+import { notifyLeadOfEscalation } from "@/lib/agent-engine/agent/aviso-de-escalacao";
 import { avisarLeadDoCrm } from "@/lib/ai/handoff/aviso-ao-lead";
 import { motivoDoAviso, textoDoAviso } from "@/lib/escalacao/aviso-ao-lead";
 
@@ -47,7 +47,7 @@ function poolWithIdioma(locale: string | null | Error) {
 }
 
 function warnsByEngine(pool: ReturnType<typeof poolWithIdioma>) {
-  return avisarLeadDaEscalacao(
+  return notifyLeadOfEscalation(
     pool as never,
     { tenantId: ORG, leadId: LEAD, conversationId: CONVERSATION, channelSessionId: "sessao", jobId: "job" },
     {
@@ -105,7 +105,7 @@ beforeEach(() => {
   sendByCrm.mockResolvedValue({ status: "sent", error_code: null });
 });
 
-describe("conversation engine (`avisarLeadDaEscalacao`)", () => {
+describe("conversation engine (`notifyLeadOfEscalation`)", () => {
   it("organization in Spanish: the customer receives the phrase in Spanish", async () => {
     const outcome = await warnsByEngine(poolWithIdioma("es"));
     expect(outcome).toEqual({ avisado: true });

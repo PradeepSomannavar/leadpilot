@@ -9,9 +9,9 @@ import {
   transfereParaOFunil,
   type OrigemDaTransferencia,
 } from "@/lib/leads/transfere-para-o-funil";
-import { abreAvisoDeDestinoRecusado } from "./aviso-de-destino-recusado";
+import { openDestinationRejectedNotice } from "./aviso-de-destino-recusado";
 
-export type StatusDoDestino =
+export type DestinationStatus =
 
   | "sem_destino"
   /** Nenhum negócio aberto do contato: não há card a mover. */
@@ -47,14 +47,14 @@ export type StatusDoDestino =
   /** A transferência recusou (`stage_pipeline_mismatch`, etapa, etc.). */
   | "recusado";
 
-export interface ResultadoDoDestino {
-  status: StatusDoDestino;
+export interface DestinationResult {
+  status: DestinationStatus;
   error?: string;
   origemId?: string;
   cloneId?: string;
 }
 
-export interface DestinoDaIntencaoDeps {
+export interface IntentDestinationDeps {
   admin: SupabaseClient;
   organizationId: string;
 
@@ -67,7 +67,7 @@ export interface DestinoDaIntencaoDeps {
 }
 
 
-export async function funisDeProdutoDoRoteador(
+export async function routerProductPipelines(
   admin: SupabaseClient,
   organizationId: string,
   routerId: string,
@@ -86,9 +86,9 @@ export async function funisDeProdutoDoRoteador(
 }
 
 
-export async function aplicaDestinoDaIntencao(
-  deps: DestinoDaIntencaoDeps,
-): Promise<ResultadoDoDestino> {
+export async function applyIntentDestination(
+  deps: IntentDestinationDeps,
+): Promise<DestinationResult> {
   const { data, error } = await deps.admin
     .from("crm_leads")
     .select(`${COLUNAS_DA_ORIGEM}, last_activity_at`)
@@ -164,7 +164,7 @@ export async function aplicaDestinoDaIntencao(
     },
   );
   if (!transfer.ok) {
-    await abreAvisoDeDestinoRecusado(deps.admin, {
+    await openDestinationRejectedNotice(deps.admin, {
       organizationId: deps.organizationId,
       leadId: origin.id,
       motivo: transfer.error,
@@ -188,7 +188,7 @@ function moreRecent<T extends LeadCandidate>(rows: T[]): T {
 
 
 async function dealWonInOtherProduct(
-  deps: DestinoDaIntencaoDeps,
+  deps: IntentDestinationDeps,
   pipelinesOfProductLocal: string[],
 ): Promise<(OrigemDaTransferencia & LeadCandidate) | null> {
   if (pipelinesOfProductLocal.length === 0) return null;
@@ -210,9 +210,9 @@ async function dealWonInOtherProduct(
 
 
 async function opensAdditional(
-  deps: DestinoDaIntencaoDeps,
+  deps: IntentDestinationDeps,
   base: OrigemDaTransferencia,
-): Promise<ResultadoDoDestino> {
+): Promise<DestinationResult> {
 
 
   const { data: contact, error: contactErr } = await deps.admin
@@ -243,7 +243,7 @@ async function opensAdditional(
     throw err;
   });
   if (!openLocal.ok) {
-    await abreAvisoDeDestinoRecusado(deps.admin, {
+    await openDestinationRejectedNotice(deps.admin, {
       organizationId: deps.organizationId,
       leadId: base.id,
       motivo: openLocal.error,

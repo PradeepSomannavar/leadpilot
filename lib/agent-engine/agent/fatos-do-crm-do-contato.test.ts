@@ -6,7 +6,7 @@ import {
   MAX_ETAPAS_POR_FUNIL,
   MAX_ETIQUETAS_NO_CLASSIFICADOR,
   MAX_FUNIS_NO_CLASSIFICADOR,
-  carregarFatosDoCrmDoContato,
+  loadContactCrmFacts,
   formatarFatosDoCrm,
   montarFatosDoCrm,
   normalizarNome,
@@ -158,7 +158,7 @@ describe('carregarFatosDoCrmDoContato', () => {
   it('reads by organization and contact, and only OPEN deals', async () => {
     const factsLocal7 = montarFatosDoCrm([{ funil: 'Experiência', etapa: 'Pós-viagem' }], ['cliente']);
     const db = dbFake([{ tags: ['cliente'], funil: 'Experiência', etapa: 'Pós-viagem' }]);
-    const read = await carregarFatosDoCrmDoContato(db as never, 'org-1', 'contato-1');
+    const read = await loadContactCrmFacts(db as never, 'org-1', 'contato-1');
     expect(read.motivo).toBeNull();
     expect(read.fatos).toEqual(factsLocal7);
     const [sql, params] = db.query.mock.calls[0]! as [string, unknown[]];
@@ -171,7 +171,7 @@ describe('carregarFatosDoCrmDoContato', () => {
 
   it('reads no PII: no card title or contact name/phone/email/document', async () => {
     const db = dbFake([{ tags: [], funil: null, etapa: null }]);
-    await carregarFatosDoCrmDoContato(db as never, 'org-1', 'contato-1');
+    await loadContactCrmFacts(db as never, 'org-1', 'contato-1');
     const [sql] = db.query.mock.calls[0]! as [string, unknown[]];
     expect(sql).not.toMatch(/\btitle\b/);
     expect(sql).not.toMatch(/\b(phone|whatsapp|email|document|cpf|cnpj|value_cents)\b/);
@@ -180,20 +180,20 @@ describe('carregarFatosDoCrmDoContato', () => {
   });
 
   it('missing contact becomes a reason with empty facts', async () => {
-    const readLocal = await carregarFatosDoCrmDoContato(dbFake([]) as never, 'org-1', 'sumiu');
+    const readLocal = await loadContactCrmFacts(dbFake([]) as never, 'org-1', 'sumiu');
     expect(readLocal.motivo).toBe('contato_inexistente');
     expect(temFatosDoCrm(readLocal.fatos)).toBe(false);
   });
 
   it('query failure does NOT throw: returns a reason and the turn classifies as before', async () => {
     const db = { query: vi.fn().mockRejectedValue(new Error('timeout')) };
-    const readLocal2 = await carregarFatosDoCrmDoContato(db as never, 'org-1', 'contato-1');
+    const readLocal2 = await loadContactCrmFacts(db as never, 'org-1', 'contato-1');
     expect(readLocal2.motivo).toBe('falha_na_leitura');
     expect(formatarFatosDoCrm(readLocal2.fatos)).toBe('');
   });
 
   it('unexpected driver tag format does not invent tags', async () => {
-    const readLocal3 = await carregarFatosDoCrmDoContato(
+    const readLocal3 = await loadContactCrmFacts(
       dbFake([{ tags: 'cliente, vip', funil: 'Sales', etapa: 'New' }]) as never,
       'org-1', 'contato-1',
     );

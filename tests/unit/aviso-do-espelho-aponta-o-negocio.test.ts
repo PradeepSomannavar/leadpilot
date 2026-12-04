@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 import {
-  abreAvisoDoEspelhoRecusado,
+  openMirrorRejectedNotice,
   mirrorLeadStageToCrm,
 } from "@/lib/agent-engine/edge/crm/move-lead-stage";
 
@@ -62,7 +62,7 @@ describe("the mirror returns the business that sync resolved", () => {
 describe("the recorded notice references the business", () => {
   it("with the deal resolved, ref = ('lead', deal)", async () => {
     const { db, chamadas: calls } = databaseThatRecords();
-    await abreAvisoDoEspelhoRecusado(db, "org-1", {
+    await openMirrorRejectedNotice(db, "org-1", {
       negocioId: DEAL,
       motivo: "perda_sem_motivo",
       detalhe: "d",
@@ -76,7 +76,7 @@ describe("the recorded notice references the business", () => {
 
   it("without business, the notice goes out without reference — the contact is never labeled as business", async () => {
     const { db, chamadas: calls } = databaseThatRecords();
-    await abreAvisoDoEspelhoRecusado(db, "org-1", {
+    await openMirrorRejectedNotice(db, "org-1", {
       motivo: "crm_unavailable",
       detalhe: "d",
       etapaDeDestino: "Lost",
@@ -100,7 +100,7 @@ describe("the recorded notice references the business", () => {
     if (mirror.ok) throw new Error("o espelho devia recusar");
 
     const { db, chamadas: calls } = databaseThatRecords();
-    await abreAvisoDoEspelhoRecusado(db, "org-1", {
+    await openMirrorRejectedNotice(db, "org-1", {
       ...(mirror.negocioId !== undefined ? { negocioId: mirror.negocioId } : {}),
       motivo: mirror.reason,
       detalhe: mirror.detail,
@@ -114,7 +114,7 @@ describe("the recorded notice references the business", () => {
 describe("the wiring on the agent's shift", () => {
   it("the shift passes the mirror business to the notice, not the `leadId` (contact_id)", () => {
     const source = readFileSync(join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts"), "utf8");
-    const i = source.indexOf("await abreAvisoDoEspelhoRecusado(pool, tenantId, {");
+    const i = source.indexOf("await openMirrorRejectedNotice(pool, tenantId, {");
     expect(i).toBeGreaterThan(-1);
     const call = source.slice(i, source.indexOf("});", i));
     expect(call).toMatch(/negocioId: mirror\.negocioId/);

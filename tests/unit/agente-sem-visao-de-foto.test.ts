@@ -1,15 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { matchesHandoffKeyword, palavrasDePassagem } from "@/lib/agent-engine/agent/agent-config";
+import { matchesHandoffKeyword, handoffKeywords } from "@/lib/agent-engine/agent/agent-config";
 import { detectHumanHandoffRequest } from "@/lib/agent-engine/agent/human-handoff";
 import { buildNativeMediaParts } from "@/lib/agent-engine/agent/media-parts";
 import { loadInboundForJob } from "@/lib/agent-engine/agent/inbound-turn";
 import {
   __test_fitToBudget,
-  corpoDaMensagem,
+  messageBody,
   getLeadContext,
-  MARCADOR_IMAGEM_NAO_VISTA,
-  textoDoClienteNaUltimaMensagem,
+  UNSEEN_IMAGE_MARKER,
+  customerTextInLastMessage,
 } from "@/lib/agent-engine/edge/crm/get-lead-context";
 
 const DESCRIPTION = "tênis vermelho tamanho 42";
@@ -23,64 +23,64 @@ const photo = (body: string | null, derivado: string | null = DESCRIPTION) => ({
 
 describe("corporalOfMessage — who doesn't see images", () => {
   it("photo ALREADY described: the warning, without the description", () => {
-    const bodyLocal = corpoDaMensagem(photo(null), false);
-    expect(bodyLocal).toBe(MARCADOR_IMAGEM_NAO_VISTA);
+    const bodyLocal = messageBody(photo(null), false);
+    expect(bodyLocal).toBe(UNSEEN_IMAGE_MARKER);
     expect(bodyLocal).not.toContain("tênis");
   });
 
   it("the caption that the customer typed continues after the warning", () => {
-    expect(corpoDaMensagem(photo("quero esse"), false)).toBe(`${MARCADOR_IMAGEM_NAO_VISTA}\nCustomer's caption: quero esse`);
+    expect(messageBody(photo("quero esse"), false)).toBe(`${UNSEEN_IMAGE_MARKER}\nCustomer's caption: quero esse`);
   });
 
   it("photo without description: warning, never raw [image]", () => {
-    expect(corpoDaMensagem(photo(null, null), false)).toBe(MARCADOR_IMAGEM_NAO_VISTA);
+    expect(messageBody(photo(null, null), false)).toBe(UNSEEN_IMAGE_MARKER);
   });
 
   it.each(["audio", "document", "video"])("control: %s does not change with the option", (type) => {
     const m = { ...photo(null), type: type };
-    expect(corpoDaMensagem(m, false)).toBe(corpoDaMensagem(m, true));
-    expect(corpoDaMensagem(m, false)).toContain(DESCRIPTION);
+    expect(messageBody(m, false)).toBe(messageBody(m, true));
+    expect(messageBody(m, false)).toContain(DESCRIPTION);
   });
 
   it("the photo that WE sent does not become a warning: the caption is ours, never 'the client's'", () => {
     const our = { ...photo("Segue o boleto do pedido 123", null), direction: "outbound" };
-    expect(corpoDaMensagem(our, false)).toBe("Segue o boleto do pedido 123");
-    expect(corpoDaMensagem({ ...our, direction: "inbound" }, false), "controle: a recebida vira").toContain(
-      MARCADOR_IMAGEM_NAO_VISTA,
+    expect(messageBody(our, false)).toBe("Segue o boleto do pedido 123");
+    expect(messageBody({ ...our, direction: "inbound" }, false), "controle: a recebida vira").toContain(
+      UNSEEN_IMAGE_MARKER,
     );
   });
 
   it("control: whoever sees images reads the description, as always (and the default is view)", () => {
-    expect(corpoDaMensagem(photo(null), true)).toContain(DESCRIPTION);
-    expect(corpoDaMensagem(photo(null))).toContain(DESCRIPTION);
+    expect(messageBody(photo(null), true)).toContain(DESCRIPTION);
+    expect(messageBody(photo(null))).toContain(DESCRIPTION);
   });
 });
 
 describe("the warning", () => {
   it("says an image arrived and the agent doesn't know what it shows", () => {
-    expect(MARCADOR_IMAGEM_NAO_VISTA).toContain("an image");
-    expect(MARCADOR_IMAGEM_NAO_VISTA).toMatch(/ they sent an image and you don't see images, so you don't know what it shows\./);
-    expect(MARCADOR_IMAGEM_NAO_VISTA).toContain("NEVER describe or guess its content");
+    expect(UNSEEN_IMAGE_MARKER).toContain("an image");
+    expect(UNSEEN_IMAGE_MARKER).toMatch(/ they sent an image and you don't see images, so you don't know what it shows\./);
+    expect(UNSEEN_IMAGE_MARKER).toContain("NEVER describe or guess its content");
   });
 
   it("does not promise the customer what no one will do (the same rule as MARCADOR_NAO_LIDA)", () => {
-    expect(MARCADOR_IMAGEM_NAO_VISTA.toLowerCase()).not.toMatch(/later|soon|analy[sz]e|i(?:'ll| will) /);
+    expect(UNSEEN_IMAGE_MARKER.toLowerCase()).not.toMatch(/later|soon|analy[sz]e|i(?:'ll| will) /);
   });
 
   it("does not trigger the ticket for a person: neither a registered word that looks like a person's request, nor the fixed rule", () => {
 
 
-    const words = palavrasDePassagem([
+    const words = handoffKeywords([
       "talk to a human", "atendente", "pessoa real", "atendimento", "agente", "humano", "pessoa", "gerente", "suporte",
     ]);
-    expect(matchesHandoffKeyword(MARCADOR_IMAGEM_NAO_VISTA, words)).toBe(false);
-    expect(matchesHandoffKeyword(MARCADOR_IMAGEM_NAO_VISTA, palavrasDePassagem(["image"])), "controle").toBe(true);
-    expect(detectHumanHandoffRequest(MARCADOR_IMAGEM_NAO_VISTA)).toBe(false);
+    expect(matchesHandoffKeyword(UNSEEN_IMAGE_MARKER, words)).toBe(false);
+    expect(matchesHandoffKeyword(UNSEEN_IMAGE_MARKER, handoffKeywords(["image"])), "controle").toBe(true);
+    expect(detectHumanHandoffRequest(UNSEEN_IMAGE_MARKER)).toBe(false);
   });
 
   it("does not come out as text that the customer typed (media frame)", () => {
-    const last = { direction: "inbound" as const, body: MARCADOR_IMAGEM_NAO_VISTA, sent_at: "t" };
-    expect(textoDoClienteNaUltimaMensagem([last])).toBe("");
+    const last = { direction: "inbound" as const, body: UNSEEN_IMAGE_MARKER, sent_at: "t" };
+    expect(customerTextInLastMessage([last])).toBe("");
   });
 });
 
@@ -100,7 +100,7 @@ describe("the agent's history", () => {
   };
 
   it("fitToBudget without vision: the photo becomes the warning", () => {
-    expect(__test_fitToBudget(base, [row], 100000, "UTC", false).messages[0]!.body).toBe(MARCADOR_IMAGEM_NAO_VISTA);
+    expect(__test_fitToBudget(base, [row], 100000, "UTC", false).messages[0]!.body).toBe(UNSEEN_IMAGE_MARKER);
     expect(__test_fitToBudget(base, [row], 100000, "UTC").messages[0]!.body).toContain(DESCRIPTION);
   });
 
@@ -129,14 +129,14 @@ describe("the agent's history", () => {
     const without = await getLeadContext(db as never, {} as never, entry, { historyLimit: 20, maxTokens: 100000, verImagens: false });
     const withValue = await getLeadContext(db as never, {} as never, entry, { historyLimit: 20, maxTokens: 100000 });
     if (!without.ok || !withValue.ok) throw new Error("contexto não lido");
-    expect(without.context.messages[0]!.body).toBe(MARCADOR_IMAGEM_NAO_VISTA);
+    expect(without.context.messages[0]!.body).toBe(UNSEEN_IMAGE_MARKER);
     expect(withValue.context.messages[0]!.body, "ausente = vê (follow-up, classificador)").toContain(DESCRIPTION);
   });
 
   it("the line that the shift responds to (loadInboundForJob) also becomes the warning", async () => {
     const db = { query: async () => ({ rows: [{ ...photo(null), metadata: null }] }) };
     const entry = { tenantId: "org-1", conversationId: "c1", inboundMessageId: "m1" };
-    expect((await loadInboundForJob(db as never, entry, false))?.body).toBe(MARCADOR_IMAGEM_NAO_VISTA);
+    expect((await loadInboundForJob(db as never, entry, false))?.body).toBe(UNSEEN_IMAGE_MARKER);
     expect((await loadInboundForJob(db as never, entry))?.body).toContain(DESCRIPTION);
   });
 });

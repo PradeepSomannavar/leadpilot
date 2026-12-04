@@ -254,7 +254,7 @@ export interface MetricsSnapshot {
 }
 
 
-export async function profundidadeDaFilaViva(
+export async function liveQueueDepth(
   db: Queryable,
 ): Promise<{ pending: number; running: number }> {
   const { rows } = await db.query<{ pending: number; running: number }>(

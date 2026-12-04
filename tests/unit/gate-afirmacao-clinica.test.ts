@@ -4,7 +4,7 @@ import path from "node:path";
 import type pg from "pg";
 import { describe, expect, it, vi } from "vitest";
 
-import { MAX_VETOS_DE_AFIRMACAO_CLINICA } from "@/lib/agent-engine/agent/inbound-turn";
+import { MAX_CLINICAL_CLAIM_VETOES } from "@/lib/agent-engine/agent/inbound-turn";
 import {
   BEFORE_SEND_GATES,
   clinicalClaimGate,
@@ -158,7 +158,7 @@ function bodyExecute(ancora: string, end: string): string {
 describe("gate wiring — organization choice arrives at send_message", () => {
   it("send_message is set by the organization layer, with default off", () => {
     expect(bodyExecute("send_message: tool({", "update_lead_state: tool({")).toMatch(
-      /enforceClinicalClaim:\s*camadaLigada\(camadas\.afirmacao_clinica,\s*false\)/,
+      /enforceClinicalClaim:\s*isLayerEnabled\(camadas\.afirmacao_clinica,\s*false\)/,
     );
   });
 
@@ -178,18 +178,18 @@ describe("gate wiring — organization choice arrives at send_message", () => {
     const body = bodyExecute("send_message: tool({", "update_lead_state: tool({");
     expect(body).toMatch(/chain\.code === 'clinical_claim'/);
     expect(body).toMatch(/clinicalClaimVetoCount \+= 1/);
-    expect(body).toMatch(/clinicalClaimVetoCount >= MAX_VETOS_DE_AFIRMACAO_CLINICA/);
+    expect(body).toMatch(/clinicalClaimVetoCount >= MAX_CLINICAL_CLAIM_VETOES/);
     const block = body.slice(body.indexOf("chain.code === 'clinical_claim'"));
     expect(block.slice(0, block.indexOf("internal_vocabulary_leak"))).toMatch(/openCase\(/);
     expect(SOURCE_INBOUND).not.toMatch(/enforceClinicalClaim:\s*false/);
   });
 
   it("the fail-safe ceiling leaves at least ONE chance for a rewrite", () => {
-    expect(MAX_VETOS_DE_AFIRMACAO_CLINICA).toBeGreaterThanOrEqual(2);
+    expect(MAX_CLINICAL_CLAIM_VETOES).toBeGreaterThanOrEqual(2);
   });
 
   it("the agent's weapon preview is the same as the real shift - otherwise the on-screen test lies", () => {
-    expect(SOURCE_PREVIEW).toMatch(/lerCamadasDaOrg/);
+    expect(SOURCE_PREVIEW).toMatch(/readOrganizationLayers/);
     expect(SOURCE_PREVIEW).toMatch(/clinicalClaimEnforced:/);
   });
 });

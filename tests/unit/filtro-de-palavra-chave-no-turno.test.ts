@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { lerFiltroDePalavraChave } from "@/lib/agent-engine/agent/palavra-chave-do-gatilho";
+import { readKeywordFilter } from "@/lib/agent-engine/agent/palavra-chave-do-gatilho";
 
 const mocks = vi.hoisted(() => ({
   passagem: vi.fn(),
@@ -19,7 +19,7 @@ vi.mock("@/lib/agent-engine/agent/human-handoff", async (importOriginal) => ({
 }));
 vi.mock("@/lib/agent-engine/agent/aviso-de-escalacao", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  avisarLeadDaEscalacao: mocks.aviso,
+  notifyLeadOfEscalation: mocks.aviso,
 }));
 vi.mock("@/lib/agent-engine/cron/scheduler", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -36,7 +36,7 @@ const JOB = "55555555-5555-4555-8555-555555555555";
 const MESSAGE = "66666666-6666-4666-8666-666666666666";
 
 
-const FILTER = lerFiltroDePalavraChave({
+const FILTER = readKeywordFilter({
   events: ["message"],
   filters: { ignore_groups: true, ignore_self: true, keyword_regex: "orçamento|pedido" },
 })!;
@@ -506,7 +506,7 @@ describe("#3142 — filter decides INPUT, not each message", () => {
   it("CONTROL — open failure remains open: broken regex does not become a gag", async () => {
 
 
-    const broken = lerFiltroDePalavraChave({ filters: { keyword_regex: "(orçamento" } });
+    const broken = readKeywordFilter({ filters: { keyword_regex: "(orçamento" } });
     expect(broken).toBeNull();
     const pool = poolWith([text("outbound", "Hi!", 0), PURCHASE_BLUE], PURCHASE_BLUE);
     await expect(shift(pool, broken, logFalse())).rejects.toThrow(/LLM config/);
@@ -525,8 +525,8 @@ describe("wiring — the gate comes AFTER the two detections", () => {
     const t = SOURCE.slice(i);
     const handoff = t.indexOf("detectHumanHandoffRequest(texto)");
     const optOut = t.indexOf("detectAmbiguousOptOut(texto)");
-    const filter = t.indexOf("turnoDisparaNasMensagens(");
-    const window = t.indexOf("msAteAJanelaAbrir(agentConfig.janelaDeAtendimento");
+    const filter = t.indexOf("turnTriggersOnMessages(");
+    const window = t.indexOf("msUntilWindowOpens(agentConfig.janelaDeAtendimento");
     expect(handoff, "a detecção de pedido de humano não está no turno").toBeGreaterThan(-1);
     expect(optOut, "a detecção de opt-out não está no turno").toBeGreaterThan(-1);
     expect(filter, "o portão do filtro sumiu do turno").toBeGreaterThan(-1);
@@ -547,7 +547,7 @@ describe("wiring — the gate comes AFTER the two detections", () => {
   it("the gate reads the anchor of the agent that will respond, BEFORE judging the message", () => {
     const i = SOURCE.indexOf("async function executarTurnoDoAgente(");
     const t = SOURCE.slice(i);
-    const reading = t.indexOf("agenteJaRespondeuNoAtendimento(pool");
+    const reading = t.indexOf("agentHasRepliedInCustomerService(pool");
     expect(reading, "a leitura da âncora sumiu do turno").toBeGreaterThan(-1);
     expect(t, "a âncora precisa ser do agente que vai responder").toMatch(
       /agentId: agentConfig\.agentId/,
@@ -555,7 +555,7 @@ describe("wiring — the gate comes AFTER the two detections", () => {
     expect(t, "o portão parou de consultar a âncora").toMatch(/!agenteJaEngajado/);
 
 
-    expect(reading).toBeLessThan(t.indexOf("turnoDisparaNasMensagens("));
+    expect(reading).toBeLessThan(t.indexOf("turnTriggersOnMessages("));
   });
 
   it("the router sticky is NOT the anchor anymore", () => {

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   __test_fitToBudget,
-  historicoComOModeloFixado,
+  historyWithPinnedTemplate,
 } from "@/lib/agent-engine/edge/crm/get-lead-context";
 
 const base = {
@@ -25,10 +25,10 @@ const row = (id: string, body: string, minute: number, extra: { type?: string; f
   ...(extra.fixado ? { fixado: true } : {}),
 });
 
-describe("historicoComOModeloFixado", () => {
+describe("historyWithPinnedTemplate", () => {
   it("outside the window: enter, in chronological order", () => {
     const ofMoreNew = [row("m2", "sim", 2), row("m1", "oi", 1), row("t", "OFERTA", 0, { type: "template", fixado: true })];
-    expect(historicoComOModeloFixado(ofMoreNew).map((l) => l.body)).toEqual(["OFERTA", "oi", "sim"]);
+    expect(historyWithPinnedTemplate(ofMoreNew).map((l) => l.body)).toEqual(["OFERTA", "oi", "sim"]);
   });
 
   it("already in the window: the pinned copy exits and nothing is repeated", () => {
@@ -37,7 +37,7 @@ describe("historicoComOModeloFixado", () => {
       row("t", "OFERTA", 1, { type: "template" }),
       row("t", "OFERTA", 1, { type: "template", fixado: true }),
     ];
-    expect(historicoComOModeloFixado(ofMoreNew).map((l) => l.body)).toEqual(["OFERTA", "sim"]);
+    expect(historyWithPinnedTemplate(ofMoreNew).map((l) => l.body)).toEqual(["OFERTA", "sim"]);
   });
 });
 

@@ -8,7 +8,7 @@ import { FonteNaoLiberadaError } from "@/lib/external-db/dialeto";
 import { LeituraInvalidaError, montarConsulta } from "@/lib/external-db/leitura";
 import type { ConexaoExterna, TabelaExterna } from "@/lib/external-db/types";
 import type { McpContext } from "@/lib/mcp/types";
-import { criarProcedenciaDeImagens } from "@/lib/agent-engine/agent/imagem-por-url";
+import { createImageProvenance } from "@/lib/agent-engine/agent/imagem-por-url";
 
 import { crmDescribeExternalData, crmQueryExternalData, motivoDoVazioExterno } from "./dados-externos";
 
@@ -200,7 +200,7 @@ describe("crm_query_external_data", () => {
       { connection_id: "conn-1", schema: "public", tabela: "assinaturas", limite: 20 },
       ctxFake(),
     );
-    const provenance = criarProcedenciaDeImagens();
+    const provenance = createImageProvenance();
     provenance.registrar(r, {});
     expect(provenance.viu(photo)).toBe(true);
     expect(provenance.viu("https://exemplo.test/casas/2.jpg")).toBe(false);

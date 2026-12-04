@@ -10,8 +10,8 @@ import { type GateContext } from "@/lib/agent-engine/guardrails/before-send";
 import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";
 import { SPINNING_DEFAULTS } from "@/lib/agent-engine/spinning/defaults";
 import {
-  PASTA_DE_TESTE_DE_MIDIA,
-  prepararFotosDoProduto,
+  MEDIA_TEST_FOLDER,
+  prepareProductPhotos,
 } from "@/lib/agent-engine/agent/fotos-do-produto";
 import {
   applyPreviewPolicy,
@@ -85,9 +85,9 @@ function scenario(
   const prepare = opts.semPreparador
     ? undefined
     : (code: string) =>
-        prepararFotosDoProduto(db, copy, {
+        prepareProductPhotos(db, copy, {
           tenantId: ORG,
-          conversationId: PASTA_DE_TESTE_DE_MIDIA,
+          conversationId: MEDIA_TEST_FOLDER,
           codigo: code,
         });
   const tools = applyPreviewPolicy(
@@ -125,12 +125,12 @@ describe("dry-run prepares product media like actual shipping (#2490)", () => {
         anexos: [
           {
             kind: "image",
-            storagePath: `${ORG}/${PASTA_DE_TESTE_DE_MIDIA}/catalogo-11111111-2222-4333-8444-555555555555.jpg`,
+            storagePath: `${ORG}/${MEDIA_TEST_FOLDER}/catalogo-11111111-2222-4333-8444-555555555555.jpg`,
             mime: "image/jpeg",
           },
           {
             kind: "image",
-            storagePath: `${ORG}/${PASTA_DE_TESTE_DE_MIDIA}/catalogo-66666666-7777-4888-8999-000000000000.png`,
+            storagePath: `${ORG}/${MEDIA_TEST_FOLDER}/catalogo-66666666-7777-4888-8999-000000000000.png`,
             mime: "image/png",
           },
         ],
@@ -151,11 +151,11 @@ describe("dry-run prepares product media like actual shipping (#2490)", () => {
     await call({ body: "Segue a foto", produto_codigo: "IP15" });
 
     expect(copias).toEqual([
-      [COVER, `${ORG}/${PASTA_DE_TESTE_DE_MIDIA}/catalogo-11111111-2222-4333-8444-555555555555.jpg`],
+      [COVER, `${ORG}/${MEDIA_TEST_FOLDER}/catalogo-11111111-2222-4333-8444-555555555555.jpg`],
     ]);
 
 
-    expect(copias.every(([, destination]) => destination.startsWith(`${ORG}/${PASTA_DE_TESTE_DE_MIDIA}/`))).toBe(
+    expect(copias.every(([, destination]) => destination.startsWith(`${ORG}/${MEDIA_TEST_FOLDER}/`))).toBe(
       true,
     );
   });
@@ -238,10 +238,10 @@ describe("dry-run prepares product media like actual shipping (#2490)", () => {
     expect(start).toBeGreaterThan(-1);
     expect(end).toBeGreaterThan(start);
     const block = source.slice(start, end);
-    expect(block).toContain("prepararFotosDoProduto(pool, copiarFotoNoStorage(");
-    expect(block).toContain(`conversationId: PASTA_DE_TESTE_DE_MIDIA`);
+    expect(block).toContain("prepareProductPhotos(pool, copyPhotoInStorage(");
+    expect(block).toContain(`conversationId: MEDIA_TEST_FOLDER`);
 
     const send = source.slice(source.indexOf("send_message: tool({"), source.indexOf("update_lead_state: tool({"));
-    expect(send).toContain("prepararFotosDoProduto(pool, copiarFotoNoStorage(runLog),");
+    expect(send).toContain("prepareProductPhotos(pool, copyPhotoInStorage(runLog),");
   });
 });

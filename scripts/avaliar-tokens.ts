@@ -7,7 +7,7 @@ import { countTokens } from "gpt-tokenizer/encoding/o200k_base";
 import type pg from "pg";
 import { z } from "zod";
 
-import type { AvaliacaoDaConversa } from "@/lib/agent-engine/agent/abertura/comparar-fechamentos";
+import type { ConversationEvaluation } from "@/lib/agent-engine/agent/abertura/comparar-fechamentos";
 
 import {
   BRACOS,
@@ -494,9 +494,9 @@ async function report(): Promise<void> {
   const evaluationLocal3 = evaluationRequested();
   if (evaluationLocal3 === "G") {
     const filesLocal = require("entrada").split(",").map((a) => a.trim());
-    const byModel = new Map<string, AvaliacaoDaConversa[]>();
+    const byModel = new Map<string, ConversationEvaluation[]>();
     for (const a of filesLocal) {
-      const r: { agente: string; economico: string; conversas: AvaliacaoDaConversa[]; interrompido?: string | null } = JSON.parse(readFileSync(a, "utf8"));
+      const r: { agente: string; economico: string; conversas: ConversationEvaluation[]; interrompido?: string | null } = JSON.parse(readFileSync(a, "utf8"));
       if (r.interrompido) writeLocal(`# ${a}: interrompido — ${r.interrompido}`);
       const key = `${r.agente} → ${r.economico}`;
       byModel.set(key, [...(byModel.get(key) ?? []), ...r.conversas]);

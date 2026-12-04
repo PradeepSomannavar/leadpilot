@@ -1,4 +1,41 @@
-# W3-01 checkpoint — EXP-02 verification
+# W3-01 checkpoint — paused during EXP-03
+
+## Latest pause — user requested stop
+
+- Worktree: `C:/Users/Asus/lp-wt/W1-INTEGRATION`, branch `en/W3-01-identifiers`.
+- EXP-02 is committed and pushed as **`bc33361a3`**. Its verification below is complete
+  only at the focused-map level, not the full migration gate.
+- **EXP-03 is applied but NOT accepted.** Dry run and apply each reported
+  `{ renamed: 778, files: 513, failed: [] }`.
+- Fixed two local collisions (`reason`, `holidayContextBlock`), missed barrel consumers,
+  133 mock export keys in 60 files, source-reading guard references and 11 script imports.
+  Production literal audit: **249 files checked, 0 literal changes**.
+- First typecheck failed; its reported issues were repaired. The subsequent typecheck log
+  contains no diagnostics, but its shell completion/exit was lost to `Shell.NotFoundError`.
+  **Do not treat the exit as verified; rerun typecheck.**
+- Focused test runner selected **297 changed unit-test paths**. Saved exit ledger has
+  **12/12 head batches and 11/12 base batches**. The missing base batch starts at offset 275.
+  The runner is no longer present; stop check found no `w3-exp03-test-pair.cjs` process.
+- Some head batches have more failures than base (e.g. offsets 25, 50, 175).
+  **Regressions remain untriaged. Do not commit this as a finished map, or start EXP-04.**
+- Results: `test-results/english-migration/w3-01/exp03/` (ignored, local evidence).
+  `focused-exits.json` records captured batch exits; individual JSON/log files are retained.
+  Temp logs/helpers were copied into that directory when pausing.
+- No full unit, lint, build, DB, E2E or shell gate has run for EXP-03.
+
+### Resume EXP-03
+
+1. Inspect `git status`, `git log -3 --oneline`, and the checkpoint commit/push state.
+2. Read `exp03/focused-files.json`, `focused-exits.json` and existing JSON reports.
+   Run **only the missing base batch** (last 22 paths, offset 275) before comparing.
+3. Compare head/base assertion identities AND suite-load errors, not just failure totals.
+   Triage extra failures; preserve runtime strings/keys, including runtime error class names.
+4. Rerun repaired tests, typecheck, the reference scanner, and `git diff --check`.
+   Full-map scans must use `MIGRATION_MAP=docs/english-migration/maps/04-identifiers/W2-EXP-03.json`.
+5. Commit/push the completed EXP-03 fixes only after verification; then EXP-04.
+
+The sections below record EXP-02 and earlier history; their references to "next map" are
+superseded by this pause section.
 
 ## Resume here
 

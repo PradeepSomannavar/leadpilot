@@ -6,8 +6,8 @@ import type { NextRequest } from "next/server";
 import { z } from "zod";
 
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
-import { llmEdgeConfigFromEnv, temIaDeSempre } from "@/lib/agent-engine/edge/llm/credentials";
-import { camadasEfetivas } from "@/lib/agent-engine/guardrails/camadas-da-org";
+import { llmEdgeConfigFromEnv, hasUsualAi } from "@/lib/agent-engine/edge/llm/credentials";
+import { effectiveLayers } from "@/lib/agent-engine/guardrails/camadas-da-org";
 import { haQuemAtendaAOrganizacao } from "@/lib/ai/agents/quem-atende-a-sessao";
 import { credencialEmUsoPeloJev, PROVEDOR_DO_JEV } from "@/lib/ai/decisao/credencial";
 import {
@@ -107,7 +107,7 @@ function perTask(
   c: ConfigDoJev,
   observation: Readonly<Record<string, Agreement>>,
   noticed: Readonly<Record<string, Noticed>>,
-  camadas: ReturnType<typeof camadasEfetivas>,
+  camadas: ReturnType<typeof effectiveLayers>,
   routerAsks: boolean,
   noAgent: SemAtendente | null,
   flowClassifies: boolean,
@@ -461,7 +461,7 @@ export async function GET(): Promise<Response> {
       .limit(1, { referencedTable: "inscricoes" }),
     // The ROUTER's usual AI is the turn's question (`temIaDeSempre`), not the
     // mood's:
-    (async () => temIaDeSempre(getRequestPool(), llmEdgeConfigFromEnv(env), org.orgId))().catch(() => false),
+    (async () => hasUsualAi(getRequestPool(), llmEdgeConfigFromEnv(env), org.orgId))().catch(() => false),
   ]);
 
   const error =
@@ -535,7 +535,7 @@ export async function GET(): Promise<Response> {
         config,
         { ...observations.porTarefa, [TAREFA_DO_CLIMA.id]: moodAgreement },
         noticed.porTarefa,
-        camadasEfetivas(camadasRes.data ?? []),
+        effectiveLayers(camadasRes.data ?? []),
         algumRoteadorQuePergunta(routersRes.data ?? []),
         noAgent,
         algumFluxoQueClassifica([
@@ -664,7 +664,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
     // Decision B (doc 89): without the usual AI, Jev doesn't route on its own. The turn
     // checks again on every message;
     if (body.modo_roteador === "sob_demanda" &&
-      !(await temIaDeSempre(getRequestPool(), llmEdgeConfigFromEnv(env), org.orgId))) {
+      !(await hasUsualAi(getRequestPool(), llmEdgeConfigFromEnv(env), org.orgId))) {
       return fail("jev_sem_ia_de_sempre", t(ROTEADOR_SOB_DEMANDA_SEM_IA), 422, { requestId });
     }
     change.modo_roteador = body.modo_roteador;

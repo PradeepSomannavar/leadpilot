@@ -35,7 +35,7 @@ import {
 } from "@/hooks/ai/useOrgMemory";
 import { useT } from "@/hooks/i18n/useT";
 import { countPayloadTokens } from "@/lib/ai/estimativa-de-tokens";
-import { entradasVigentes, renderOrgMemory } from "@/lib/agent-engine/agent/org-memory";
+import { activeEntries, renderOrgMemory } from "@/lib/agent-engine/agent/org-memory";
 import {
   definirLimiteDoPesoDaMemoria,
   type ErroLimiteDoPeso,
@@ -86,7 +86,7 @@ export function pesoDaMemoriaEmTokens(
   return countPayloadTokens(
     renderOrgMemory({
       content: content.trim() === "" ? null : content,
-      entries: entradasVigentes(
+      entries: activeEntries(
         entries.filter((e) => e.status === "active"),
         today,
       ),

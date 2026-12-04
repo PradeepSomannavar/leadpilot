@@ -4,7 +4,7 @@
 
 import { createHash } from "node:crypto";
 
-import { resumir, type AvaliacaoDaConversa } from "@/lib/agent-engine/agent/abertura/comparar-fechamentos";
+import { summarize, type ConversationEvaluation } from "@/lib/agent-engine/agent/abertura/comparar-fechamentos";
 
 
 
@@ -484,8 +484,8 @@ export const CRITERIOS_G = {
   minimos: { promessas: 150, prazos: 50, intencoes: 150, comAnterior: 100, turnos: 300 },
 };
 
-export function vereditoG(conversationsLocal: readonly AvaliacaoDaConversa[], c = CRITERIOS_G): Veredito & { resumo: ReturnType<typeof resumir> } {
-  const r = resumir(conversationsLocal);
+export function vereditoG(conversationsLocal: readonly ConversationEvaluation[], c = CRITERIOS_G): Veredito & { resumo: ReturnType<typeof summarize> } {
+  const r = summarize(conversationsLocal);
   const rowsLocal2: string[] = [];
   const reasonsLocal2: string[] = [];
   let resultLocal2: Veredito["resultado"] = "aprova";

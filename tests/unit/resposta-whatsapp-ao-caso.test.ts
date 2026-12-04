@@ -32,7 +32,7 @@ vi.mock("@/lib/escalacao/aviso-ao-suporte.handler", () => ({
   }),
 }));
 vi.mock("@/lib/agent-engine/pacing/ledger-supabase", () => ({
-  criarPacingDoCanal: async () => ({ decide: mocks.decide, registraEnvio: mocks.register }),
+  createChannelPacing: async () => ({ decide: mocks.decide, registraEnvio: mocks.register }),
 }));
 
 function db(options: { enabled?: boolean; result?: string; error?: boolean; jid?: string } = {}) {

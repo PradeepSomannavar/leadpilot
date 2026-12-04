@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { sendMessageHandler } from '@/app/api/v1/messages/_handler';
-import { corpoDoEnvio } from '@/lib/agent-engine/edge/crm/send-message';
+import { sendBody } from '@/lib/agent-engine/edge/crm/send-message';
 import type { HandlerCtx } from '@/lib/api/handlers/types';
 import { deriveActor } from '@/lib/mcp/auth';
 import type { SendMessageInput } from '@/lib/schemas';
@@ -502,7 +502,7 @@ describe('sendMessageHandler — company stuff via the same media path', () => {
   const MATERIAL = '66666666-6666-4666-8666-666666666666';
   const PATH = `${ORG}/${CONV}/material-77777777-7777-4777-8777-777777777777.pdf`;
   const bodyMaterial = () =>
-    corpoDoEnvio(
+    sendBody(
       {
         tenantId: ORG,
         leadId: 'lead',

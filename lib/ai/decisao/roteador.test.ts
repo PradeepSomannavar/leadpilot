@@ -3,11 +3,11 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { LoadedRouter, RouterMember } from "@/lib/agent-engine/agent/router-config";
 import {
-  avaliarAgentePeloPublico,
-  ErroDeLeituraDoPublico,
-  filtrarMembrosPeloPublico,
+  evaluateAgentByAudience,
+  AudienceReadError,
+  filterMembersByAudience,
 } from "@/lib/agent-engine/agent/publico-no-roteador";
-import type { FatosDoContato, PublicoDoAgente } from "@/lib/agent-engine/agent/publico-do-gatilho";
+import type { ContactFacts, AgentAudience } from "@/lib/agent-engine/agent/publico-do-gatilho";
 import { registrarFalha } from "@/lib/ai/decisao/disjuntor";
 import {
   consultarJevNoRoteador,
@@ -538,7 +538,7 @@ describe("#3917 — CRM context enters the question sent to Jev", () => {
   });
 });
 
-function emptyAudience(over: Partial<PublicoDoAgente> = {}): PublicoDoAgente {
+function emptyAudience(over: Partial<AgentAudience> = {}): AgentAudience {
   return {
     incluirEtiquetas: [],
     excluirEtiquetas: [],
@@ -563,14 +563,14 @@ function testRouter(members: RouterMember[]): LoadedRouter {
   };
 }
 
-const CLIENT: FatosDoContato = { etiquetas: ["cliente ativo"], funisAbertos: [], origem: "whatsapp" };
+const CLIENT: ContactFacts = { etiquetas: ["cliente ativo"], funisAbertos: [], origem: "whatsapp" };
 
 describe("filtrarMembrosPeloPublico — a blocked member never becomes a question (#3722)", () => {
   it("without a declared audience, returns the SAME router and does NOT read contact facts", async () => {
     const router = testRouter(MEMBERS);
     const readFacts = vi.fn(async () => CLIENT);
 
-    const filter = await filtrarMembrosPeloPublico(router, readFacts);
+    const filter = await filterMembersByAudience(router, readFacts);
 
     expect(filter.router).toBe(router);
     expect(filter.avaliado).toBe(false);
@@ -584,7 +584,7 @@ describe("filtrarMembrosPeloPublico — a blocked member never becomes a questio
       { ...MEMBERS[1]!, agentName: "Suporte", publico: null },
     ]);
 
-    const filter = await filtrarMembrosPeloPublico(router, async () => CLIENT);
+    const filter = await filterMembersByAudience(router, async () => CLIENT);
 
     expect(filter.router.members.map((m) => m.agentId)).toEqual(["agente-suporte"]);
     expect(filter.elegiveis).toBe(1);
@@ -613,8 +613,8 @@ describe("filtrarMembrosPeloPublico — a blocked member never becomes a questio
       throw new Error("banco fora");
     });
 
-    await expect(filtrarMembrosPeloPublico(router, readFacts)).rejects.toBeInstanceOf(
-      ErroDeLeituraDoPublico,
+    await expect(filterMembersByAudience(router, readFacts)).rejects.toBeInstanceOf(
+      AudienceReadError,
     );
   });
 });
@@ -622,13 +622,13 @@ describe("filtrarMembrosPeloPublico — a blocked member never becomes a questio
 describe("avaliarAgentePeloPublico — router fallback also has an audience (#3722)", () => {
   it("without a declared audience, reads no facts and generates no candidate", async () => {
     const readFacts = vi.fn(async () => CLIENT);
-    const candidateItem = await avaliarAgentePeloPublico("fb", "Fallback", null, readFacts, 2);
+    const candidateItem = await evaluateAgentByAudience("fb", "Fallback", null, readFacts, 2);
     expect(candidateItem).toBeNull();
     expect(readFacts).not.toHaveBeenCalled();
   });
 
   it("with an audience, returns the candidate and traced decision", async () => {
-    const candidateItem = await avaliarAgentePeloPublico(
+    const candidateItem = await evaluateAgentByAudience(
       "fb",
       "Fallback",
       emptyAudience({ excluirEtiquetas: ["cliente ativo"] }),

@@ -30,7 +30,7 @@ export function hashNormalized(normalized: string): string {
 }
 
 
-export function colisoesNaJanela(input: SpinningInput): number {
+export function collisionsInWindow(input: SpinningInput): number {
   const { knobs } = input;
   const normalized = normalizeCopy(input.candidate);
 
@@ -59,7 +59,7 @@ export function colisoesNaJanela(input: SpinningInput): number {
 
 export function decideSpinning(input: SpinningInput): SpinningDecision {
   const { knobs } = input;
-  const matchCount = colisoesNaJanela(input);
+  const matchCount = collisionsInWindow(input);
 
   if (matchCount >= knobs.repetitionThreshold) {
 

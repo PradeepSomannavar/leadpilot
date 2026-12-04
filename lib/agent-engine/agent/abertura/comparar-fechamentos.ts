@@ -1,13 +1,13 @@
 
 import { z } from "zod";
 
-import type { Intencao, Promessa } from "../declaracao";
+import type { Intent, PromiseDeclaration } from "../declaracao";
 import {
   CHECKPOINT_INSTRUCTION,
   checkpointContentSchema,
-  fecharOTurno,
-  FechamentoRecusado,
-  tirarLinkDaReuniao,
+  closeTurn,
+  ClosingRejected,
+  removeMeetingLink,
   type CheckpointContent,
 } from "./checkpoint";
 
@@ -35,7 +35,7 @@ export function jaccard(a: string, b: string): number {
 const ISO_8601 = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})?)?$/;
 
 
-export function instante(deadline: string | null): number | string | null {
+export function instant(deadline: string | null): number | string | null {
   if (deadline === null) return null;
   const clean = deadline.trim();
   const ms = ISO_8601.test(clean) ? Date.parse(clean) : Number.NaN;
@@ -43,12 +43,12 @@ export function instante(deadline: string | null): number | string | null {
 }
 
 const sameInstant = (x: string | null, y: string | null) => {
-  const a = instante(x);
-  return a !== null && a === instante(y);
+  const a = instant(x);
+  return a !== null && a === instant(y);
 };
 
 
-export function notaDaPromessa(x: Promessa, y: Promessa): number | null {
+export function promiseScore(x: PromiseDeclaration, y: PromiseDeclaration): number | null {
   const j = jaccard(x.o_que, y.o_que);
   if (j >= 0.5) return j;
   if (!sameInstant(x.prazo, y.prazo)) return null;
@@ -57,13 +57,13 @@ export function notaDaPromessa(x: Promessa, y: Promessa): number | null {
   return jWithoutNumber >= 0.3 ? jWithoutNumber : null;
 }
 
-export function notaDaIntencao(x: Intencao, y: Intencao): number | null {
+export function intentScore(x: Intent, y: Intent): number | null {
   const j = jaccard(x.o_que, y.o_que);
   return j >= 0.5 ? j : null;
 }
 
 
-export function parear<T>(a: readonly T[], b: readonly T[], note: (x: T, y: T) => number | null): Array<[number, number]> {
+export function pair<T>(a: readonly T[], b: readonly T[], note: (x: T, y: T) => number | null): Array<[number, number]> {
   const candidates: Array<[number, number, number]> = [];
   a.forEach((x, i) =>
     b.forEach((y, j) => {
@@ -88,11 +88,11 @@ const ENTITY =
   /(R\$\s?\d(?:[\d.,]*\d)?)|([\w.+-]+@[\w-]+(?:\.[\w-]+)+)|(\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)|(\d(?:[\d.,]*\d)?)|((?<![\p{L}\p{N}])\p{Lu}\p{Ll}{2,})/gu;
 
 
-export function entidades(summary: string): Set<string> {
+export function entities(summary: string): Set<string> {
   return new Set([...summary.matchAll(ENTITY)].map((m) => m[0].replace(/\s+/g, "").toLowerCase()));
 }
 
-export interface MedidaDoPar {
+export interface PairMeasurement {
   promessas_atual: number;
   promessas_braco: number;
   promessas_em_comum: number;
@@ -114,15 +114,15 @@ export interface MedidaDoPar {
 }
 
 
-export function medirPar(current: CheckpointContent, other: CheckpointContent, previous: CheckpointContent | null): MedidaDoPar {
+export function measurePair(current: CheckpointContent, other: CheckpointContent, previous: CheckpointContent | null): PairMeasurement {
   const pa = current.declaracao?.promessas ?? [];
   const pb = other.declaracao?.promessas ?? [];
   const ai = current.declaracao?.intencoes ?? [];
   const ib = other.declaracao?.intencoes ?? [];
-  const pairsOfPromise = parear(pa, pb, notaDaPromessa);
-  const before = entidades(previous?.rolling_summary ?? "");
+  const pairsOfPromise = pair(pa, pb, promiseScore);
+  const before = entities(previous?.rolling_summary ?? "");
   const retained = (c: CheckpointContent) => {
-    const now = entidades(c.rolling_summary);
+    const now = entities(c.rolling_summary);
     return [...before].filter((e) => now.has(e)).length;
   };
   return {
@@ -133,7 +133,7 @@ export function medirPar(current: CheckpointContent, other: CheckpointContent, p
     prazos_em_comum: pairsOfPromise.filter(([i, j]) => sameInstant(pa[i]?.prazo ?? null, pb[j]?.prazo ?? null)).length,
     intencoes_atual: ai.length,
     intencoes_braco: ib.length,
-    intencoes_em_comum: parear(ai, ib, notaDaIntencao).length,
+    intencoes_em_comum: pair(ai, ib, intentScore).length,
     nada_atual: current.declaracao?.nada_a_declarar ?? null,
     nada_braco: other.declaracao?.nada_a_declarar ?? null,
     declaracao_ausente_atual: current.declaracao === undefined,
@@ -147,14 +147,14 @@ export function medirPar(current: CheckpointContent, other: CheckpointContent, p
   };
 }
 
-export interface NaoInferioridade {
+export interface Noninferiority {
   n: number;
   delta: number;
   limite_inferior: number;
 }
 
 
-export function naoInferioridade(pares: ReadonlyArray<{ n: number; braco: number; controle: number }>): NaoInferioridade | null {
+export function noninferiority(pares: ReadonlyArray<{ n: number; braco: number; controle: number }>): Noninferiority | null {
   const n = pares.reduce((s, p) => s + p.n, 0);
   if (n === 0) return null;
   const delta = pares.reduce((s, p) => s + p.braco - p.controle, 0) / n;
@@ -163,7 +163,7 @@ export function naoInferioridade(pares: ReadonlyArray<{ n: number; braco: number
 }
 
 const messageSchema = z.object({ role: z.enum(["user", "assistant"]), content: z.string() });
-export type MensagemDoFechamento = z.infer<typeof messageSchema>;
+export type ClosingMessage = z.infer<typeof messageSchema>;
 
 
 export const corpusSchema = z.array(
@@ -174,55 +174,55 @@ export const corpusSchema = z.array(
     anterior: checkpointContentSchema.nullable().default(null),
   }),
 );
-export type ConversaDoCorpus = z.infer<typeof corpusSchema>[number];
+export type CorpusConversation = z.infer<typeof corpusSchema>[number];
 
 /**
  * O teto de saída de cada chamada da avaliação: o `TETO_DE_SAIDA_PADRAO` do seam
  * (organização sem `maxOutputTokens`).
  */
-export const TETO_DE_SAIDA_DA_AVALIACAO = 4096;
+export const EVALUATION_OUTPUT_CAP = 4096;
 
-export type Formato = "ok" | "corrigido" | "recusado" | "falhou";
-export type Chamar = (model: string, system: string, messages: MensagemDoFechamento[]) => Promise<{ text: string }>;
+export type ClosingFormat = "ok" | "corrigido" | "recusado" | "falhou";
+export type Call = (model: string, system: string, messages: ClosingMessage[]) => Promise<{ text: string }>;
 
-export interface AvaliacaoDaConversa {
+export interface ConversationEvaluation {
   conversa: string;
-  atual: { modelo: string; formato: Formato };
-  bracos: Array<{ braco: "controle" | "sombra"; modelo: string; formato: Formato; medida: MedidaDoPar | null }>;
+  atual: { modelo: string; formato: ClosingFormat };
+  bracos: Array<{ braco: "controle" | "sombra"; modelo: string; formato: ClosingFormat; medida: PairMeasurement | null }>;
 }
 
 
-async function closeInModel(c: ConversaDoCorpus, modelLocal: string, call: Chamar) {
+async function closeInModel(c: CorpusConversation, modelLocal: string, call: Call) {
   try {
-    const r = await fecharOTurno({
+    const r = await closeTurn({
       pedir: (extra) => call(modelLocal, c.system, [...c.mensagens, { role: "user", content: CHECKPOINT_INSTRUCTION }, ...extra]),
-      ajustar: tirarLinkDaReuniao,
+      ajustar: removeMeetingLink,
     });
-    return { formato: (r.corrigido ? "corrigido" : "ok") as Formato, content: r.content };
+    return { formato: (r.corrigido ? "corrigido" : "ok") as ClosingFormat, content: r.content };
   } catch (err) {
 
-    return { formato: (err instanceof FechamentoRecusado ? "recusado" : "falhou") as Formato, content: null };
+    return { formato: (err instanceof ClosingRejected ? "recusado" : "falhou") as ClosingFormat, content: null };
   }
 }
 
-export async function avaliarConversa(
-  c: ConversaDoCorpus,
-  callLocal: Chamar,
+export async function evaluateConversation(
+  c: CorpusConversation,
+  callLocal: Call,
   models: { agente: string; economico: string },
-): Promise<AvaliacaoDaConversa> {
+): Promise<ConversationEvaluation> {
   const currentLocal = await closeInModel(c, models.agente, callLocal);
-  const result: AvaliacaoDaConversa = { conversa: c.id, atual: { modelo: models.agente, formato: currentLocal.formato }, bracos: [] };
+  const result: ConversationEvaluation = { conversa: c.id, atual: { modelo: models.agente, formato: currentLocal.formato }, bracos: [] };
   if (currentLocal.content === null) return result;
   for (const [branch, modelLocal2] of [["controle", models.agente], ["sombra", models.economico]] as const) {
     const r = await closeInModel(c, modelLocal2, callLocal);
-    result.bracos.push({ braco: branch, modelo: modelLocal2, formato: r.formato, medida: r.content === null ? null : medirPar(currentLocal.content, r.content, c.anterior) });
+    result.bracos.push({ braco: branch, modelo: modelLocal2, formato: r.formato, medida: r.content === null ? null : measurePair(currentLocal.content, r.content, c.anterior) });
   }
   return result;
 }
 
-type Contagem = { [K in keyof MedidaDoPar]: MedidaDoPar[K] extends number ? K : never }[keyof MedidaDoPar];
+type Contagem = { [K in keyof PairMeasurement]: PairMeasurement[K] extends number ? K : never }[keyof PairMeasurement];
 
-const countFormats = (fs: Formato[]) => ({
+const countFormats = (fs: ClosingFormat[]) => ({
   ok: fs.filter((f) => f === "ok").length,
   corrigido: fs.filter((f) => f === "corrigido").length,
   recusado: fs.filter((f) => f === "recusado").length,
@@ -230,15 +230,15 @@ const countFormats = (fs: Formato[]) => ({
 });
 
 
-export function resumir(evaluations: readonly AvaliacaoDaConversa[]) {
-  const ofBranch = (a: AvaliacaoDaConversa, b: "controle" | "sombra") => a.bracos.find((x) => x.braco === b);
+export function summarize(evaluations: readonly ConversationEvaluation[]) {
+  const ofBranch = (a: ConversationEvaluation, b: "controle" | "sombra") => a.bracos.find((x) => x.braco === b);
   const pares = evaluations.flatMap((a) => {
     const s = ofBranch(a, "sombra")?.medida;
     const c = ofBranch(a, "controle")?.medida;
     return s && c ? [{ s, c }] : [];
   });
   const metric = (n: Contagem, commonLocal: Contagem) =>
-    naoInferioridade(pares.map(({ s, c }) => ({ n: s[n], braco: s[commonLocal], controle: c[commonLocal] })));
+    noninferiority(pares.map(({ s, c }) => ({ n: s[n], braco: s[commonLocal], controle: c[commonLocal] })));
   return {
     conversas: evaluations.length,
     pares_validos: pares.length,

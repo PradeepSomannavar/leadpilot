@@ -21,7 +21,7 @@ vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
-import { avisarLeadDaEscalacao } from "@/lib/agent-engine/agent/aviso-de-escalacao";
+import { notifyLeadOfEscalation } from "@/lib/agent-engine/agent/aviso-de-escalacao";
 import { avisarLeadDoCrm } from "@/lib/ai/handoff/aviso-ao-lead";
 
 const PHRASE = "Já chamei o time, pode ficar tranquilo!";
@@ -39,7 +39,7 @@ beforeEach(() => {
   send.mockResolvedValue({ status: "sent", error_code: null });
 });
 
-describe("shift sender (`avisarLeadDaEscalacao`)", () => {
+describe("shift sender (`notifyLeadOfEscalation`)", () => {
   const pool = { query: async () => ({ rows: [{ locale: "pt-BR" }] }) } as never;
   const ids = {
     tenantId: ORG,
@@ -50,7 +50,7 @@ describe("shift sender (`avisarLeadDaEscalacao`)", () => {
   };
 
   async function bodyLocal(reasonLocal: "suspeita_de_opt_out" | "pediu_humano"): Promise<string> {
-    await avisarLeadDaEscalacao(pool, ids, {
+    await notifyLeadOfEscalation(pool, ids, {
       motivo: reasonLocal,
       channel: {} as never,
       optedOutThisTurn: false,

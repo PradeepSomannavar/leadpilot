@@ -30,7 +30,7 @@ vi.mock("@/lib/ai/agents/quem-atende-a-sessao", () => ({ haQuemAtendaAOrganizaca
 const { temIaDeSempre: hasMainAi } = vi.hoisted(() => ({ temIaDeSempre: vi.fn(async () => true) }));
 vi.mock("@/lib/agent-engine/edge/llm/credentials", async (original) => ({
   ...(await original<typeof Credenciais>()),
-  temIaDeSempre: hasMainAi,
+  hasUsualAi: hasMainAi,
 }));
 
 const ORG = "22222222-2222-4222-8222-222222222222";

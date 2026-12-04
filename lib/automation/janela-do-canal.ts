@@ -3,10 +3,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { PACING_DEFAULTS, type PacingKnobs } from "@/lib/agent-engine/pacing/defaults";
 import {
-  janelaDeEnvioAberta,
-  proximaAberturaDaJanela,
+  isSendWindowOpen,
+  nextWindowOpening,
 } from "@/lib/agent-engine/pacing/engine";
-import { fusoDaJanela, parseDiasDaProspeccao, parseWarmupCaps } from "@/lib/agent-engine/pacing/store";
+import { windowTimeZone, parseProspectingDays, parseWarmupCaps } from "@/lib/agent-engine/pacing/store";
 import { logger } from "@/lib/logger";
 
 interface KnobRow {
@@ -50,10 +50,10 @@ export async function channelKnobs(
       channelSessionId,
       causa: error.message,
     });
-    return { ...PACING_DEFAULTS, timezone: fusoDaJanela(null, organizationTimezone) };
+    return { ...PACING_DEFAULTS, timezone: windowTimeZone(null, organizationTimezone) };
   }
   const row = data as KnobRow | null;
-  if (!row) return { ...PACING_DEFAULTS, timezone: fusoDaJanela(null, organizationTimezone) };
+  if (!row) return { ...PACING_DEFAULTS, timezone: windowTimeZone(null, organizationTimezone) };
 
   const caps = row.warmup_daily_caps === null ? null : parseWarmupCaps(row.warmup_daily_caps);
   return {
@@ -74,8 +74,8 @@ export async function channelKnobs(
     allowSunday: row.allow_sunday ?? PACING_DEFAULTS.allowSunday,
 
 
-    prospeccaoDias: parseDiasDaProspeccao(row.prospeccao_dias) ?? PACING_DEFAULTS.prospeccaoDias,
-    timezone: fusoDaJanela(row.timezone, organizationTimezone),
+    prospeccaoDias: parseProspectingDays(row.prospeccao_dias) ?? PACING_DEFAULTS.prospeccaoDias,
+    timezone: windowTimeZone(row.timezone, organizationTimezone),
     warmupDailyCaps: caps ?? PACING_DEFAULTS.warmupDailyCaps,
   };
 }
@@ -88,6 +88,6 @@ export async function deferUntilWindowOpens(
   now: Date = new Date(),
 ): Promise<string | null> {
   const knobs = await channelKnobs(admin, organizationId, channelSessionId);
-  if (janelaDeEnvioAberta(now, knobs)) return null;
-  return proximaAberturaDaJanela(now, knobs).toISOString();
+  if (isSendWindowOpen(now, knobs)) return null;
+  return nextWindowOpening(now, knobs).toISOString();
 }

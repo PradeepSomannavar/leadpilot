@@ -1,63 +1,63 @@
 import { describe, it, expect } from 'vitest';
 import {
-  normalizarParaComparacao,
-  similaridadeDice,
-  ehDuplicadoOuProximo,
-  encontraDuplicado,
-  criarTravaDeDuplicata,
-  LIMIAR_DUPLICADO_PROXIMO,
+  normalizeForComparison,
+  diceSimilarity,
+  isDuplicateOrNearDuplicate,
+  findDuplicate,
+  createDuplicateGuard,
+  NEAR_DUPLICATE_THRESHOLD,
 } from '@/lib/agent-engine/agent/near-dup';
 
-describe('normalizarParaComparacao', () => {
+describe('normalizeForComparison', () => {
   it('collapses spaces, trim and box', () => {
-    expect(normalizarParaComparacao('  Ola,\n  mundo   ')).toBe('ola, mundo');
-    expect(normalizarParaComparacao('OLA MUNDO')).toBe('ola mundo');
+    expect(normalizeForComparison('  Ola,\n  mundo   ')).toBe('ola, mundo');
+    expect(normalizeForComparison('OLA MUNDO')).toBe('ola mundo');
   });
 
   it('remove zero-width and BOM', () => {
-    expect(normalizarParaComparacao('a\u200Bb\ufeff')).toBe('ab');
+    expect(normalizeForComparison('a\u200Bb\ufeff')).toBe('ab');
   });
 
   it('preserves Devanagari script (no box, no break)', () => {
 
     const s = '१२ घंटे का उपवास';
-    expect(normalizarParaComparacao(`  ${s}  `)).toBe(s);
+    expect(normalizeForComparison(`  ${s}  `)).toBe(s);
   });
 });
 
-describe('similaridadeDice', () => {
+describe('diceSimilarity', () => {
   it('identical = 1', () => {
-    expect(similaridadeDice('abc def', 'abc def')).toBe(1);
+    expect(diceSimilarity('abc def', 'abc def')).toBe(1);
   });
 
   it('completely different = 0', () => {
-    expect(similaridadeDice('aaaa', 'zzzz')).toBe(0);
+    expect(diceSimilarity('aaaa', 'zzzz')).toBe(0);
   });
 
   it('near-identical ones stand tall', () => {
     const a = 'O preço do perfil de tireoide é R$ 550, agende com antecedência.';
     const b = 'O preço do perfil de tireoide é R$ 550, agende com antecedência agora.';
-    expect(similaridadeDice(a, b)).toBeGreaterThan(LIMIAR_DUPLICADO_PROXIMO);
+    expect(diceSimilarity(a, b)).toBeGreaterThan(NEAR_DUPLICATE_THRESHOLD);
   });
 
   it('short strings (<2 chars) without equality = 0', () => {
-    expect(similaridadeDice('a', 'b')).toBe(0);
+    expect(diceSimilarity('a', 'b')).toBe(0);
   });
 });
 
-describe('ehDuplicadoOuProximo', () => {
+describe('isDuplicateOrNearDuplicate', () => {
   it('exact duplicate after normalization', () => {
-    expect(ehDuplicadoOuProximo('Sim, o exame custa R$550.', 'sim,  o exame custa r$550.')).toBe(true);
+    expect(isDuplicateOrNearDuplicate('Sim, o exame custa R$550.', 'sim,  o exame custa r$550.')).toBe(true);
   });
 
   it('blank body never suppress', () => {
-    expect(ehDuplicadoOuProximo('', '')).toBe(false);
-    expect(ehDuplicadoOuProximo('   ', '')).toBe(false);
+    expect(isDuplicateOrNearDuplicate('', '')).toBe(false);
+    expect(isDuplicateOrNearDuplicate('   ', '')).toBe(false);
   });
 
   it('genuinely distinct wording passes (does not suppress)', () => {
     expect(
-      ehDuplicadoOuProximo(
+      isDuplicateOrNearDuplicate(
         'Seu resultado do TSH fica pronto em 2 dias úteis.',
         'Para o exame de TSH é necessário 12 horas de jejum.',
       ),
@@ -66,7 +66,7 @@ describe('ehDuplicadoOuProximo', () => {
 
   it('almost identical repetition suppresses', () => {
     expect(
-      ehDuplicadoOuProximo(
+      isDuplicateOrNearDuplicate(
         'Jejum de 12 horas é necessário para o perfil da tireoide.',
         'Jejum de 12 horas é necessário para o perfil da tireoide, ok?',
       ),
@@ -75,10 +75,10 @@ describe('ehDuplicadoOuProximo', () => {
 
   it('Almost identical Devanagari suppresses; distinct content passes', () => {
     expect(
-      ehDuplicadoOuProximo('१२ घंटे का उपवास आवश्यक है।', '१२ घंटे का उपवास आवश्यक है।'),
+      isDuplicateOrNearDuplicate('१२ घंटे का उपवास आवश्यक है।', '१२ घंटे का उपवास आवश्यक है।'),
     ).toBe(true);
     expect(
-      ehDuplicadoOuProximo('१२ घंटे का उपवास आवश्यक है।', 'रिपोर्ट तैयार है, कृपया संपर्क करें।'),
+      isDuplicateOrNearDuplicate('१२ घंटे का उपवास आवश्यक है।', 'रिपोर्ट तैयार है, कृपया संपर्क करें।'),
     ).toBe(false);
   });
 
@@ -86,35 +86,35 @@ describe('ehDuplicadoOuProximo', () => {
     const a = 'abcde fghij';
     const b = 'abcde fghix';
 
-    expect(ehDuplicadoOuProximo(a, b, 1.0)).toBe(false);
-    expect(ehDuplicadoOuProximo(a, b, 0.5)).toBe(true);
+    expect(isDuplicateOrNearDuplicate(a, b, 1.0)).toBe(false);
+    expect(isDuplicateOrNearDuplicate(a, b, 0.5)).toBe(true);
   });
 });
 
-describe('encontraDuplicado', () => {
+describe('findDuplicate', () => {
   it('returns the FIRST body of which the candidate is a duplicate', () => {
     const sent = [
       'Jejum de 12 horas é necessário.',
       'Outra coisa completamente diferente aqui.',
     ];
     const target = 'Jejum de 12 horas é necessário, ok?';
-    expect(encontraDuplicado(target, sent)).toBe(sent[0]);
+    expect(findDuplicate(target, sent)).toBe(sent[0]);
   });
 
   it('returns null when nothing is a duplicate', () => {
-    expect(encontraDuplicado('conteúdo novo e distinto', ['algo velho e diferente'])).toBeNull();
+    expect(findDuplicate('conteúdo novo e distinto', ['algo velho e diferente'])).toBeNull();
   });
 
   it('empty list = null', () => {
-    expect(encontraDuplicado('qualquer coisa', [])).toBeNull();
+    expect(findDuplicate('qualquer coisa', [])).toBeNull();
   });
 });
 
 
 describe('new information (value/negation) DO NOT delete — review exception', () => {
   const almostId = (a: string, b: string): void => {
-    expect(similaridadeDice(normalizarParaComparacao(a), normalizarParaComparacao(b))).toBeGreaterThanOrEqual(
-      LIMIAR_DUPLICADO_PROXIMO,
+    expect(diceSimilarity(normalizeForComparison(a), normalizeForComparison(b))).toBeGreaterThanOrEqual(
+      NEAR_DUPLICATE_THRESHOLD,
     );
   };
 
@@ -122,35 +122,35 @@ describe('new information (value/negation) DO NOT delete — review exception', 
     const a = 'O valor total do tratamento fica em R$ 1.250, podendo ser parcelado em 10x sem juros.';
     const b = 'O valor total do tratamento fica em R$ 1.350, podendo ser parcelado em 10x sem juros.';
     almostId(a, b);
-    expect(ehDuplicadoOuProximo(b, a)).toBe(false);
+    expect(isDuplicateOrNearDuplicate(b, a)).toBe(false);
   });
 
   it('changed time (9am → 10am) passes', () => {
     const a = 'Sua consulta está marcada para amanhã às 9h, com a Dra. Ana, na unidade Centro.';
     const b = 'Sua consulta está marcada para amanhã às 10h, com a Dra. Ana, na unidade Centro.';
     almostId(a, b);
-    expect(ehDuplicadoOuProximo(b, a)).toBe(false);
+    expect(isDuplicateOrNearDuplicate(b, a)).toBe(false);
   });
 
   it('negation added (Yes → No on delivery) passes', () => {
     const a = 'Sim, fazemos entrega na região central, das 8h às 18h.';
     const b = 'Não, fazemos entrega na região central, das 8h às 18h.';
     almostId(a, b);
-    expect(ehDuplicadoOuProximo(b, a)).toBe(false);
+    expect(isDuplicateOrNearDuplicate(b, a)).toBe(false);
   });
 
   it('negation in the middle of the sentence (was → was not confirmed) passes', () => {
     const a = 'O seu pagamento foi confirmado e o agendamento está liberado para você.';
     const b = 'O seu pagamento não foi confirmado e o agendamento está liberado para você.';
     almostId(a, b);
-    expect(ehDuplicadoOuProximo(b, a)).toBe(false);
+    expect(isDuplicateOrNearDuplicate(b, a)).toBe(false);
   });
 
   it('REMOVING negation is also information (not just adding)', () => {
     const a = 'Não conseguimos entregar hoje, mas amanhã podemos sim.';
     const b = 'Conseguimos entregar hoje, mas amanhã podemos sim.';
     almostId(a, b);
-    expect(ehDuplicadoOuProximo(b, a)).toBe(false);
+    expect(isDuplicateOrNearDuplicate(b, a)).toBe(false);
   });
 
   it('Changed LOOSE number is also information (date, time with colon, price without separator)', () => {
@@ -174,7 +174,7 @@ describe('new information (value/negation) DO NOT delete — review exception', 
     ];
     for (const [a, b] of pairs) {
       almostId(a, b);
-      expect(ehDuplicadoOuProximo(b, a)).toBe(false);
+      expect(isDuplicateOrNearDuplicate(b, a)).toBe(false);
     }
   });
 
@@ -182,29 +182,29 @@ describe('new information (value/negation) DO NOT delete — review exception', 
     const a = 'O valor do tratamento fica em R$ 1.250, podendo ser parcelado em 10x sem juros.';
     const b = 'O valor do tratamento fica em R$ 1.250, podendo ser parcelado em 10x sem juros!';
     almostId(a, b);
-    expect(ehDuplicadoOuProximo(b, a)).toBe(true);
+    expect(isDuplicateOrNearDuplicate(b, a)).toBe(true);
   });
 
   it('identical reentry continues to suppress even with value and negation present', () => {
     const msg = 'Não é preciso pagar agora, o valor é R$ 1.250, às 9h.';
-    expect(ehDuplicadoOuProximo(msg, msg)).toBe(true);
-    expect(ehDuplicadoOuProximo(msg, '  Não é preciso pagar agora, o valor é R$ 1.250, às 9h.  ')).toBe(true);
+    expect(isDuplicateOrNearDuplicate(msg, msg)).toBe(true);
+    expect(isDuplicateOrNearDuplicate(msg, '  Não é preciso pagar agora, o valor é R$ 1.250, às 9h.  ')).toBe(true);
   });
 
   it('Thank you! → Thank you! already passed below the threshold (not the exception)', () => {
     const a = 'Obrigado!';
     const b = 'Obrigada!';
-    expect(similaridadeDice(normalizarParaComparacao(a), normalizarParaComparacao(b))).toBeLessThan(
-      LIMIAR_DUPLICADO_PROXIMO,
+    expect(diceSimilarity(normalizeForComparison(a), normalizeForComparison(b))).toBeLessThan(
+      NEAR_DUPLICATE_THRESHOLD,
     );
-    expect(ehDuplicadoOuProximo(b, a)).toBe(false);
+    expect(isDuplicateOrNearDuplicate(b, a)).toBe(false);
   });
 });
 
 
 describe('createDuplicateTrava — in-flight, promotion and release', () => {
   it('check → reserve atomic: the 2nd identical candidate SEES the 1st in flight', () => {
-    const t = criarTravaDeDuplicata();
+    const t = createDuplicateGuard();
     expect(t.checar('Sua consulta é amanhã às 10h.')).toBeNull();
     t.reservar('Sua consulta é amanhã às 10h.');
 
@@ -214,7 +214,7 @@ describe('createDuplicateTrava — in-flight, promotion and release', () => {
   });
 
   it('Promise.all: of 3 identical candidates only ONE passes — deterministic', async () => {
-    const t = criarTravaDeDuplicata();
+    const t = createDuplicateGuard();
     const body = 'Oi! Tudo bem? Vi que você pediu um orçamento, posso ajudar?';
     const results = await Promise.all(
       Array.from({ length: 3 }, async () => {
@@ -233,7 +233,7 @@ describe('createDuplicateTrava — in-flight, promotion and release', () => {
   });
 
   it('release returns candidate to eligibility (no orphan reserve)', () => {
-    const t = criarTravaDeDuplicata();
+    const t = createDuplicateGuard();
     const body = 'Seu pagamento foi aprovado.';
     expect(t.checar(body)).toBeNull();
     t.reservar(body);
@@ -244,7 +244,7 @@ describe('createDuplicateTrava — in-flight, promotion and release', () => {
   });
 
   it('promote transitions exactly once; finally next is no-op', () => {
-    const t = criarTravaDeDuplicata();
+    const t = createDuplicateGuard();
     const body = 'Segunda via do comprovante a caminho.';
     expect(t.checar(body)).toBeNull();
     t.reservar(body);
@@ -258,7 +258,7 @@ describe('createDuplicateTrava — in-flight, promotion and release', () => {
   });
 
   it('seed populates durable memory without touching in-flight', () => {
-    const t = criarTravaDeDuplicata();
+    const t = createDuplicateGuard();
     t.semear(['Resposta histórica um.', 'Resposta histórica dois.']);
     t.semear(['Resposta histórica um.']);
     expect(t.aceitos()).toHaveLength(2);

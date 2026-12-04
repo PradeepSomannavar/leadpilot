@@ -39,7 +39,7 @@ export interface McpTurnTools {
 }
 
 
-export function idsDoCatalogoQueContamParaAProjecao(
+export function catalogIdsForProjection(
   mcp: Pick<McpTurnTools, 'toolIds' | 'cobertasPelaNativa'>,
 ): string[] {
   return [...mcp.toolIds, ...mcp.cobertasPelaNativa];

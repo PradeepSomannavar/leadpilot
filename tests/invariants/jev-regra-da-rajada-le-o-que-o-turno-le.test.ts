@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-import { inboundsNaoRespondidos } from "@/lib/agent-engine/agent/inbound-turn";
+import { unansweredInboundMessages } from "@/lib/agent-engine/agent/inbound-turn";
 import { getLeadContext } from "@/lib/agent-engine/edge/crm/get-lead-context";
 import { mensagensDoClienteSemResposta } from "@/workers/ai-sentiment-worker.pedidos";
 
@@ -90,7 +90,7 @@ async function two(c: { contato: string; conversa: string }): Promise<{ doTurno:
   );
   if (!context.ok) throw new Error(`o contexto do turno não foi lido: ${context.error.code}`);
   return {
-    doTurno: inboundsNaoRespondidos(context.context.messages),
+    doTurno: unansweredInboundMessages(context.context.messages),
     doJev: await mensagensDoClienteSemResposta(pool, ORG, c.conversa),
   };
 }

@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { corpoDoEnvio } from "../edge/crm/send-message";
+import { sendBody } from "../edge/crm/send-message";
 import {
-  enviarComFotos,
-  LIMITE_DA_LEGENDA,
-  prepararFotosDoProduto,
-  type FotoParaEnvio,
+  sendWithPhotos,
+  CAPTION_LIMIT,
+  prepareProductPhotos,
+  type PhotoToSend,
 } from "./fotos-do-produto";
 
 const ORG = "aaaaaaaa-0000-4000-8000-000000000001";
@@ -25,7 +25,7 @@ describe("prepararFotosDoProduto — catalog photos go to the conversation folde
     const { db, query } = database({ id: PRODUCT, fotos: [COVER, SECOND] });
     const copy = vi.fn(async () => true);
 
-    const r = await prepararFotosDoProduto(db, copy, {
+    const r = await prepareProductPhotos(db, copy, {
       tenantId: ORG,
       conversationId: CONVERSATION,
       codigo: " IP15 ",
@@ -52,7 +52,7 @@ describe("prepararFotosDoProduto — catalog photos go to the conversation folde
     const { db } = database({ id: PRODUCT, fotos: [foreign] });
     const copyLocal = vi.fn(async () => true);
 
-    const r = await prepararFotosDoProduto(db, copyLocal, { tenantId: ORG, conversationId: CONVERSATION, codigo: "IP15" });
+    const r = await prepareProductPhotos(db, copyLocal, { tenantId: ORG, conversationId: CONVERSATION, codigo: "IP15" });
 
     expect(copyLocal).not.toHaveBeenCalled();
     expect(r).toEqual({ ok: true, fotos: [], tinha: 0 });
@@ -62,7 +62,7 @@ describe("prepararFotosDoProduto — catalog photos go to the conversation folde
     const { db } = database(null);
     const copyLocal2 = vi.fn(async () => true);
 
-    const r = await prepararFotosDoProduto(db, copyLocal2, { tenantId: ORG, conversationId: CONVERSATION, codigo: "XX" });
+    const r = await prepareProductPhotos(db, copyLocal2, { tenantId: ORG, conversationId: CONVERSATION, codigo: "XX" });
 
     expect(r.ok).toBe(false);
     expect(copyLocal2).not.toHaveBeenCalled();
@@ -72,7 +72,7 @@ describe("prepararFotosDoProduto — catalog photos go to the conversation folde
     const { db } = database({ id: PRODUCT, fotos: [COVER, SECOND] });
     const copyLocal3 = vi.fn(async (origin: string) => origin !== COVER);
 
-    const r = await prepararFotosDoProduto(db, copyLocal3, { tenantId: ORG, conversationId: CONVERSATION, codigo: "IP15" });
+    const r = await prepareProductPhotos(db, copyLocal3, { tenantId: ORG, conversationId: CONVERSATION, codigo: "IP15" });
 
     expect(r.ok && r.fotos.map((f) => f.mime)).toEqual(["image/png"]);
     expect(r.ok && r.tinha).toBe(2);
@@ -80,8 +80,8 @@ describe("prepararFotosDoProduto — catalog photos go to the conversation folde
 });
 
 describe("enviarComFotos — text captions the first photo", () => {
-  const PHOTO_1: FotoParaEnvio = { kind: "image", storagePath: `${ORG}/${CONVERSATION}/catalogo-1.jpg`, mime: "image/jpeg" };
-  const PHOTO_2: FotoParaEnvio = { kind: "image", storagePath: `${ORG}/${CONVERSATION}/catalogo-2.jpg`, mime: "image/jpeg" };
+  const PHOTO_1: PhotoToSend = { kind: "image", storagePath: `${ORG}/${CONVERSATION}/catalogo-1.jpg`, mime: "image/jpeg" };
+  const PHOTO_2: PhotoToSend = { kind: "image", storagePath: `${ORG}/${CONVERSATION}/catalogo-2.jpg`, mime: "image/jpeg" };
 
   function channel(outcomes: string[] = []) {
     const sent: Array<{ tipo: "texto" | "foto"; corpo: string; foto?: string }> = [];
@@ -91,7 +91,7 @@ describe("enviarComFotos — text captions the first photo", () => {
       enviados: sent,
       opts: {
         enviarTexto: async (bodyLocal: string) => (sent.push({ tipo: "texto", corpo: bodyLocal }), next()),
-        enviarFoto: async (photo: FotoParaEnvio, caption: string) => (
+        enviarFoto: async (photo: PhotoToSend, caption: string) => (
           sent.push({ tipo: "foto", corpo: caption, foto: photo.storagePath }), next()
         ),
         sleep: vi.fn(async () => undefined),
@@ -102,13 +102,13 @@ describe("enviarComFotos — text captions the first photo", () => {
 
   it("no photo means the usual text send", async () => {
     const c = channel();
-    await enviarComFotos("Custa R$ 10", [], c.opts);
+    await sendWithPhotos("Custa R$ 10", [], c.opts);
     expect(c.enviados).toEqual([{ tipo: "texto", corpo: "Custa R$ 10" }]);
   });
 
   it("with photos: cover gets the text, others have no caption, with anti-ban pauses", async () => {
     const c = channel();
-    await enviarComFotos("iPhone 15 por R$ 5.499", [PHOTO_1, PHOTO_2], c.opts);
+    await sendWithPhotos("iPhone 15 por R$ 5.499", [PHOTO_1, PHOTO_2], c.opts);
     expect(c.enviados).toEqual([
       { tipo: "foto", corpo: "iPhone 15 por R$ 5.499", foto: PHOTO_1.storagePath },
       { tipo: "foto", corpo: "", foto: PHOTO_2.storagePath },
@@ -118,8 +118,8 @@ describe("enviarComFotos — text captions the first photo", () => {
 
   it("text exceeding WhatsApp caption length sends as text before photos", async () => {
     const c = channel();
-    const long = "a".repeat(LIMITE_DA_LEGENDA + 1);
-    await enviarComFotos(long, [PHOTO_1], c.opts);
+    const long = "a".repeat(CAPTION_LIMIT + 1);
+    await sendWithPhotos(long, [PHOTO_1], c.opts);
     expect(c.enviados).toEqual([
       { tipo: "texto", corpo: long },
       { tipo: "foto", corpo: "", foto: PHOTO_1.storagePath },
@@ -127,7 +127,7 @@ describe("enviarComFotos — text captions the first photo", () => {
   });
 
   describe("turn message cap (max_sends_per_turn)", () => {
-    const PHOTO_3: FotoParaEnvio = { kind: "image", storagePath: `${ORG}/${CONVERSATION}/catalogo-3.jpg`, mime: "image/jpeg" };
+    const PHOTO_3: PhotoToSend = { kind: "image", storagePath: `${ORG}/${CONVERSATION}/catalogo-3.jpg`, mime: "image/jpeg" };
     const withCap = (c: ReturnType<typeof channel>, cap: number) => ({
       ...c.opts,
       restantes: () => cap - c.enviados.length,
@@ -135,28 +135,28 @@ describe("enviarComFotos — text captions the first photo", () => {
 
     it("long description + 3 photos with cap 3: text uses one slot, only 2 photos send", async () => {
       const c = channel();
-      const longLocal = "a".repeat(LIMITE_DA_LEGENDA + 1);
-      await enviarComFotos(longLocal, [PHOTO_1, PHOTO_2, PHOTO_3], withCap(c, 3));
+      const longLocal = "a".repeat(CAPTION_LIMIT + 1);
+      await sendWithPhotos(longLocal, [PHOTO_1, PHOTO_2, PHOTO_3], withCap(c, 3));
       expect(c.enviados).toHaveLength(3);
       expect(c.enviados.map((e) => e.tipo)).toEqual(["texto", "foto", "foto"]);
     });
 
     it("fitting caption + 3 photos with cap 3: all 3 send; cover carries text", async () => {
       const c = channel();
-      await enviarComFotos("Caneca por R$ 49", [PHOTO_1, PHOTO_2, PHOTO_3], withCap(c, 3));
+      await sendWithPhotos("Caneca por R$ 49", [PHOTO_1, PHOTO_2, PHOTO_3], withCap(c, 3));
       expect(c.enviados.map((e) => e.tipo)).toEqual(["foto", "foto", "foto"]);
     });
 
     it("exhausted cap: only text sends, without photos", async () => {
       const c = channel();
-      await enviarComFotos("Caneca por R$ 49", [PHOTO_1], { ...c.opts, restantes: () => 0 });
+      await sendWithPhotos("Caneca por R$ 49", [PHOTO_1], { ...c.opts, restantes: () => 0 });
       expect(c.enviados).toEqual([{ tipo: "texto", corpo: "Caneca por R$ 49" }]);
     });
   });
 
   it("stops at the first unsuccessful outcome; blocked contacts receive no second photo", async () => {
     const c = channel(["blocked"]);
-    const r = await enviarComFotos("oi", [PHOTO_1, PHOTO_2], c.opts);
+    const r = await sendWithPhotos("oi", [PHOTO_1, PHOTO_2], c.opts);
     expect(r.kind).toBe("blocked");
     expect(c.enviados).toHaveLength(1);
   });
@@ -173,7 +173,7 @@ describe("corpoDoEnvio — photos reach the handler as conversation images", () 
 
   it("with media: image type, path and MIME, with caption in body", () => {
     expect(
-      corpoDoEnvio({ ...base, body: "legenda", media: { kind: "image", storagePath: "p.jpg", mime: "image/jpeg" } }, "k"),
+      sendBody({ ...base, body: "legenda", media: { kind: "image", storagePath: "p.jpg", mime: "image/jpeg" } }, "k"),
     ).toEqual({
       conversation_id: CONVERSATION,
       type: "image",
@@ -185,13 +185,13 @@ describe("corpoDoEnvio — photos reach the handler as conversation images", () 
   });
 
   it("photos without captions have NO body; send schema rejects empty bodies", () => {
-    const bodyLocal2 = corpoDoEnvio({ ...base, body: "", media: { kind: "image", storagePath: "p.jpg", mime: "image/jpeg" } }, "k");
+    const bodyLocal2 = sendBody({ ...base, body: "", media: { kind: "image", storagePath: "p.jpg", mime: "image/jpeg" } }, "k");
     expect("body" in bodyLocal2).toBe(false);
   });
 
   it("audio remains audio at the handler boundary", () => {
     expect(
-      corpoDoEnvio(
+      sendBody(
         {
           ...base,
           body: "",
@@ -207,6 +207,6 @@ describe("corpoDoEnvio — photos reach the handler as conversation images", () 
   });
 
   it("ordinary text remains text", () => {
-    expect(corpoDoEnvio({ ...base, body: "oi" }, "k")).toMatchObject({ type: "text", body: "oi" });
+    expect(sendBody({ ...base, body: "oi" }, "k")).toMatchObject({ type: "text", body: "oi" });
   });
 });

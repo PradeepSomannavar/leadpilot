@@ -6,26 +6,26 @@ import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 
-import { responderSobreOCaso } from "@/lib/agent-engine/agent/conversa-do-caso";
+import { replyAboutCase } from "@/lib/agent-engine/agent/conversa-do-caso";
 import {
-  montarBlocoDeDados,
-  montarSystem,
-  personaNeutra,
+  buildDataBlock,
+  buildSystemPrompt,
+  neutralPersona,
 } from "@/lib/agent-engine/agent/conversa-do-caso/contexto";
 import {
-  falasDoSnapshot,
-  lerCaso,
-  lerConversaDoCaso,
-  lerDecisoesDaEquipe,
-  lerEventosDoCaso,
-  lerMemoriaDoAtendimento,
+  snapshotUtterances,
+  readCase,
+  readCaseConversation,
+  readTeamDecisions,
+  readCaseEvents,
+  readCustomerServiceMemory,
 } from "@/lib/agent-engine/agent/conversa-do-caso/leitura";
 import {
-  leitorNoPool,
-  resolverPersona,
-  type PersonaDaConversa,
+  poolReader,
+  resolvePersona,
+  type ConversationPersona,
 } from "@/lib/agent-engine/agent/conversa-do-caso/persona";
-import { fatosDaOrganizacao } from "@/lib/agent-engine/agent/fatos-da-organizacao";
+import { organizationFacts } from "@/lib/agent-engine/agent/fatos-da-organizacao";
 import { loadOrgMemory, renderOrgMemory } from "@/lib/agent-engine/agent/org-memory";
 import { requestTurnDeps } from "@/lib/agent-engine/agent/request-deps";
 import {
@@ -111,7 +111,7 @@ async function isAiConfiguredForOrg(
   pool: ReturnType<typeof getRequestPool>,
   llmCfg: LlmEdgeConfig,
   organizationId: string,
-  persona: PersonaDaConversa,
+  persona: ConversationPersona,
   requestId: string,
 ): Promise<boolean | null> {
   try {
@@ -173,11 +173,11 @@ async function getCurrentPersona(
   pool: ReturnType<typeof getRequestPool>,
   orgId: string,
   agentId: string | null,
-): Promise<PersonaDaConversa> {
-  return resolverPersona(leitorNoPool(pool, orgId), agentId);
+): Promise<ConversationPersona> {
+  return resolvePersona(poolReader(pool, orgId), agentId);
 }
 
-function personaForUi(p: PersonaDaConversa): { fonte: string; nome: string | null; motivo: string | null } {
+function personaForUi(p: ConversationPersona): { fonte: string; nome: string | null; motivo: string | null } {
   return p.fonte === "agente_do_caso"
     ? { fonte: p.fonte, nome: p.nome, motivo: null }
     : { fonte: p.fonte, nome: null, motivo: p.motivo };
@@ -228,7 +228,7 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
   let persona: { fonte: string; nome: string | null; motivo: string | null } | null = null;
   try {
     const pool = getRequestPool();
-    const caseRecord = await lerCaso(pool, c.orgId, c.caseId);
+    const caseRecord = await readCase(pool, c.orgId, c.caseId);
     if (caseRecord !== null) {
       const currentPersona = await getCurrentPersona(pool, c.orgId, caseRecord.agent_id);
       persona = personaForUi(currentPersona);
@@ -378,7 +378,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   }
 
   // IDs resolved from the DATABASE, never from the body (anti-pattern 10).
-  const caseRecord = await lerCaso(pool, c.orgId, c.caseId);
+  const caseRecord = await readCase(pool, c.orgId, c.caseId);
   if (caseRecord === null || caseRecord.contact_id === null) {
     return fail("not_found", c.t("Case not found."), 404, { requestId });
   }
@@ -444,7 +444,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   }
 
   const deps = requestTurnDeps();
-  const { fuso: timezone, idioma } = await fatosDaOrganizacao(pool, c.orgId, deps.log);
+  const { fuso: timezone, idioma } = await organizationFacts(pool, c.orgId, deps.log);
   const persona = await getCurrentPersona(pool, c.orgId, caseRecord.agent_id);
   const fronteira = parseServiceBoundary(caseRecord.context_snapshot?.service_boundary);
   const obsoleto = await isCaseStale(pool, c.orgId, caseRecord.context_snapshot);
@@ -452,16 +452,16 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     persona.fonte === "agente_do_caso" ? persona.agente.historyMessageWindow : 20;
 
   const [events, conversation, memory, decisions, orgMemory, rawHistory] = await Promise.all([
-    lerEventosDoCaso(pool, c.orgId, c.caseId),
-    lerConversaDoCaso(pool, c.orgId, {
+    readCaseEvents(pool, c.orgId, c.caseId),
+    readCaseConversation(pool, c.orgId, {
       conversationId: caseRecord.conversation_id,
       serviceRevision: fronteira?.service_revision ?? null,
       abertoEm: caseRecord.opened_at,
       limite: messageWindow,
       verImagens: persona.fonte === "agente_do_caso" ? (persona.agente.imageVisionEnabled ?? true) : true,
     }),
-    lerMemoriaDoAtendimento(pool, c.orgId, contactId, caseRecord.conversation_id),
-    lerDecisoesDaEquipe(createAdminClient(), c.orgId, caseRecord.conversation_id),
+    readCustomerServiceMemory(pool, c.orgId, contactId, caseRecord.conversation_id),
+    readTeamDecisions(createAdminClient(), c.orgId, caseRecord.conversation_id),
     loadOrgMemory(pool, c.orgId),
     pool.query<{ author_kind: "human" | "ai"; body: string | null }>(
       `select author_kind, body from agent_case_chat_messages
@@ -479,7 +479,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   const firstName =
     (contactName(contactRowsByName[0] ?? null) ?? "o cliente").trim().split(/\s+/)[0] ?? "o cliente";
 
-  const dataBlock = montarBlocoDeDados({
+  const dataBlock = buildDataBlock({
     fuso: timezone,
     caso: {
       titulo: caseRecord.title,
@@ -495,20 +495,20 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     eventos: events,
     decisoesDaEquipe: decisions,
     memoria: memory,
-    origemDoCaso: falasDoSnapshot(caseRecord.context_snapshot, caseRecord.opened_at),
+    origemDoCaso: snapshotUtterances(caseRecord.context_snapshot, caseRecord.opened_at),
     depoisDaAbertura: conversation.depois,
   });
-  const system = montarSystem({
-    persona: persona.fonte === "agente_do_caso" ? persona.agente.systemPrompt : personaNeutra(idioma),
+  const system = buildSystemPrompt({
+    persona: persona.fonte === "agente_do_caso" ? persona.agente.systemPrompt : neutralPersona(idioma),
     memoriaDaOrganizacao: renderOrgMemory(orgMemory) || null,
     idioma,
   });
 
   let errorCode: string | null = null;
-  let response: Awaited<ReturnType<typeof responderSobreOCaso>> | null = null;
+  let response: Awaited<ReturnType<typeof replyAboutCase>> | null = null;
   let motivo: ReturnType<typeof motivoDaConversaDoCaso> | null = null;
   try {
-    response = await responderSobreOCaso(
+    response = await replyAboutCase(
       pool,
       deps.llmCfg,
       {

@@ -2,7 +2,7 @@
 
 import type { EventHandler, HandlerResult } from "@/lib/event-log/dispatcher";
 import { audit } from "@/lib/audit";
-import { criarPacingDoCanal } from "@/lib/agent-engine/pacing/ledger-supabase";
+import { createChannelPacing } from "@/lib/agent-engine/pacing/ledger-supabase";
 import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import { env } from "@/lib/env";
 import { createSupabaseAvisoDb } from "@/lib/escalacao/aviso-ao-suporte";
@@ -75,7 +75,7 @@ export const avisoDePropostaNoWhatsAppHandler: EventHandler = {
             marcaDaOrganizacao: (orgId) => ofCase.marcaDaOrganizacao(orgId),
           },
           transporte: await criarTransporteDoAviso(admin),
-          pacing: await criarPacingDoCanal(admin),
+          pacing: await createChannelPacing(admin),
           clock: () => new Date(),
           urlPublica: env.NEXT_PUBLIC_APP_URL,
           origemDoDreno,

@@ -1,12 +1,12 @@
 
 import { costCents } from "@/lib/agent-engine/edge/llm/pricing";
 import {
-  decidirAfirmacoes,
-  frasesParaConferir,
-  type ConferenciaDeFato,
-  type MotivoDeNaoConferir,
+  decideClaims,
+  sentencesToCheck,
+  type FactCheck,
+  type SkipCheckReason,
 } from "@/lib/agent-engine/guardrails/factual-claim";
-import type { EvidenciaComercial } from "@/lib/agent-engine/guardrails/promise/evidencias-comerciais";
+import type { CommercialOfferEvidence } from "@/lib/agent-engine/guardrails/promise/evidencias-comerciais";
 import { logger } from "@/lib/logger";
 import { scrubMessage } from "@/lib/sentry/scrub";
 import type { createAdminClient } from "@/lib/supabase/admin";
@@ -28,7 +28,7 @@ export interface EntradaBaseDaConferencia {
 
   agentId: string | null;
 
-  lerEvidencias: () => readonly EvidenciaComercial[];
+  lerEvidencias: () => readonly CommercialOfferEvidence[];
 
   runId?: string | null;
 
@@ -41,7 +41,7 @@ export interface EntradaDaConferenciaDeFato extends EntradaBaseDaConferencia {
   candidata: string;
 }
 
-function unchecked(reason: MotivoDeNaoConferir, phraseCount = 0): ConferenciaDeFato {
+function unchecked(reason: SkipCheckReason, phraseCount = 0): FactCheck {
   return {
     estado: "nao_conferida",
     veredito: "nao_conferido",
@@ -101,7 +101,7 @@ export async function conferirAfirmacoes(
   admin: Admin,
   e: EntradaDaConferenciaDeFato,
   deps: DependenciasDoPonto = {},
-): Promise<ConferenciaDeFato> {
+): Promise<FactCheck> {
 
   if (e.estado === "desligada") return unchecked("desligada");
 
@@ -109,7 +109,7 @@ export async function conferirAfirmacoes(
   const evidenceItems = e.lerEvidencias();
   if (evidenceItems.length === 0) return unchecked("sem_evidencia");
 
-  const phrases = frasesParaConferir(scrubMessage(e.candidata));
+  const phrases = sentencesToCheck(scrubMessage(e.candidata));
   if (phrases.length === 0) return unchecked("sem_frases");
 
   const target = { organizationId: e.organizationId, tarefa: AFIRMACAO_DE_FATO.purpose };
@@ -157,7 +157,7 @@ export async function conferirAfirmacoes(
 
 
   const textEvidence = evidenceItems.map((ev) => `${ev.titulo}\n${ev.conteudo}`).join("\n");
-  const calculation = decidirAfirmacoes(phrases, r.respostas, textEvidence);
+  const calculation = decideClaims(phrases, r.respostas, textEvidence);
   if (calculation.ilegivel) {
     registrarFalha(target, "resposta_ilegivel", Date.now());
     logger.warn("a conferência de fato respondeu fora de uma probabilidade", {
@@ -197,11 +197,11 @@ export function criarConferidorDeAfirmacoes(
   admin: Admin,
   base: EntradaBaseDaConferencia,
   deps: DependenciasDoPonto = {},
-): (candidate: string) => Promise<ConferenciaDeFato> {
+): (candidate: string) => Promise<FactCheck> {
   let state: EstadoDaTarefa | null = null;
   let requestedThisTurn = false;
-  const cache = new Map<string, ConferenciaDeFato>();
-  return async (candidate: string): Promise<ConferenciaDeFato> => {
+  const cache = new Map<string, FactCheck>();
+  return async (candidate: string): Promise<FactCheck> => {
     const inCache = cache.get(candidate);
     if (inCache !== undefined) return inCache;
 

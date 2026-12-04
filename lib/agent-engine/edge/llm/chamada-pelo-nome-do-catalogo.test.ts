@@ -5,7 +5,7 @@ import { generateText, stepCountIs, tool, type ToolSet } from "ai";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { chamadaPeloNomeDoCatalogo } from "./chamada-pelo-nome-do-catalogo";
+import { callByCatalogName } from "./chamada-pelo-nome-do-catalogo";
 import { createFakeRegistry } from "./providers";
 
 const USAGE = {
@@ -38,7 +38,7 @@ async function run(name: string, input: Record<string, unknown>, tools: ToolSet)
     prompt: "oi",
     tools,
     stopWhen: stepCountIs(4),
-    repairToolCall: chamadaPeloNomeDoCatalogo,
+    repairToolCall: callByCatalogName,
   });
   return { r, chamadasAoModelo: modelCalls };
 }

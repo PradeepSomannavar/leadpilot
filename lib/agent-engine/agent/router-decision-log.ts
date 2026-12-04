@@ -5,7 +5,7 @@ import type { TurnAgentResolution } from './resolve-turn-agent';
 import { logger } from '@/lib/logger';
 
 
-export async function registrarDecisaoDoRoteador(db: pg.Pool, data: {
+export async function recordRouterDecision(db: pg.Pool, data: {
   organizationId: string;
   routerId: string;
   conversationId: string;

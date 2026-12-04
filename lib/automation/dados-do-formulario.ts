@@ -1,4 +1,4 @@
-import type { OrigemDaAbordagem } from "@/lib/agent-engine/agent/abordagem-de-formulario";
+import type { OutreachSource } from "@/lib/agent-engine/agent/abordagem-de-formulario";
 
 import type { ActionCtx } from "@/lib/automation/types";
 import { camposDoFunil } from "@/lib/leads/campos-do-funil";
@@ -6,7 +6,7 @@ import { camposDoFunil } from "@/lib/leads/campos-do-funil";
 export interface OutreachData {
   dados: Record<string, string>;
   origem: string | null;
-  origemDaAbordagem: OrigemDaAbordagem;
+  origemDaAbordagem: OutreachSource;
 }
 
 

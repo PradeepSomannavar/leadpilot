@@ -107,8 +107,8 @@ vi.mock("@/lib/agent-engine/edge/llm/providers", () => ({
 
 
   OPENROUTER_ENDPOINT: "https://openrouter.ai/api/v1",
-  cabecalhosDeAtribuicaoOpenRouter: () => undefined,
-  fetchDoProvedor: () => globalThis.fetch,
+  openRouterAttributionHeaders: () => undefined,
+  providerFetch: () => globalThis.fetch,
 }));
 
 
@@ -117,7 +117,7 @@ const catalog = vi.hoisted(() => ({
   custo: vi.fn(async (): Promise<number | null> => null),
 }));
 vi.mock("@/lib/agent-engine/edge/llm/pricing-do-catalogo", () => ({
-  custoDoModeloForaDoMotor: catalog.custo,
+  modelCostOutsideEngine: catalog.custo,
 }));
 
 vi.mock("@/lib/logger", async (importOriginal) => {
@@ -177,7 +177,7 @@ import { deriveMediaText, type DeriveDeps } from "@/lib/messaging/media/derive";
 import type { Env } from "@/lib/env";
 import { TranscriptionTooLargeError } from "@/lib/messaging/media/transcription";
 import { logger } from "@/lib/logger";
-import { TETO_DE_SAIDA_PADRAO } from "@/lib/agent-engine/edge/llm/run-model-call";
+import { DEFAULT_OUTPUT_CAP } from "@/lib/agent-engine/edge/llm/run-model-call";
 
 function eventRow() {
   return {
@@ -257,7 +257,7 @@ describe("media worker: paid call writes to llm_calls", () => {
     await deriveMessageMedia(eventRow());
     await depsOfCall().describeImage(Buffer.from("jpeg"), "image/jpeg");
     const order = vi.mocked(generateText).mock.calls[0]?.[0] as { maxOutputTokens?: number } | undefined;
-    expect(order?.maxOutputTokens).toBe(TETO_DE_SAIDA_PADRAO);
+    expect(order?.maxOutputTokens).toBe(DEFAULT_OUTPUT_CAP);
   });
 
   it("vision respects the ceiling that the organization has raised (reasoning model), as the agent's responses", async () => {
@@ -275,7 +275,7 @@ describe("media worker: paid call writes to llm_calls", () => {
     await deriveMessageMedia(eventRow());
     await depsOfCall().describeImage(Buffer.from("jpeg"), "image/jpeg");
     const order = vi.mocked(generateText).mock.calls[0]?.[0] as { maxOutputTokens?: number } | undefined;
-    expect(order?.maxOutputTokens).toBe(TETO_DE_SAIDA_PADRAO);
+    expect(order?.maxOutputTokens).toBe(DEFAULT_OUTPUT_CAP);
   });
 
   it("vision refused by internal destination does not write line", async () => {

@@ -17,7 +17,7 @@ const mockedNameOfAgent = vi.mocked(nomeDoAgenteDeIA);
 
 
 vi.mock("@/lib/agent-engine/agent/abordagem-de-formulario", () => ({
-  gerarAbordagemDeFormulario: vi.fn(async () => ({ ok: true, texto: "Oi Thiago, vi seu formulário." })),
+  generateFormOutreach: vi.fn(async () => ({ ok: true, texto: "Oi Thiago, vi seu formulário." })),
 }));
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: () => ({}) }));
 vi.mock("@/lib/automation/dados-do-formulario", () => ({

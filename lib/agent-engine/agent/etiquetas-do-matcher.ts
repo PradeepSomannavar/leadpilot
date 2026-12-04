@@ -5,7 +5,7 @@ import type { TurnPreview } from './preview';
 import type { LoadedSkill } from './skills';
 
 
-export async function etiquetasParaOMatcher(
+export async function tagsForMatcher(
   pool: Pick<pg.Pool, 'query'>,
   tenantId: string,
   conversationId: string,

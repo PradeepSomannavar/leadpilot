@@ -13,7 +13,7 @@ vi.mock("@/lib/escalacao/aviso-ao-suporte.handler", () => ({
   criarTransporteDoAviso: vi.fn(async () => transport),
 }));
 vi.mock("@/lib/agent-engine/pacing/ledger-supabase", () => ({
-  criarPacingDoCanal: vi.fn(async () => ({
+  createChannelPacing: vi.fn(async () => ({
     decide: vi.fn(async () => ({ liberado: true })),
     registraEnvio: vi.fn(async () => undefined),
   })),

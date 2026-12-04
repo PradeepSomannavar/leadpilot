@@ -232,11 +232,11 @@ const PASTE_OF_ORDERS = "workers/ai-sentiment-worker.pedidos.ts";
 const LEITORES_OF_RULE_OF_TODAY = new Set([
 
 
-  "corpoDaMensagem",
+  "messageBody",
   "detectHumanHandoffRequest",
   "isLeadInHandoff",
   "matchesHandoffKeyword",
-  "palavrasDePassagem",
+  "handoffKeywords",
 ]);
 
 function importsOfPaste(file: string, text: string): { proibidos: string[]; semOsLeitores: string } {

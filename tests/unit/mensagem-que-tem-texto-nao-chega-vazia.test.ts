@@ -122,11 +122,11 @@ describe("wiring — history and job line make up the body by the SAME function"
     return CTX.slice(i, j);
   })();
 
-  it("both readers call `corpoDaMensagem`", () => {
+  it("both readers call `messageBody`", () => {
 
 
-    expect(SOURCE).toMatch(/corpoDaMensagem\(row, verImagens\)/);
-    expect(bodyHistory).toMatch(/const body = corpoDaMensagem\(m, verImagens\)/);
+    expect(SOURCE).toMatch(/messageBody\(row, verImagens\)/);
+    expect(bodyHistory).toMatch(/const body = messageBody\(m, verImagens\)/);
   });
 
   it("the job line does not read the raw column again", () => {

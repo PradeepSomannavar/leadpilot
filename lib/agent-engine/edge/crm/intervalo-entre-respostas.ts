@@ -2,16 +2,16 @@
 import type pg from 'pg';
 
 
-export const TETO_INTERVALO_ENTRE_RESPOSTAS_MS = 600_000;
+export const INTER_REPLY_INTERVAL_CAP_MS = 600_000;
 
 
-export function intervaloEfetivo(configured: number | null | undefined): number {
+export function effectiveInterval(configured: number | null | undefined): number {
   if (configured === null || configured === undefined || !Number.isFinite(configured)) return 0;
-  return Math.min(Math.max(0, Math.floor(configured)), TETO_INTERVALO_ENTRE_RESPOSTAS_MS);
+  return Math.min(Math.max(0, Math.floor(configured)), INTER_REPLY_INTERVAL_CAP_MS);
 }
 
 
-export function runAfterComIntervalo(
+export function runAfterWithInterval(
   runAfter: Date | undefined,
   lastReplyAt: Date | null,
   intervalMs: number,
@@ -27,7 +27,7 @@ export function runAfterComIntervalo(
 }
 
 
-export async function ultimaRespostaDaIa(
+export async function lastAiReply(
   pool: pg.Pool,
   target: { organizationId: string; conversationId: string },
 ): Promise<Date | null> {

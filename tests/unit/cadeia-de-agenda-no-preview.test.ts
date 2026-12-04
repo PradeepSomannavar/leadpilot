@@ -10,8 +10,8 @@ import {
   type TurnPreview,
 } from '@/lib/agent-engine/agent/preview';
 import {
-  ferramentasDeAgendaDoAgente,
-  temFerramentaDeAgenda,
+  agentCalendarTools,
+  hasCalendarTool,
 } from '@/lib/agent-engine/agent/inbound-turn';
 import type { GateContext } from '@/lib/agent-engine/guardrails/before-send';
 import { PACING_DEFAULTS } from '@/lib/agent-engine/pacing/defaults';
@@ -79,8 +79,8 @@ describe('the agenda chain in the preview (#1019)', () => {
     const ctx = {
       ...gate(),
       agenda: {
-        active: temFerramentaDeAgenda(THREE),
-        ferramentas: ferramentasDeAgendaDoAgente(THREE),
+        active: hasCalendarTool(THREE),
+        ferramentas: agentCalendarTools(THREE),
         toolCalledThisTurn: false,
       },
     };
@@ -98,7 +98,7 @@ describe('the agenda chain in the preview (#1019)', () => {
       ctx,
       () => [],
       undefined,
-      () => ({ agenda: { active: true, ferramentas: ferramentasDeAgendaDoAgente(THREE), toolCalledThisTurn: calledTimes } }),
+      () => ({ agenda: { active: true, ferramentas: agentCalendarTools(THREE), toolCalledThisTurn: calledTimes } }),
     );
 
     const list = (await exec(tools, LIST)) as { tipos: Array<{ slug: string }> };

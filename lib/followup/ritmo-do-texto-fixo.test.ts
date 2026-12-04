@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { adiamentoPorRitmo } from "./ritmo-do-texto-fixo";
-import { decidirEspacamento } from "@/lib/agent-engine/pacing/ledger-supabase";
+import { decideSpacing } from "@/lib/agent-engine/pacing/ledger-supabase";
 import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";
 
 const BASE = {
@@ -38,7 +38,7 @@ describe("adiamentoPorRitmo uses actual pacing rules", () => {
   const now = new Date("2026-10-15T15:00:00Z");
 
   it("new numbers at 20/day warmup cap defer to local midnight", () => {
-    const decision = decidirEspacamento({
+    const decision = decideSpacing({
       ...BASE,
       agora: now,
       estado: { lastSentAt: null, sentToday: 20, numberActivatedAt: now },
@@ -52,7 +52,7 @@ describe("adiamentoPorRitmo uses actual pacing rules", () => {
   });
 
   it("sends 200ms ago defer by 1.2s spacing, not daily cap", () => {
-    const decisionLocal = decidirEspacamento({
+    const decisionLocal = decideSpacing({
       ...BASE,
       agora: now,
       estado: {
@@ -69,7 +69,7 @@ describe("adiamentoPorRitmo uses actual pacing rules", () => {
   });
 
   it("warmed, spaced, under-cap numbers release", () => {
-    const decisionLocal2 = decidirEspacamento({
+    const decisionLocal2 = decideSpacing({
       ...BASE,
       agora: now,
       estado: {
@@ -84,7 +84,7 @@ describe("adiamentoPorRitmo uses actual pacing rules", () => {
   });
 
   it("CRM caps also constrain warmed numbers", () => {
-    const decisionLocal3 = decidirEspacamento({
+    const decisionLocal3 = decideSpacing({
       ...BASE,
       agora: now,
       estado: {

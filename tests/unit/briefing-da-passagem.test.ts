@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { buildHandoffSummary } from "@/lib/agent-engine/agent/human-handoff";
-import type { DeclaracaoDoTurno } from "@/lib/agent-engine/agent/declaracao";
+import type { TurnDeclaration } from "@/lib/agent-engine/agent/declaracao";
 import {
   PISO_DO_BRIEFING,
   montarBriefingDaPassagem,
@@ -10,7 +10,7 @@ import {
 import { corpoCurtoDoAviso, MARCA_DO_JEV } from "@/lib/escalacao/passagem";
 import { traduzir } from "@/lib/i18n/dicionario";
 
-const DECLARATION: DeclaracaoDoTurno = {
+const DECLARATION: TurnDeclaration = {
   intencoes: [{ o_que: "quer remarcar para a semana que vem", evidencia: "não vou poder terça" }],
   promessas: [{ o_que: "confirmar o novo horário", prazo: "2026-08-07T14:00:00Z" }],
   nada_a_declarar: false,

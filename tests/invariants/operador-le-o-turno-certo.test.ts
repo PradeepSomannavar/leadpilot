@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import {
   createOperatorTurnHandler,
-  lerDeclaracaoDoTurno,
+  readTurnDeclaration,
 } from "@/lib/agent-engine/agent/operator-turn";
 import type { InboundTurnDeps } from "@/lib/agent-engine/agent/inbound-turn";
 import type { JobRow } from "@/lib/agent-engine/queue/queue";
@@ -158,8 +158,8 @@ describe("the Operator's reading is by the shift key", () => {
   it("THE KEY CHANGES THE ANSWER — same lead, two turns, two statements", async () => {
 
 
-    const ofJ1 = await lerDeclaracaoDoTurno(pool, ORG, CONTACT, J_1);
-    const ofJ2 = await lerDeclaracaoDoTurno(pool, ORG, CONTACT, J_2);
+    const ofJ1 = await readTurnDeclaration(pool, ORG, CONTACT, J_1);
+    const ofJ2 = await readTurnDeclaration(pool, ORG, CONTACT, J_2);
 
     expect(ofJ1.declaracao?.promessas).toHaveLength(1);
     expect(ofJ1.declaracao?.nada_a_declarar).toBe(false);
@@ -174,7 +174,7 @@ describe("the Operator's reading is by the shift key", () => {
        values ($1, $2, $3, 'inbound_turn', '{}')`,
       [orphan, ORG, CONTACT],
     );
-    const r = await lerDeclaracaoDoTurno(pool, ORG, CONTACT, orphan);
+    const r = await readTurnDeclaration(pool, ORG, CONTACT, orphan);
     expect(r.houveCheckpoint).toBe(false);
 
 

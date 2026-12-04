@@ -3,8 +3,8 @@ import { join } from "node:path";
 
 import { describe, expect, it, vi } from "vitest";
 
-import { gerarAbordagemDeFormulario } from "@/lib/agent-engine/agent/abordagem-de-formulario";
-import { formatarParaWhatsApp } from "@/lib/agent-engine/agent/formato-whatsapp";
+import { generateFormOutreach } from "@/lib/agent-engine/agent/abordagem-de-formulario";
+import { formatForWhatsApp } from "@/lib/agent-engine/agent/formato-whatsapp";
 
 vi.mock("@/lib/agent-engine/agent/agent-config", () => ({
   loadPublishedAgentConfigById: async () => ({
@@ -21,64 +21,64 @@ vi.mock("@/lib/agent-engine/edge/llm/run-model-call", () => ({
 describe("formatarParaWhatsApp", () => {
   it("replaces literal \\n with a real newline (measured case)", () => {
     expect(
-      formatarParaWhatsApp("¡Claro, Ana Claudia! 😊 Tómate tu tiempo.\\n\\nCualquier duda, aquí estoy."),
+      formatForWhatsApp("¡Claro, Ana Claudia! 😊 Tómate tu tiempo.\\n\\nCualquier duda, aquí estoy."),
     ).toBe("¡Claro, Ana Claudia! 😊 Tómate tu tiempo.\n\nCualquier duda, aquí estoy.");
   });
 
   it("converts Markdown bold to WhatsApp bold", () => {
-    expect(formatarParaWhatsApp("✨ **Endolifting de papada**: desde S/ 1,100")).toBe(
+    expect(formatForWhatsApp("✨ **Endolifting de papada**: desde S/ 1,100")).toBe(
       "✨ *Endolifting de papada*: desde S/ 1,100",
     );
   });
 
   it("Markdown headings become bold", () => {
-    expect(formatarParaWhatsApp("## Nuestros servicios\nEndolifting")).toBe(
+    expect(formatForWhatsApp("## Nuestros servicios\nEndolifting")).toBe(
       "*Nuestros servicios*\nEndolifting",
     );
   });
 
   it("leaves existing WhatsApp bold unchanged", () => {
-    expect(formatarParaWhatsApp("El *endolifting* usa láser")).toBe("El *endolifting* usa láser");
+    expect(formatForWhatsApp("El *endolifting* usa láser")).toBe("El *endolifting* usa láser");
   });
 
   it("collapses excessive blank lines and trims ends", () => {
-    expect(formatarParaWhatsApp("  Hola 😊 \n\n\n\n¿En qué te ayudo?  ")).toBe("Hola 😊\n\n¿En qué te ayudo?");
+    expect(formatForWhatsApp("  Hola 😊 \n\n\n\n¿En qué te ayudo?  ")).toBe("Hola 😊\n\n¿En qué te ayudo?");
   });
 });
 
 describe("formatarParaWhatsApp — non-emphasis text is unchanged", () => {
   it("links with __ in query strings remain intact", () => {
     const link = "Pague aqui: https://loja.com/p?__hstc=123&__hssc=456";
-    expect(formatarParaWhatsApp(link)).toBe(link);
+    expect(formatForWhatsApp(link)).toBe(link);
   });
 
   it("** and __ inside words (passwords, codes) remain intact", () => {
-    expect(formatarParaWhatsApp("Código: ab**cd**ef")).toBe("Código: ab**cd**ef");
-    expect(formatarParaWhatsApp("ref a__b__c")).toBe("ref a__b__c");
+    expect(formatForWhatsApp("Código: ab**cd**ef")).toBe("Código: ab**cd**ef");
+    expect(formatForWhatsApp("ref a__b__c")).toBe("ref a__b__c");
   });
 
   it("link paths containing __ remain intact", () => {
-    expect(formatarParaWhatsApp("Veja https://x.com/__init__")).toBe("Veja https://x.com/__init__");
-    expect(formatarParaWhatsApp("https://x.com/__init__/docs")).toBe("https://x.com/__init__/docs");
-    expect(formatarParaWhatsApp("o arquivo __init__.py")).toBe("o arquivo __init__.py");
+    expect(formatForWhatsApp("Veja https://x.com/__init__")).toBe("Veja https://x.com/__init__");
+    expect(formatForWhatsApp("https://x.com/__init__/docs")).toBe("https://x.com/__init__/docs");
+    expect(formatForWhatsApp("o arquivo __init__.py")).toBe("o arquivo __init__.py");
   });
 
   it("emphasis next to punctuation still converts, and __x__ is bold", () => {
-    expect(formatarParaWhatsApp("(**Oferta**), __hoje__!")).toBe("(*Oferta*), *hoje*!");
+    expect(formatForWhatsApp("(**Oferta**), __hoje__!")).toBe("(*Oferta*), *hoje*!");
   });
 });
 
 describe("formatarParaWhatsApp — headings containing bold", () => {
 
   it("does not return double asterisks", () => {
-    expect(formatarParaWhatsApp("## **Nuestros servicios**\nEndolifting")).toBe(
+    expect(formatForWhatsApp("## **Nuestros servicios**\nEndolifting")).toBe(
       "*Nuestros servicios*\nEndolifting",
     );
   });
 
   it("bold within a heading does not become nested bold", () => {
-    expect(formatarParaWhatsApp("### Planos com **Básico**")).toBe("*Planos com Básico*");
-    expect(formatarParaWhatsApp("## *Já no formato*")).toBe("*Já no formato*");
+    expect(formatForWhatsApp("### Planos com **Básico**")).toBe("*Planos com Básico*");
+    expect(formatForWhatsApp("## *Já no formato*")).toBe("*Já no formato*");
   });
 });
 
@@ -101,7 +101,7 @@ describe("AI-written automation messages use the same format", () => {
 
 
   it("gerarAbordagemDeFormulario returns already formatted text", async () => {
-    const r = await gerarAbordagemDeFormulario({} as never, {} as never, {
+    const r = await generateFormOutreach({} as never, {} as never, {
       tenantId: "t",
       agentId: "a",
       leadId: "l",

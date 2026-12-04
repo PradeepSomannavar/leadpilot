@@ -60,7 +60,7 @@ vi.mock("@/app/api/v1/messages/_handler", async () => {
 });
 vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
 vi.mock("@/lib/agent-engine/agent/abordagem-de-formulario", () => ({
-  gerarAbordagemDeFormulario: mocks.generate,
+  generateFormOutreach: mocks.generate,
 }));
 vi.mock("@/lib/agent-engine/edge/llm/credentials", () => ({ llmEdgeConfigFromEnv: () => ({}) }));
 vi.mock("@/lib/atendimento/origem", () => ({
@@ -78,11 +78,11 @@ vi.mock("@/lib/agent-engine/pacing/store", () => ({
   recordSend: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("@/lib/agent-engine/pacing/engine", () => ({
-  janelaDeEnvioAberta: mocks.open,
-  janelaDeProspeccaoAberta: () => true,
-  proximaAberturaDaProspeccao: () => new Date(Date.now() + 3600000),
+  isSendWindowOpen: mocks.open,
+  isProspectingWindowOpen: () => true,
+  nextProspectingOpening: () => new Date(Date.now() + 3600000),
   decidePacing: () => ({ allow: true, waitMs: 0 }),
-  proximaAberturaDaJanela: () => new Date(Date.now() + 3600000),
+  nextWindowOpening: () => new Date(Date.now() + 3600000),
   warmupCapFor: (
     _age: number,
     steps: Array<{ minAgeDays: number; cap: number | null }>,

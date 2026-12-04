@@ -15,13 +15,13 @@ import type { CopiarMaterial } from '@/lib/materiais/copiar-no-storage';
 import { instanteDoBanco } from '@/lib/tempo/agora';
 
 
-export const MAXIMO_DE_MATERIAIS_NA_DESCRICAO = 20;
+export const MAX_MATERIALS_IN_DESCRIPTION = 20;
 
 
 const MAXIMUM_OF_WHEN_SEND = 140;
 
 
-export interface MaterialOferecivel {
+export interface OfferableMaterial {
   id: string;
   nome: string;
 
@@ -31,7 +31,7 @@ export interface MaterialOferecivel {
 }
 
 
-export interface AnexoDeMaterial {
+export interface MaterialAttachment {
 
   storagePath: string;
   mime: string;
@@ -40,10 +40,10 @@ export interface AnexoDeMaterial {
   filename?: string;
 }
 
-export type MaterialPreparado =
+export type PreparedMaterial =
   | {
       ok: true;
-      anexo: AnexoDeMaterial;
+      anexo: MaterialAttachment;
       material: { id: string; nome: string };
 
       legenda: string;
@@ -61,10 +61,10 @@ interface LinhaDoMaterial {
 }
 
 
-export async function listarMateriaisDoAgente(
+export async function listAgentMaterials(
   db: Queryable,
   input: { tenantId: string; agentId: string; canal?: string | null },
-): Promise<MaterialOferecivel[]> {
+): Promise<OfferableMaterial[]> {
   const { rows } = await db.query<{
     id: string;
     nome: string;
@@ -82,7 +82,7 @@ export async function listarMateriaisDoAgente(
     [input.tenantId, input.agentId],
   );
 
-  const offerable: MaterialOferecivel[] = [];
+  const offerable: OfferableMaterial[] = [];
   for (const row of rows) {
 
 
@@ -101,7 +101,7 @@ export async function listarMateriaisDoAgente(
       type: typeLocal.type,
     });
   }
-  return offerable.slice(0, MAXIMO_DE_MATERIAIS_NA_DESCRICAO);
+  return offerable.slice(0, MAX_MATERIALS_IN_DESCRIPTION);
 }
 
 
@@ -111,7 +111,7 @@ function inRow(text: string, limit: number): string {
 }
 
 
-export function descreverMateriais(materials: readonly MaterialOferecivel[]): string {
+export function describeMaterials(materials: readonly OfferableMaterial[]): string {
   if (materials.length === 0) {
     return (
       `
@@ -133,7 +133,7 @@ ${rowsLocal.join('\n')}`
 }
 
 
-export async function canalDaConversa(
+export async function conversationChannel(
   db: Queryable,
   input: { tenantId: string; conversationId: string },
 ): Promise<string | null> {
@@ -146,7 +146,7 @@ export async function canalDaConversa(
 }
 
 
-export async function historicoDoMaterial(
+export async function materialHistory(
   db: Queryable,
   input: { tenantId: string; conversationId: string; materialId: string },
 ): Promise<{ nasUltimas24h: number; ultimo: Date | null }> {
@@ -174,7 +174,7 @@ export async function historicoDoMaterial(
 }
 
 
-export async function prepararMaterialDaEmpresa(
+export async function prepareCompanyMaterial(
   db: Queryable,
   copy: CopiarMaterial,
   input: {
@@ -187,7 +187,7 @@ export async function prepararMaterialDaEmpresa(
 
     clientePediu?: boolean;
   },
-): Promise<MaterialPreparado> {
+): Promise<PreparedMaterial> {
   const { rows } = await db.query<LinhaDoMaterial>(
     `select m.id, m.nome, m.legenda, m.mime, m.storage_path, m.tamanho, m.ativo
        from crm_materiais m
@@ -256,7 +256,7 @@ export async function prepararMaterialDaEmpresa(
 
 
 
-  const history = await historicoDoMaterial(db, {
+  const history = await materialHistory(db, {
     tenantId: input.tenantId,
     conversationId: input.conversationId,
     materialId: material.id,

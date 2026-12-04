@@ -1,5 +1,5 @@
 
-import type { CamadaSemantica } from "@/lib/agent-engine/guardrails/camadas-da-org";
+import type { SemanticLayer } from "@/lib/agent-engine/guardrails/camadas-da-org";
 
 import {
   ALCANCES,
@@ -21,7 +21,7 @@ interface CommonTaskFields {
    * A camada de segurança que ela ACOMPANHA, quando há uma: desligada para a
    * organização, o turno não pergunta nem à IA de sempre nem ao Jev, e a tarefa …
    */
-  camada?: CamadaSemantica;
+  camada?: SemanticLayer;
 
   rotulo: string;
   oQueFaz: string;
@@ -360,7 +360,7 @@ export function tarefaEhNova(config: ConfigDoJev, task: TaskRule): boolean {
 
 export function tarefaSemCamada(
   task: TarefaDoJev,
-  layers: Readonly<Record<CamadaSemantica, boolean>>,
+  layers: Readonly<Record<SemanticLayer, boolean>>,
 ): boolean {
   return task.camada !== undefined && !layers[task.camada];
 }

@@ -12,7 +12,7 @@ import "@/lib/automation/actions/send-ai-message";
 import type { ActionCtx } from "@/lib/automation/types";
 import { avisarLeadDoCrm } from "@/lib/ai/handoff/aviso-ao-lead";
 const generation = vi.hoisted(() => ({ run: async () => ({ ok: true as const, texto: "Resposta gerada" }), authorize: vi.fn(async () => {}) }));
-vi.mock("@/lib/agent-engine/agent/abordagem-de-formulario", () => ({ gerarAbordagemDeFormulario: () => generation.run() }));
+vi.mock("@/lib/agent-engine/agent/abordagem-de-formulario", () => ({ generateFormOutreach: () => generation.run() }));
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: () => ({}) }));
 vi.mock("@/lib/automation/dados-do-formulario", () => ({ formDataFromContext: async () => ({ dados: {}, origem: "form", origemDaAbordagem: "formulario" }) }));
 vi.mock("@/lib/ai/elegibilidade/autorizacao", () => ({ autorizarContatoParaIA: generation.authorize }));

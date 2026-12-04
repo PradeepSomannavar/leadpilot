@@ -4,22 +4,22 @@ import type pg from 'pg';
 import { lerFraseDoAvisoConfigurada } from '@/lib/escalacao/frase-do-aviso-configurada';
 
 import {
-  lerFechadoEmFeriadoNacional,
-  lerJanelaDeAtendimento,
-  type JanelaDeAtendimento,
+  readClosedOnNationalHoliday,
+  readCustomerServiceWindow,
+  type CustomerServiceWindow,
 } from './janela-de-atendimento';
 import {
-  lerTextoDoAvisoDeFeriadoForaDoHorario,
-  lerTextoDoAvisoForaDoHorario,
+  readHolidayAfterHoursNoticeText,
+  readAfterHoursNoticeText,
 } from './aviso-fora-do-horario';
-import { lerFiltroDePalavraChave } from './palavra-chave-do-gatilho';
-import { lerModoDeConhecimento } from './modo-de-conhecimento';
+import { readKeywordFilter } from './palavra-chave-do-gatilho';
+import { readKnowledgeMode } from './modo-de-conhecimento';
 import {
-  avaliarPublico,
-  carregarFatosDoContato,
-  lerPublicoDoGatilho,
-  type DecisaoDoPublico,
-  type PublicoDoAgente,
+  evaluateAudience,
+  loadContactFacts,
+  readTriggerAudience,
+  type AudienceDecision,
+  type AgentAudience,
 } from './publico-do-gatilho';
 
 export interface PublishedAgentConfig {
@@ -80,7 +80,7 @@ export interface PublishedAgentConfig {
 
   pipelineIds: string[];
 
-  janelaDeAtendimento: JanelaDeAtendimento | null;
+  janelaDeAtendimento: CustomerServiceWindow | null;
 
   filtroDePalavraChave?: RegExp | null;
 
@@ -101,7 +101,7 @@ export interface PublishedAgentConfig {
 
   vozQuando: 'nunca' | 'espelhar' | 'sempre' | 'quando_pede';
 
-  publico?: PublicoDoAgente | null;
+  publico?: AgentAudience | null;
 
   vozVoiceId?: string | null;
 }
@@ -239,7 +239,7 @@ function mapAgentConfigRow(r: Row): PublishedAgentConfig {
     maxSteps: r.max_steps,
     historyMessageWindow: r.history_message_window,
     historyTokenWindow: r.history_token_window,
-    handoffKeywords: palavrasDePassagem(r.handoff_keywords),
+    handoffKeywords: handoffKeywords(r.handoff_keywords),
     handoffToolEnabled: r.handoff_tool_enabled,
     handoffLegalEnabled: r.handoff_legal_enabled,
     proposalAiDraftEnabled: r.proposal_ai_draft_enabled,
@@ -259,7 +259,7 @@ function mapAgentConfigRow(r: Row): PublishedAgentConfig {
     knowledgeSourceIds: r.knowledge_source_ids ?? [],
 
 
-    knowledgeMode: lerModoDeConhecimento(r.config),
+    knowledgeMode: readKnowledgeMode(r.config),
     skillNames: r.skill_names ?? null,
     activeKbVersionId: r.active_kb_version_id,
     ragTopK,
@@ -276,19 +276,19 @@ function mapAgentConfigRow(r: Row): PublishedAgentConfig {
     pipelineIds: r.pipeline_ids ?? [],
 
 
-    janelaDeAtendimento: lerJanelaDeAtendimento(r.trigger_config),
-    avisoForaDoHorario: lerTextoDoAvisoForaDoHorario(r.trigger_config),
+    janelaDeAtendimento: readCustomerServiceWindow(r.trigger_config),
+    avisoForaDoHorario: readAfterHoursNoticeText(r.trigger_config),
 
 
     fraseDoAviso: lerFraseDoAvisoConfigurada(r.config),
-    avisoDeFeriadoForaDoHorario: lerTextoDoAvisoDeFeriadoForaDoHorario(r.trigger_config),
+    avisoDeFeriadoForaDoHorario: readHolidayAfterHoursNoticeText(r.trigger_config),
 
-    naoAtenderEmFeriadoNacional: lerFechadoEmFeriadoNacional(r.trigger_config),
+    naoAtenderEmFeriadoNacional: readClosedOnNationalHoliday(r.trigger_config),
 
     mcpExternoNoAtendimento: cfg.mcp_externo_no_atendimento === true,
 
 
-    filtroDePalavraChave: lerFiltroDePalavraChave(r.trigger_config),
+    filtroDePalavraChave: readKeywordFilter(r.trigger_config),
     versionCreatedBy: r.version_created_by,
     agentCreatedBy: r.agent_created_by,
 
@@ -304,7 +304,7 @@ function mapAgentConfigRow(r: Row): PublishedAgentConfig {
         : 'espelhar',
 
 
-    publico: lerPublicoDoGatilho(r.trigger_config),
+    publico: readTriggerAudience(r.trigger_config),
 
 
     vozVoiceId: readVoiceOfAgent(cfg.voz_voice_id),
@@ -312,7 +312,7 @@ function mapAgentConfigRow(r: Row): PublishedAgentConfig {
 }
 
 
-export type MotivoDaEscolha =
+export type SelectionReason =
 
   | 'sem_agente'
   /** Nenhum candidato declarou público: o primeiro da ordem de sempre atende. */
@@ -324,15 +324,15 @@ export type MotivoDaEscolha =
   /** Havia público e o chamador não trouxe o contato — a régua não foi aplicada. */
   | 'sem_contato';
 
-export interface EscolhaDoNumero {
+export interface NumberChoice {
   config: PublishedAgentConfig | null;
-  motivo: MotivoDaEscolha;
+  motivo: SelectionReason;
 
-  rastro?: RastroDoPublico;
+  rastro?: AudienceTrace;
 }
 
 
-export interface CandidatoNoRastroDoPublico {
+export interface AudienceTraceCandidate {
   agentId: string;
   agentName: string;
 
@@ -342,15 +342,15 @@ export interface CandidatoNoRastroDoPublico {
 
   semPublico: boolean;
 
-  decisao: DecisaoDoPublico | null;
+  decisao: AudienceDecision | null;
 }
 
 
-export interface RastroDoPublico {
+export interface AudienceTrace {
 
   contatoAvaliado: boolean;
 
-  candidatos: CandidatoNoRastroDoPublico[];
+  candidatos: AudienceTraceCandidate[];
 
   escolhidoAgentId: string | null;
 
@@ -362,12 +362,12 @@ export interface RastroDoPublico {
 }
 
 
-export async function escolherAgenteDoNumero(
+export async function chooseAgentForNumber(
   db: pg.Pool,
   organizationId: string,
   channelSessionId: string,
   contactId?: string | null,
-): Promise<EscolhaDoNumero> {
+): Promise<NumberChoice> {
   const { rows } = await db.query<Row>(
     `select ${SELECT_AGENT_CONFIG_COLUMNS}
      from ai_agents a
@@ -390,7 +390,7 @@ export async function escolherAgenteDoNumero(
 
   const candidates = rows.map((r, position) => ({
     config: mapAgentConfigRow(r),
-    publico: lerPublicoDoGatilho(r.trigger_config),
+    publico: readTriggerAudience(r.trigger_config),
     posicao: position,
 
 
@@ -405,8 +405,8 @@ export async function escolherAgenteDoNumero(
   }
 
 
-  const decisions: Array<DecisaoDoPublico | null> = candidates.map(() => null);
-  const trace = (selectedAgentId: string | null, contactEvaluated: boolean): RastroDoPublico => ({
+  const decisions: Array<AudienceDecision | null> = candidates.map(() => null);
+  const trace = (selectedAgentId: string | null, contactEvaluated: boolean): AudienceTrace => ({
     contatoAvaliado: contactEvaluated,
     escolhidoAgentId: selectedAgentId,
     candidatos: candidates.map((c, i) => ({
@@ -426,10 +426,10 @@ export async function escolherAgenteDoNumero(
   }
 
 
-  const facts = await carregarFatosDoContato(db, organizationId, contactId);
+  const facts = await loadContactFacts(db, organizationId, contactId);
   for (const [i, candidate] of candidates.entries()) {
     if (candidate.publico !== null) {
-      const decision = avaliarPublico(candidate.publico, facts);
+      const decision = evaluateAudience(candidate.publico, facts);
       decisions[i] = decision;
       if (!decision.passa) continue;
     }
@@ -449,7 +449,7 @@ export async function loadPublishedAgentConfig(
   channelSessionId: string,
   contactId?: string | null,
 ): Promise<PublishedAgentConfig | null> {
-  return (await escolherAgenteDoNumero(db, organizationId, channelSessionId, contactId)).config;
+  return (await chooseAgentForNumber(db, organizationId, channelSessionId, contactId)).config;
 }
 
 
@@ -474,7 +474,7 @@ export async function loadPublishedAgentConfigById(
 }
 
 
-export function overrideLlmDoAgente(
+export function agentLlmOverride(
   config: PublishedAgentConfig,
   fallbackOfModel?: { provider: string; model: string },
 ): {
@@ -493,7 +493,7 @@ export function overrideLlmDoAgente(
  * `ai_agent_versions.handoff_keywords` como `matchesHandoffKeyword` as espera:
  * minúsculas, sem espaço de borda, sem vazias.
  */
-export function palavrasDePassagem(rawLocal: readonly string[] | null | undefined): string[] {
+export function handoffKeywords(rawLocal: readonly string[] | null | undefined): string[] {
   return (rawLocal ?? []).map((k) => k.toLowerCase().trim()).filter((k) => k !== '');
 }
 

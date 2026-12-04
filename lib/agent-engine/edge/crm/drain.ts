@@ -6,12 +6,12 @@ import { loadConversationAgentConfig, type PublishedAgentConfig } from '../../ag
 import { insertInboxItem } from '../../db/repository';
 import type { Logger } from '../../obs/logger';
 import { enqueueJob } from '../../queue/queue';
-import { janelaDeRespostaAberta, soltarAdiadoPelaJanela } from '../../pacing/adiados-da-janela';
-import { decidirRajada, debounceEfetivo } from './debounce';
+import { isReplyWindowOpen, releaseWindowDeferredJob } from '../../pacing/adiados-da-janela';
+import { decideBurst, effectiveDebounce } from './debounce';
 import {
-  intervaloEfetivo,
-  runAfterComIntervalo,
-  ultimaRespostaDaIa,
+  effectiveInterval,
+  runAfterWithInterval,
+  lastAiReply,
 } from './intervalo-entre-respostas';
 import { avisoDeEventoMorto, IA_QUE_NAO_RESPONDEU } from '@/lib/event-log/aviso-de-evento-morto';
 import { acordarLacoDeEventLog } from '@/lib/event-log/sinal-de-trabalho';
@@ -22,7 +22,7 @@ import {
   LOTE_DE_REABERTURA,
   reabrirLeituraAdiada,
 } from '@/lib/messaging/media/leitura-adiada';
-import { midiaDerivavelPendente } from './midia-derivavel';
+import { pendingDerivableMedia } from './midia-derivavel';
 import { haQuemAtendaASessao } from '@/lib/ai/agents/quem-atende-a-sessao';
 import { decidirElegibilidadeDaConversa } from '@/lib/ai/elegibilidade/consulta-pg';
 import { deveCederTurnoAoRetorno } from '@/lib/followup/ceder-turno-ao-retorno';
@@ -357,7 +357,7 @@ async function processEvent(
 
 
 
-  const media = await midiaDerivavelPendente(pool, {
+  const media = await pendingDerivableMedia(pool, {
     organizationId: event.organization_id,
     conversationId: p.conversation_id,
   });
@@ -384,11 +384,11 @@ async function processEvent(
 
 
   const adjustments = {
-    debounceMs: debounceEfetivo(agentConfig?.inboundDebounceMs ?? null, knobs.debounceMs),
+    debounceMs: effectiveDebounce(agentConfig?.inboundDebounceMs ?? null, knobs.debounceMs),
 
-    intervaloEntreRespostasMs: intervaloEfetivo(agentConfig?.replyMinIntervalMs ?? null),
+    intervaloEntreRespostasMs: effectiveInterval(agentConfig?.replyMinIntervalMs ?? null),
   };
-  const burst = await decidirRajada(
+  const burst = await decideBurst(
     pool,
     { organizationId: event.organization_id, contactId: p.contact_id },
     adjustments.debounceMs,
@@ -396,7 +396,7 @@ async function processEvent(
 
 
     () =>
-      janelaDeRespostaAberta(pool, {
+      isReplyWindowOpen(pool, {
         organizationId: event.organization_id,
         channelSessionId: p.channel_session_id,
         agora: knobs.clock?.() ?? new Date(),
@@ -415,7 +415,7 @@ async function processEvent(
   if (burst.caronaRecusadaEm !== undefined) {
     let awakened = false;
     try {
-      awakened = await soltarAdiadoPelaJanela(pool, burst.caronaRecusadaEm);
+      awakened = await releaseWindowDeferredJob(pool, burst.caronaRecusadaEm);
     } catch (err) {
       log.warn('drain: não consegui acordar o job adiado com a janela aberta', {
         event_id: event.id,
@@ -435,11 +435,11 @@ async function processEvent(
   let runAfter = burst.runAfter;
   if (adjustments.intervaloEntreRespostasMs > 0) {
     try {
-      const last = await ultimaRespostaDaIa(pool, {
+      const last = await lastAiReply(pool, {
         organizationId: event.organization_id,
         conversationId: p.conversation_id,
       });
-      runAfter = runAfterComIntervalo(runAfter, last, adjustments.intervaloEntreRespostasMs);
+      runAfter = runAfterWithInterval(runAfter, last, adjustments.intervaloEntreRespostasMs);
     } catch (err) {
       log.warn('drain: não consegui medir o intervalo entre respostas — turno sem espera extra', {
         event_id: event.id,
@@ -468,7 +468,7 @@ async function processEvent(
 }
 
 
-export const TICKS_PARA_PARADO = 20;
+export const STALL_TICKS = 20;
 
 
 interface DrainWatch {
@@ -478,7 +478,7 @@ interface DrainWatch {
 const watch: DrainWatch = { ultimoTickEm: null, limiteMs: null };
 
 
-export interface ProntidaoDoDrainDaIa {
+export interface AiDrainReadiness {
 
   ultimo_tick_ha_ms: number | null;
 
@@ -488,7 +488,7 @@ export interface ProntidaoDoDrainDaIa {
 }
 
 
-export function prontidaoDoDrainDaIa(nowMs: number = Date.now()): ProntidaoDoDrainDaIa {
+export function aiDrainReadiness(nowMs: number = Date.now()): AiDrainReadiness {
   const { ultimoTickEm: lastTickAt, limiteMs: limitMs } = watch;
   if (lastTickAt === null || limitMs === null) {
     return { ultimo_tick_ha_ms: null, limite_ms: limitMs, parado: false };
@@ -498,7 +498,7 @@ export function prontidaoDoDrainDaIa(nowMs: number = Date.now()): ProntidaoDoDra
 }
 
 
-export function _reiniciarVigilanciaDoDrain(): void {
+export function _resetDrainWatch(): void {
   watch.ultimoTickEm = null;
   watch.limiteMs = null;
 }
@@ -512,7 +512,7 @@ export async function runDrainLoop(
 ): Promise<void> {
 
 
-  watch.limiteMs = knobs.idleIntervalMs * TICKS_PARA_PARADO;
+  watch.limiteMs = knobs.idleIntervalMs * STALL_TICKS;
   watch.ultimoTickEm = Date.now();
   while (!signal.aborted) {
     let drained = 0;

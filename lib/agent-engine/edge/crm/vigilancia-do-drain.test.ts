@@ -3,7 +3,7 @@ import type pg from "pg";
 
 import type { Logger } from "@/lib/agent-engine/obs/logger";
 
-import { sincronizarAvisoDoDrain, TITULO_DRAIN_PARADO } from "./vigilancia-do-drain";
+import { syncDrainNotice, STALLED_DRAIN_TITLE } from "./vigilancia-do-drain";
 
 function fakePool(error?: Error) {
   const queries: Array<{ sql: string; params: unknown[] }> = [];
@@ -23,7 +23,7 @@ describe("drain-loop notification: visible feedback (#2505)", () => {
   it("stopped: opens for each missing organization in one statement, deduplicating by title", async () => {
     const { pool, consultas: queries } = fakePool();
 
-    await sincronizarAvisoDoDrain(pool, "parado", log);
+    await syncDrainNotice(pool, "parado", log);
 
     expect(queries).toHaveLength(1);
     const { sql, params } = queries[0]!;
@@ -33,7 +33,7 @@ describe("drain-loop notification: visible feedback (#2505)", () => {
     expect(sql).toContain("'warn'");
     expect(sql, "o título tem de ser parâmetro, não literal colado").toContain("$1");
     expect(params).toEqual([
-      TITULO_DRAIN_PARADO,
+      STALLED_DRAIN_TITLE,
       expect.stringContaining("parou de avançar"),
     ]);
   });
@@ -41,12 +41,12 @@ describe("drain-loop notification: visible feedback (#2505)", () => {
   it("healthy: resolves the episode (status resolved + resolved_at)", async () => {
     const { pool, consultas: queries } = fakePool();
 
-    await sincronizarAvisoDoDrain(pool, "saudavel", log);
+    await syncDrainNotice(pool, "saudavel", log);
 
     expect(queries).toHaveLength(1);
     expect(queries[0]!.sql).toContain("set status = 'resolved', resolved_at = now()");
     expect(queries[0]!.sql).toContain("kind = 'other' and title = $1 and status = 'open'");
-    expect(queries[0]!.params).toEqual([TITULO_DRAIN_PARADO]);
+    expect(queries[0]!.params).toEqual([STALLED_DRAIN_TITLE]);
   });
 
   it("Central downtime becomes `warn`, never `error`, and never throws", async () => {
@@ -54,7 +54,7 @@ describe("drain-loop notification: visible feedback (#2505)", () => {
     const l = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 
     await expect(
-      sincronizarAvisoDoDrain(pool, "parado", l as unknown as Logger),
+      syncDrainNotice(pool, "parado", l as unknown as Logger),
     ).resolves.toBeUndefined();
 
     expect(l.error).not.toHaveBeenCalled();
@@ -69,7 +69,7 @@ describe("drain-loop notification: visible feedback (#2505)", () => {
     const l = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 
     await expect(
-      sincronizarAvisoDoDrain(pool, "saudavel", l as unknown as Logger),
+      syncDrainNotice(pool, "saudavel", l as unknown as Logger),
     ).resolves.toBeUndefined();
 
     expect(l.warn).toHaveBeenCalledTimes(1);

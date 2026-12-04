@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { encerrarChamadoPelaPessoa } from "@/lib/agent-engine/agent/human-cases";
+import { closeTicketAsHuman } from "@/lib/agent-engine/agent/human-cases";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { audit } from "@/lib/audit";
 import { ok, fail } from "@/lib/api/wrappers";
@@ -86,7 +86,7 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
   let closed: boolean;
   try {
     await client.query("begin");
-    closed = await encerrarChamadoPelaPessoa(client, org.orgId, caseId, user.id, note);
+    closed = await closeTicketAsHuman(client, org.orgId, caseId, user.id, note);
     if (closed) await client.query("commit");
     else await client.query("rollback");
   } catch (err) {

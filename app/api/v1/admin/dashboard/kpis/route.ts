@@ -1,5 +1,5 @@
 import { type NextRequest } from "next/server";
-import { normalizarModoDeOrcamento } from "@/lib/agent-engine/edge/llm/orcamento";
+import { normalizeBudgetMode } from "@/lib/agent-engine/edge/llm/orcamento";
 import { platformAdminWriteFailure, requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ok } from "@/lib/api/wrappers";
@@ -255,7 +255,7 @@ export async function GET(_req: NextRequest) {
       return {
         organization_id: row.organization_id,
         nome: (org as { display_name?: string })?.display_name ?? row.organization_id,
-        modo: normalizarModoDeOrcamento(
+        modo: normalizeBudgetMode(
           (row as { enforcement_mode?: string | null }).enforcement_mode ?? null,
         ),
         pct: limit > 0 ? Number(row.current_month_consumed_cents ?? 0) / limit : 0,

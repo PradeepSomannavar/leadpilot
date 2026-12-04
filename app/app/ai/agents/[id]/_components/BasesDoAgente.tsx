@@ -11,8 +11,8 @@ import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 import {
-  lerModoDeConhecimento,
-  type ModoDeConhecimento,
+  readKnowledgeMode,
+  type KnowledgeMode,
 } from "@/lib/agent-engine/agent/modo-de-conhecimento";
 
 export interface MaterialDoAcervo {
@@ -52,8 +52,8 @@ export function BasesDoAgente({
 }: Props) {
   const t = useT();
   const checkedItems = new Set(value);
-  const [modo, setModo] = React.useState<ModoDeConhecimento>(() =>
-    lerModoDeConhecimento({ knowledge_mode: initialMode }),
+  const [modo, setModo] = React.useState<KnowledgeMode>(() =>
+    readKnowledgeMode({ knowledge_mode: initialMode }),
   );
   const [savingMode, setSavingMode] = React.useState(false);
 
@@ -61,7 +61,7 @@ export function BasesDoAgente({
    * Changes the mode and saves it to the agent config. Optimistic by design: the
    * explanation for the selected mode appears immediately.
    */
-  async function changeMode(nextItems: ModoDeConhecimento): Promise<void> {
+  async function changeMode(nextItems: KnowledgeMode): Promise<void> {
     if (nextItems === modo || !agentId) return;
     const previous = modo;
     setModo(nextItems);
@@ -126,7 +126,7 @@ export function BasesDoAgente({
               id="knowledge_mode"
               data-testid="modo-de-conhecimento"
               value={modo}
-              onChange={(e) => void changeMode(e.target.value as ModoDeConhecimento)}
+              onChange={(e) => void changeMode(e.target.value as KnowledgeMode)}
               disabled={disabled || savingMode}
               className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
             >

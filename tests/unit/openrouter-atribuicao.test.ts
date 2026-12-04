@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { cabecalhosDeAtribuicaoOpenRouter } from "@/lib/agent-engine/edge/llm/providers";
+import { openRouterAttributionHeaders } from "@/lib/agent-engine/edge/llm/providers";
 
 const BEFORE = {
   url: process.env.OPENROUTER_APP_URL,
@@ -23,19 +23,19 @@ describe("OpenRouter assignment comes from the installation, never from the code
   it("no env, NO headers are sent", () => {
 
 
-    expect(cabecalhosDeAtribuicaoOpenRouter()).toBeUndefined();
+    expect(openRouterAttributionHeaders()).toBeUndefined();
   });
 
   it("only white space counts as empty", () => {
     process.env.OPENROUTER_APP_URL = "   ";
     process.env.OPENROUTER_APP_TITLE = "\t";
-    expect(cabecalhosDeAtribuicaoOpenRouter()).toBeUndefined();
+    expect(openRouterAttributionHeaders()).toBeUndefined();
   });
 
   it("with env, the headers come out with the value of WHO INSTALLED", () => {
     process.env.OPENROUTER_APP_URL = "https://crm.exemplo.com.br";
     process.env.OPENROUTER_APP_TITLE = "CRM da Exemplo";
-    expect(cabecalhosDeAtribuicaoOpenRouter()).toEqual({
+    expect(openRouterAttributionHeaders()).toEqual({
       "HTTP-Referer": "https://crm.exemplo.com.br",
       "X-Title": "CRM da Exemplo",
     });
@@ -43,7 +43,7 @@ describe("OpenRouter assignment comes from the installation, never from the code
 
   it("one without the other is valid — whoever only fills in the title does not win Referer", () => {
     process.env.OPENROUTER_APP_TITLE = "CRM da Exemplo";
-    expect(cabecalhosDeAtribuicaoOpenRouter()).toEqual({ "X-Title": "CRM da Exemplo" });
+    expect(openRouterAttributionHeaders()).toEqual({ "X-Title": "CRM da Exemplo" });
   });
 
   it("none of the OpenRouter paths carry literal host or tag", () => {

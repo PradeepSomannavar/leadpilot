@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { PASSOS_DA_CORRECAO } from "@/lib/agent-engine/agent/turno-mudo";
+import { CORRECTION_STEPS } from "@/lib/agent-engine/agent/turno-mudo";
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 const shift = read("lib/agent-engine/agent/inbound-turn.ts");
@@ -71,7 +71,7 @@ describe("limited recovery from mute shift (preserved)", () => {
 
 
     const head = shift.slice(idxCorrectionConst, idxCorrectionIf);
-    expect(head).toContain("turnoMudoPedeCorrecao({");
+    expect(head).toContain("silentTurnNeedsCorrection({");
     expect(head).toContain("enviadas: outcomes.length,");
     expect(head).toContain("liveJob().kind === 'inbound_turn'");
 
@@ -84,13 +84,13 @@ describe("limited recovery from mute shift (preserved)", () => {
   it("the fix remains ONE — a single runModelCall, limited steps", () => {
     const block = blockCorrection();
     expect(block.split("await runModelCall(").length - 1).toBe(1);
-    expect(PASSOS_DA_CORRECAO).toBe(6);
+    expect(CORRECTION_STEPS).toBe(6);
 
 
-    expect(block.split("Math.min(maxSteps, PASSOS_DA_CORRECAO)").length - 1).toBe(2);
+    expect(block.split("Math.min(maxSteps, CORRECTION_STEPS)").length - 1).toBe(2);
     expect(block).not.toMatch(/Math\.min\(maxSteps, \d+\)/);
 
-    expect(block).toContain("CORRECAO_DO_TURNO_MUDO");
+    expect(block).toContain("SILENT_TURN_CORRECTION");
 
     expect(block).not.toContain("output_truncated_recovered_failed");
     expect(block).not.toContain("openCase(");
@@ -101,7 +101,7 @@ describe("the human request (#3281) takes the place of correction — it is not 
   it("correction→decision region ceiling: ONE model call, never two", () => {
     const region = shift.slice(idxCorrectionIf, idxSilence);
     expect(region.split("await runModelCall(").length - 1).toBe(1);
-    expect(blockCorrection()).toContain("INSTRUCAO_DO_PEDIDO_HUMANO");
+    expect(blockCorrection()).toContain("HUMAN_REQUEST_INSTRUCTION");
   });
 });
 
@@ -126,7 +126,7 @@ describe("terminal decision: AFTER the correction, with the flags re-evaluated",
     expect(before).toBeGreaterThan(-1);
     expect(before).toBeLessThan(call);
     expect(after).toBeGreaterThan(call);
-    expect(block).toContain("tetoNaCorrecao = tetoDePassosAtingido({");
+    expect(block).toContain("tetoNaCorrecao = stepCapReached({");
   });
 
   it("silence without legitimate reason: nothing dispatched, first pass, no irrevocable veto", () => {

@@ -5,7 +5,7 @@ import type { Logger } from '../../obs/logger';
 import type { ProviderRegistry } from '../../edge/llm/providers';
 import { LlmBudgetExceededError, runModelCall, type LlmEdgeConfig } from '../../edge/llm/run-model-call';
 import type { LlmResolveOverride } from '../../edge/llm/credentials';
-import { extrairObjetoJsonDoTexto } from '@/lib/agent-engine/texto/extrair-json-do-texto';
+import { extractJsonObjectFromText } from '@/lib/agent-engine/texto/extrair-json-do-texto';
 
 /** Severidade do sinal: none (limpo) < low (suspeito) < high (jailbreak/injeção claro). */
 export type JailbreakLevel = 'none' | 'low' | 'high';
@@ -53,7 +53,7 @@ export function parseJailbreakClassification(text: string): JailbreakClassificat
   const withoutVerdict = (): JailbreakClassification => ({ ...clean(), falhou: true });
 
 
-  const rawLocal = extrairObjetoJsonDoTexto(text);
+  const rawLocal = extractJsonObjectFromText(text);
   if (rawLocal === null || typeof rawLocal !== 'object') return withoutVerdict();
   const obj = rawLocal as Record<string, unknown>;
   const raw = typeof obj.level === 'string' ? obj.level.trim().toLowerCase() : '';

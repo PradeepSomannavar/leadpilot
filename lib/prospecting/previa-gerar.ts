@@ -1,6 +1,6 @@
 import type pg from "pg";
 
-import { gerarAbordagemDeFormulario } from "@/lib/agent-engine/agent/abordagem-de-formulario";
+import { generateFormOutreach } from "@/lib/agent-engine/agent/abordagem-de-formulario";
 import { llmEdgeConfigFromEnv } from "@/lib/agent-engine/edge/llm/credentials";
 import { env } from "@/lib/env";
 import {
@@ -64,7 +64,7 @@ export async function gerarPreviaDoCandidato(
     sobrescritaVocabulario: customization.vocabulario ?? null,
     status: row.status,
   });
-  const generated = await gerarAbordagemDeFormulario(pool, llmEdgeConfigFromEnv(env), {
+  const generated = await generateFormOutreach(pool, llmEdgeConfigFromEnv(env), {
     tenantId: org,
     agentId: cfg.data.agent_id,
     leadId: row.contact_id ?? null,

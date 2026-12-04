@@ -6,7 +6,7 @@ import { test, expect, type Page, type APIRequestContext } from "./helpers/test"
 
 import { afirmarAdminDeTenantPuro } from "./utils/precondicao";
 import { generateTotp, msUntilNextTotpWindow } from "./utils/totp";
-import { catalogoEntregueAoOperador } from "@/lib/agent-engine/agent/entrega-de-capacidade";
+import { catalogDeliveredToOperator } from "@/lib/agent-engine/agent/entrega-de-capacidade";
 
 const APP_URL = `http://localhost:${process.env.E2E_PORT ?? "3001"}`;
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
@@ -68,7 +68,7 @@ const WITHOUT_OPERATION = process.env.QA_SEM_OPERACAO === "1";
 const CAPABILITIES_OF_TESTE = WITHOUT_OPERATION
   ? CAPABILITIES.filter(
       (t) =>
-        !catalogoEntregueAoOperador({
+        !catalogDeliveredToOperator({
           operadorLigado: true,
           ferramentasDoOperador: CAPABILITIES,
           ferramentasDoConversador: CAPABILITIES,

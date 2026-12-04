@@ -3,10 +3,10 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { classificadoresDoTurno } from "@/lib/agent-engine/agent/classificadores-do-turno";
+import { turnClassifiers } from "@/lib/agent-engine/agent/classificadores-do-turno";
 import {
   buildClassifierMessage,
-  MENSAGENS_PARA_O_ESTAGIO,
+  MESSAGES_FOR_STAGE,
 } from "@/lib/agent-engine/agent/stage-classifier";
 import type { LeadContext } from "@/lib/agent-engine/edge/crm/get-lead-context";
 
@@ -18,34 +18,34 @@ const base = {
   ultimaMensagemDoCliente: "quanto custa o plano anual?",
 };
 
-describe("classificadoresDoTurno", () => {
+describe("turnClassifiers", () => {
   it("new message shift: both rotate", () => {
-    expect(classificadoresDoTurno(base)).toEqual({ estagio: true, manipulacao: true });
+    expect(turnClassifiers(base)).toEqual({ estagio: true, manipulacao: true });
   });
 
   it("the preview (without job) simulates new message and classifies", () => {
-    expect(classificadoresDoTurno({ ...base, jobKind: null })).toEqual({ estagio: true, manipulacao: true });
+    expect(turnClassifiers({ ...base, jobKind: null })).toEqual({ estagio: true, manipulacao: true });
   });
 
   it("follow-up and case response do not reclassify the message that her turn already classified", () => {
     for (const jobKind of ["followup_turn", "case_reply_turn"]) {
-      expect(classificadoresDoTurno({ ...base, jobKind }), jobKind).toEqual({ estagio: false, manipulacao: false });
+      expect(turnClassifiers({ ...base, jobKind }), jobKind).toEqual({ estagio: false, manipulacao: false });
     }
   });
 
   it("internship without someone confirming it (update_lead_state with the Operator) is not paid", () => {
-    expect(classificadoresDoTurno({ ...base, temQuemConfirmeOEstagio: false })).toEqual({
+    expect(turnClassifiers({ ...base, temQuemConfirmeOEstagio: false })).toEqual({
       estagio: false,
       manipulacao: true,
     });
   });
 
   it("empty message does not go to the handling classifier", () => {
-    expect(classificadoresDoTurno({ ...base, ultimaMensagemDoCliente: "   " }).manipulacao).toBe(false);
+    expect(turnClassifiers({ ...base, ultimaMensagemDoCliente: "   " }).manipulacao).toBe(false);
   });
 
   it("knob and layer turned off continue sending", () => {
-    expect(classificadoresDoTurno({ ...base, estagioLigado: false, manipulacaoLigada: false })).toEqual({
+    expect(turnClassifiers({ ...base, estagioLigado: false, manipulacaoLigada: false })).toEqual({
       estagio: false,
       manipulacao: false,
     });
@@ -63,12 +63,12 @@ describe("the wiring in turn", () => {
     expect(array).toContain("classifyJailbreak(");
   });
 
-  it("each classifier is conditioned by the decision of `classificadoresDoTurno`", () => {
+  it("each classifier is conditioned by the decision of `turnClassifiers`", () => {
     const beforeStage = array.slice(0, array.indexOf("classifyStage("));
     const beforeManipulation = array.slice(array.indexOf("Promise.resolve(null),"), array.indexOf("classifyJailbreak("));
     expect(beforeStage).toMatch(/vaiClassificar\.estagio\s*\?\s*$/);
     expect(beforeManipulation).toMatch(/vaiClassificar\.manipulacao\s*\?\s*$/);
-    expect(source).toMatch(/const vaiClassificar = classificadoresDoTurno\(\{/);
+    expect(source).toMatch(/const vaiClassificar = turnClassifiers\(\{/);
   });
 
   it("the stage classifier receives the summary of the current checkpoint", () => {
@@ -111,8 +111,8 @@ describe("buildClassifierMessage", () => {
 
   it("read only the last messages — what came before comes in the summary", () => {
     const text = buildClassifierMessage(context(30), "qualifying", "Quer 3 licenças, decide com o sócio.");
-    expect(text).toContain(`mensagem ${30 - MENSAGENS_PARA_O_ESTAGIO}`);
-    expect(text).not.toContain(`mensagem ${30 - MENSAGENS_PARA_O_ESTAGIO - 1}\n`);
+    expect(text).toContain(`mensagem ${30 - MESSAGES_FOR_STAGE}`);
+    expect(text).not.toContain(`mensagem ${30 - MESSAGES_FOR_STAGE - 1}\n`);
     expect(text).toContain("## Summary of what came before\nQuer 3 licenças, decide com o sócio.");
   });
 

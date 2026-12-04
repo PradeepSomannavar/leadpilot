@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { agenteJaRespondeuNoAtendimento } from "./agente-ja-respondeu";
+import { agentHasRepliedInCustomerService } from "./agente-ja-respondeu";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CONVERSATION = "33333333-3333-4333-8333-333333333333";
@@ -16,7 +16,7 @@ describe("agenteJaRespondeuNoAtendimento", () => {
   it("queries the agent WHO WILL REPLY (CR point 2), not the conversation", async () => {
     const db = dbWith([{ respondeu: true }]);
     await expect(
-      agenteJaRespondeuNoAtendimento(db as never, {
+      agentHasRepliedInCustomerService(db as never, {
         organizationId: ORG,
         conversationId: CONVERSATION,
         agentId: AGENT,
@@ -28,7 +28,7 @@ describe("agenteJaRespondeuNoAtendimento", () => {
   it("no agent reply in this conversation means a false anchor and an active filter", async () => {
     const db = dbWith([{ respondeu: false }]);
     await expect(
-      agenteJaRespondeuNoAtendimento(db as never, {
+      agentHasRepliedInCustomerService(db as never, {
         organizationId: ORG,
         conversationId: CONVERSATION,
         agentId: AGENT,
@@ -39,7 +39,7 @@ describe("agenteJaRespondeuNoAtendimento", () => {
   it("missing row (organization/conversation absent) ⇒ false: fails open, never invents engagement", async () => {
     const db = dbWith([]);
     await expect(
-      agenteJaRespondeuNoAtendimento(db as never, {
+      agentHasRepliedInCustomerService(db as never, {
         organizationId: ORG,
         conversationId: CONVERSATION,
         agentId: AGENT,
@@ -49,7 +49,7 @@ describe("agenteJaRespondeuNoAtendimento", () => {
 
   it("queries the AI outbound in the current service episode, not the sticky agent", async () => {
     const db = dbWith([{ respondeu: false }]);
-    await agenteJaRespondeuNoAtendimento(db as never, {
+    await agentHasRepliedInCustomerService(db as never, {
       organizationId: ORG,
       conversationId: CONVERSATION,
       agentId: AGENT,

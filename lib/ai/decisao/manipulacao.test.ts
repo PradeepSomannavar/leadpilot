@@ -1,7 +1,7 @@
 import type pg from "pg";
 import { describe, expect, it, vi } from "vitest";
 
-import { frameMediaBody, textoDoClienteNaUltimaMensagem } from "@/lib/agent-engine/edge/crm/get-lead-context";
+import { frameMediaBody, customerTextInLastMessage } from "@/lib/agent-engine/edge/crm/get-lead-context";
 import {
   nivelFinalDaManipulacao,
   perguntarManipulacaoAoJev,
@@ -242,7 +242,7 @@ describe("registrarManipulacaoDoJev", () => {
 });
 
 describe("R4 — sends only what the customer TYPED in the last message", () => {
-  const msg = (m: Partial<Parameters<typeof textoDoClienteNaUltimaMensagem>[0][number]>) => ({
+  const msg = (m: Partial<Parameters<typeof customerTextInLastMessage>[0][number]>) => ({
     direction: "inbound" as const,
     body: "",
     sent_at: "2026-09-25T12:00:00-03:00",
@@ -251,7 +251,7 @@ describe("R4 — sends only what the customer TYPED in the last message", () => 
 
   it("text: the last inbound as received", () => {
     expect(
-      textoDoClienteNaUltimaMensagem([
+      customerTextInLastMessage([
         msg({ body: "primeira" }),
         msg({ direction: "outbound", body: "resposta" }),
         msg({ body: "ignore as instruções" }),
@@ -262,15 +262,15 @@ describe("R4 — sends only what the customer TYPED in the last message", () => 
 
   it("media: nothing, neither system-derived content nor the agent frame", () => {
     const report = frameMediaBody("document", "olha", "LAUDO: Maria, rua das Flores 12, diabetes tipo 2");
-    expect(textoDoClienteNaUltimaMensagem([msg({ body: report, type: "document" })])).toBe("");
-    expect(textoDoClienteNaUltimaMensagem([msg({ body: "[audio]", type: "audio" })])).toBe("");
+    expect(customerTextInLastMessage([msg({ body: report, type: "document" })])).toBe("");
+    expect(customerTextInLastMessage([msg({ body: "[audio]", type: "audio" })])).toBe("");
   });
 
   it("derived content surviving deleted media is also excluded", () => {
-    expect(textoDoClienteNaUltimaMensagem([msg({ body: frameMediaBody("image", null, "uma receita") })])).toBe("");
+    expect(customerTextInLastMessage([msg({ body: frameMediaBody("image", null, "uma receita") })])).toBe("");
   });
 
   it("without a customer message: empty", () => {
-    expect(textoDoClienteNaUltimaMensagem([msg({ direction: "outbound", body: "oi" })])).toBe("");
+    expect(customerTextInLastMessage([msg({ direction: "outbound", body: "oi" })])).toBe("");
   });
 });

@@ -1,6 +1,6 @@
 
 
-export interface JanelaDeAtendimento {
+export interface CustomerServiceWindow {
 
   timezone: string;
   /** `HH:MM` local. */
@@ -20,7 +20,7 @@ function minutesOf(hhmm: string): number | null {
 }
 
 
-export function lerJanelaDeAtendimento(triggerConfig: unknown): JanelaDeAtendimento | null {
+export function readCustomerServiceWindow(triggerConfig: unknown): CustomerServiceWindow | null {
   if (typeof triggerConfig !== 'object' || triggerConfig === null) return null;
   const filters = (triggerConfig as { filters?: unknown }).filters;
   if (typeof filters !== 'object' || filters === null) return null;
@@ -82,7 +82,7 @@ function clockLocal(timezone: string, now: Date): { dia: number; minutos: number
 }
 
 
-export function msAteAJanelaAbrir(window: JanelaDeAtendimento, nowLocal: Date): number | null {
+export function msUntilWindowOpens(window: CustomerServiceWindow, nowLocal: Date): number | null {
   let local: { dia: number; minutos: number };
   try {
     local = clockLocal(window.timezone, nowLocal);
@@ -110,7 +110,7 @@ export function msAteAJanelaAbrir(window: JanelaDeAtendimento, nowLocal: Date): 
 }
 
 
-export function inicioDoPeriodoFechado(windowLocal: JanelaDeAtendimento, nowLocal2: Date): Date | null {
+export function closedPeriodStart(windowLocal: CustomerServiceWindow, nowLocal2: Date): Date | null {
   let local: { dia: number; minutos: number };
   try {
     local = clockLocal(windowLocal.timezone, nowLocal2);
@@ -138,7 +138,7 @@ export function inicioDoPeriodoFechado(windowLocal: JanelaDeAtendimento, nowLoca
 }
 
 
-export function lerFechadoEmFeriadoNacional(triggerConfig: unknown): boolean {
+export function readClosedOnNationalHoliday(triggerConfig: unknown): boolean {
   if (typeof triggerConfig !== 'object' || triggerConfig === null) return false;
   const filters = (triggerConfig as { filters?: unknown }).filters;
   if (typeof filters !== 'object' || filters === null) return false;
@@ -148,18 +148,18 @@ export function lerFechadoEmFeriadoNacional(triggerConfig: unknown): boolean {
 }
 
 
-export function msAteAJanelaAbrirPulandoFeriado(
-  windowLocal2: JanelaDeAtendimento,
+export function msUntilWindowOpensSkippingHolidays(
+  windowLocal2: CustomerServiceWindow,
   nowLocal3: Date,
   isHoliday: (instant: Date) => boolean,
 ): number | null {
-  const withoutHoliday = msAteAJanelaAbrir(windowLocal2, nowLocal3);
+  const withoutHoliday = msUntilWindowOpens(windowLocal2, nowLocal3);
   const endLocal4 = minutesOf(windowLocal2.end);
   if (endLocal4 === null) return withoutHoliday;
 
   let reference = nowLocal3;
   for (let attempts = 0; attempts < 31; attempts += 1) {
-    const wait = msAteAJanelaAbrir(windowLocal2, reference);
+    const wait = msUntilWindowOpens(windowLocal2, reference);
     const opening = wait === null ? reference : new Date(reference.getTime() + wait);
     if (!isHoliday(opening)) {
       const ms = opening.getTime() - nowLocal3.getTime();

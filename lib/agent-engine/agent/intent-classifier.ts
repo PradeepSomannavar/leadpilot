@@ -1,7 +1,7 @@
 
 import type pg from 'pg';
 
-import { extrairObjetoJsonDoTexto } from '@/lib/agent-engine/texto/extrair-json-do-texto';
+import { extractJsonObjectFromText } from '@/lib/agent-engine/texto/extrair-json-do-texto';
 import { contextoDoClassificador, type ClassifierContextMessage } from '@/lib/ai/classifier-context';
 
 import type { Logger } from '../obs/logger';
@@ -74,7 +74,7 @@ export function buildClassifierPrompt(
 export function parseIntentVerdict(text: string, members: RouterMember[]): IntentVerdict {
   const nullVerdict: IntentVerdict = { intentName: null, confidence: 0, falhou: true };
 
-  const parsed = extrairObjetoJsonDoTexto(text);
+  const parsed = extractJsonObjectFromText(text);
   if (parsed === null || typeof parsed !== 'object') {
     return nullVerdict;
   }

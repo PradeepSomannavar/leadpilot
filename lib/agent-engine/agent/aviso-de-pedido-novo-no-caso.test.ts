@@ -10,9 +10,9 @@ import {
 import type { EventRow } from "@/lib/event-log/dispatcher";
 
 import {
-  FRASE_AO_CLIENTE_EM_PEDIDO_SOBRE_CASO_ABERTO,
+  OPEN_CASE_REQUEST_CUSTOMER_REPLY,
   openCase,
-  registrarNotaDoAgente,
+  recordAgentNote,
   type CaseIds,
 } from "./human-cases";
 
@@ -198,9 +198,9 @@ describe("new request in an already open case (#3097)", () => {
     expect(instruction).toContain("Se você tiver a ferramenta crm_add_case_note");
     expect(instruction).toContain("NÃO use provide_case_update");
     expect(instruction).toContain("Só diga ao cliente que o pedido ficou registrado no caso se você registrou de fato");
-    expect(instruction).toContain(FRASE_AO_CLIENTE_EM_PEDIDO_SOBRE_CASO_ABERTO);
+    expect(instruction).toContain(OPEN_CASE_REQUEST_CUSTOMER_REPLY);
 
-    expect(FRASE_AO_CLIENTE_EM_PEDIDO_SOBRE_CASO_ABERTO).not.toContain("registrado no caso");
+    expect(OPEN_CASE_REQUEST_CUSTOMER_REPLY).not.toContain("registrado no caso");
   });
 
   it("control — the first request is unchanged: no open case means a new case without instructions", async () => {
@@ -219,7 +219,7 @@ describe("new request in an already open case (#3097)", () => {
   it("agent notes in the open case record agent_noted and NEVER alert_sent; notes notify nobody", async () => {
     const { pool, consultas: queriesLocal2 } = poolOfEngine([], 1);
 
-    const recorded = await registrarNotaDoAgente(pool, ORG, CASE_OLD, "pedido novo do cliente");
+    const recorded = await recordAgentNote(pool, ORG, CASE_OLD, "pedido novo do cliente");
 
     expect(recorded).toBe(true);
     expect(queriesLocal2).toHaveLength(1);

@@ -235,13 +235,13 @@ describe("the ruler: has another shift seen and responded to the customer's last
     await inbound("Yes", T("02:39"));
     await inbound("365,00 2x na semana", T("04:04"));
     await shiftFinished({ vistoAte: T("04:04"), envio: { status: "accepted", em: T("04:26") } });
-    expect(await m.regua.ultimaInboundJaRespondida(pool, target(crypto.randomUUID()))).toBe(true);
+    expect(await m.regua.hasRepliedToLastInbound(pool, target(crypto.randomUUID()))).toBe(true);
   });
 
   it("sending while still in the WhatsApp queue (queued) is also a response", async () => {
     await inbound("365,00 2x na semana", T("04:04"));
     await shiftFinished({ vistoAte: T("04:04"), envio: { status: "queued", em: T("04:26") } });
-    expect(await m.regua.ultimaInboundJaRespondida(pool, target(crypto.randomUUID()))).toBe(true);
+    expect(await m.regua.hasRepliedToLastInbound(pool, target(crypto.randomUUID()))).toBe(true);
   });
 
   it("shift that read it BEFORE the message arrived and sent it afterwards does not shut up its shift", async () => {
@@ -249,7 +249,7 @@ describe("the ruler: has another shift seen and responded to the customer's last
     await inbound("365,00 2x na semana", T("04:04"));
 
     await shiftFinished({ vistoAte: T("02:39"), envio: { status: "accepted", em: T("04:26") } });
-    expect(await m.regua.ultimaInboundJaRespondida(pool, target(crypto.randomUUID()))).toBe(false);
+    expect(await m.regua.hasRepliedToLastInbound(pool, target(crypto.randomUUID()))).toBe(false);
   });
 
   it("shift that saw the message but did not send it (veto or failure) does not silence the following", async () => {
@@ -257,14 +257,14 @@ describe("the ruler: has another shift seen and responded to the customer's last
     await shiftFinished({ vistoAte: T("04:04"), envio: { status: "vetoed", em: T("04:26") } });
     await shiftFinished({ vistoAte: T("04:04"), envio: { status: "failed", em: T("04:27") } });
     await shiftFinished({ vistoAte: T("04:04") });
-    expect(await m.regua.ultimaInboundJaRespondida(pool, target(crypto.randomUUID()))).toBe(false);
+    expect(await m.regua.hasRepliedToLastInbound(pool, target(crypto.randomUUID()))).toBe(false);
   });
 
   it("new message from the customer after the response: responds again", async () => {
     await inbound("365,00 2x na semana", T("04:04"));
     await shiftFinished({ vistoAte: T("04:04"), envio: { status: "accepted", em: T("04:26") } });
     await inbound("e como funciona o teste?", T("04:40"));
-    expect(await m.regua.ultimaInboundJaRespondida(pool, target(crypto.randomUUID()))).toBe(false);
+    expect(await m.regua.hasRepliedToLastInbound(pool, target(crypto.randomUUID()))).toBe(false);
   });
 
   it("the job itself does not count (retrying after sending is a matter of send_ledger)", async () => {
@@ -273,7 +273,7 @@ describe("the ruler: has another shift seen and responded to the customer's last
       vistoAte: T("04:04"),
       envio: { status: "accepted", em: T("04:26") },
     });
-    expect(await m.regua.ultimaInboundJaRespondida(pool, target(own))).toBe(false);
+    expect(await m.regua.hasRepliedToLastInbound(pool, target(own))).toBe(false);
   });
 
   it("response sent in ANOTHER contact conversation does not count", async () => {
@@ -282,7 +282,7 @@ describe("the ruler: has another shift seen and responded to the customer's last
       vistoAte: T("04:04"),
       envio: { status: "accepted", em: T("04:26"), conv: OTHER_CONV },
     });
-    expect(await m.regua.ultimaInboundJaRespondida(pool, target(crypto.randomUUID()))).toBe(false);
+    expect(await m.regua.hasRepliedToLastInbound(pool, target(crypto.randomUUID()))).toBe(false);
   });
 
   it("follow-up is not an answer to the customer's question", async () => {
@@ -292,18 +292,18 @@ describe("the ruler: has another shift seen and responded to the customer's last
       envio: { status: "accepted", em: T("04:26") },
       kind: "followup_turn",
     });
-    expect(await m.regua.ultimaInboundJaRespondida(pool, target(crypto.randomUUID()))).toBe(false);
+    expect(await m.regua.hasRepliedToLastInbound(pool, target(crypto.randomUUID()))).toBe(false);
   });
 
   it("job prior to this change (without annotation) doesn't shut anyone up", async () => {
     await inbound("365,00 2x na semana", T("04:04"));
     await shiftFinished({ vistoAte: null, envio: { status: "accepted", em: T("04:26") } });
-    expect(await m.regua.ultimaInboundJaRespondida(pool, target(crypto.randomUUID()))).toBe(false);
+    expect(await m.regua.hasRepliedToLastInbound(pool, target(crypto.randomUUID()))).toBe(false);
   });
 
   it("conversation without inbound: nothing to keep quiet", async () => {
     await shiftFinished({ vistoAte: T("04:04"), envio: { status: "accepted", em: T("04:26") } });
-    expect(await m.regua.ultimaInboundJaRespondida(pool, target(crypto.randomUUID()))).toBe(false);
+    expect(await m.regua.hasRepliedToLastInbound(pool, target(crypto.randomUUID()))).toBe(false);
   });
 
   it("the annotation writes the newest inbound and does not delete another key from the payload", async () => {
@@ -315,7 +315,7 @@ describe("the ruler: has another shift seen and responded to the customer's last
       `update job_queue set payload = payload || '{"held_run_after":"x"}' where id = $1`,
       [jobId],
     );
-    await m.regua.anotarUltimaInboundVista(pool, target(jobId));
+    await m.regua.noteLastSeenInbound(pool, target(jobId));
     const { rows } = await pool.query<{ visto: string; held: string | null; conv: string | null }>(
       `select (payload->>'ultima_inbound_vista_em')::timestamptz = $2::timestamptz as visto,
               payload->>'held_run_after' as held, payload->>'conversation_id' as conv
@@ -371,20 +371,20 @@ describe("obsolete answer: did the client write again while the shift was thinki
     await inbound("Boa tarde", agoSeconds(36));
     const job = await shiftInProgress(agoSeconds(36));
     await inbound("Eu precisava comprar um pneu para a minha D01", agoSeconds(15));
-    expect(await m.regua.respostaFicouObsoleta(pool, target(job), CEILING)).toBe(true);
+    expect(await m.regua.hasReplyBecomeStale(pool, target(job), CEILING)).toBe(true);
   });
 
   it("nothing arrived after reading: send", async () => {
     await inbound("Oi", agoSeconds(40));
     const job = await shiftInProgress(agoSeconds(40));
-    expect(await m.regua.respostaFicouObsoleta(pool, target(job), CEILING)).toBe(false);
+    expect(await m.regua.hasReplyBecomeStale(pool, target(job), CEILING)).toBe(false);
   });
 
   it("customer without response for more than the ceiling: sends even out of date (silence is worse)", async () => {
     await inbound("Oi", agoSeconds(300));
     const job = await shiftInProgress(agoSeconds(300));
     await inbound("alguém aí?", agoSeconds(10));
-    expect(await m.regua.respostaFicouObsoleta(pool, target(job), CEILING)).toBe(false);
+    expect(await m.regua.hasReplyBecomeStale(pool, target(job), CEILING)).toBe(false);
   });
 
   it("the ceiling counts from our last response, not from the first message in the conversation", async () => {
@@ -393,28 +393,28 @@ describe("obsolete answer: did the client write again while the shift was thinki
     await inbound("Oi de novo", agoSeconds(30));
     const job = await shiftInProgress(agoSeconds(30));
     await inbound("queria marcar revisão", agoSeconds(5));
-    expect(await m.regua.respostaFicouObsoleta(pool, target(job), CEILING)).toBe(true);
+    expect(await m.regua.hasReplyBecomeStale(pool, target(job), CEILING)).toBe(true);
   });
 
   it("new message in ANOTHER contact conversation does not make this one obsolete", async () => {
     await inbound("Oi", agoSeconds(40));
     const job = await shiftInProgress(agoSeconds(40));
     await inbound("em outro número", agoSeconds(5), OTHER_CONV);
-    expect(await m.regua.respostaFicouObsoleta(pool, target(job), CEILING)).toBe(false);
+    expect(await m.regua.hasReplyBecomeStale(pool, target(job), CEILING)).toBe(false);
   });
 
   it("job without annotation (follow-up, or prior to the change) is never obsolete", async () => {
     await inbound("Oi", agoSeconds(40));
     const job = await shiftInProgress(null);
     await inbound("pergunta", agoSeconds(5));
-    expect(await m.regua.respostaFicouObsoleta(pool, target(job), CEILING)).toBe(false);
+    expect(await m.regua.hasReplyBecomeStale(pool, target(job), CEILING)).toBe(false);
   });
 
   it("ceiling 0 turns off the ruler", async () => {
     await inbound("Oi", agoSeconds(40));
     const job = await shiftInProgress(agoSeconds(40));
     await inbound("pergunta", agoSeconds(5));
-    expect(await m.regua.respostaFicouObsoleta(pool, target(job), 0)).toBe(false);
+    expect(await m.regua.hasReplyBecomeStale(pool, target(job), 0)).toBe(false);
   });
 });
 

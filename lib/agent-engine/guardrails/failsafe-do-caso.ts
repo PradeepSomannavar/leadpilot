@@ -4,14 +4,14 @@ import { detectHumanHandoffRequest } from "../agent/human-handoff";
 import { detectHumanHandoffPromise } from "./human-promise";
 
 
-export interface MensagemDaConversaParaFailsafe {
+export interface FailsafeConversationMessage {
   direction: string;
   body: string;
 }
 
-export interface EntradaDoFailsafeDoCaso {
+export interface CaseFailsafeInput {
 
-  mensagens: readonly MensagemDaConversaParaFailsafe[];
+  mensagens: readonly FailsafeConversationMessage[];
 
   corpo: string;
 
@@ -31,16 +31,16 @@ function normalize(text: string): string {
 }
 
 
-export function temSinalDePessoaNaMensagem(message: string): boolean {
+export function hasHumanSignalInMessage(message: string): boolean {
   if (message.trim() === "") return false;
   if (detectHumanHandoffRequest(message)) return true;
   return PERSON_SIGNAL.test(normalize(message));
 }
 
 
-export function deveAbrirCasoDoFailsafe(input: EntradaDoFailsafeDoCaso): boolean {
+export function shouldOpenFailsafeCase(input: CaseFailsafeInput): boolean {
   const customerRequest = input.mensagens.some(
-    (m) => m.direction === "inbound" && temSinalDePessoaNaMensagem(m.body),
+    (m) => m.direction === "inbound" && hasHumanSignalInMessage(m.body),
   );
   if (customerRequest) return true;
   return detectHumanHandoffPromise(input.corpo, input.alvosExtras);

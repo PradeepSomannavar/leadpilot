@@ -2,10 +2,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
-  decidirOrcamento,
-  normalizarModoDeOrcamento,
-  LIMIAR_PADRAO_PCT,
-  type ChaveDeOrcamento,
+  decideBudget,
+  normalizeBudgetMode,
+  DEFAULT_THRESHOLD_PCT,
+  type BudgetKey,
 } from "@/lib/agent-engine/edge/llm/orcamento";
 
 export interface OrcamentoDeIaDisponivel {
@@ -20,7 +20,7 @@ export interface OrcamentoDeIaDisponivel {
 export async function orcamentoDeIaDisponivel(
   db: SupabaseClient,
   organizationId: string,
-  key: ChaveDeOrcamento = "on",
+  key: BudgetKey = "on",
   purpose = "proposal_assistant",
 ): Promise<OrcamentoDeIaDisponivel> {
   try {
@@ -31,7 +31,7 @@ export async function orcamentoDeIaDisponivel(
       .maybeSingle();
     if (!budget) return { disponivel: true, motivo: null };
 
-    const mode = normalizarModoDeOrcamento(
+    const mode = normalizeBudgetMode(
       (budget as { enforcement_mode?: string | null }).enforcement_mode ?? null,
     );
 
@@ -54,7 +54,7 @@ export async function orcamentoDeIaDisponivel(
       enforcement_effective_at?: string | null;
       alarm_threshold_pct?: number | null;
     };
-    const verdict = decidirOrcamento({
+    const verdict = decideBudget({
       modo: mode,
       tetoCents: Number(o.monthly_limit_cents ?? 0),
       gastoCents: Number(spend ?? 0),
@@ -62,7 +62,7 @@ export async function orcamentoDeIaDisponivel(
       agora: now,
       purpose,
       chave: key,
-      limiarPct: o.alarm_threshold_pct ?? LIMIAR_PADRAO_PCT,
+      limiarPct: o.alarm_threshold_pct ?? DEFAULT_THRESHOLD_PCT,
       avisadoNesteMes: (notices?.length ?? 0) > 0,
     });
 

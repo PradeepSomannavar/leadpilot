@@ -20,7 +20,7 @@ vi.mock("@/lib/agenda/consulta", async (original) => {
 const { organizationAvailableSlots: timesFreeOfOrg, typeIdBySlug: idOfTypeBySlug } = await import("@/lib/agenda/consulta");
 const { crmFindAndBookAppointment } = await import("@/lib/mcp/tools/agendamento");
 const handlers = await import("@/app/api/v1/agenda/agendamentos/_handler");
-const { temFerramentaDeMarcacao: hasToolOfMarking } = await import("@/lib/agent-engine/agent/inbound-turn");
+const { hasBookingTool: hasToolOfMarking } = await import("@/lib/agent-engine/agent/inbound-turn");
 const { ApiError } = await import("@/lib/api/types");
 
 
@@ -242,7 +242,7 @@ describe("crm_find_and_book_appointment", () => {
 
 });
 
-describe("temFerramentaDeMarcacao (#831)", () => {
+describe("hasBookingTool (#831)", () => {
   it("recognizes the JOINT tool as 'can record agenda'", () => {
     expect(hasToolOfMarking(["crm_find_and_book_appointment"])).toBe(true);
     expect(hasToolOfMarking(["crm_book_appointment"])).toBe(true);
@@ -262,7 +262,7 @@ describe("temFerramentaDeMarcacao (#831)", () => {
   });
 
   it("o POINT OF USE: those who only reschedule receive the CONSULTATION block, not the one for booking", async () => {
-    const { blocoResidenteDaAgenda: blockResidentOfCalendar } = await import("@/lib/agent-engine/agent/inbound-turn");
+    const { residentCalendarBlock: blockResidentOfCalendar } = await import("@/lib/agent-engine/agent/inbound-turn");
 
     const onlyReschedules = blockResidentOfCalendar([
       "crm_reschedule_appointment",
@@ -276,7 +276,7 @@ describe("temFerramentaDeMarcacao (#831)", () => {
   });
 
   it("whoever has the joint appointment and the consultation DOES NOT hear the name of the separate appointment", async () => {
-    const { blocoResidenteDaAgenda: blockResidentOfCalendar } = await import("@/lib/agent-engine/agent/inbound-turn");
+    const { residentCalendarBlock: blockResidentOfCalendar } = await import("@/lib/agent-engine/agent/inbound-turn");
 
     const block = blockResidentOfCalendar(["crm_find_free_slots", "crm_find_and_book_appointment"]);
     expect(block).not.toBeNull();
@@ -287,7 +287,7 @@ describe("temFerramentaDeMarcacao (#831)", () => {
   });
 
   it("in EVERY combination of scheduling tools, the block only names those that the agent has", async () => {
-    const { blocoResidenteDaAgenda: blockResidentOfCalendar, temFerramentaDeMarcacao: hasToolOfMarking } = await import(
+    const { residentCalendarBlock: blockResidentOfCalendar, hasBookingTool: hasToolOfMarking } = await import(
       "@/lib/agent-engine/agent/inbound-turn"
     );
     const CALENDAR = [
@@ -319,7 +319,7 @@ describe("temFerramentaDeMarcacao (#831)", () => {
   });
 
   it("agent without any scheduling tool does not receive a block", async () => {
-    const { blocoResidenteDaAgenda: blockResidentOfCalendar } = await import("@/lib/agent-engine/agent/inbound-turn");
+    const { residentCalendarBlock: blockResidentOfCalendar } = await import("@/lib/agent-engine/agent/inbound-turn");
     expect(blockResidentOfCalendar(["crm_update_lead_state"])).toBeNull();
   });
 });

@@ -1,7 +1,7 @@
 import type { ModelMessage } from "ai";
 
 import type { Queryable } from "../../queue/queue";
-import { buildCompromissosBlock } from "../compromissos-do-contato";
+import { buildAppointmentsBlock } from "../compromissos-do-contato";
 
 const TOOLS_OF_CALENDAR = new Set([
   "crm_list_appointments",
@@ -15,7 +15,7 @@ const TOOLS_OF_CALENDAR = new Set([
 ]);
 
 
-export async function agendaNoFechamento(input: {
+export async function calendarAtClose(input: {
   db: Queryable;
   organizationId: string;
   contactId: string;
@@ -32,7 +32,7 @@ export async function agendaNoFechamento(input: {
 
 
 
-  const current = await buildCompromissosBlock(
+  const current = await buildAppointmentsBlock(
     input.db,
     input.organizationId,
     input.contactId,

@@ -1,7 +1,7 @@
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { lerCamadasDaOrg } from "@/lib/agent-engine/guardrails/camadas-da-org";
+import { readOrganizationLayers } from "@/lib/agent-engine/guardrails/camadas-da-org";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
@@ -104,7 +104,7 @@ describe("schema of security layers by organization", () => {
   it("without line, reading returns UNCHOSEN — not `false`", async () => {
 
 
-    expect(await lerCamadasDaOrg(pool, ORG)).toEqual({
+    expect(await readOrganizationLayers(pool, ORG)).toEqual({
       promessa_semantica: null,
       jailbreak: null,
       afirmacao_clinica: null,
@@ -117,7 +117,7 @@ describe("schema of security layers by organization", () => {
        values ($1, 'promessa_semantica', false), ($1, 'jailbreak', true)`,
       [ORG],
     );
-    expect(await lerCamadasDaOrg(pool, ORG)).toEqual({
+    expect(await readOrganizationLayers(pool, ORG)).toEqual({
       promessa_semantica: false,
       jailbreak: true,
       afirmacao_clinica: null,
@@ -129,7 +129,7 @@ describe("schema of security layers by organization", () => {
       `insert into org_guardrail_layers (organization_id, layer, enabled) values ($1, 'jailbreak', false)`,
       [ORG],
     );
-    expect(await lerCamadasDaOrg(pool, ORG_B)).toEqual({
+    expect(await readOrganizationLayers(pool, ORG_B)).toEqual({
       promessa_semantica: null,
       jailbreak: null,
       afirmacao_clinica: null,
@@ -143,7 +143,7 @@ describe("schema of security layers by organization", () => {
       `insert into org_guardrail_layers (organization_id, layer, enabled) values ($1, 'camada_do_futuro', true)`,
       [ORG],
     );
-    expect(await lerCamadasDaOrg(pool, ORG)).toEqual({
+    expect(await readOrganizationLayers(pool, ORG)).toEqual({
       promessa_semantica: null,
       jailbreak: null,
       afirmacao_clinica: null,

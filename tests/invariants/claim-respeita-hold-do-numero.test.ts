@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import pg from "pg";
 
 import { enforceHolds } from "@/lib/agent-engine/edge/crm/session-watchdog";
-import { claimJobs, enqueueJob, faltaParaOProximoJob } from "@/lib/agent-engine/queue/queue";
+import { claimJobs, enqueueJob, timeUntilNextJob } from "@/lib/agent-engine/queue/queue";
 
 if (!process.env.TEST_DB_CONTAINER) throw new Error("Rode por pnpm test:db");
 const pool = new pg.Pool({
@@ -97,9 +97,9 @@ describe("claim and clock before hold tick (#2327)", () => {
   ])("does not claim follow-up under go-live (%s), does not waste attempt or spin clock", async (name, payload) => {
     await hold("go_live");
     const result = await job("followup_turn", payload);
-    await expect(faltaParaOProximoJob(pool)).resolves.toBe(0);
+    await expect(timeUntilNextJob(pool)).resolves.toBe(0);
     expect(await claim()).toEqual([]);
-    await expect(faltaParaOProximoJob(pool)).resolves.toBe(86_400_000);
+    await expect(timeUntilNextJob(pool)).resolves.toBe(86_400_000);
     const { rows } = await pool.query(`select status, attempts from job_queue where id = $1`, [result.id]);
     expect(rows[0]).toEqual({ status: "pending", attempts: 0 });
   });
@@ -108,7 +108,7 @@ describe("claim and clock before hold tick (#2327)", () => {
     await hold("go_live");
     await job("followup_turn", byConversation(), 1);
     const response = await job("inbound_turn", { channel_session_id: CHANNEL }, 100);
-    await expect(faltaParaOProximoJob(pool)).resolves.toBe(0);
+    await expect(timeUntilNextJob(pool)).resolves.toBe(0);
     expect((await claim()).map((j) => j.id)).toEqual([response.id]);
   });
 
@@ -116,18 +116,18 @@ describe("claim and clock before hold tick (#2327)", () => {
     await hold(reason);
     await job("followup_turn", byConversation());
     await job("inbound_turn", { channel_session_id: CHANNEL });
-    await expect(faltaParaOProximoJob(pool)).resolves.toBe(0);
+    await expect(timeUntilNextJob(pool)).resolves.toBe(0);
     expect(await claim()).toEqual([]);
-    await expect(faltaParaOProximoJob(pool)).resolves.toBe(86_400_000);
+    await expect(timeUntilNextJob(pool)).resolves.toBe(86_400_000);
   });
 
   it("channel off the air prevents both shifts even without a health line", async () => {
     await pool.query(`update channel_sessions set status = 'STOPPED' where id = $1`, [CHANNEL]);
     await job("followup_turn", byConversation());
     await job("inbound_turn", { channel_session_id: CHANNEL });
-    await expect(faltaParaOProximoJob(pool)).resolves.toBe(0);
+    await expect(timeUntilNextJob(pool)).resolves.toBe(0);
     expect(await claim()).toEqual([]);
-    await expect(faltaParaOProximoJob(pool)).resolves.toBe(86_400_000);
+    await expect(timeUntilNextJob(pool)).resolves.toBe(86_400_000);
   });
 
   it("holding a number does not silence the conversation of the same contact on another number", async () => {
@@ -177,7 +177,7 @@ describe("claim and clock before hold tick (#2327)", () => {
     );
     expect(retainedLocal.rows).toHaveLength(3);
     expect(retainedLocal.rows.every((j) => j.retido && j.attempts === 0)).toBe(true);
-    await expect(faltaParaOProximoJob(pool)).resolves.toBe(86_400_000);
+    await expect(timeUntilNextJob(pool)).resolves.toBe(86_400_000);
 
 
 

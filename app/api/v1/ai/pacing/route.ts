@@ -10,7 +10,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { MESSAGE_PROVIDERS } from "@/lib/channels/capabilities";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
-import { soltarAdiadosDaSessao } from "@/lib/agent-engine/pacing/adiados-da-janela";
+import { releaseSessionDeferredJobs } from "@/lib/agent-engine/pacing/adiados-da-janela";
 import { logger } from "@/lib/logger";
 import {
   pacingKnobsUpdateSchema,
@@ -213,7 +213,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
 
     // #3383 — THE WINDOW CHANGES NOW, NOT ON THE NEXT CONTACT.
     try {
-      const soltos = await soltarAdiadosDaSessao(getRequestPool(), {
+      const soltos = await releaseSessionDeferredJobs(getRequestPool(), {
         organizationId: org.orgId,
         channelSessionId: channel_session_id,
       });

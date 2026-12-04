@@ -99,7 +99,7 @@ describe("the conversation engine translates the SAME outcome", () => {
     vi.doMock("@/lib/escalacao/disponibilidade", () => ({
       expectativaDeAtendimento: vi.fn(async () => ({ quem: null, frase: "" })),
     }));
-    const { avisarLeadDaEscalacao: warnLeadEscalation } = await import(
+    const { notifyLeadOfEscalation: warnLeadEscalation } = await import(
       "@/lib/agent-engine/agent/aviso-de-escalacao"
     );
     return warnLeadEscalation({} as never, {

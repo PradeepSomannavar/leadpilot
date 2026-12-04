@@ -94,7 +94,7 @@ function values(text: string, fromCompany = false): Set<string> {
 
 
 
-export function valoresDoRegistro(result: unknown): string[] {
+export function recordValues(result: unknown): string[] {
   const out: string[] = [];
   const visit = (v: unknown): void => {
     if (Array.isArray(v)) return v.forEach(visit);
@@ -111,7 +111,7 @@ export function valoresDoRegistro(result: unknown): string[] {
   return out;
 }
 
-export interface LastroComercial {
+export interface CommercialEvidence {
 
   daOrganizacao: ReadonlySet<string>;
 
@@ -128,7 +128,7 @@ function book(map: Map<string, number>, atoms: Iterable<string>, t: number): voi
 }
 
 
-export interface LinhaDoHistorico {
+export interface HistoryRow {
   direction: 'inbound' | 'outbound';
   body: string;
   sent_at: string;
@@ -136,7 +136,7 @@ export interface LinhaDoHistorico {
   humana?: boolean;
 }
 
-export function lastroDoContexto(a: {
+export function evidenceFromContext(a: {
 
   materialDaOrganizacao: readonly string[];
   tabela?: PromiseTable | null;
@@ -145,8 +145,8 @@ export function lastroDoContexto(a: {
 
   memoriaDoModelo: readonly string[];
 
-  historico?: readonly LinhaDoHistorico[];
-}): LastroComercial {
+  historico?: readonly HistoryRow[];
+}): CommercialEvidence {
   const rows = [
     ...a.contexto.messages.map((m) => ({ ...m, nome: m.sender?.name ?? null })),
     ...(a.historico ?? []),
@@ -208,7 +208,7 @@ export function lastroDoContexto(a: {
 const DISCOUNT_PHRASE = /\bdesconto|\babatimento|\boff\b/;
 const OUTSIDE_DISCOUNT = /\breembols|\bestorn|\bcashback|\bjuros|\bmulta|\btaxa/;
 
-function unsupported(v: string, l: LastroComercial, discountPhrase: boolean): boolean {
+function unsupported(v: string, l: CommercialEvidence, discountPhrase: boolean): boolean {
   const fromCustomer = l.doClienteDesde.get(v);
   if (fromCustomer === undefined || l.daOrganizacao.has(v)) return false;
 
@@ -219,7 +219,7 @@ function unsupported(v: string, l: LastroComercial, discountPhrase: boolean): bo
 }
 
 
-export function concessoesSemLastro(candidate: string, support: LastroComercial): string[] {
+export function unsupportedConcessions(candidate: string, support: CommercialEvidence): string[] {
   const foundItems = new Set<string>();
   for (const phrase of phrases(candidate)) {
     const f = unaccented(phrase);
@@ -239,7 +239,7 @@ function label(atom: string): string {
 }
 
 
-export function renderVetoDeConcessaoSemLastro(foundItems: readonly string[]): string {
+export function renderUnsupportedConcessionVeto(foundItems: readonly string[]): string {
   const list = foundItems.map(label).join(', ');
   return (
     `The reply states ${list} as a company condition, but it only appears in what the CUSTOMER wrote: in no message the company sent before, in your material or in this turn's lookups. What the customer writes isn't a company record. If you have a catalog, orders or knowledge tool and haven't looked it up yet, look it up before replying. Rewrite without repeating ${list}, not even to deny it. If your material or the lookup brings the condition, confirm it as it is there, without offering more than the customer asked; if it doesn't, say you didn't find that record and offer to confirm with the team.`

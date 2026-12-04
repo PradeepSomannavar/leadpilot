@@ -1,6 +1,6 @@
 
 import type { Logger } from '../obs/logger';
-import type { LeituraDaResposta, MensagemDoContexto, PerguntaDoFluxo } from './flow-validate';
+import type { ReplyInterpretation, ContextMessage, FlowQuestion } from './flow-validate';
 import type { EndFinish } from '@/lib/followup/graph-schema';
 import {
   carregarEstadoDeAtendimento,
@@ -17,7 +17,7 @@ import {
 } from '@/lib/followup/atendimento';
 import { perguntaSaiuNosTextos, textoDaPergunta } from '@/lib/followup/captura-do-fluxo';
 
-export interface RoteiroDoTurno {
+export interface TurnScript {
   estado: EstadoDeAtendimento;
 
   finalizacao?: EndFinish;
@@ -28,29 +28,29 @@ export interface RoteiroDoTurno {
   iniciadoNesteTurno: boolean;
 }
 
-export type ValidarResposta = (args: {
-  perguntas: readonly PerguntaDoFluxo[];
+export type ValidateReply = (args: {
+  perguntas: readonly FlowQuestion[];
   preenchidos: readonly {
     key: string;
     label: string;
     valor: string;
-    type?: PerguntaDoFluxo['type'];
+    type?: FlowQuestion['type'];
     options?: string[] | undefined;
   }[];
-  esgotados?: readonly PerguntaDoFluxo[];
-  mensagens: readonly MensagemDoContexto[];
+  esgotados?: readonly FlowQuestion[];
+  mensagens: readonly ContextMessage[];
   textoAtual?: string | null;
   perguntaAtual?: string | null;
-}) => Promise<LeituraDaResposta>;
+}) => Promise<ReplyInterpretation>;
 
-export interface DepsDoRoteiro {
+export interface ScriptDeps {
   pool: BancoDoRoteiro;
   moduloLigado: () => Promise<boolean>;
-  validar: ValidarResposta;
+  validar: ValidateReply;
   log: Logger;
 }
 
-export interface TurnoDoRoteiro {
+export interface ScriptTurn {
   organizationId: string;
   contactId: string;
   conversationId: string | null;
@@ -60,14 +60,14 @@ export interface TurnoDoRoteiro {
 
   flowPointerDoRoteador: string | null;
 
-  mensagens: readonly MensagemDoContexto[];
+  mensagens: readonly ContextMessage[];
 }
 
 function errorShort(err: unknown): string {
   return (err instanceof Error ? err.message : String(err)).slice(0, 160);
 }
 
-function build(state: EstadoDeAtendimento, started: boolean, completion?: EndFinish): RoteiroDoTurno {
+function build(state: EstadoDeAtendimento, started: boolean, completion?: EndFinish): TurnScript {
   return {
     estado: state,
     ...(completion !== undefined ? { finalizacao: completion } : {}),
@@ -81,10 +81,10 @@ function build(state: EstadoDeAtendimento, started: boolean, completion?: EndFin
 }
 
 
-export async function prepararRoteiroDoTurno(
-  deps: DepsDoRoteiro,
-  t: TurnoDoRoteiro,
-): Promise<RoteiroDoTurno | null> {
+export async function prepareTurnScript(
+  deps: ScriptDeps,
+  t: ScriptTurn,
+): Promise<TurnScript | null> {
   if (!(await deps.moduloLigado())) return null;
 
   let stateLocal: EstadoDeAtendimento | null;
@@ -181,7 +181,7 @@ export async function prepararRoteiroDoTurno(
         ? firstPending
         : null;
 
-    const questions: PerguntaDoFluxo[] = current.situacao.pendentes.map((n) => ({
+    const questions: FlowQuestion[] = current.situacao.pendentes.map((n) => ({
       key: n.config.key,
       label: n.config.label,
       type: n.config.type,
@@ -204,7 +204,7 @@ export async function prepararRoteiroDoTurno(
     );
 
 
-    const exhausted: PerguntaDoFluxo[] = current.situacao.esgotadas.map((n) => ({
+    const exhausted: FlowQuestion[] = current.situacao.esgotadas.map((n) => ({
       key: n.config.key,
       label: n.config.label,
       type: n.config.type,
@@ -267,7 +267,7 @@ export async function prepararRoteiroDoTurno(
 }
 
 
-export function perguntaDoRoteiroPodeSair(args: {
+export function canSendScriptQuestion(args: {
 
   turnoDescartado: boolean;
 
@@ -280,11 +280,11 @@ export function perguntaDoRoteiroPodeSair(args: {
 }
 
 
-export async function garantirPerguntaDoRoteiro(
+export async function ensureScriptQuestion(
   deps: { pool: BancoDoRoteiro; log: Logger },
   t: {
     organizationId: string;
-    roteiro: RoteiroDoTurno;
+    roteiro: TurnScript;
     corposEnviados: readonly string[];
     enviar: (textLocal: string) => Promise<boolean>;
   },

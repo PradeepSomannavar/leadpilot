@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { SQL_ORCAMENTO, PISO_DE_TETO_CENTS } from "@/lib/agent-engine/edge/llm/orcamento";
+import { BUDGET_SQL, MIN_CAP_CENTS } from "@/lib/agent-engine/edge/llm/orcamento";
 
 import { sql } from "./psql-transporte";
 
@@ -101,7 +101,7 @@ function runGate(org: string): {
   gasto: string;
   avisadoAntes: string;
 } {
-  const text = SQL_ORCAMENTO.replace(/\$1/g, `'${org}'::uuid`)
+  const text = BUDGET_SQL.replace(/\$1/g, `'${org}'::uuid`)
     .replace(/\$2/g, `'Titulo do aviso'`)
     .replace(/\$3/g, `'Corpo do aviso'`);
   const [limit = "", mode = "", effectiveIn = "", thresholdPct = "", spend = "", noticedBefore = ""] = sql(
@@ -137,7 +137,7 @@ describe("the budget ceiling is born unarmed, and the gate does what it promises
       "não achei o bloco da 0160 no baseline.sql — sem ele a REST do Supabase escreve o teto sem escada",
     ).not.toBeNull();
     expect(
-      SQL_ORCAMENTO.includes("fn_gasto_de_ia_do_mes"),
+      BUDGET_SQL.includes("fn_gasto_de_ia_do_mes"),
       "o statement do gate deixou de chamar a régua única — guarda de vacuidade",
     ).toBe(true);
   });
@@ -232,7 +232,7 @@ describe("the budget ceiling is born unarmed, and the gate does what it promises
       expect(() =>
         sql(
           `update public.ai_budgets set enforcement_mode = 'bloquear', monthly_limit_cents = ${
-            PISO_DE_TETO_CENTS - 50
+            MIN_CAP_CENTS - 50
           } where organization_id = '${ORG_HERDADA}';`,
         ),
       ).toThrow();
@@ -303,7 +303,7 @@ describe("the budget ceiling is born unarmed, and the gate does what it promises
     });
 
     it("(j0) does not depend on the 0540 index existing: the targetless form does not infer anything", () => {
-      const text = SQL_ORCAMENTO.replace(/\$1/g, `'${ORG_GATE}'::uuid`)
+      const text = BUDGET_SQL.replace(/\$1/g, `'${ORG_GATE}'::uuid`)
         .replace(/\$2/g, `'Titulo do aviso'`)
         .replace(/\$3/g, `'Corpo do aviso'`);
       const output = sql(

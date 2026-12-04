@@ -5,8 +5,8 @@ import ts from "typescript";
 import type pg from "pg";
 
 import { needsRefresh } from "@/lib/agenda/google/oauth";
-import { falasDoSnapshot } from "@/lib/agent-engine/agent/conversa-do-caso/leitura";
-import { midiaDerivavelPendente } from "@/lib/agent-engine/edge/crm/midia-derivavel";
+import { snapshotUtterances } from "@/lib/agent-engine/agent/conversa-do-caso/leitura";
+import { pendingDerivableMedia } from "@/lib/agent-engine/edge/crm/midia-derivavel";
 import { normalizarInstante } from "@/lib/ai/elegibilidade/gate";
 import { isPresent } from "@/lib/atendimento/presenca";
 import { scheduleAction } from "@/lib/channels/agenda-de-pausa";
@@ -58,7 +58,7 @@ export function reguasDeData(pool: pg.Pool): ReguaDeData[] {
       onde: "lib/agent-engine/edge/crm/midia-derivavel.ts:102",
       entrada: "consulta",
       exercitar: async () => {
-        const pending = await midiaDerivavelPendente(pool, {
+        const pending = await pendingDerivableMedia(pool, {
           organizationId: IDS_DO_CASO.organizacao,
           conversationId: IDS_DO_CASO.conversa,
         });
@@ -78,7 +78,7 @@ export function reguasDeData(pool: pg.Pool): ReguaDeData[] {
       onde: "lib/agent-engine/agent/conversa-do-caso/leitura.ts:199",
       entrada: "valor",
       exercitar: (valueRaw) => {
-        const speeches = falasDoSnapshot(
+        const speeches = snapshotUtterances(
           { last_messages: [{ direction: "inbound", body: "oi", sent_at: valueRaw }] },
           OUTRO_INSTANTE,
         );

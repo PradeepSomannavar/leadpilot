@@ -14,9 +14,9 @@ import {
   scenarioContext,
   type TurnPreview,
 } from "@/lib/agent-engine/agent/preview";
-import type { ConferenciaDeFato } from "@/lib/agent-engine/guardrails/factual-claim";
+import type { FactCheck } from "@/lib/agent-engine/guardrails/factual-claim";
 import type { GateContext } from "@/lib/agent-engine/guardrails/before-send";
-import type { EvidenciaComercial } from "@/lib/agent-engine/guardrails/promise/evidencias-comerciais";
+import type { CommercialOfferEvidence } from "@/lib/agent-engine/guardrails/promise/evidencias-comerciais";
 import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";
 import { SPINNING_DEFAULTS } from "@/lib/agent-engine/spinning/defaults";
 import {
@@ -34,7 +34,7 @@ const ACCEPT = { em: "2026-09-01T12:00:00.000Z", por: ACEITANTE };
 const DAY = new Date("2026-10-04T15:00:00Z");
 
 
-const EVIDENCIAS: readonly EvidenciaComercial[] = [
+const EVIDENCIAS: readonly CommercialOfferEvidence[] = [
   {
     origem: "conhecimento",
     referencia: "faq:checkin",
@@ -150,8 +150,8 @@ function conferidorOfPreview(settings: unknown, responses: Record<string, number
 
 
 function conferidorWith(
-  checkLocal: Partial<ConferenciaDeFato>,
-): (c: string) => Promise<ConferenciaDeFato> {
+  checkLocal: Partial<FactCheck>,
+): (c: string) => Promise<FactCheck> {
   return async () => ({
     estado: "decidindo",
     veredito: "contradiz",
@@ -206,7 +206,7 @@ function contextShift(over: Partial<GateContext> = {}): GateContext {
 
 async function previewWithConferidor(
   kind: TurnPreview["kind"],
-  check: (c: string) => Promise<ConferenciaDeFato>,
+  check: (c: string) => Promise<FactCheck>,
 ): Promise<{ p: TurnPreview; tools: ToolsOfPreview; retorno: unknown }> {
   const p = previewDoDraft(kind);
   const tools = applyPreviewPolicy(

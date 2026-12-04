@@ -9,8 +9,8 @@ import {
 } from "./recibos-de-agendamento";
 import { criarEfeitoDasEscrituras } from "./efeito-das-escritas";
 import {
-  memoizarPorCandidata,
-  protegerRevisaoDeAgendamento,
+  memoizeByCandidate,
+  guardSchedulingReview,
   type PromiseClassification,
 } from "@/lib/agent-engine/guardrails/promise/semantic";
 
@@ -70,7 +70,7 @@ describe("current receipt verification without repeating writes", () => {
     const before = effects.recibosDeAgendamento();
     const helper = Promise.withResolvers<PromiseClassification>();
     const classify = vi.fn(() => helper.promise);
-    const review = protegerRevisaoDeAgendamento(
+    const review = guardSchedulingReview(
       classify,
       effects.geracaoDeAgendamento,
       () => true,
@@ -99,7 +99,7 @@ describe("current receipt verification without repeating writes", () => {
       prometeuRetornoHumano: false,
       retornoSoDoAssistente: false,
     };
-    const review = protegerRevisaoDeAgendamento(
+    const review = guardSchedulingReview(
       async () => verdict,
       effects.geracaoDeAgendamento,
       () => true,
@@ -110,7 +110,7 @@ describe("current receipt verification without repeating writes", () => {
   it("in-flight mutation also returns veto when the helper fails; without mutation retains the original error", async () => {
     const effects = criarEfeitoDasEscrituras();
     const helper = Promise.withResolvers<PromiseClassification>();
-    const review = protegerRevisaoDeAgendamento(
+    const review = guardSchedulingReview(
       () => helper.promise,
       effects.geracaoDeAgendamento,
       () => true,
@@ -125,7 +125,7 @@ describe("current receipt verification without repeating writes", () => {
   it("a parallel mutation does not veto a neutral message reviewed without an operational receipt", async () => {
     const effects = criarEfeitoDasEscrituras();
     const helper = Promise.withResolvers<PromiseClassification>();
-    const review = protegerRevisaoDeAgendamento(
+    const review = guardSchedulingReview(
       () => helper.promise,
       effects.geracaoDeAgendamento,
       () => false,
@@ -144,7 +144,7 @@ describe("current receipt verification without repeating writes", () => {
     const effects = criarEfeitoDasEscrituras();
     const helper = Promise.withResolvers<PromiseClassification>();
     let hasProof = false;
-    const review = protegerRevisaoDeAgendamento(
+    const review = guardSchedulingReview(
       () => {
         hasProof = true;
         return helper.promise;
@@ -354,7 +354,7 @@ describe("current receipt verification without repeating writes", () => {
       prometeuRetornoHumano: false,
       retornoSoDoAssistente: false,
     }));
-    const memo = memoizarPorCandidata(classify, () => JSON.stringify(evidenceItems));
+    const memo = memoizeByCandidate(classify, () => JSON.stringify(evidenceItems));
     const candidate = "Sua consulta está confirmada dia 10 às 10h na Unidade Centro.";
     expect((await memo(candidate)).isPromise).toBe(true);
     const generation = effects.iniciarAgendamento();

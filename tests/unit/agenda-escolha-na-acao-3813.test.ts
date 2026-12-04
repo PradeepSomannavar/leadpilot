@@ -38,7 +38,7 @@ vi.mock("@/lib/automation/janela-do-canal", () => ({
 }));
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: () => ({}) }));
 vi.mock("@/lib/agent-engine/agent/abordagem-de-formulario", () => ({
-  gerarAbordagemDeFormulario: vi.fn(async () => ({ ok: true, texto: "Oi, vi seu formulário." })),
+  generateFormOutreach: vi.fn(async () => ({ ok: true, texto: "Oi, vi seu formulário." })),
 }));
 vi.mock("@/lib/automation/dados-do-formulario", () => ({
   formDataFromContext: vi.fn(async () => ({ dados: {}, origem: null, origemDaAbordagem: "automacao" })),

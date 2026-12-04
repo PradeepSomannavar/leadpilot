@@ -1,6 +1,6 @@
 
-import { renderDeclaracaoParaHumano, type DeclaracaoDoTurno } from "@/lib/agent-engine/agent/declaracao";
-import { falaDoClienteSemMoldura } from "@/lib/agent-engine/edge/crm/moldura-de-midia";
+import { renderDeclarationForHuman, type TurnDeclaration } from "@/lib/agent-engine/agent/declaracao";
+import { unframedCustomerUtterance } from "@/lib/agent-engine/edge/crm/moldura-de-midia";
 
 import {
   FRASE_DO_MOTIVO,
@@ -20,7 +20,7 @@ export interface CheckpointParaBriefing {
   next_action: string | null;
   rolling_summary: string;
 
-  declaracao?: DeclaracaoDoTurno | null;
+  declaracao?: TurnDeclaration | null;
 }
 
 
@@ -34,7 +34,7 @@ export function checkpointDoBanco(row: unknown): CheckpointParaBriefing | null {
     objections: list(l.objections),
     next_action: typeof l.next_action === "string" ? l.next_action : null,
     rolling_summary: typeof l.rolling_summary === "string" ? l.rolling_summary : "",
-    declaracao: (l.declaracao ?? null) as DeclaracaoDoTurno | null,
+    declaracao: (l.declaracao ?? null) as TurnDeclaration | null,
   };
 }
 
@@ -49,7 +49,7 @@ export interface EntradaDoBriefing {
 
   pendentesDoCliente?: readonly string[];
 
-  declaracaoDoTurno?: DeclaracaoDoTurno | null;
+  declaracaoDoTurno?: TurnDeclaration | null;
 
   motivo?: { codigo: MotivoDaPassagem; texto?: string | null; percebidoPeloJev?: boolean } | null;
 
@@ -128,14 +128,14 @@ function blockOfFieldsCollected(fields: ReadonlyArray<{ rotulo: string; valor: s
 
 function blockOfCheckpoint(
   checkpoint: CheckpointParaBriefing | null,
-  declaration: DeclaracaoDoTurno | null,
+  declaration: TurnDeclaration | null,
 ): string {
   if (checkpoint === null) return "";
   const parts: string[] = [];
   if (checkpoint.rolling_summary.trim() !== "") parts.push(checkpoint.rolling_summary.trim());
 
 
-  const declared = renderDeclaracaoParaHumano(declaration);
+  const declared = renderDeclarationForHuman(declaration);
   if (declared !== "") parts.push(declared);
   if (checkpoint.commitments.length > 0) parts.push(`Commitments: ${checkpoint.commitments.join("; ")}`);
   if (checkpoint.objections.length > 0) parts.push(`Objections: ${checkpoint.objections.join("; ")}`);
@@ -155,7 +155,7 @@ export function montarBriefingDaPassagem(e: EntradaDoBriefing): BriefingDaPassag
 
 
   const utterances = (e.pendentesDoCliente ?? [])
-    .map((t) => falaDoClienteSemMoldura(t.trim()).trim())
+    .map((t) => unframedCustomerUtterance(t.trim()).trim())
     .filter((t) => t !== "");
   const notes = utterances.length > 0 ? utterances.join("\n") : null;
 

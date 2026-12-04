@@ -6,20 +6,20 @@ import { logger } from '@/lib/logger';
 
 import { tool } from '../edge/llm/run-model-call';
 import { loadPublishedAgentConfigById } from './agent-config';
-import { agenteDaCampanhaDaConversa } from './agente-da-campanha';
+import { conversationCampaignAgent } from './agente-da-campanha';
 import { loadActiveRouter, type LoadedRouter, type RouterMember } from './router-config';
 
 
-export const MOTIVOS_DA_TRANSFERENCIA_DE_AGENTE = [
+export const AGENT_TRANSFER_REASONS = [
   'pedido_do_agente',
   'pedido_do_operador',
   'regra_de_automacao',
 ] as const;
-export type MotivoDaTransferenciaDeAgente =
-  (typeof MOTIVOS_DA_TRANSFERENCIA_DE_AGENTE)[number];
+export type AgentTransferReason =
+  (typeof AGENT_TRANSFER_REASONS)[number];
 
 
-export const CODIGOS_DE_RECUSA_DA_TRANSFERENCIA = [
+export const TRANSFER_REJECTION_CODES = [
 
   'conversa_nao_encontrada',
 
@@ -39,13 +39,13 @@ export const CODIGOS_DE_RECUSA_DA_TRANSFERENCIA = [
 
   'ja_esta_no_agente',
 ] as const;
-export type CodigoDeRecusaDaTransferencia =
-  (typeof CODIGOS_DE_RECUSA_DA_TRANSFERENCIA)[number];
+export type TransferRejectionCode =
+  (typeof TRANSFER_REJECTION_CODES)[number];
 
 
-export class TransferenciaDeAgenteRecusada extends Error {
+export class AgentTransferRejected extends Error {
   constructor(
-    readonly codigo: CodigoDeRecusaDaTransferencia,
+    readonly codigo: TransferRejectionCode,
     messageLocal: string,
   ) {
     super(messageLocal);
@@ -53,18 +53,18 @@ export class TransferenciaDeAgenteRecusada extends Error {
   }
 }
 
-export interface EntradaDaTransferencia {
+export interface TransferInput {
   organizationId: string;
   conversationId: string;
   agenteDestinoId: string;
-  motivo: MotivoDaTransferenciaDeAgente;
+  motivo: AgentTransferReason;
 
   solicitadoPor?: string | null;
 
   jobId?: string | null;
 }
 
-export interface ResultadoDaTransferencia {
+export interface TransferResult {
 
   agenteAnteriorId: string | null;
   agenteDestinoId: string;
@@ -79,13 +79,13 @@ interface ConversaRow {
 }
 
 
-export function roteadorPorRemetente(router: LoadedRouter): boolean {
+export function routerBySender(router: LoadedRouter): boolean {
   return router.senderRoutes !== undefined &&
     (!Array.isArray(router.senderRoutes) || router.senderRoutes.length > 0);
 }
 
 
-export async function roteadorDaPassagem(
+export async function handoffRouter(
   db: pg.Pool,
   organizationId: string,
   conversationId: string,
@@ -94,26 +94,26 @@ export async function roteadorDaPassagem(
   const router =
     channelSessionId === null ? null : await loadActiveRouter(db, organizationId, channelSessionId);
   if (router === null) {
-    throw new TransferenciaDeAgenteRecusada(
+    throw new AgentTransferRejected(
       'sem_roteador',
       'This conversation\'s number has no active router — the number\'s agent is the one who replies.',
     );
   }
-  if (roteadorPorRemetente(router)) {
-    throw new TransferenciaDeAgenteRecusada(
+  if (routerBySender(router)) {
+    throw new AgentTransferRejected(
       'roteador_por_remetente',
       'This number\'s router chooses the agent by the phone number of whoever writes.',
     );
   }
-  const idFromCampaign = await agenteDaCampanhaDaConversa(db, organizationId, conversationId);
+  const idFromCampaign = await conversationCampaignAgent(db, organizationId, conversationId);
   if (idFromCampaign !== null && (await loadPublishedAgentConfigById(db, organizationId, idFromCampaign)) !== null) {
-    throw new TransferenciaDeAgenteRecusada(
+    throw new AgentTransferRejected(
       'conversa_de_campanha',
       'The conversation came from a campaign with its own agent — that agent is the one who replies.',
     );
   }
   if (!router.sticky) {
-    throw new TransferenciaDeAgenteRecusada(
+    throw new AgentTransferRejected(
       'roteador_sem_sticky',
       'This number\'s router doesn\'t keep the conversation\'s agent (sticky off).',
     );
@@ -122,10 +122,10 @@ export async function roteadorDaPassagem(
 }
 
 
-export async function transferirAgenteDaConversa(
+export async function transferConversationAgent(
   db: pg.Pool,
-  input: EntradaDaTransferencia,
-): Promise<ResultadoDaTransferencia> {
+  input: TransferInput,
+): Promise<TransferResult> {
   const { organizationId, conversationId, agenteDestinoId: agentDestinationId, motivo } = input;
 
   const { rows: conversations } = await db.query<ConversaRow>(
@@ -136,20 +136,20 @@ export async function transferirAgenteDaConversa(
   );
   const conversation = conversations[0];
   if (conversation === undefined) {
-    throw new TransferenciaDeAgenteRecusada(
+    throw new AgentTransferRejected(
       'conversa_nao_encontrada',
       'Conversation not found in this organization.',
     );
   }
 
   if (conversation.active_ai_agent_id === agentDestinationId) {
-    throw new TransferenciaDeAgenteRecusada(
+    throw new AgentTransferRejected(
       'ja_esta_no_agente',
       'The conversation is already with this agent.',
     );
   }
 
-  const roteador = await roteadorDaPassagem(
+  const roteador = await handoffRouter(
     db,
     organizationId,
     conversationId,
@@ -158,13 +158,13 @@ export async function transferirAgenteDaConversa(
 
   const destino = await loadPublishedAgentConfigById(db, organizationId, agentDestinationId);
   if (destino === null) {
-    throw new TransferenciaDeAgenteRecusada(
+    throw new AgentTransferRejected(
       'agente_inexistente',
       'The destination agent doesn\'t exist in this organization or has no published version.',
     );
   }
   if (destino.pausedAt) {
-    throw new TransferenciaDeAgenteRecusada(
+    throw new AgentTransferRejected(
       'agente_pausado',
       'The destination agent is paused — with it the conversation would get no reply.',
     );
@@ -172,7 +172,7 @@ export async function transferirAgenteDaConversa(
 
   const member = roteador.members.find((m) => m.agentId === agentDestinationId);
   if (member === undefined) {
-    throw new TransferenciaDeAgenteRecusada(
+    throw new AgentTransferRejected(
       'agente_fora_do_roteador',
       'The destination agent isn\'t a member of this number\'s router.',
     );
@@ -210,7 +210,7 @@ export async function transferirAgenteDaConversa(
   if ((rowCount ?? 0) === 0) {
     // A conversa sumiu entre a leitura e a escrita (RLS/delete concorrente). A
     // trilha não nasceu junto, então nada foi gravado.
-    throw new TransferenciaDeAgenteRecusada(
+    throw new AgentTransferRejected(
       'conversa_nao_encontrada',
       'Conversation not found in this organization.',
     );
@@ -236,7 +236,7 @@ export async function transferirAgenteDaConversa(
 }
 
 
-export async function ferramentaDePassagemEntreAgentes(
+export async function agentToAgentHandoffTool(
   db: pg.Pool,
   ctx: {
     organizationId: string;
@@ -249,9 +249,9 @@ export async function ferramentaDePassagemEntreAgentes(
 ) {
   let roteador: LoadedRouter;
   try {
-    roteador = await roteadorDaPassagem(db, ctx.organizationId, ctx.conversationId, ctx.channelSessionId);
+    roteador = await handoffRouter(db, ctx.organizationId, ctx.conversationId, ctx.channelSessionId);
   } catch (err) {
-    if (err instanceof TransferenciaDeAgenteRecusada) return null;
+    if (err instanceof AgentTransferRejected) return null;
     throw err;
   }
   const destinations = roteador.members.filter((m) => m.agentId !== ctx.agenteAtualId);
@@ -272,7 +272,7 @@ ${destinations.map((m) => `- ${m.intentName}: ${m.intentDescription}`).join('\n'
         return { ok: false, error: { code: 'agente_fora_do_roteador', message: 'Destination not in the list.' } };
       }
       try {
-        await transferirAgenteDaConversa(db, {
+        await transferConversationAgent(db, {
           organizationId: ctx.organizationId,
           conversationId: ctx.conversationId,
           agenteDestinoId: memberLocal.agentId,
@@ -287,7 +287,7 @@ ${destinations.map((m) => `- ${m.intentName}: ${m.intentDescription}`).join('\n'
             `Conversation handed to the agent "${destino}", who replies from the customer's next message on. If you haven't told the customer yet, tell them now and end the turn.`,
         };
       } catch (err) {
-        if (err instanceof TransferenciaDeAgenteRecusada) {
+        if (err instanceof AgentTransferRejected) {
           return { ok: false, error: { code: err.codigo, message: err.message } };
         }
         ctx.noteRunError(err instanceof Error ? err : new Error(String(err)));

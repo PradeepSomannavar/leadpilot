@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-import { claimJobs, faltaParaOProximoJob } from "@/lib/agent-engine/queue/queue";
+import { claimJobs, timeUntilNextJob } from "@/lib/agent-engine/queue/queue";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
@@ -61,14 +61,14 @@ describe("faltaParaOProximoJob", () => {
   it("empty queue returns null — not zero", async () => {
 
 
-    await expect(faltaParaOProximoJob(pool)).resolves.toBeNull();
+    await expect(timeUntilNextJob(pool)).resolves.toBeNull();
   });
 
   it("job scheduled ahead returns the remaining milliseconds, as number", async () => {
 
 
     await enfileirar({ runAfter: "now() + interval '8 seconds'" });
-    const missing = await faltaParaOProximoJob(pool);
+    const missing = await timeUntilNextJob(pool);
     expect(typeof missing).toBe("number");
     expect(missing).toBeGreaterThan(7_000);
     expect(missing).toBeLessThanOrEqual(8_000);
@@ -76,7 +76,7 @@ describe("faltaParaOProximoJob", () => {
 
   it("job already expired returns zero — the branch that authorizes the claim", async () => {
     await enfileirar({ runAfter: "now() - interval '5 seconds'" });
-    await expect(faltaParaOProximoJob(pool)).resolves.toBe(0);
+    await expect(timeUntilNextJob(pool)).resolves.toBe(0);
   });
 
   it("job that is not pending is invisible to the clock", async () => {
@@ -85,24 +85,24 @@ describe("faltaParaOProximoJob", () => {
     for (const status of ["running", "done", "dead", "failed"]) {
       await pool.query("delete from job_queue where organization_id = $1", [ORG]);
       await enfileirar({ status, contato: null });
-      await expect(faltaParaOProximoJob(pool)).resolves.toBeNull();
+      await expect(timeUntilNextJob(pool)).resolves.toBeNull();
     }
   });
 
   it("run_after = 'infinity' does not overflow int4 — returns 24h clamp", async () => {
     await enfileirar({ runAfter: "'infinity'::timestamptz" });
-    await expect(faltaParaOProximoJob(pool)).resolves.toBe(86_400_000);
+    await expect(timeUntilNextJob(pool)).resolves.toBe(86_400_000);
   });
 
   it("job at 400 days is also clamped", async () => {
     await enfileirar({ runAfter: "now() + interval '400 days'" });
-    await expect(faltaParaOProximoJob(pool)).resolves.toBe(86_400_000);
+    await expect(timeUntilNextJob(pool)).resolves.toBe(86_400_000);
   });
 
   it("the closest job is the boss", async () => {
     await enfileirar({ runAfter: "now() + interval '1 hour'", contato: null });
     await enfileirar({ runAfter: "now() + interval '3 seconds'", contato: null });
-    const missing = await faltaParaOProximoJob(pool);
+    const missing = await timeUntilNextJob(pool);
     expect(missing).toBeGreaterThan(2_000);
     expect(missing).toBeLessThanOrEqual(3_000);
   });
@@ -160,7 +160,7 @@ describe("faltaParaOProximoJob", () => {
     for (const caseValue of cases) {
       await pool.query("delete from job_queue where organization_id = $1", [ORG]);
       await caseValue.preparar();
-      const missing = await faltaParaOProximoJob(pool);
+      const missing = await timeUntilNextJob(pool);
       const pegos = await claimJobs(pool, { workerId: `relogio-${caseValue.nome}`, maxConcurrency: caseValue.cap });
 
       if (pegos.length > 0) {

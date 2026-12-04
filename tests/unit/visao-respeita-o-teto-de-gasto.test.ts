@@ -110,7 +110,7 @@ vi.mock("@/lib/agent-engine/edge/llm/providers", () => ({
 
 
   OPENROUTER_ENDPOINT: "https://openrouter.ai/api/v1",
-  cabecalhosDeAtribuicaoOpenRouter: () => undefined,
+  openRouterAttributionHeaders: () => undefined,
 }));
 
 vi.mock("@/lib/ai/pontos/capacidade-em-vigor", () => ({

@@ -6,7 +6,7 @@ import {
   type EntradaDaDecisao,
   type ModeloDoCatalogoEconomico,
 } from "@/lib/ai/pontos/resolver";
-import { esquecerCatalogoEconomico } from "@/lib/agent-engine/edge/llm/binding-do-ponto";
+import { clearEconomyCatalog } from "@/lib/agent-engine/edge/llm/binding-do-ponto";
 import { runModelCall } from "@/lib/agent-engine/edge/llm/run-model-call";
 
 const m = (
@@ -252,7 +252,7 @@ async function run(
 }
 
 describe("seam applies the economic and has reserve", () => {
-  beforeEach(() => esquecerCatalogoEconomico());
+  beforeEach(() => clearEconomyCatalog());
 
   it("the legacy classifier arrives at the factory in the economic model", async () => {
     const pool = poolFalse();

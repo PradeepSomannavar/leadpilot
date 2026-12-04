@@ -3,11 +3,11 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { corposEnviadosDesdeUltimaInbound } from "@/lib/agent-engine/agent/memoria-envio";
-import { criarTravaDeDuplicata } from "@/lib/agent-engine/agent/near-dup";
+import { bodiesSentSinceLastInbound } from "@/lib/agent-engine/agent/memoria-envio";
+import { createDuplicateGuard } from "@/lib/agent-engine/agent/near-dup";
 
-type Queryable = Parameters<typeof corposEnviadosDesdeUltimaInbound>[0];
-type OptionOfWindow = NonNullable<Parameters<typeof corposEnviadosDesdeUltimaInbound>[2]>;
+type Queryable = Parameters<typeof bodiesSentSinceLastInbound>[0];
+type OptionOfWindow = NonNullable<Parameters<typeof bodiesSentSinceLastInbound>[2]>;
 
 interface QueryCapturada {
   sql: string;
@@ -34,9 +34,9 @@ const WINDOW_7_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 describe("pipeline bank → memory → lock (actual behavior)", () => {
   it("repetition of what has already come out is suppressed by the sown lock", async () => {
     const { db, consultas: queries } = createDbFake([{ body: "Sim, sua consulta é amanhã às 10h." }]);
-    const window = await corposEnviadosDesdeUltimaInbound(db, TARGET);
+    const window = await bodiesSentSinceLastInbound(db, TARGET);
     expect(queries).toHaveLength(1);
-    const lock = criarTravaDeDuplicata();
+    const lock = createDuplicateGuard();
     lock.semear(window);
     expect(lock.checar("Sim, sua consulta é amanhã às 10h.")).not.toBeNull();
     expect(lock.checar("Sim, sua consulta é amanhã às 10h!")).not.toBeNull();
@@ -45,9 +45,9 @@ describe("pipeline bank → memory → lock (actual behavior)", () => {
 
   it("repeated question AFTER new customer inbound RECEIVES response (empty window)", async () => {
     const { db } = createDbFake([]);
-    const window = await corposEnviadosDesdeUltimaInbound(db, TARGET);
+    const window = await bodiesSentSinceLastInbound(db, TARGET);
     expect(window).toEqual([]);
-    const lock = criarTravaDeDuplicata();
+    const lock = createDuplicateGuard();
     lock.semear(window);
     expect(lock.checar("Sua consulta é amanhã às 10h, não esqueça.")).toBeNull();
   });
@@ -58,9 +58,9 @@ describe("pipeline bank → memory → lock (actual behavior)", () => {
     const { db, consultas: queries } = createDbFake([
       { body: "Seu agendamento foi confirmado para sexta." },
     ]);
-    const window = await corposEnviadosDesdeUltimaInbound(db, TARGET);
+    const window = await bodiesSentSinceLastInbound(db, TARGET);
     expect(queries[0]!.sql).toContain("coalesce(m.status, '') <> 'failed'");
-    const lock = criarTravaDeDuplicata();
+    const lock = createDuplicateGuard();
     lock.semear(window);
     const bodyThatFailed = "Seu agendamento está marcado para sexta.";
     expect(window).not.toContain(bodyThatFailed);
@@ -75,12 +75,12 @@ describe("pipeline bank → memory → lock (actual behavior)", () => {
       { body: "   " },
       { body: "segunda" },
     ]);
-    expect(await corposEnviadosDesdeUltimaInbound(db, TARGET)).toEqual(["primeira", "segunda"]);
+    expect(await bodiesSentSinceLastInbound(db, TARGET)).toEqual(["primeira", "segunda"]);
   });
 
   it("parameters: target, window of 7 days and ceiling of 15 (opts override)", async () => {
     const { db, consultas: queries } = createDbFake([]);
-    await corposEnviadosDesdeUltimaInbound(db, TARGET);
+    await bodiesSentSinceLastInbound(db, TARGET);
     expect(queries[0]!.params).toEqual([
       TARGET.organizationId,
       TARGET.conversationId,
@@ -88,7 +88,7 @@ describe("pipeline bank → memory → lock (actual behavior)", () => {
       15,
     ]);
     const opts: OptionOfWindow = { limite: 3, janelaMs: 60_000 };
-    await corposEnviadosDesdeUltimaInbound(db, TARGET, opts);
+    await bodiesSentSinceLastInbound(db, TARGET, opts);
     expect(queries[1]!.params).toEqual([TARGET.organizationId, TARGET.conversationId, 60_000, 3]);
   });
 });
@@ -96,7 +96,7 @@ describe("pipeline bank → memory → lock (actual behavior)", () => {
 describe("WHERE contract — what `and true` sabotage brings down", () => {
   const sqlOfQuery = async (): Promise<string> => {
     const { db, consultas: queries } = createDbFake([]);
-    await corposEnviadosDesdeUltimaInbound(db, TARGET);
+    await bodiesSentSinceLastInbound(db, TARGET);
     return queries[0]!.sql;
   };
 

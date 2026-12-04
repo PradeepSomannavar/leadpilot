@@ -2,8 +2,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
-  corpoTemTexto,
-  lerFiltroDePalavraChave,
+  bodyHasText,
+  readKeywordFilter,
 } from "@/lib/agent-engine/agent/palavra-chave-do-gatilho";
 import { agenteAtende, type FatosDoAgente } from "@/lib/ai/agents/no-ar";
 import { decidirElegibilidadeDaConversaViaSupabase } from "@/lib/ai/elegibilidade/consulta-supabase";
@@ -219,7 +219,7 @@ async function aiServesInNumber(
     .in("id", inOnline.map((a) => a.published_version_id)) as Result<Array<{ id: string; channel_session_id: string | null; trigger_config: unknown }>>);
   if (versions.error) return false;
   const numberOfVersion = new Map((versions.data ?? []).map((v) => [v.id, v.channel_session_id]));
-  const filterOfVersion = new Map((versions.data ?? []).map((v) => [v.id, lerFiltroDePalavraChave(v.trigger_config)]));
+  const filterOfVersion = new Map((versions.data ?? []).map((v) => [v.id, readKeywordFilter(v.trigger_config)]));
   const body = [...filterOfVersion.values()].some((f) => f !== null)
     ? await bodyOfLastReceived(db, organizationId, conversationId)
     : null;
@@ -230,7 +230,7 @@ async function aiServesInNumber(
     const filter = filterOfVersion.get(version) ?? null;
     // Sem filtro preenchido (regex torta ou campo vazio vira `null`), o
 
-    if (filter === null || (typeof body === "string" && corpoTemTexto(body) && filter.test(body))) {
+    if (filter === null || (typeof body === "string" && bodyHasText(body) && filter.test(body))) {
       execute.push(a);
       continue;
     }

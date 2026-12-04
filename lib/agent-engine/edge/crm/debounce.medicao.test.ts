@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import type pg from 'pg';
 
-import { decidirRajada } from './debounce';
+import { decideBurst } from './debounce';
 
 const target = { organizationId: 'org1', contactId: 'contato1' };
 const T0 = 1_700_000_000_000;
@@ -77,7 +77,7 @@ async function simulate(c: Scenario): Promise<Summary> {
     now = t;
     tick();
     if (!messagesAt.has(t)) continue;
-    const decision = await decidirRajada(pool, target, c.debounceMs, now);
+    const decision = await decideBurst(pool, target, c.debounceMs, now);
     if (decision.tipo === 'coalescido') {
       const job = queue.find((j) => j.id === decision.jobId);
       if (job === undefined) throw new Error('carona em job que não existe');

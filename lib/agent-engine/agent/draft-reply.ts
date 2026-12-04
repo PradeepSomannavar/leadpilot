@@ -4,7 +4,7 @@ import type { ModelMessage } from 'ai';
 
 import { loadPublishedAgentConfig } from './agent-config';
 import { getLeadContext } from '../edge/crm/get-lead-context';
-import { fusoDaOrganizacao } from './fuso-da-org';
+import { organizationTimeZone } from './fuso-da-org';
 import type { CrmEdgeConfig } from '../edge/crm/mcp-client';
 import { runModelCall, type LlmEdgeConfig } from '../edge/llm/run-model-call';
 
@@ -36,7 +36,7 @@ export async function generateDraftReply(
       tenantId: input.tenantId,
       leadId: input.leadId,
       conversationId: input.conversationId,
-      fuso: await fusoDaOrganizacao(db, input.tenantId),
+      fuso: await organizationTimeZone(db, input.tenantId),
     },
 
 

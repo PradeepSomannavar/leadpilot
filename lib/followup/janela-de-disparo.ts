@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { proximaAberturaDoFollowup } from "@/lib/agent-engine/agent/janela-de-followup";
-import { janelaDeEnvioAberta, proximaAberturaDaJanela } from "@/lib/agent-engine/pacing/engine";
+import { nextFollowUpOpening } from "@/lib/agent-engine/agent/janela-de-followup";
+import { isSendWindowOpen, nextWindowOpening } from "@/lib/agent-engine/pacing/engine";
 import { channelKnobs } from "@/lib/automation/janela-do-canal";
 import { fusoUtilizavel } from "@/lib/tempo/fusos";
 
@@ -111,13 +111,13 @@ export async function decidirAdiamentoPorJanela(
   let reasonLocal: string | null = null;
   let beforeFromOpeningOfChannel = now;
   for (let returnValue = 0; returnValue < MAX_RETURNS; returnValue += 1) {
-    if (knobs !== null && !janelaDeEnvioAberta(instant, knobs)) {
+    if (knobs !== null && !isSendWindowOpen(instant, knobs)) {
       beforeFromOpeningOfChannel = instant;
-      instant = proximaAberturaDaJanela(instant, knobs, false, () => 0);
+      instant = nextWindowOpening(instant, knobs, false, () => 0);
       reasonLocal = "outside_window";
       continue;
     }
-    const openingFromRange = timeZone === null ? null : proximaAberturaDoFollowup(followup, timeZone, instant);
+    const openingFromRange = timeZone === null ? null : nextFollowUpOpening(followup, timeZone, instant);
     if (openingFromRange !== null) {
       instant = openingFromRange;
       reasonLocal = "followup_send_window";
@@ -126,7 +126,7 @@ export async function decidirAdiamentoPorJanela(
     if (reasonLocal === null) return null;
     const until =
       reasonLocal === "outside_window" && knobs !== null
-        ? proximaAberturaDaJanela(beforeFromOpeningOfChannel, knobs)
+        ? nextWindowOpening(beforeFromOpeningOfChannel, knobs)
         : instant;
     return { until, reason: reasonLocal };
   }

@@ -20,15 +20,15 @@ export interface LoadedOrgMemory {
 }
 
 
-export function entradaVigente(entry: { valid_until: string | null }, today: string): boolean {
+export function activeEntry(entry: { valid_until: string | null }, today: string): boolean {
   return entry.valid_until === null || entry.valid_until >= today;
 }
 
-export function entradasVigentes<T extends { valid_until: string | null }>(
+export function activeEntries<T extends { valid_until: string | null }>(
   entries: readonly T[],
   todayLocal: string,
 ): T[] {
-  return entries.filter((entry) => entradaVigente(entry, todayLocal));
+  return entries.filter((entry) => activeEntry(entry, todayLocal));
 }
 
 export async function loadOrgMemory(
@@ -55,12 +55,12 @@ export async function loadOrgMemory(
     [tenantId],
   );
   const todayLocal2 = dataIsoNoFuso(deps.agora ?? new Date(), fusoUtilizavel(entryRows[0]?.fuso));
-  const entries = entradasVigentes(entryRows, todayLocal2).map(({ fuso: _timeZone, ...entry }) => entry);
+  const entries = activeEntries(entryRows, todayLocal2).map(({ fuso: _timeZone, ...entry }) => entry);
   return { content: docRows[0]?.content ?? null, entries };
 }
 
 
-export function memoriaEscritaPorPessoas(mem: LoadedOrgMemory): LoadedOrgMemory {
+export function humanWrittenMemory(mem: LoadedOrgMemory): LoadedOrgMemory {
   return { ...mem, entries: mem.entries.filter((e) => e.source === 'manual' || e.source === 'flywheel') };
 }
 

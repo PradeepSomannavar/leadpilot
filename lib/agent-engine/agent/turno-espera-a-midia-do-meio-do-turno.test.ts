@@ -19,7 +19,7 @@ vi.mock("@/lib/agent-engine/edge/crm/get-lead-context", async (importOriginal) =
   };
 });
 
-import { corpoDaMensagem } from "@/lib/agent-engine/edge/crm/get-lead-context";
+import { messageBody } from "@/lib/agent-engine/edge/crm/get-lead-context";
 import { runAgentTurn } from "@/lib/agent-engine/agent/inbound-turn";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
@@ -261,9 +261,9 @@ describe("#3836 — audio arriving DURING the turn", () => {
 
 
     const withoutDerived: Linha = { ...audio(30_000, "audio-1") };
-    expect(corpoDaMensagem(withoutDerived)).toBe("[audio]");
+    expect(messageBody(withoutDerived)).toBe("[audio]");
     const withDerived: Linha = { ...withoutDerived, media_derived_text: TRANSCRIPTION_1 };
-    expect(corpoDaMensagem(withDerived)).toContain(TRANSCRIPTION_1);
+    expect(messageBody(withDerived)).toContain(TRANSCRIPTION_1);
   });
 
   it("turn waits for derivation; prompt contains TRANSCRIPTION, never [audio]", async () => {

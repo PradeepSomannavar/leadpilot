@@ -7,13 +7,13 @@ import { createClient } from "@/lib/supabase/server";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { audit } from "@/lib/audit";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
-import { responderSobreOCaso } from "@/lib/agent-engine/agent/conversa-do-caso";
+import { replyAboutCase } from "@/lib/agent-engine/agent/conversa-do-caso";
 import { fail } from "@/lib/api/wrappers";
 import { ROLE_RANK, type AuthUser, type Role } from "@/lib/auth/types";
 import { LlmNotConfiguredError } from "@/lib/agent-engine/edge/llm/run-model-call";
 import { resolveOrgLlmConfig } from "@/lib/agent-engine/edge/llm/credentials";
-import { resolverPersona } from "@/lib/agent-engine/agent/conversa-do-caso/persona";
-import { MARCADOR_IMAGEM_NAO_VISTA } from "@/lib/agent-engine/edge/crm/get-lead-context";
+import { resolvePersona } from "@/lib/agent-engine/agent/conversa-do-caso/persona";
+import { UNSEEN_IMAGE_MARKER } from "@/lib/agent-engine/edge/crm/get-lead-context";
 import type { ResultadoDaBusca } from "@/lib/ai/knowledge/busca";
 import type { Citation } from "@/lib/ai/citations/types";
 
@@ -25,7 +25,7 @@ vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: vi.fn() }
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: vi.fn() }));
 vi.mock("@/lib/agent-engine/agent/conversa-do-caso", () => ({
-  responderSobreOCaso: vi.fn(),
+  replyAboutCase: vi.fn(),
 }));
 const environment = vi.hoisted(() => ({ llmCfg: { anthropicApiKey: "k" } as Record<string, unknown> }));
 vi.mock("@/lib/agent-engine/agent/request-deps", () => ({
@@ -37,8 +37,8 @@ vi.mock("@/lib/agent-engine/edge/llm/credentials", async (original) => ({
 }));
 vi.mock("@/lib/agent-engine/agent/conversa-do-caso/persona", async (original) => ({
   ...(await original<Record<string, unknown>>()),
-  leitorNoPool: vi.fn(() => ({})),
-  resolverPersona: vi.fn(async () => ({ fonte: "padrao_da_organizacao", motivo: "sem_agente" })),
+  poolReader: vi.fn(() => ({})),
+  resolvePersona: vi.fn(async () => ({ fonte: "padrao_da_organizacao", motivo: "sem_agente" })),
 }));
 vi.mock("@/lib/escalacao/continuidade", () => ({
   lerContinuidadeHumana: vi.fn(async () => ({ resumo: "" })),
@@ -153,7 +153,7 @@ beforeEach(() => {
   session("agent");
   vi.mocked(requireSupportWrite).mockResolvedValue(null);
   vi.mocked(checkRateLimit).mockResolvedValue({ allowed: true, count: 1, limit: 12, window_sec: 60 });
-  vi.mocked(responderSobreOCaso).mockResolvedValue({
+  vi.mocked(replyAboutCase).mockResolvedValue({
     texto: "Porque a política permite 10%.",
     callId: "call-1",
     agentId: null,
@@ -168,7 +168,7 @@ describe("POST — the visibility guard", () => {
     poolFalse();
     const r = await POST(order(BODY_OK), { params: Promise.resolve({ id: CASE_ID }) });
     expect(r.status).toBe(404);
-    expect(responderSobreOCaso).not.toHaveBeenCalled();
+    expect(replyAboutCase).not.toHaveBeenCalled();
   });
 
   it("404 in the case of another organization — same response, without distinguishing", async () => {
@@ -196,7 +196,7 @@ describe("POST — what happens to the contact", () => {
     const r = await POST(order(BODY_OK), { params: Promise.resolve({ id: CASE_ID }) });
     expect(r.status).toBe(422);
     expect(await r.json()).toMatchObject({ error: { code: "reply_context_unavailable" } });
-    expect(responderSobreOCaso).not.toHaveBeenCalled();
+    expect(replyAboutCase).not.toHaveBeenCalled();
     expect(pool.queries.filter((q) => /insert into agent_case_chat_messages/.test(q.sql))).toEqual([]);
   });
 
@@ -206,7 +206,7 @@ describe("POST — what happens to the contact", () => {
     const r = await POST(order(BODY_OK), { params: Promise.resolve({ id: CASE_ID }) });
     expect(r.status).toBe(200);
     expect(await r.json()).toMatchObject({ data: { contato_bloqueado: true } });
-    expect(responderSobreOCaso).toHaveBeenCalledTimes(1);
+    expect(replyAboutCase).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -218,7 +218,7 @@ describe("POST — question ceiling", () => {
     const r = await POST(order(BODY_OK), { params: Promise.resolve({ id: CASE_ID }) });
     expect(r.status).toBe(429);
     expect(r.headers.get("Retry-After")).toBe("60");
-    expect(responderSobreOCaso).not.toHaveBeenCalled();
+    expect(replyAboutCase).not.toHaveBeenCalled();
   });
 
   it("429 through the ceiling PER CASE, counted in the bank", async () => {
@@ -228,7 +228,7 @@ describe("POST — question ceiling", () => {
     poolFalse({ jaPerguntou: 120 });
     const r = await POST(order(BODY_OK), { params: Promise.resolve({ id: CASE_ID }) });
     expect(r.status).toBe(429);
-    expect(responderSobreOCaso).not.toHaveBeenCalled();
+    expect(replyAboutCase).not.toHaveBeenCalled();
   });
 });
 
@@ -239,7 +239,7 @@ describe("POST — idempotence by `turn_id`", () => {
     const r = await POST(order(BODY_OK), { params: Promise.resolve({ id: CASE_ID }) });
     expect(r.status).toBe(200);
     expect(await r.json()).toMatchObject({ data: { replay: true } });
-    expect(responderSobreOCaso).not.toHaveBeenCalled();
+    expect(replyAboutCase).not.toHaveBeenCalled();
   });
 
   it("another INSERT error DOES NOT become a replay — it goes up", async () => {
@@ -257,7 +257,7 @@ describe("POST — the happy path and the failure of the model", () => {
     const pool = poolFalse();
     const r = await POST(order(BODY_OK), { params: Promise.resolve({ id: CASE_ID }) });
     expect(r.status).toBe(200);
-    expect(responderSobreOCaso).toHaveBeenCalledTimes(1);
+    expect(replyAboutCase).toHaveBeenCalledTimes(1);
     const inserts = pool.queries.filter((q) => /insert into agent_case_chat_messages/.test(q.sql));
     expect(inserts).toHaveLength(2);
     expect(inserts[0]!.sql).toContain("'human'");
@@ -268,7 +268,7 @@ describe("POST — the happy path and the failure of the model", () => {
     sessionWithVisibility([CONV_ID]);
     const pool = poolFalse();
     const orderLocal: string[] = [];
-    vi.mocked(responderSobreOCaso).mockImplementation(async () => {
+    vi.mocked(replyAboutCase).mockImplementation(async () => {
       orderLocal.push("seam");
       return { texto: "ok", callId: null, agentId: null };
     });
@@ -285,7 +285,7 @@ describe("POST — the happy path and the failure of the model", () => {
 
     sessionWithVisibility([CONV_ID]);
     const pool = poolFalse();
-    vi.mocked(responderSobreOCaso).mockRejectedValue(new LlmNotConfiguredError());
+    vi.mocked(replyAboutCase).mockRejectedValue(new LlmNotConfiguredError());
     const r = await POST(order(BODY_OK), { params: Promise.resolve({ id: CASE_ID }) });
     expect(r.status).toBe(422);
     expect(await r.json()).toMatchObject({ error: { code: "llm_not_configured" } });
@@ -300,15 +300,15 @@ describe("POST — customer photo follows case agent option (9108)", () => {
     direction: "inbound", type: "image", body: null, media_url: "u", media_storage_path: "p",
     media_derived_text: "Comprovante Pix de R$ 350,00", sent_at: new Date("2026-03-11T12:00:00Z"), depois_da_abertura: true,
   };
-  const blockSent = () => (vi.mocked(responderSobreOCaso).mock.calls[0]![2] as { blocoDeDados: string }).blocoDeDados;
+  const blockSent = () => (vi.mocked(replyAboutCase).mock.calls[0]![2] as { blocoDeDados: string }).blocoDeDados;
 
   it("case agent with OFF: AI reads the warning, never the description nor the raw [image]", async () => {
     sessionWithVisibility([CONV_ID]);
     poolFalse({ mensagens: [receipt] });
     const agentLocal = { agentId: AGENT_ID, agentName: "Ana", systemPrompt: "x", historyMessageWindow: 20, imageVisionEnabled: false };
-    vi.mocked(resolverPersona).mockResolvedValueOnce({ fonte: "agente_do_caso", agente: agentLocal, nome: "Ana" } as never);
+    vi.mocked(resolvePersona).mockResolvedValueOnce({ fonte: "agente_do_caso", agente: agentLocal, nome: "Ana" } as never);
     expect((await POST(order(BODY_OK), { params: Promise.resolve({ id: CASE_ID }) })).status).toBe(200);
-    expect(blockSent()).toContain(MARCADOR_IMAGEM_NAO_VISTA);
+    expect(blockSent()).toContain(UNSEEN_IMAGE_MARKER);
     expect(blockSent()).not.toContain("R$ 350");
   });
 
@@ -317,7 +317,7 @@ describe("POST — customer photo follows case agent option (9108)", () => {
     poolFalse({ mensagens: [receipt] });
     expect((await POST(order(BODY_OK), { params: Promise.resolve({ id: CASE_ID }) })).status).toBe(200);
     expect(blockSent()).toContain("R$ 350");
-    expect(blockSent()).not.toContain(MARCADOR_IMAGEM_NAO_VISTA);
+    expect(blockSent()).not.toContain(UNSEEN_IMAGE_MARKER);
   });
 });
 
@@ -432,7 +432,7 @@ describe("GET — ia_configurada asks the SAME resolver that POST uses", () => {
     environment.llmCfg = {};
     sessionWithVisibility([CONV_ID]);
     poolFalse({ caso: { ...CASE_GET, agent_id: AGENT_ID } });
-    vi.mocked(resolverPersona).mockResolvedValueOnce({ fonte: "agente_do_caso", agente: agentLocal, nome: "Ana" } as never);
+    vi.mocked(resolvePersona).mockResolvedValueOnce({ fonte: "agente_do_caso", agente: agentLocal, nome: "Ana" } as never);
     expect((await state()).ia_configurada).toBe(true);
     expect(vi.mocked(resolveOrgLlmConfig)).toHaveBeenCalledWith(expect.anything(), {}, ORG_ID, { provider: "openai", credentialId: "cred-1" });
   });
@@ -449,7 +449,7 @@ describe("GET — ia_configurada asks the SAME resolver that POST uses", () => {
     environment.llmCfg = {};
     sessionWithVisibility([CONV_ID]);
     poolFalse({ caso: { ...CASE_GET, agent_id: AGENT_ID } });
-    vi.mocked(resolverPersona).mockResolvedValueOnce({ fonte: "padrao_da_organizacao", motivo: "pausado" });
+    vi.mocked(resolvePersona).mockResolvedValueOnce({ fonte: "padrao_da_organizacao", motivo: "pausado" });
     vi.mocked(resolveOrgLlmConfig).mockRejectedValueOnce(new LlmNotConfiguredError());
     expect((await state()).ia_configurada).toBe(false);
     expect(vi.mocked(resolveOrgLlmConfig)).toHaveBeenCalledWith(expect.anything(), {}, ORG_ID, undefined);

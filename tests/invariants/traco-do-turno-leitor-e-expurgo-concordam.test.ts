@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { COLUNAS_DO_TRACO, reciboDoTraco } from "@/lib/agent-engine/agent/recibo-do-traco";
+import { TRACE_COLUMNS, traceReceipt } from "@/lib/agent-engine/agent/recibo-do-traco";
 import { janelaDaLeitura } from "@/lib/retencao/janela-do-traco";
 
 if (!process.env.TEST_DB_CONTAINER) throw new Error("Rode por pnpm test:db no banco efêmero.");
@@ -14,7 +14,7 @@ afterAll(() => pool.end());
 
 const PERSONAL = "Pessoa Sintética traco3201@example.test +5511999032010";
 const SECRET = "sk-synthetic-trace-3201-never-used";
-type Row = Parameters<typeof reciboDoTraco>[0];
+type Row = Parameters<typeof traceReceipt>[0];
 
 async function withFixture(
   proof: (
@@ -159,10 +159,10 @@ describe("the technical reader and pruning in real Postgres", () => {
       ).toContain(PERSONAL);
       for (let i = 0; i < 2; i++) {
         const rows = await client.query<Row>(
-          `select ${COLUNAS_DO_TRACO} from agent_turn_traces where organization_id=$1`,
+          `select ${TRACE_COLUMNS} from agent_turn_traces where organization_id=$1`,
           [ids.orgs[i]],
         );
-        const receipts = rows.rows.map(reciboDoTraco);
+        const receipts = rows.rows.map(traceReceipt);
         expect(receipts).toHaveLength(1);
         expect(receipts[0]).toMatchObject({
           id: ids.traces[i],

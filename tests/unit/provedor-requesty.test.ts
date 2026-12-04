@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ehRoteador, modelCapabilities } from "@/lib/agent-engine/edge/llm/capabilities";
+import { isRouter, modelCapabilities } from "@/lib/agent-engine/edge/llm/capabilities";
 import { createDefaultRegistry } from "@/lib/agent-engine/edge/llm/providers";
 import { versionCreateSchema } from "@/lib/ai/agents/validation";
 import { ehProvedorSuportado, IDS_DE_PROVEDOR, PROVEDOR_POR_ID } from "@/lib/ai/pontos/provedores";
@@ -90,7 +90,7 @@ describe("Requesty is executable", () => {
 
 describe("Requesty is ROUTER", () => {
   it("the capacity leaves the manufacturer in the id prefix", () => {
-    expect(ehRoteador("requesty")).toBe(true);
+    expect(isRouter("requesty")).toBe(true);
     expect(modelCapabilities("requesty", "openai/gpt-4o-mini")).toEqual(
       modelCapabilities("openai", "gpt-4o-mini"),
     );

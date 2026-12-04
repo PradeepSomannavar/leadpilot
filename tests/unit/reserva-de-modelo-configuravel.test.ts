@@ -9,8 +9,8 @@ import {
   provedorDeReserva,
   type MotivoDaQuedaDoModelo,
 } from "@/lib/ai/pontos/reserva-da-assinatura";
-import { overrideLlmDoAgente, type PublishedAgentConfig } from "@/lib/agent-engine/agent/agent-config";
-import { reservaDeModeloDaVersao } from "@/lib/agent-engine/agent/reserva-do-modelo-da-versao";
+import { agentLlmOverride, type PublishedAgentConfig } from "@/lib/agent-engine/agent/agent-config";
+import { versionModelFallback } from "@/lib/agent-engine/agent/reserva-do-modelo-da-versao";
 
 
 const RESERVE = { provider: "deepseek", model: "deepseek-chat" };
@@ -196,14 +196,14 @@ describe("the reservation arrives at the sea (or does not arrive)", () => {
   } as unknown as PublishedAgentConfig;
 
   it("without configured reservation, the override is today's (without the key)", () => {
-    const override = overrideLlmDoAgente(base, reservaDeModeloDaVersao(base));
+    const override = agentLlmOverride(base, versionModelFallback(base));
     expect(override).toEqual({ provider: "openrouter", credentialId: "cred-1" });
     expect("reservaDeModelo" in override).toBe(false);
   });
 
   it("with provider and model, the reservation enters", () => {
     const config = { ...base, reserveProvider: "deepseek", reserveModel: "deepseek-chat" };
-    expect(overrideLlmDoAgente(config, reservaDeModeloDaVersao(config))).toEqual({
+    expect(agentLlmOverride(config, versionModelFallback(config))).toEqual({
       provider: "openrouter",
       credentialId: "cred-1",
       reservaDeModelo: { provider: "deepseek", model: "deepseek-chat" },
@@ -212,17 +212,17 @@ describe("the reservation arrives at the sea (or does not arrive)", () => {
 
   it("half par is an invalid configuration: it doesn't go in (and the bank also refuses)", () => {
     const withoutTemplate = { ...base, reserveProvider: "deepseek", reserveModel: null };
-    expect(reservaDeModeloDaVersao(withoutTemplate)).toBeUndefined();
+    expect(versionModelFallback(withoutTemplate)).toBeUndefined();
     expect(
-      overrideLlmDoAgente(withoutTemplate, reservaDeModeloDaVersao(withoutTemplate)),
+      agentLlmOverride(withoutTemplate, versionModelFallback(withoutTemplate)),
     ).toEqual({ provider: "openrouter", credentialId: "cred-1" });
 
     const withoutProvider = { ...base, reserveProvider: "  ", reserveModel: "deepseek-chat" };
-    expect(reservaDeModeloDaVersao(withoutProvider)).toBeUndefined();
+    expect(versionModelFallback(withoutProvider)).toBeUndefined();
   });
 
   it("space around does not invalidate: the pair is trimmed", () => {
     const config = { ...base, reserveProvider: " deepseek ", reserveModel: " deepseek-chat " };
-    expect(reservaDeModeloDaVersao(config)).toEqual({ provider: "deepseek", model: "deepseek-chat" });
+    expect(versionModelFallback(config)).toEqual({ provider: "deepseek", model: "deepseek-chat" });
   });
 });

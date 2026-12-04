@@ -1,17 +1,17 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
-  avaliarPublico,
-  carregarFatosDoContato,
-  lerPublicoDoGatilho,
-  passaNoPublico,
-  type FatosDoContato,
-  type PublicoDoAgente,
+  evaluateAudience,
+  loadContactFacts,
+  readTriggerAudience,
+  matchesAudience,
+  type ContactFacts,
+  type AgentAudience,
 } from './publico-do-gatilho';
 
-const empty: FatosDoContato = { etiquetas: [], funisAbertos: [] };
+const empty: ContactFacts = { etiquetas: [], funisAbertos: [] };
 
-function audience(p: Partial<PublicoDoAgente>): PublicoDoAgente {
+function audience(p: Partial<AgentAudience>): AgentAudience {
   return {
     incluirEtiquetas: [],
     excluirEtiquetas: [],
@@ -25,7 +25,7 @@ function audience(p: Partial<PublicoDoAgente>): PublicoDoAgente {
 
 describe('lerPublicoDoGatilho — defensive jsonb reading', () => {
   it('reads all six filters lists', () => {
-    const p = lerPublicoDoGatilho({
+    const p = readTriggerAudience({
       filters: {
         include_tags: ['Cliente Ativo'],
         exclude_tags: ['Blocked'],
@@ -46,7 +46,7 @@ describe('lerPublicoDoGatilho — defensive jsonb reading', () => {
   });
 
   it('an origin list alone defines an audience, not "serves everyone"', () => {
-    expect(lerPublicoDoGatilho({ filters: { exclude_sources: ['prospecting'] } })).toEqual(
+    expect(readTriggerAudience({ filters: { exclude_sources: ['prospecting'] } })).toEqual(
       audience({ excluirOrigens: ['prospecting'] }),
     );
   });
@@ -60,18 +60,18 @@ describe('lerPublicoDoGatilho — defensive jsonb reading', () => {
     ['lista que não é lista', { filters: { include_tags: 'cliente' } }],
     ['itens que não são texto', { filters: { include_tags: [1, null, true] } }],
   ])('%s ⇒ null, serving everyone as before', (_c, trigger) => {
-    expect(lerPublicoDoGatilho(trigger)).toBeNull();
+    expect(readTriggerAudience(trigger)).toBeNull();
   });
 
   it('discards empty items, trims outer whitespace and deduplicates case-insensitively', () => {
-    const p = lerPublicoDoGatilho({
+    const p = readTriggerAudience({
       filters: { include_tags: ['  Cliente  ', '', 'cliente', 'VIP'] },
     });
     expect(p?.incluirEtiquetas).toEqual(['Client', 'VIP']);
   });
 
   it('a malformed list does not crash a valid list; fails open per list', () => {
-    const p = lerPublicoDoGatilho({
+    const p = readTriggerAudience({
       filters: { include_tags: 42, exclude_pipeline_ids: ['p1'] },
     });
     expect(p).toEqual(audience({ excluirFunis: ['p1'] }));
@@ -80,18 +80,18 @@ describe('lerPublicoDoGatilho — defensive jsonb reading', () => {
 
 describe('passaNoPublico — decision', () => {
   it('without lists, every contact passes', () => {
-    expect(passaNoPublico(audience({}), empty)).toBe(true);
+    expect(matchesAudience(audience({}), empty)).toBe(true);
   });
 
   it('include_tags: ONE listed tag suffices', () => {
     const p = audience({ incluirEtiquetas: ['cliente ativo', 'contrato'] });
-    expect(passaNoPublico(p, { etiquetas: ['contrato'], funisAbertos: [] })).toBe(true);
-    expect(passaNoPublico(p, { etiquetas: ['prospect'], funisAbertos: [] })).toBe(false);
+    expect(matchesAudience(p, { etiquetas: ['contrato'], funisAbertos: [] })).toBe(true);
+    expect(matchesAudience(p, { etiquetas: ['prospect'], funisAbertos: [] })).toBe(false);
   });
 
   it('tag matching is case-insensitive on both sides', () => {
     const p = audience({ incluirEtiquetas: ['Cliente Ativo'] });
-    expect(passaNoPublico(p, { etiquetas: ['cliente ativo'], funisAbertos: [] })).toBe(true);
+    expect(matchesAudience(p, { etiquetas: ['cliente ativo'], funisAbertos: [] })).toBe(true);
   });
 
   it('EXCLUSION WINS over inclusion, the sales-agent case', () => {
@@ -100,76 +100,76 @@ describe('passaNoPublico — decision', () => {
       excluirEtiquetas: ['cliente ativo'],
     });
     expect(
-      passaNoPublico(sales, { etiquetas: ['cliente ativo'], funisAbertos: [] }),
+      matchesAudience(sales, { etiquetas: ['cliente ativo'], funisAbertos: [] }),
       'cliente com contrato não pode ser atendido pelo agente de vendas',
     ).toBe(false);
   });
 
   it('include_pipeline_ids: requires an OPEN deal in a listed pipeline', () => {
     const p = audience({ incluirFunis: ['funil-suporte'] });
-    expect(passaNoPublico(p, { etiquetas: [], funisAbertos: ['funil-suporte'] })).toBe(true);
+    expect(matchesAudience(p, { etiquetas: [], funisAbertos: ['funil-suporte'] })).toBe(true);
     expect(
-      passaNoPublico(p, { etiquetas: [], funisAbertos: [] }),
+      matchesAudience(p, { etiquetas: [], funisAbertos: [] }),
       'quem ainda não tem card não entra em "só estes funis"',
     ).toBe(false);
-    expect(passaNoPublico(p, { etiquetas: [], funisAbertos: ['funil-vendas'] })).toBe(false);
+    expect(matchesAudience(p, { etiquetas: [], funisAbertos: ['funil-vendas'] })).toBe(false);
   });
 
   it('exclude_pipeline_ids: contacts WITHOUT any card are NOT blocked', () => {
     const p = audience({ excluirFunis: ['funil-vendas'] });
     expect(
-      passaNoPublico(p, { etiquetas: [], funisAbertos: [] }),
+      matchesAudience(p, { etiquetas: [], funisAbertos: [] }),
       'o número novo, sem card, tem de passar por uma exclusão de funil',
     ).toBe(true);
-    expect(passaNoPublico(p, { etiquetas: [], funisAbertos: ['funil-vendas'] })).toBe(false);
+    expect(matchesAudience(p, { etiquetas: [], funisAbertos: ['funil-vendas'] })).toBe(false);
   });
 
   it('AND between lists: matching tags does not waive the pipeline requirement', () => {
     const p = audience({ incluirEtiquetas: ['cliente'], incluirFunis: ['funil-suporte'] });
-    expect(passaNoPublico(p, { etiquetas: ['cliente'], funisAbertos: [] })).toBe(false);
-    expect(passaNoPublico(p, { etiquetas: ['cliente'], funisAbertos: ['funil-suporte'] })).toBe(true);
+    expect(matchesAudience(p, { etiquetas: ['cliente'], funisAbertos: [] })).toBe(false);
+    expect(matchesAudience(p, { etiquetas: ['cliente'], funisAbertos: ['funil-suporte'] })).toBe(true);
   });
 
   it('exclude_sources: excludes prospecting contacts but serves direct arrivals', () => {
     const customerService = audience({ excluirOrigens: ['prospecting'] });
     expect(
-      passaNoPublico(customerService, { etiquetas: [], funisAbertos: [], origem: 'prospecting' }),
+      matchesAudience(customerService, { etiquetas: [], funisAbertos: [], origem: 'prospecting' }),
       'a resposta a uma abordagem fica com o agente da prospecção',
     ).toBe(false);
-    expect(passaNoPublico(customerService, { etiquetas: [], funisAbertos: [], origem: 'whatsapp' })).toBe(true);
+    expect(matchesAudience(customerService, { etiquetas: [], funisAbertos: [], origem: 'whatsapp' })).toBe(true);
   });
 
   it('origin matching is case-insensitive on both sides', () => {
     const p = audience({ excluirOrigens: ['Prospecting'] });
-    expect(passaNoPublico(p, { etiquetas: [], funisAbertos: [], origem: 'PROSPECTING' })).toBe(false);
+    expect(matchesAudience(p, { etiquetas: [], funisAbertos: [], origem: 'PROSPECTING' })).toBe(false);
   });
 
   it('unknown origins pass exclusion but not "only these origins"', () => {
-    expect(passaNoPublico(audience({ excluirOrigens: ['prospecting'] }), empty)).toBe(true);
-    expect(passaNoPublico(audience({ excluirOrigens: ['prospecting'] }), { ...empty, origem: '  ' })).toBe(true);
-    expect(passaNoPublico(audience({ incluirOrigens: ['whatsapp'] }), empty)).toBe(false);
+    expect(matchesAudience(audience({ excluirOrigens: ['prospecting'] }), empty)).toBe(true);
+    expect(matchesAudience(audience({ excluirOrigens: ['prospecting'] }), { ...empty, origem: '  ' })).toBe(true);
+    expect(matchesAudience(audience({ incluirOrigens: ['whatsapp'] }), empty)).toBe(false);
   });
 
   it('include_sources: ONE listed origin suffices', () => {
     const p = audience({ incluirOrigens: ['whatsapp', 'site'] });
-    expect(passaNoPublico(p, { ...empty, origem: 'site' })).toBe(true);
-    expect(passaNoPublico(p, { ...empty, origem: 'prospecting' })).toBe(false);
+    expect(matchesAudience(p, { ...empty, origem: 'site' })).toBe(true);
+    expect(matchesAudience(p, { ...empty, origem: 'prospecting' })).toBe(false);
   });
 
   it('origin exclusion overrides tag inclusion', () => {
     const p = audience({ incluirEtiquetas: ['interessado'], excluirOrigens: ['prospecting'] });
-    expect(passaNoPublico(p, { etiquetas: ['interessado'], funisAbertos: [], origem: 'prospecting' })).toBe(false);
+    expect(matchesAudience(p, { etiquetas: ['interessado'], funisAbertos: [], origem: 'prospecting' })).toBe(false);
   });
 
   it('pipeline exclusion overrides tag inclusion', () => {
     const p = audience({ incluirEtiquetas: ['cliente'], excluirFunis: ['funil-vendas'] });
-    expect(passaNoPublico(p, { etiquetas: ['cliente'], funisAbertos: ['funil-vendas'] })).toBe(false);
+    expect(matchesAudience(p, { etiquetas: ['cliente'], funisAbertos: ['funil-vendas'] })).toBe(false);
   });
 });
 
 describe('avaliarPublico — decision WITH a reason', () => {
   it('empty audience passes without exclusion/inclusion rules', () => {
-    expect(avaliarPublico(audience({}), empty)).toEqual({ passa: true, regra: 'passou', valor: null });
+    expect(evaluateAudience(audience({}), empty)).toEqual({ passa: true, regra: 'passou', valor: null });
   });
 
   it('tag exclusion overrides inclusion and returns the declared TAG', () => {
@@ -177,7 +177,7 @@ describe('avaliarPublico — decision WITH a reason', () => {
       incluirEtiquetas: ['prospect', 'cliente ativo'],
       excluirEtiquetas: ['cliente ativo'],
     });
-    expect(avaliarPublico(salesLocal, { etiquetas: ['Cliente Ativo'], funisAbertos: [] })).toEqual({
+    expect(evaluateAudience(salesLocal, { etiquetas: ['Cliente Ativo'], funisAbertos: [] })).toEqual({
       passa: false,
       regra: 'barrado_por_etiqueta_excluida',
       valor: 'cliente ativo',
@@ -186,7 +186,7 @@ describe('avaliarPublico — decision WITH a reason', () => {
 
   it('pipeline exclusion returns the declared PIPELINE', () => {
     const p = audience({ excluirFunis: ['funil-vendas'] });
-    expect(avaliarPublico(p, { etiquetas: [], funisAbertos: ['funil-vendas'] })).toEqual({
+    expect(evaluateAudience(p, { etiquetas: [], funisAbertos: ['funil-vendas'] })).toEqual({
       passa: false,
       regra: 'barrado_por_funil_excluido',
       valor: 'funil-vendas',
@@ -195,7 +195,7 @@ describe('avaliarPublico — decision WITH a reason', () => {
 
   it('unmet tag inclusion blocks without a value; no contact data matched', () => {
     const p = audience({ incluirEtiquetas: ['cliente ativo'] });
-    expect(avaliarPublico(p, { etiquetas: ['prospect'], funisAbertos: [] })).toEqual({
+    expect(evaluateAudience(p, { etiquetas: ['prospect'], funisAbertos: [] })).toEqual({
       passa: false,
       regra: 'barrado_por_etiqueta_exigida',
       valor: null,
@@ -204,7 +204,7 @@ describe('avaliarPublico — decision WITH a reason', () => {
 
   it('unmet pipeline inclusion blocks without a value', () => {
     const p = audience({ incluirFunis: ['funil-contrato'] });
-    expect(avaliarPublico(p, { etiquetas: [], funisAbertos: ['funil-vendas'] })).toEqual({
+    expect(evaluateAudience(p, { etiquetas: [], funisAbertos: ['funil-vendas'] })).toEqual({
       passa: false,
       regra: 'barrado_por_funil_exigido',
       valor: null,
@@ -213,7 +213,7 @@ describe('avaliarPublico — decision WITH a reason', () => {
 
   it('origin exclusion returns the declared ORIGIN', () => {
     const p = audience({ excluirOrigens: ['prospecting'] });
-    expect(avaliarPublico(p, { ...empty, origem: 'Prospecting' })).toEqual({
+    expect(evaluateAudience(p, { ...empty, origem: 'Prospecting' })).toEqual({
       passa: false,
       regra: 'barrado_por_origem_excluida',
       valor: 'prospecting',
@@ -222,7 +222,7 @@ describe('avaliarPublico — decision WITH a reason', () => {
 
   it('unmet origin inclusion blocks without a value', () => {
     const p = audience({ incluirOrigens: ['whatsapp'] });
-    expect(avaliarPublico(p, { ...empty, origem: 'prospecting' })).toEqual({
+    expect(evaluateAudience(p, { ...empty, origem: 'prospecting' })).toEqual({
       passa: false,
       regra: 'barrado_por_origem_exigida',
       valor: null,
@@ -242,7 +242,7 @@ describe('avaliarPublico — decision WITH a reason', () => {
       audience({ incluirOrigens: ['whatsapp'], excluirEtiquetas: ['cliente'] }),
       audience({ incluirOrigens: ['prospecting'], excluirOrigens: ['prospecting'] }),
     ];
-    const facts: FatosDoContato[] = [
+    const facts: ContactFacts[] = [
       { etiquetas: [], funisAbertos: [] },
       { etiquetas: [], funisAbertos: [], origem: 'prospecting' },
       { etiquetas: ['cliente'], funisAbertos: ['p1'], origem: 'WhatsApp' },
@@ -254,7 +254,7 @@ describe('avaliarPublico — decision WITH a reason', () => {
     ];
     for (const p of audiences) {
       for (const f of facts) {
-        expect(passaNoPublico(p, f), `${JSON.stringify(p)} × ${JSON.stringify(f)}`).toBe(avaliarPublico(p, f).passa);
+        expect(matchesAudience(p, f), `${JSON.stringify(p)} × ${JSON.stringify(f)}`).toBe(evaluateAudience(p, f).passa);
       }
     }
   });
@@ -263,7 +263,7 @@ describe('avaliarPublico — decision WITH a reason', () => {
 describe('carregarFatosDoContato — one query with an organization filter', () => {
   it('reads record tags and origin plus pipelines of OPEN deals', async () => {
     const query = vi.fn().mockResolvedValue({ rows: [{ tags: ['VIP'], source: 'prospecting', funis: ['p1', 'p2'] }] });
-    const factsLocal = await carregarFatosDoContato({ query } as never, 'org1', 'contato1');
+    const factsLocal = await loadContactFacts({ query } as never, 'org1', 'contato1');
     expect(factsLocal).toEqual({ etiquetas: ['VIP'], funisAbertos: ['p1', 'p2'], origem: 'prospecting' });
 
     const [sql, params] = query.mock.calls[0] as [string, unknown[]];
@@ -274,7 +274,7 @@ describe('carregarFatosDoContato — one query with an organization filter', () 
 
   it('missing contact returns empty facts, not an error', async () => {
     const query = vi.fn().mockResolvedValue({ rows: [] });
-    await expect(carregarFatosDoContato({ query } as never, 'org1', 'sumiu')).resolves.toEqual({
+    await expect(loadContactFacts({ query } as never, 'org1', 'sumiu')).resolves.toEqual({
       etiquetas: [],
       funisAbertos: [],
       origem: null,
@@ -283,7 +283,7 @@ describe('carregarFatosDoContato — one query with an organization filter', () 
 
   it('database errors PROPAGATE so the caller lets the queue retry', async () => {
     const query = vi.fn().mockRejectedValue(new Error('db fora do ar'));
-    await expect(carregarFatosDoContato({ query } as never, 'org1', 'c1')).rejects.toThrow(
+    await expect(loadContactFacts({ query } as never, 'org1', 'c1')).rejects.toThrow(
       'db fora do ar',
     );
   });

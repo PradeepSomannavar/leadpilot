@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { testRunSchema } from "@/lib/ai/agents/validation";
-import { etiquetasParaOMatcher } from "@/lib/agent-engine/agent/etiquetas-do-matcher";
+import { tagsForMatcher } from "@/lib/agent-engine/agent/etiquetas-do-matcher";
 import type { TurnPreview } from "@/lib/agent-engine/agent/preview";
 import type { LoadedSkill } from "@/lib/agent-engine/agent/skills";
 import type { Logger } from "@/lib/agent-engine/obs/logger";
@@ -51,7 +51,7 @@ describe("the preview delivers the simulated tags to the matcher", () => {
 
   it("preview with tags: the matcher receives exactly the simulated tags, without consulting the database", async () => {
     const pool = poolThatNotShouldBeConsulted();
-    const out = await etiquetasParaOMatcher(
+    const out = await tagsForMatcher(
       pool,
       "org-1",
       "conv-1",
@@ -64,7 +64,7 @@ describe("the preview delivers the simulated tags to the matcher", () => {
   });
 
   it("preview without tags (the Test without mock tag): empty list, as before", async () => {
-    const out = await etiquetasParaOMatcher(
+    const out = await tagsForMatcher(
       poolThatNotShouldBeConsulted(),
       "org-1",
       "conv-1",

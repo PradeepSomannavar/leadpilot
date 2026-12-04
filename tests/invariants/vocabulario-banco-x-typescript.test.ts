@@ -113,7 +113,7 @@ const PAIRS: Array<{
     tabela: "ai_budgets",
     coluna: "enforcement_mode",
     arquivo: "lib/agent-engine/edge/llm/orcamento.ts",
-    simbolo: "ModoDeOrcamento",
+    simbolo: "BudgetMode",
   },
   {
     tabela: "followup_flow_pointers",
@@ -331,7 +331,7 @@ const PAIRS: Array<{
     tabela: "before_send_traces",
     coluna: "tipo_envio",
     arquivo: "lib/agent-engine/guardrails/before-send.ts",
-    simbolo: "TipoDeEnvio",
+    simbolo: "SendType",
   },
   {
     tabela: "campaign_recipients",

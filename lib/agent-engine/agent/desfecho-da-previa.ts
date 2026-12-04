@@ -1,13 +1,13 @@
 
 
 
-export interface ImpedimentoDaPrevia {
+export interface PreviewBlocker {
   readonly code: string;
   readonly message: string;
 }
 
 
-export interface SinaisDaPrevia {
+export interface PreviewSignals {
 
   readonly candidatos: number;
 
@@ -19,7 +19,7 @@ export interface SinaisDaPrevia {
 }
 
 
-export function tetoDePassosAtingido(p: {
+export function stepCapReached(p: {
   readonly passosUsados: number;
   readonly maxSteps: number;
   readonly finishReason: string | null | undefined;
@@ -30,7 +30,7 @@ export function tetoDePassosAtingido(p: {
 }
 
 
-export function previaPedeCorrecaoDoTurnoMudo(p: {
+export function previewNeedsSilentTurnCorrection(p: {
   readonly textoEscrito: string;
   readonly candidatos: number;
   readonly tentativasDeEnvio: number;
@@ -41,7 +41,7 @@ export function previaPedeCorrecaoDoTurnoMudo(p: {
 }
 
 
-export function desfechoSemCandidato(s: SinaisDaPrevia): ImpedimentoDaPrevia | null {
+export function noCandidateOutcome(s: PreviewSignals): PreviewBlocker | null {
   if (s.candidatos > 0 || s.impedimentos > 0) return null;
   if (s.saidaTruncada)
     return {

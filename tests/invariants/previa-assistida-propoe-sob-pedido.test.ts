@@ -9,7 +9,7 @@ import { loadAgentVersionConfig } from "@/lib/agent-engine/agent/agent-config";
 import { createInboundTurnHandler, type InboundTurnDeps } from "@/lib/agent-engine/agent/inbound-turn";
 import { crmEdgeConfigFromEnv } from "@/lib/agent-engine/edge/crm/mcp-client";
 import { llmEdgeConfigFromEnv, LlmBudgetExceededError } from "@/lib/agent-engine/edge/llm/run-model-call";
-import { CORRECAO_DO_TURNO_MUDO } from "@/lib/agent-engine/agent/turno-mudo";
+import { SILENT_TURN_CORRECTION } from "@/lib/agent-engine/agent/turno-mudo";
 import { createFakeRegistry } from "@/lib/agent-engine/edge/llm/providers";
 import { createLogger } from "@/lib/agent-engine/obs/logger";
 import { loadEnv } from "@/lib/agent-engine/env";
@@ -90,7 +90,7 @@ function template(prompts: string[], scenario: ScenarioOfTemplate) {
     scenario.chamadasComFerramentas?.push(prompt);
     if (prompt.includes(BRAND_OF_ORDER)) return send(TEXT_PROPOSED);
     if (scenario.antesDoSilencio) await scenario.antesDoSilencio();
-    const correction = JSON.stringify(CORRECAO_DO_TURNO_MUDO).slice(1, -1);
+    const correction = JSON.stringify(SILENT_TURN_CORRECTION).slice(1, -1);
     return scenario.textoSolto && !prompt.includes(correction)
       ? text(TEXT_PROPOSED) : silent(scenario.finishReason);
   });

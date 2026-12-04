@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  DECLARACAO_INSTRUCTION,
-  declaracaoDoTurnoSchema,
-  promessasEmAberto,
-  renderDeclaracaoParaHumano,
-  type DeclaracaoDoTurno,
+  DECLARATION_INSTRUCTION,
+  turnDeclarationSchema,
+  openPromises,
+  renderDeclarationForHuman,
+  type TurnDeclaration,
 } from "@/lib/agent-engine/agent/declaracao";
 import {
   CHECKPOINT_INSTRUCTION,
@@ -42,7 +42,7 @@ describe("shift statement — the contract", () => {
 
   describe("validation", () => {
     it("extra field is REJECTED — the model inventing structure becomes a teaching error, not a silent strip", () => {
-      const r = declaracaoDoTurnoSchema.safeParse({
+      const r = turnDeclarationSchema.safeParse({
         intencoes: [],
         promessas: [],
         nada_a_declarar: true,
@@ -52,14 +52,14 @@ describe("shift statement — the contract", () => {
     });
 
     it("intention without evidence is rejected — without supporting excerpt, it is invention", () => {
-      const r = declaracaoDoTurnoSchema.safeParse({
+      const r = turnDeclarationSchema.safeParse({
         intencoes: [{ o_que: "quer remarcar", evidencia: "" }],
       });
       expect(r.success).toBe(false);
     });
 
     it("promise without deadline is VALID — 'I'll get back to you as soon as I know' is a real promise", () => {
-      const r = declaracaoDoTurnoSchema.safeParse({
+      const r = turnDeclarationSchema.safeParse({
         promessas: [{ o_que: "vou verificar e te aviso" }],
       });
       expect(r.success).toBe(true);
@@ -78,7 +78,7 @@ describe("shift statement — the contract", () => {
   describe("the instruction that the Conversator reads", () => {
     it("the statement goes into the closing statement — which the runtime ENFORCES", () => {
 
-      expect(CHECKPOINT_INSTRUCTION).toContain(DECLARACAO_INSTRUCTION);
+      expect(CHECKPOINT_INSTRUCTION).toContain(DECLARATION_INSTRUCTION);
     });
 
     it("does not load system vocabulary — this is the defect that spec 16 exists to kill", () => {
@@ -92,14 +92,14 @@ describe("shift statement — the contract", () => {
         "stage",
         "jsonb",
       ];
-      const text = DECLARACAO_INSTRUCTION.toLowerCase();
+      const text = DECLARATION_INSTRUCTION.toLowerCase();
       const achados = proibidos.filter((t) => text.includes(t));
       expect(achados, `vocabulário interno na instrução do Conversador: ${achados.join(", ")}`).toEqual([]);
     });
   });
 
   describe("the second reader — the human who takes over the conversation", () => {
-    const declaration: DeclaracaoDoTurno = {
+    const declaration: TurnDeclaration = {
       intencoes: [{ o_que: "quer remarcar para a semana que vem", evidencia: "não vou poder terça" }],
       promessas: [
         { o_que: "confirmar o novo horário", prazo: "2026-08-07T14:00:00Z" },
@@ -161,23 +161,23 @@ describe("shift statement — the contract", () => {
     });
 
     it("empty declaration does not print orphan header", () => {
-      const empty: DeclaracaoDoTurno = { intencoes: [], promessas: [], nada_a_declarar: true };
-      expect(renderDeclaracaoParaHumano(empty)).toBe("");
+      const empty: TurnDeclaration = { intencoes: [], promessas: [], nada_a_declarar: true };
+      expect(renderDeclarationForHuman(empty)).toBe("");
     });
   });
 
   describe("open promises — the single point of the calculation", () => {
     it("without a declaration, there is no promise to pay", () => {
-      expect(promessasEmAberto(null)).toEqual([]);
+      expect(openPromises(null)).toEqual([]);
     });
 
     it("declared promise is included in the list of those who have to fulfill it", () => {
-      const d: DeclaracaoDoTurno = {
+      const d: TurnDeclaration = {
         intencoes: [],
         promessas: [{ o_que: "vou confirmar com a equipe", prazo: null }],
         nada_a_declarar: false,
       };
-      expect(promessasEmAberto(d)).toHaveLength(1);
+      expect(openPromises(d)).toHaveLength(1);
     });
   });
 });

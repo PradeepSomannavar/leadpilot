@@ -7,10 +7,10 @@ import { loadChannelKnobs, loadPacingState, recordSend } from "@/lib/agent-engin
 import {
   dayStartInTz,
   decidePacing,
-  janelaDeProspeccaoAberta,
-  proximaAberturaDaProspeccao,
+  isProspectingWindowOpen,
+  nextProspectingOpening,
 } from "@/lib/agent-engine/pacing/engine";
-import { gerarAbordagemDeFormulario } from "@/lib/agent-engine/agent/abordagem-de-formulario";
+import { generateFormOutreach } from "@/lib/agent-engine/agent/abordagem-de-formulario";
 import { llmEdgeConfigFromEnv } from "@/lib/agent-engine/edge/llm/credentials";
 import { assertServiceBoundarySupabase } from "@/lib/atendimento/origem";
 import { comSaida } from "./rodape-de-saida";
@@ -94,9 +94,9 @@ export async function sendNextCandidate(
   if (new Date(c.next_send_at).getTime() > Date.now()) return;
   const { knobs, numberActivatedAt } = await loadChannelKnobs(db, c.organization_id, channelLocal);
   const now = new Date();
-  const nextWindow = janelaDeProspeccaoAberta(now, knobs)
+  const nextWindow = isProspectingWindowOpen(now, knobs)
     ? null
-    : proximaAberturaDaProspeccao(now, knobs);
+    : nextProspectingOpening(now, knobs);
   if (nextWindow) {
     await db.query(
       "update prospecting_campaigns set next_send_at=$3 where organization_id=$1 and id=$2",
@@ -274,7 +274,7 @@ export async function sendNextCandidate(
         })
       : null;
     const onlyGreets = cfg.exit_offer !== "first_message";
-    const generated = await gerarAbordagemDeFormulario(pool, llmEdgeConfigFromEnv(env), {
+    const generated = await generateFormOutreach(pool, llmEdgeConfigFromEnv(env), {
       tenantId: c.organization_id,
       agentId: cfg.agent_id,
       leadId: p.contact_id,

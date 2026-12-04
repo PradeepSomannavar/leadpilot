@@ -4,7 +4,7 @@ import path from "node:path";
 import type pg from "pg";
 import { describe, expect, it, vi } from "vitest";
 
-import { motivoDoBloqueioDaEntrega } from "@/lib/agent-engine/agent/meet-delivery";
+import { deliveryBlockReason } from "@/lib/agent-engine/agent/meet-delivery";
 import { runBeforeSend, type RunBeforeSendArgs } from "@/lib/agent-engine/guardrails/before-send";
 import { motivoDoAviso, textoDoAviso } from "@/lib/escalacao/aviso-ao-lead";
 import { motivoCodigoDoTexto } from "@/lib/escalacao/passagem";
@@ -203,14 +203,14 @@ describe("#3310 · delivery of the agenda — the reason for blocking is one tha
   });
 
   it("the handoff pause becomes `blocked:force_human`, never `opt_out`", () => {
-    expect(motivoDoBloqueioDaEntrega("atendimento_com_humano")).toBe("force_human");
-    expect(motivoDoBloqueioDaEntrega("contato_bloqueado")).toBe("opt_out");
+    expect(deliveryBlockReason("atendimento_com_humano")).toBe("force_human");
+    expect(deliveryBlockReason("contato_bloqueado")).toBe("opt_out");
   });
 
   it.each(["atendimento_com_humano", "contato_bloqueado", "lgpd_sem_base", "messaging_window_closed", "outro_veto"])(
     "the reason %s is on the bank list",
     (code) => {
-      expect(accepted).toContain(motivoDoBloqueioDaEntrega(code));
+      expect(accepted).toContain(deliveryBlockReason(code));
     },
   );
 });

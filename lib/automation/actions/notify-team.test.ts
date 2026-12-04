@@ -13,7 +13,7 @@ const pacing = vi.hoisted(() => ({
   registraEnvio: vi.fn(async () => undefined),
 }));
 vi.mock("@/lib/agent-engine/pacing/ledger-supabase", () => ({
-  criarPacingDoCanal: vi.fn(async () => pacing),
+  createChannelPacing: vi.fn(async () => pacing),
 }));
 vi.mock("@/lib/channels/capabilities", () => ({
   capabilitiesOf: vi.fn(() => ({ freeformOutsideWindow: true })),

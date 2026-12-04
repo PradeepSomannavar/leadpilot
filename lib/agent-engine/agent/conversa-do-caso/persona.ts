@@ -6,29 +6,29 @@ import { estadoDoAgente } from "@/lib/ai/agents/no-ar";
 import { loadPublishedAgentConfigById, type PublishedAgentConfig } from "../agent-config";
 
 
-export type MotivoDaPersonaPadrao = "sem_agente" | "arquivado" | "pausado" | "despublicado";
+export type DefaultPersonaReason = "sem_agente" | "arquivado" | "pausado" | "despublicado";
 
-export type PersonaDaConversa =
+export type ConversationPersona =
   | { fonte: "agente_do_caso"; agente: PublishedAgentConfig; nome: string }
-  | { fonte: "padrao_da_organizacao"; motivo: MotivoDaPersonaPadrao };
+  | { fonte: "padrao_da_organizacao"; motivo: DefaultPersonaReason };
 
 
-export interface FatosDoAgenteDoCaso {
+export interface CaseAgentFacts {
   archived_at: string | null;
   paused_at: string | null;
   published_version_id: string | null;
 }
 
-export interface LeitorDaPersona {
+export interface PersonaReader {
 
-  fatosDoAgente(agentId: string): Promise<FatosDoAgenteDoCaso | null>;
+  fatosDoAgente(agentId: string): Promise<CaseAgentFacts | null>;
   carregarPublicado(agentId: string): Promise<PublishedAgentConfig | null>;
 }
 
-export async function resolverPersona(
-  reader: LeitorDaPersona,
+export async function resolvePersona(
+  reader: PersonaReader,
   agentId: string | null,
-): Promise<PersonaDaConversa> {
+): Promise<ConversationPersona> {
   if (agentId === null) return { fonte: "padrao_da_organizacao", motivo: "sem_agente" };
 
   const facts = await reader.fatosDoAgente(agentId);
@@ -59,10 +59,10 @@ export async function resolverPersona(
 }
 
 /** O leitor de produção — `pg.Pool`, org explícita, ids nunca do body. */
-export function leitorNoPool(db: pg.Pool, organizationId: string): LeitorDaPersona {
+export function poolReader(db: pg.Pool, organizationId: string): PersonaReader {
   return {
     async fatosDoAgente(agentId) {
-      const { rows } = await db.query<FatosDoAgenteDoCaso>(
+      const { rows } = await db.query<CaseAgentFacts>(
 
 
         `select archived_at, paused_at, published_version_id

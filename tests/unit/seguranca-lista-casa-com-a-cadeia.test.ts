@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { BEFORE_SEND_GATES } from "@/lib/agent-engine/guardrails/before-send";
-import { CAMADAS_CONFIGURAVEIS } from "@/lib/agent-engine/guardrails/camadas-da-org";
+import { CONFIGURABLE_LAYERS } from "@/lib/agent-engine/guardrails/camadas-da-org";
 import {
   CONFERENCIAS_DE_SAIDA,
   CONFERENCIA_DE_ENTRADA,
@@ -70,7 +70,7 @@ describe("the list on the screen matches the chain that runs", () => {
       .map((c) => c.camada)
       .filter((c): c is NonNullable<typeof c> => c !== null);
 
-    expect(new Set(declared)).toEqual(new Set(CAMADAS_CONFIGURAVEIS));
+    expect(new Set(declared)).toEqual(new Set(CONFIGURABLE_LAYERS));
 
 
 

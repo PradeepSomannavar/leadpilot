@@ -10,7 +10,7 @@ const ROOT = join(__dirname, "..", "..");
 const PASSAGES = ["performHumanHandoff"] as const;
 
 
-const NOTICES = ["avisarLeadDaEscalacao", "avisarLeadLendoOContato", "avisarLeadDoCrm"] as const;
+const NOTICES = ["notifyLeadOfEscalation", "notifyLeadAfterLoadingContact", "avisarLeadDoCrm"] as const;
 
 const SOURCES = [
   "lib/agent-engine/agent/inbound-turn.ts",
@@ -146,7 +146,7 @@ describe("every transition to human notifies the lead beforehand", () => {
     const invertido = `
       async function escalar(pool: unknown, ids: unknown) {
         await performHumanHandoff(pool, ids, { reason: 'x', conversationSummary: '', log: null });
-        await avisarLeadDaEscalacao(pool, ids, { motivo: 'pediu_humano' });
+        await notifyLeadOfEscalation(pool, ids, { motivo: 'pediu_humano' });
       }
     `;
     expect(passagensSemAviso(invertido, "invertido.ts")).toEqual([3]);

@@ -5,7 +5,7 @@ import type { ModelMessage, ToolSet } from 'ai';
 
 import { serializeStablePrefix } from './stable-prefix';
 
-export interface ComposicaoDoPedido {
+export interface RequestComposition {
   charsSistema: number;
 
   charsFerramentas: number;
@@ -17,13 +17,13 @@ export interface ComposicaoDoPedido {
   prefixoHash: string;
 }
 
-export async function medirComposicao(input: {
+export async function measureComposition(input: {
   system?: string | undefined;
   tools?: ToolSet | undefined;
 
   esquemaSemPadrao?: boolean | undefined;
   messages: ModelMessage[];
-}): Promise<ComposicaoDoPedido> {
+}): Promise<RequestComposition> {
   const prefix = await serializeStablePrefix({
     system: input.system,
     tools: input.tools,

@@ -4,14 +4,14 @@ import type pg from 'pg';
 import { TETO_DA_ESPERA_DA_DERIVACAO_MS } from '@/lib/messaging/media/derivable';
 import { acordarLacoDeEventLog } from '@/lib/event-log/sinal-de-trabalho';
 
-import { midiaDerivavelPendente } from '../edge/crm/midia-derivavel';
+import { pendingDerivableMedia } from '../edge/crm/midia-derivavel';
 import type { Logger } from '../obs/logger';
 
 
-export const INTERVALO_DA_ESPERA_MS = 1_500;
+export const WAIT_INTERVAL_MS = 1_500;
 
 
-export type DesfechoDaEsperaDaMidia =
+export type MediaWaitOutcome =
 
   | 'sem_midia_pendente'
   /** Esperou e a mídia virou texto antes do teto. */
@@ -19,8 +19,8 @@ export type DesfechoDaEsperaDaMidia =
   /** Estourou o teto: o turno segue SEM o texto, e o log diz que foi isso. */
   | 'teto_da_espera';
 
-export interface ResultadoDaEsperaDaMidia {
-  desfecho: DesfechoDaEsperaDaMidia;
+export interface MediaWaitResult {
+  desfecho: MediaWaitOutcome;
 
   tipo: string | null;
   esperou_ms: number;
@@ -28,7 +28,7 @@ export interface ResultadoDaEsperaDaMidia {
   recheques: number;
 }
 
-export interface EsperaDaMidiaInput {
+export interface MediaWaitInput {
   organizationId: string;
   conversationId: string;
 
@@ -43,14 +43,14 @@ export interface EsperaDaMidiaInput {
 }
 
 
-export async function esperarMidiaDerivavel(
+export async function waitForDerivableMedia(
   pool: pg.Pool,
-  input: EsperaDaMidiaInput,
-): Promise<ResultadoDaEsperaDaMidia> {
+  input: MediaWaitInput,
+): Promise<MediaWaitResult> {
   const nowLocal = input.agoraMs ?? Date.now;
   const sleepLocal =
     input.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
-  const interval = input.intervaloMs ?? INTERVALO_DA_ESPERA_MS;
+  const interval = input.intervaloMs ?? WAIT_INTERVAL_MS;
   const start = nowLocal();
   const deadline = Math.min(input.prazoMs, start + TETO_DA_ESPERA_DA_DERIVACAO_MS);
   // Rede de segurança contra relógio parado/para trás (teste com clock fixo):
@@ -61,7 +61,7 @@ export async function esperarMidiaDerivavel(
   let rechecks = 0;
 
   for (;;) {
-    const pending = await midiaDerivavelPendente(pool, {
+    const pending = await pendingDerivableMedia(pool, {
       organizationId: input.organizationId,
       conversationId: input.conversationId,
     });

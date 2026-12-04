@@ -1,10 +1,10 @@
 
 import {
-  LIMIAR_PADRAO_PCT,
-  normalizarChaveDeOrcamento,
-  normalizarModoDeOrcamento,
-  type ChaveDeOrcamento,
-  type ModoDeOrcamento,
+  DEFAULT_THRESHOLD_PCT,
+  normalizeBudgetKey,
+  normalizeBudgetMode,
+  type BudgetKey,
+  type BudgetMode,
 } from "@/lib/agent-engine/edge/llm/orcamento";
 import { PONTO_TRANSCRICAO_DE_AUDIO } from "@/lib/ai/pontos/registro";
 import { ORIGENS_DA_TRANSCRICAO_POR_SERVICO } from "@/lib/messaging/media/transcription";
@@ -22,13 +22,13 @@ export interface BudgetStatus {
   pct: number;
   alarm_threshold_pct: number;
 
-  enforcement_mode: ModoDeOrcamento;
+  enforcement_mode: BudgetMode;
 
   enforcement_effective_at: string | null;
 
   gasto_incompleto: boolean;
 
-  enforcement_env: ChaveDeOrcamento;
+  enforcement_env: BudgetKey;
 
   blocked_now: boolean;
   current_period_start: string;
@@ -44,7 +44,7 @@ const DEFAULTS = {
 
   monthly_limit_cents: 0,
   current_month_consumed_cents: 0,
-  alarm_threshold_pct: LIMIAR_PADRAO_PCT,
+  alarm_threshold_pct: DEFAULT_THRESHOLD_PCT,
 };
 
 function pctOf(consumed: number, limit: number): number {
@@ -173,7 +173,7 @@ export async function getBudgetStatus(orgId: string): Promise<BudgetStatus> {
     current_month_consumed_cents: consumed,
     pct: pctOf(consumed, monthlyLimit),
     alarm_threshold_pct: Number(data.alarm_threshold_pct ?? DEFAULTS.alarm_threshold_pct),
-    enforcement_mode: normalizarModoDeOrcamento(data.enforcement_mode as string | null),
+    enforcement_mode: normalizeBudgetMode(data.enforcement_mode as string | null),
     enforcement_effective_at: (data.enforcement_effective_at as string | null) ?? null,
     enforcement_env: enforcementEnv,
     blocked_now: blockedNow,

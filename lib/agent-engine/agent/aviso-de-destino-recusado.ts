@@ -6,15 +6,15 @@ import { normalizarIdioma, type Idioma } from "@/lib/i18n/idiomas";
 import { logger } from "@/lib/logger";
 
 
-export const TITULO_AVISO_DE_DESTINO_RECUSADO =
+export const DESTINATION_REJECTED_NOTICE_TITLE =
   "Transfer to the intent's pipeline rejected";
 
-export function tituloDoAvisoDeDestinoRecusado(language: Idioma): string {
-  return traduzir(TITULO_AVISO_DE_DESTINO_RECUSADO, language);
+export function destinationRejectedNoticeTitle(language: Idioma): string {
+  return traduzir(DESTINATION_REJECTED_NOTICE_TITLE, language);
 }
 
 /** Sem PII: diz o que aconteceu com o negócio, nunca quem é o cliente. */
-export function corpoDoAvisoDeDestinoRecusado(reason: string, languageLocal: Idioma = "en"): string {
+export function destinationRejectedNoticeBody(reason: string, languageLocal: Idioma = "en"): string {
   const base = traduzir(
     "The deal stays OPEN in the source pipeline: the rejection doesn't close or move anything.",
     languageLocal,
@@ -30,7 +30,7 @@ export function corpoDoAvisoDeDestinoRecusado(reason: string, languageLocal: Idi
   return `${base} ${traduzir("Reason:", languageLocal)} ${reason}.`;
 }
 
-export interface EntradaDoAvisoDeDestino {
+export interface DestinationNoticeInput {
   organizationId: string;
 
   leadId: string;
@@ -39,9 +39,9 @@ export interface EntradaDoAvisoDeDestino {
 }
 
 
-export async function abreAvisoDeDestinoRecusado(
+export async function openDestinationRejectedNotice(
   admin: SupabaseClient,
-  input: EntradaDoAvisoDeDestino,
+  input: DestinationNoticeInput,
 ): Promise<void> {
   try {
     const { data: org } = await admin
@@ -50,7 +50,7 @@ export async function abreAvisoDeDestinoRecusado(
       .eq("id", input.organizationId)
       .maybeSingle();
     const languageLocal2 = normalizarIdioma((org as { locale?: string | null } | null)?.locale);
-    const titleLocal = tituloDoAvisoDeDestinoRecusado(languageLocal2);
+    const titleLocal = destinationRejectedNoticeTitle(languageLocal2);
 
     const { data: alreadyOpen, error: errorFromSearch } = await admin
       .from("agent_inbox_items")
@@ -71,7 +71,7 @@ export async function abreAvisoDeDestinoRecusado(
       kind: "other",
       severity: "warn",
       title: titleLocal,
-      body: corpoDoAvisoDeDestinoRecusado(input.motivo, languageLocal2),
+      body: destinationRejectedNoticeBody(input.motivo, languageLocal2),
       ref_kind: "lead",
       ref_id: input.leadId,
     });

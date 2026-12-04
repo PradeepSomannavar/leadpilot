@@ -5,10 +5,10 @@ import { FUSO_PADRAO, fusoValido } from '@/lib/tempo/fusos';
 
 import type { Queryable } from '../queue/queue';
 import type { Logger } from '../obs/logger';
-import { idiomaDoMotor } from './idioma-do-turno';
+import { engineLanguage } from './idioma-do-turno';
 
 
-export interface FatosDaOrganizacao {
+export interface OrganizationFacts {
 
   fuso: string;
 
@@ -16,11 +16,11 @@ export interface FatosDaOrganizacao {
 }
 
 
-export async function fatosDaOrganizacao(
+export async function organizationFacts(
   db: Queryable,
   organizationId: string,
   log?: Logger,
-): Promise<FatosDaOrganizacao> {
+): Promise<OrganizationFacts> {
   let raw: { timezone: string | null; locale: string | null } | null = null;
   try {
     const { rows } = await db.query<{ timezone: string | null; locale: string | null }>(
@@ -38,7 +38,7 @@ export async function fatosDaOrganizacao(
   }
 
   const tz = raw?.timezone?.trim() ?? '';
-  if (tz !== '' && fusoValido(tz)) return { fuso: tz, idioma: idiomaDoMotor(raw?.locale ?? null) };
+  if (tz !== '' && fusoValido(tz)) return { fuso: tz, idioma: engineLanguage(raw?.locale ?? null) };
 
   log?.warn('fuso da organização inutilizável — o turno segue no padrão', {
     // O valor recusado vai ao log porque é ele que diz o que corrigir na tela.
@@ -46,5 +46,5 @@ export async function fatosDaOrganizacao(
     fuso_recusado: tz,
     fuso_padrao: FUSO_PADRAO,
   });
-  return { fuso: FUSO_PADRAO, idioma: idiomaDoMotor(raw?.locale ?? null) };
+  return { fuso: FUSO_PADRAO, idioma: engineLanguage(raw?.locale ?? null) };
 }

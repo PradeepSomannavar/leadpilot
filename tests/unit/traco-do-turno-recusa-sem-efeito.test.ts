@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  criarColetorDeFerramentas,
-  envolverFerramentasComTraco,
+  createToolTraceCollector,
+  wrapToolsWithTracing,
 } from "../../lib/agent-engine/agent/traco-do-turno";
 import type { ToolSet } from "../../lib/agent-engine/edge/llm/run-model-call";
 
@@ -20,8 +20,8 @@ function clockOfLie(): () => number {
 
 async function run(result: unknown) {
   const tools = { crm_create_lead: tool(() => result) } as unknown as ToolSet;
-  const coletor = criarColetorDeFerramentas();
-  const envolvidas = envolverFerramentasComTraco(tools, coletor, clockOfLie());
+  const coletor = createToolTraceCollector();
+  const envolvidas = wrapToolsWithTracing(tools, coletor, clockOfLie());
   const returned = await (
     envolvidas.crm_create_lead as { execute: (i: unknown, o: unknown) => unknown }
   ).execute({}, {});

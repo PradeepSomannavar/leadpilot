@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
-import { criarPacingDoCanal } from "@/lib/agent-engine/pacing/ledger-supabase";
+import { createChannelPacing } from "@/lib/agent-engine/pacing/ledger-supabase";
 import { beginServiceAtOrigin } from "@/lib/atendimento/origem";
 import { isOutsideBoundary } from "@/lib/atendimento/fronteira-server";
 import { audit } from "@/lib/audit";
@@ -215,7 +215,7 @@ export function supabasePort(admin: SB): WaitlistOfferPort {
       const session = await noticeChannel(admin, organizationId, contactIdLocal);
       if (!session) return false;
       if (await deferUntilWindowOpens(admin, organizationId, session)) return false;
-      const pacing = await (await criarPacingDoCanal(admin)).decide(organizationId, session, new Date());
+      const pacing = await (await createChannelPacing(admin)).decide(organizationId, session, new Date());
       return pacing.liberado || pacing.motivo === "espacamento";
     },
 
@@ -258,7 +258,7 @@ export function supabasePort(admin: SB): WaitlistOfferPort {
           { conversation_id: boundary.conversation_id, type: "text", body: text },
         );
         const left = sendOutcome(MODULE, message as unknown as SentMessage).status !== "failed";
-        if (left) await (await criarPacingDoCanal(admin)).registraEnvio(organizationId, session, new Date());
+        if (left) await (await createChannelPacing(admin)).registraEnvio(organizationId, session, new Date());
         return left;
       } catch (errorLocal) {
         logger.warn("[encaixe] o aviso da vaga não saiu", {

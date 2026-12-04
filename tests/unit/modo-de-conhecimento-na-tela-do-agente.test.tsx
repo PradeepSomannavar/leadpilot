@@ -17,7 +17,7 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (key: string) => key }));
 
 import { BasesDoAgente } from "@/app/app/ai/agents/[id]/_components/BasesDoAgente";
 import type { MaterialDoAcervo } from "@/app/app/ai/agents/[id]/_components/BasesDoAgente";
-import { lerModoDeConhecimento } from "@/lib/agent-engine/agent/modo-de-conhecimento";
+import { readKnowledgeMode } from "@/lib/agent-engine/agent/modo-de-conhecimento";
 import { agentConfigPatchSchema } from "@/lib/ai/guardrails-schema";
 
 const AGENT = "77777777-7777-4777-8777-777777777777";
@@ -94,7 +94,7 @@ describe("knowledge mode on the agent screen (#4358)", () => {
 
     const acceptedBySchema = agentConfigPatchSchema.parse(body.config);
 
-    expect(lerModoDeConhecimento(acceptedBySchema)).toBe("leitura_direta");
+    expect(readKnowledgeMode(acceptedBySchema)).toBe("leitura_direta");
   });
 
   it("PATCH that fails returns the screen to recorded mode and warns", async () => {

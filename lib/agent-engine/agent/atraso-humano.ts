@@ -2,19 +2,19 @@
 import type { Logger } from '../obs/logger';
 
 
-export const ATRASO_NOTAR_MS = 900;
+export const NOTICE_DELAY_MS = 900;
 
 
-export const MS_POR_CARACTERE = 22;
+export const MS_PER_CHARACTER = 22;
 
 /** Piso do throttle anti-ban do canal (CLAUDE.md). Abaixo dele o atraso não significa nada. */
-export const ATRASO_MINIMO_MS = 1200;
+export const MIN_DELAY_MS = 1200;
 
 
-export const ATRASO_MAXIMO_MS = 7500;
+export const MAX_DELAY_MS = 7500;
 
 
-export interface AtrasoHumanoKnobs {
+export interface HumanDelaySettings {
   atrasoNotarMs?: number;
   msPorCaractere?: number;
   atrasoMinimoMs?: number;
@@ -22,24 +22,24 @@ export interface AtrasoHumanoKnobs {
 }
 
 
-export function atrasoHumanoEfetivo(knobs: AtrasoHumanoKnobs | undefined): Required<AtrasoHumanoKnobs> {
+export function effectiveHumanDelay(knobs: HumanDelaySettings | undefined): Required<HumanDelaySettings> {
   return {
-    atrasoNotarMs: knobs?.atrasoNotarMs ?? ATRASO_NOTAR_MS,
-    msPorCaractere: knobs?.msPorCaractere ?? MS_POR_CARACTERE,
-    atrasoMinimoMs: knobs?.atrasoMinimoMs ?? ATRASO_MINIMO_MS,
-    atrasoMaximoMs: knobs?.atrasoMaximoMs ?? ATRASO_MAXIMO_MS,
+    atrasoNotarMs: knobs?.atrasoNotarMs ?? NOTICE_DELAY_MS,
+    msPorCaractere: knobs?.msPorCaractere ?? MS_PER_CHARACTER,
+    atrasoMinimoMs: knobs?.atrasoMinimoMs ?? MIN_DELAY_MS,
+    atrasoMaximoMs: knobs?.atrasoMaximoMs ?? MAX_DELAY_MS,
   };
 }
 
 
-export function calcularAtrasoHumano(text: string, knobs?: AtrasoHumanoKnobs): number {
-  const ef = atrasoHumanoEfetivo(knobs);
+export function calculateHumanDelay(text: string, knobs?: HumanDelaySettings): number {
+  const ef = effectiveHumanDelay(knobs);
   const lengthLocal = (text ?? '').trim().length;
   const raw = ef.atrasoNotarMs + ef.msPorCaractere * lengthLocal;
   return Math.min(ef.atrasoMaximoMs, Math.max(ef.atrasoMinimoMs, raw));
 }
 
-export interface EsperaHumanaArgs {
+export interface HumanWaitArgs {
 
   texto: string;
 
@@ -47,17 +47,17 @@ export interface EsperaHumanaArgs {
   sleep: (ms: number) => Promise<void>;
   log: Logger;
 
-  knobs?: AtrasoHumanoKnobs;
+  knobs?: HumanDelaySettings;
 
   sinalizarDigitando?: () => Promise<void>;
 }
 
 
-export async function esperarComoHumano(args: EsperaHumanaArgs): Promise<number> {
+export async function waitLikeHuman(args: HumanWaitArgs): Promise<number> {
   const spent = args.processamentoMs ?? 0;
   const ms = Math.max(
     0,
-    calcularAtrasoHumano(args.texto, args.knobs) - (Number.isFinite(spent) ? Math.max(0, spent) : 0),
+    calculateHumanDelay(args.texto, args.knobs) - (Number.isFinite(spent) ? Math.max(0, spent) : 0),
   );
 
 
@@ -80,7 +80,7 @@ export async function esperarComoHumano(args: EsperaHumanaArgs): Promise<number>
 }
 
 
-export function acenderDigitando(signalTyping: () => Promise<void>, log: Logger): void {
+export function startTyping(signalTyping: () => Promise<void>, log: Logger): void {
   void signalTyping().catch((err: unknown) => {
     log.warn('não consegui sinalizar "digitando" (segue o turno)', {
       error: err instanceof Error ? err.name : 'unknown',
@@ -89,12 +89,12 @@ export function acenderDigitando(signalTyping: () => Promise<void>, log: Logger)
 }
 
 
-export const DIGITANDO_RENOVAR_MS = 10_000;
+export const TYPING_REFRESH_MS = 10_000;
 
 
-export const DIGITANDO_TETO_MS = 120_000;
+export const TYPING_CAP_MS = 120_000;
 
-export interface ManterDigitandoOpts {
+export interface KeepTypingOptions {
   renovarMs?: number;
   tetoMs?: number;
 
@@ -104,13 +104,13 @@ export interface ManterDigitandoOpts {
 }
 
 
-export function manterDigitando(
+export function keepTyping(
   signalTypingLocal: () => Promise<void>,
   log: Logger,
-  opts: ManterDigitandoOpts = {},
+  opts: KeepTypingOptions = {},
 ): () => void {
-  const renewMs = opts.renovarMs ?? DIGITANDO_RENOVAR_MS;
-  const capMs = opts.tetoMs ?? DIGITANDO_TETO_MS;
+  const renewMs = opts.renovarMs ?? TYPING_REFRESH_MS;
+  const capMs = opts.tetoMs ?? TYPING_CAP_MS;
   const nowLocal = opts.agora ?? ((): number => Date.now());
   const schedule = opts.setInterval ?? ((fn: () => void, ms: number): unknown => setInterval(fn, ms));
   const cancel = opts.clearInterval ?? ((h: unknown): void => clearInterval(h as NodeJS.Timeout));

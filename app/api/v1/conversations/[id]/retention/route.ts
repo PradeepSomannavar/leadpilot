@@ -6,9 +6,9 @@ import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
 import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";
-import { janelaDeEnvioAberta } from "@/lib/agent-engine/pacing/engine";
-import { fusoDaJanela } from "@/lib/agent-engine/pacing/store";
-import type { TipoDeEnvio } from "@/lib/agent-engine/guardrails/before-send";
+import { isSendWindowOpen } from "@/lib/agent-engine/pacing/engine";
+import { windowTimeZone } from "@/lib/agent-engine/pacing/store";
+import type { SendType } from "@/lib/agent-engine/guardrails/before-send";
 import { ok, fail } from "@/lib/api/wrappers";
 import { loadAuthUser } from "@/lib/auth/server";
 import { apiActiveOrganization } from "@/lib/auth/require-role";
@@ -105,7 +105,7 @@ export async function GET(_req: NextRequest, ctx: RouteContext): Promise<Respons
     knobs?.resposta_end_hour ?? knobs?.window_end_hour ?? PACING_DEFAULTS.respostaEndHour;
   const sendStartHour = knobs?.window_start_hour ?? PACING_DEFAULTS.windowStartHour;
   const sendEndHour = knobs?.window_end_hour ?? PACING_DEFAULTS.windowEndHour;
-  const timezone = fusoDaJanela(knobs?.timezone, (orgRow as { timezone?: string | null } | null)?.timezone);
+  const timezone = windowTimeZone(knobs?.timezone, (orgRow as { timezone?: string | null } | null)?.timezone);
   const allowSunday = knobs?.allow_sunday ?? PACING_DEFAULTS.allowSunday;
 
   // The engine's EFFECTIVE settings for both pairs: `janelaDeEnvioAberta` reads
@@ -121,14 +121,14 @@ export async function GET(_req: NextRequest, ctx: RouteContext): Promise<Respons
   };
 
   /** Veto type — `null` in the database means a row predating 0535, which was a reply. */
-  const getTraceType = (trace: { tipo_envio?: string | null }): TipoDeEnvio =>
+  const getTraceType = (trace: { tipo_envio?: string | null }): SendType =>
     trace.tipo_envio === "disparo" ? "disparo" : "resposta";
 
   // The alert reports the state NOW, not historical state:
   const now = new Date();
   const lastOutboundAt = (lastOutbound as { created_at?: string } | null)?.created_at ?? null;
-  const isWindowOpenNow = (type: TipoDeEnvio): boolean =>
-    janelaDeEnvioAberta(now, effectiveSettings, type === "resposta");
+  const isWindowOpenNow = (type: SendType): boolean =>
+    isSendWindowOpen(now, effectiveSettings, type === "resposta");
   const currentTraces = (traces ?? []).filter((trace) => {
     if (lastOutboundAt !== null && Date.parse(trace.created_at) <= Date.parse(lastOutboundAt)) return false;
     return !(trace.vetoed_code === "outside_window" && isWindowOpenNow(getTraceType(trace)));

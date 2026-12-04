@@ -5,7 +5,7 @@
  * return without waiting for the audit insert; failures bubble to logger only.
  */
 
-import { normalizarErro } from "@/lib/agent-engine/edge/llm/run-model-call";
+import { normalizeError } from "@/lib/agent-engine/edge/llm/run-model-call";
 import type { OrigemDaEscolha } from "@/lib/ai/pontos/resolver";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -138,7 +138,7 @@ export function codigoDoErro(payload: Record<string, unknown>): string {
     ...(typeof payload.status === "number" ? { status: payload.status } : {}),
     ...(typeof payload.statusCode === "number" ? { statusCode: payload.statusCode } : {}),
   });
-  return normalizarErro(error).error_code;
+  return normalizeError(error).error_code;
 }
 
 

@@ -1,7 +1,7 @@
 import {
-  lerJanelaDeAtendimento,
-  msAteAJanelaAbrir,
-  type JanelaDeAtendimento,
+  readCustomerServiceWindow,
+  msUntilWindowOpens,
+  type CustomerServiceWindow,
 } from "@/lib/agent-engine/agent/janela-de-atendimento";
 import { fusoUtilizavel } from "@/lib/tempo/fusos";
 
@@ -19,9 +19,9 @@ export interface HorarioDaEspera {
 export function janelaDaEspera(
   time: HorarioDaEspera | undefined,
   timeZone: string | null | undefined,
-): JanelaDeAtendimento | null {
+): CustomerServiceWindow | null {
   if (!time) return null;
-  return lerJanelaDeAtendimento({
+  return readCustomerServiceWindow({
     filters: {
       business_hours: {
         timezone: fusoUtilizavel(timeZone),
@@ -34,9 +34,9 @@ export function janelaDaEspera(
 }
 
 
-export function primeiroInstanteNoHorario(instant: Date, window: JanelaDeAtendimento | null): Date {
+export function primeiroInstanteNoHorario(instant: Date, window: CustomerServiceWindow | null): Date {
   if (window === null) return instant;
-  const missing = msAteAJanelaAbrir(window, instant);
+  const missing = msUntilWindowOpens(window, instant);
   return missing === null ? instant : new Date(instant.getTime() + missing);
 }
 

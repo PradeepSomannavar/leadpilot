@@ -2,62 +2,62 @@
 import type pg from 'pg';
 
 
-export const CAMADAS_SEMANTICAS = ['promessa_semantica', 'jailbreak', 'afirmacao_clinica'] as const;
+export const SEMANTIC_LAYERS = ['promessa_semantica', 'jailbreak', 'afirmacao_clinica'] as const;
 
-export type CamadaSemantica = (typeof CAMADAS_SEMANTICAS)[number];
+export type SemanticLayer = (typeof SEMANTIC_LAYERS)[number];
 
 
-export const CAMADA_RESTRICAO_COMERCIAL = 'restricao_comercial' as const;
+export const COMMERCIAL_RESTRICTION_LAYER = 'restricao_comercial' as const;
 
 /** Tudo que a tela de Segurança deixa ligar ou desligar — o que a rota aceita. */
-export const CAMADAS_CONFIGURAVEIS = [...CAMADAS_SEMANTICAS, CAMADA_RESTRICAO_COMERCIAL] as const;
+export const CONFIGURABLE_LAYERS = [...SEMANTIC_LAYERS, COMMERCIAL_RESTRICTION_LAYER] as const;
 
-export type CamadaConfiguravel = (typeof CAMADAS_CONFIGURAVEIS)[number];
-
-
-export type EscolhaDeCamadas = Record<CamadaSemantica, boolean | null>;
+export type ConfigurableLayer = (typeof CONFIGURABLE_LAYERS)[number];
 
 
-export const SEM_ESCOLHA: EscolhaDeCamadas = {
+export type LayerSelection = Record<SemanticLayer, boolean | null>;
+
+
+export const NO_SELECTION: LayerSelection = {
   promessa_semantica: null,
   jailbreak: null,
   afirmacao_clinica: null,
 };
 
 
-export function camadaLigada(orgChoice: boolean | null, environmentDefault: boolean): boolean {
+export function isLayerEnabled(orgChoice: boolean | null, environmentDefault: boolean): boolean {
   return orgChoice ?? environmentDefault;
 }
 
 
-export async function lerCamadasDaOrg(db: pg.Pool, organizationId: string): Promise<EscolhaDeCamadas> {
+export async function readOrganizationLayers(db: pg.Pool, organizationId: string): Promise<LayerSelection> {
   try {
     const { rows } = await db.query<{ layer: string; enabled: boolean }>(
       `select layer, enabled from org_guardrail_layers where organization_id = $1`,
       [organizationId],
     );
-    return escolhaDasLinhas(rows);
+    return selectionFromRows(rows);
   } catch {
-    return { ...SEM_ESCOLHA };
+    return { ...NO_SELECTION };
   }
 }
 
 
-export function escolhaDasLinhas(rows: ReadonlyArray<{ layer: string; enabled: boolean }>): EscolhaDeCamadas {
-  const choice: EscolhaDeCamadas = { ...SEM_ESCOLHA };
+export function selectionFromRows(rows: ReadonlyArray<{ layer: string; enabled: boolean }>): LayerSelection {
+  const choice: LayerSelection = { ...NO_SELECTION };
   for (const r of rows) {
 
-    if ((CAMADAS_SEMANTICAS as readonly string[]).includes(r.layer)) {
-      choice[r.layer as CamadaSemantica] = r.enabled;
+    if ((SEMANTIC_LAYERS as readonly string[]).includes(r.layer)) {
+      choice[r.layer as SemanticLayer] = r.enabled;
     }
   }
   return choice;
 }
 
 
-export function padraoDasCamadasNoAmbiente(
+export function environmentLayerDefaults(
   env: Readonly<Record<string, string | undefined>> = process.env,
-): Record<CamadaConfiguravel, boolean> {
+): Record<ConfigurableLayer, boolean> {
   return {
     promessa_semantica: env.PROMISE_SEMANTIC_ENABLED === 'true',
     jailbreak: true,
@@ -68,14 +68,14 @@ export function padraoDasCamadasNoAmbiente(
 }
 
 
-export function camadasEfetivas(
+export function effectiveLayers(
   rows: ReadonlyArray<{ layer: string; enabled: boolean }>,
-  defaultValue: Record<CamadaSemantica, boolean> = padraoDasCamadasNoAmbiente(),
-): Record<CamadaSemantica, boolean> {
-  const choice = escolhaDasLinhas(rows);
+  defaultValue: Record<SemanticLayer, boolean> = environmentLayerDefaults(),
+): Record<SemanticLayer, boolean> {
+  const choice = selectionFromRows(rows);
   return {
-    promessa_semantica: camadaLigada(choice.promessa_semantica, defaultValue.promessa_semantica),
-    jailbreak: camadaLigada(choice.jailbreak, defaultValue.jailbreak),
-    afirmacao_clinica: camadaLigada(choice.afirmacao_clinica, defaultValue.afirmacao_clinica),
+    promessa_semantica: isLayerEnabled(choice.promessa_semantica, defaultValue.promessa_semantica),
+    jailbreak: isLayerEnabled(choice.jailbreak, defaultValue.jailbreak),
+    afirmacao_clinica: isLayerEnabled(choice.afirmacao_clinica, defaultValue.afirmacao_clinica),
   };
 }

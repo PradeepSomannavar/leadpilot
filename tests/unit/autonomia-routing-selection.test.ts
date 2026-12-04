@@ -16,7 +16,7 @@ vi.mock('@/lib/agent-engine/agent/agent-config', () => ({
   loadConversationAgentConfig: mocks.conversationAgent,
 
 
-  escolherAgenteDoNumero: async (...a: unknown[]) => ({ config: await (mocks.bySession as (...x: unknown[]) => unknown)(...a), motivo: 'primeiro_da_fila' }),
+  chooseAgentForNumber: async (...a: unknown[]) => ({ config: await (mocks.bySession as (...x: unknown[]) => unknown)(...a), motivo: 'primeiro_da_fila' }),
 }));
 vi.mock('@/lib/agent-engine/agent/reply-drafts', () => ({ generateReplyDraft: mocks.draft }));
 vi.mock('@/lib/atendimento/fronteira-server', () => ({
@@ -31,20 +31,20 @@ vi.mock('@/lib/escalacao/assunto-comercial', async importOriginal => ({
   ...await importOriginal<Record<string, unknown>>(), comercialExigeHumano: vi.fn(async () => false),
 }));
 vi.mock('@/lib/agent-engine/guardrails/camadas-da-org', () => ({
-  lerCamadasDaOrg: vi.fn(async () => ({})), camadaLigada: vi.fn(() => false),
+  readOrganizationLayers: vi.fn(async () => ({})), isLayerEnabled: vi.fn(() => false),
 }));
-vi.mock('@/lib/agent-engine/agent/fuso-da-org', () => ({ fusoDaOrganizacao: vi.fn(async () => 'UTC') }));
+vi.mock('@/lib/agent-engine/agent/fuso-da-org', () => ({ organizationTimeZone: vi.fn(async () => 'UTC') }));
 vi.mock('@/lib/ai/elegibilidade/consulta-pg', () => ({ decidirElegibilidadeDaConversa: mocks.elegibilidade }));
 
 
 vi.mock('@/lib/agent-engine/agent/turno-ja-respondido', () => ({
-  ultimaInboundJaRespondida: vi.fn(async () => false),
-  anotarUltimaInboundVista: vi.fn(async () => {}),
+  hasRepliedToLastInbound: vi.fn(async () => false),
+  noteLastSeenInbound: vi.fn(async () => {}),
 }));
 vi.mock('@/lib/agent-engine/pacing/store', () => ({ loadChannelKnobs: vi.fn(async () => ({ knobs: {} })) }));
-vi.mock('@/lib/agent-engine/pacing/engine', () => ({ janelaDeEnvioAberta: () => true, proximaAberturaDaJanela: vi.fn() }));
+vi.mock('@/lib/agent-engine/pacing/engine', () => ({ isSendWindowOpen: () => true, nextWindowOpening: vi.fn() }));
 vi.mock('@/lib/agent-engine/pacing/aviso-de-janela', () => ({
-  resolverAvisoDeJanela: vi.fn(async () => 0), avisarJanelaFechada: vi.fn(),
+  resolveWindowNotice: vi.fn(async () => 0), notifyWindowClosed: vi.fn(),
 }));
 
 import { createInboundTurnHandler, type InboundTurnDeps } from '@/lib/agent-engine/agent/inbound-turn';

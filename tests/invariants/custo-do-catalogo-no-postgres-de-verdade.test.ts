@@ -3,9 +3,9 @@ import pg from "pg";
 
 import type { Logger } from "@/lib/agent-engine/obs/logger";
 import {
-  _esquecerPrecosDoCatalogoParaTestes,
-  custoDoModeloForaDoMotor,
-  precoDaInstalacao,
+  _clearCatalogPricesForTests,
+  modelCostOutsideEngine,
+  installationPrice,
 } from "@/lib/agent-engine/edge/llm/pricing-do-catalogo";
 
 const container = process.env.TEST_DB_CONTAINER;
@@ -48,8 +48,8 @@ afterAll(async () => {
 
 describe("installation catalog price — SQL against actual schema", () => {
   it("line only in ai_pricing: Postgres accepts the query and the price comes out", async () => {
-    _esquecerPrecosDoCatalogoParaTestes();
-    const price = await precoDaInstalacao(pool, ONLY_IN_TABLE, "custom");
+    _clearCatalogPricesForTests();
+    const price = await installationPrice(pool, ONLY_IN_TABLE, "custom");
     expect(price).toEqual({
       entradaCentsPorMilhao: 15,
       saidaCentsPorMilhao: 60,
@@ -58,8 +58,8 @@ describe("installation catalog price — SQL against actual schema", () => {
   });
 
   it("the case of the issue in cents: 2 input MTok + 1 output MTok = 90", async () => {
-    _esquecerPrecosDoCatalogoParaTestes();
-    const cost = await custoDoModeloForaDoMotor(pool, {
+    _clearCatalogPricesForTests();
+    const cost = await modelCostOutsideEngine(pool, {
       model: ONLY_IN_TABLE,
       provider: "custom",
       usage: {
@@ -73,8 +73,8 @@ describe("installation catalog price — SQL against actual schema", () => {
   });
 
   it("line in both: ai_models beats ai_pricing", async () => {
-    _esquecerPrecosDoCatalogoParaTestes();
-    const price = await precoDaInstalacao(pool, IN_TWO, "custom");
+    _clearCatalogPricesForTests();
+    const price = await installationPrice(pool, IN_TWO, "custom");
     expect(price).toEqual({
       entradaCentsPorMilhao: 10,
       saidaCentsPorMilhao: 40,
@@ -83,14 +83,14 @@ describe("installation catalog price — SQL against actual schema", () => {
   });
 
   it("id that is not in any table: null, and not due to a query error", async () => {
-    _esquecerPrecosDoCatalogoParaTestes();
+    _clearCatalogPricesForTests();
     const notices: string[] = [];
     const log: Logger = {
       info: () => undefined,
       warn: (msg) => notices.push(msg),
       error: (msg) => notices.push(msg),
     };
-    const cost = await custoDoModeloForaDoMotor(pool, {
+    const cost = await modelCostOutsideEngine(pool, {
       model: "triagem-3034/nao-existe",
       provider: "custom",
       usage: { inputTokens: 10, outputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0 },

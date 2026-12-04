@@ -1,5 +1,5 @@
 import {claimOfJob,type JobClaim} from "../queue/claim";
-import {resultadoDoEnvioDoFollowup} from "../edge/crm/send-ledger";
+import {followUpSendResult} from "../edge/crm/send-ledger";
 import { parseServiceBoundary } from "@/lib/atendimento/fronteira";
 import { requireCurrentServiceBoundary } from "@/lib/atendimento/fronteira-server";
 import { OrgNaoOperanteError } from "@/lib/organizacao/operante";
@@ -33,7 +33,7 @@ import { withFields } from '../obs/logger';
 import type { JobRow } from '../queue/queue';
 import {
   getLeadContext,
-  textoDoClienteNaUltimaMensagem,
+  customerTextInLastMessage,
   type LeadContext,
   type LeadContextMessage,
 } from '../edge/crm/get-lead-context';
@@ -53,10 +53,10 @@ import {
   type TemplateVariables,
 } from '@/lib/channels/meta/variaveis-do-fluxo';
 import { contactName } from '@/lib/contacts/rotulo-do-contato';
-import { camadaLigada, lerCamadasDaOrg } from '../guardrails/camadas-da-org';
+import { isLayerEnabled, readOrganizationLayers } from '../guardrails/camadas-da-org';
 import { classifyPromise } from '../guardrails/promise/semantic';
 import { scheduleCronJob } from '../cron/scheduler';
-import { janelaDeEnvioAberta, proximaAberturaDaJanela } from '../pacing/engine';
+import { isSendWindowOpen, nextWindowOpening } from '../pacing/engine';
 import { loadChannelKnobs } from '../pacing/store';
 import {
   JobSettledError,
@@ -71,24 +71,24 @@ import { flowChoicePg } from '@/lib/agenda/escolha-no-envio-leitura';
 import { calendarProtectionPg } from '@/lib/agenda/protecao-followup';
 import { aplicarPessoaNoComandoAoTurno } from '@/lib/followup/pessoa-no-comando-no-turno';
 import { liberaEnvioComODono } from '@/lib/followup/envio-com-o-dono';
-import { fusoDaOrganizacao } from './fuso-da-org';
+import { organizationTimeZone } from './fuso-da-org';
 import {
-  followupPublicadoDoEnrollment,
-  proximaAberturaDoFollowup,
+  enrollmentPublishedFollowUp,
+  nextFollowUpOpening,
 } from './janela-de-followup';
 import type { LeadStateRow } from './lead-state';
 import { loadReentryTemplate, pickReentryVariant } from './reentry-template';
 import {
   classifyFollowupReply,
   planFollowupTiming,
-  type EsperaParaPlanejar,
-  type PropostaDeEsperaBruta,
+  type WaitToPlan,
+  type RawWaitProposal,
 } from './followup-flow-classify';
 import { consultarJevNoFollowup } from '@/lib/ai/decisao/followup';
 import { enviarComSaidaConfiguravel } from "@/lib/prospecting/saida-configuravel";
 import { redacaoQuePassaNaJanela } from "@/lib/followup/variacoes-do-passo";
 import { loadRecentCopies, loadSpinningKnobs } from "../spinning/store";
-import { carregarBlocoDoNegocio } from './negocio-do-followup';
+import { loadDealBlock } from './negocio-do-followup';
 
 
 const DAY_MS = 86_400_000;
@@ -157,7 +157,7 @@ export type FollowupFlowTurnResult =
   | { kind: 'awaiting_reply' }
   /** O envio ficou estacionado até `until` (janela fechada) — nem saiu, nem foi recusado. */
   | { kind: 'deferred'; until: Date; reason: string }
-  | { kind: 'planned'; propostas: PropostaDeEsperaBruta[]; modelo: string };
+  | { kind: 'planned'; propostas: RawWaitProposal[]; modelo: string };
 
 
 export interface FollowupTurnDeps extends InboundTurnDeps {
@@ -543,7 +543,7 @@ export function createFollowupTurnHandler(deps: FollowupTurnDeps) {
 
 
     if (payload.followup_enrollment_id !== undefined && payload.purpose === 'send_message') {
-      const followup = await followupPublicadoDoEnrollment(
+      const followup = await enrollmentPublishedFollowUp(
         pool,
         tenantId,
         payload.followup_enrollment_id,
@@ -560,8 +560,8 @@ export function createFollowupTurnHandler(deps: FollowupTurnDeps) {
           enrollment_id: payload.followup_enrollment_id,
         });
         const agora = clock();
-        const fuso = await fusoDaOrganizacao(pool, tenantId, runLog);
-        const nextOpening = proximaAberturaDoFollowup(followup, fuso, agora);
+        const fuso = await organizationTimeZone(pool, tenantId, runLog);
+        const nextOpening = nextFollowUpOpening(followup, fuso, agora);
         if (nextOpening !== null) {
           const complete = deps.completeFollowupTurn;
           if (!complete || payload.node_id === undefined) {
@@ -701,7 +701,7 @@ async function runFlowDrivenTurn(
     voltaTotal: number | undefined;
     classes: string[] | undefined;
     hint: string | undefined;
-    waits: EsperaParaPlanejar[] | undefined;
+    waits: WaitToPlan[] | undefined;
   },
 ): Promise<void> {
   if (input.nodeId === undefined || input.purpose === undefined) {
@@ -878,7 +878,7 @@ async function runFlowDrivenTurn(
     }
 
 
-    const dealBlockLocal = await carregarBlocoDoNegocio(pool, target.tenantId, target.leadId, runLog);
+    const dealBlockLocal = await loadDealBlock(pool, target.tenantId, target.leadId, runLog);
     await runAgentTurn(deps, job, pool, ctx, {
       channelSessionId: target.channelSessionId,
       conversationId: target.conversationId,
@@ -892,14 +892,14 @@ async function runFlowDrivenTurn(
         );
       },
     });
-    const result = await resultadoDoEnvioDoFollowup(pool,job.organization_id,job.id);
+    const result = await followUpSendResult(pool,job.organization_id,job.id);
     await complete(pool, { jobId:job.id,jobClaim:claimOfJob(job), organizationId: target.tenantId, enrollmentId, nodeId, result });
     return;
   }
 
   if (input.purpose === 'classify') {
     const classes = input.classes ?? [];
-    const fuso = await fusoDaOrganizacao(pool, target.tenantId, runLog);
+    const fuso = await organizationTimeZone(pool, target.tenantId, runLog);
     const context = await getLeadContext(pool, deps.crmCfg, { tenantId: target.tenantId, leadId: target.leadId, fuso }, {
       historyLimit: deps.knobs.historyLimit,
       maxTokens: deps.knobs.maxContextTokens,
@@ -940,7 +940,7 @@ async function runFlowDrivenTurn(
         contactId: target.leadId,
         jobId: job.id,
         conversationId: conversationFromReply,
-        mensagem: textoDoClienteNaUltimaMensagem([replyLocal2]),
+        mensagem: customerTextInLastMessage([replyLocal2]),
         classes,
         ...(input.hint !== undefined ? { dica: input.hint } : {}),
         idDaMensagem: () => idFromReply(pool, target.tenantId, conversationFromReply, replyLocal2),
@@ -987,7 +987,7 @@ async function runFlowDrivenTurn(
   const context = await getLeadContext(
     pool,
     deps.crmCfg,
-    { tenantId: target.tenantId, leadId: target.leadId, fuso: await fusoDaOrganizacao(pool, target.tenantId, runLog) },
+    { tenantId: target.tenantId, leadId: target.leadId, fuso: await organizationTimeZone(pool, target.tenantId, runLog) },
     { historyLimit: deps.knobs.historyLimit, maxTokens: deps.knobs.maxContextTokens },
   );
   if (!context.ok) {
@@ -1064,7 +1064,7 @@ type PassoSemIa =
   | {
       tipo: 'texto';
       body: string;
-      midia?: MidiaComLegenda;
+      midia?: CaptionedMedia;
 
       variacoes?: string[];
     }
@@ -1076,7 +1076,7 @@ type PassoSemIa =
   | { tipo: 'recusado'; motivo: string };
 
 
-export type MidiaComLegenda = { url: string; type: TipoDeMidiaComLegenda; mime: string };
+export type CaptionedMedia = { url: string; type: TipoDeMidiaComLegenda; mime: string };
 
 async function resolveFlowSendBody(
   pool: pg.Pool,
@@ -1294,7 +1294,7 @@ async function sendFixedOutbound(
    */
   modelo?: { name: string; language: string; values: Record<string, string> },
 
-  mediaLocal?: MidiaComLegenda,
+  mediaLocal?: CaptionedMedia,
 
   variationsLocal?: readonly string[],
 ): Promise<EnvioFixoDesfecho> {
@@ -1348,7 +1348,7 @@ async function sendFixedOutbound(
   const context = await getLeadContext(
     pool,
     deps.crmCfg,
-    { tenantId, leadId, fuso: await fusoDaOrganizacao(pool, tenantId, runLog) },
+    { tenantId, leadId, fuso: await organizationTimeZone(pool, tenantId, runLog) },
     { historyLimit: deps.knobs.historyLimit, maxTokens: deps.knobs.maxContextTokens },
   );
   if (!context.ok) {
@@ -1362,10 +1362,10 @@ async function sendFixedOutbound(
 
 
 
-  const layersFromOrg = withLayerSemantic ? await lerCamadasDaOrg(pool, tenantId) : null;
+  const layersFromOrg = withLayerSemantic ? await readOrganizationLayers(pool, tenantId) : null;
   const layerSemanticEnabled =
     layersFromOrg !== null &&
-    camadaLigada(layersFromOrg.promessa_semantica, deps.knobs.promiseSemantic?.enabled === true);
+    isLayerEnabled(layersFromOrg.promessa_semantica, deps.knobs.promiseSemantic?.enabled === true);
 
 
   let corpo = body;
@@ -1554,8 +1554,8 @@ async function openingFromWindowOfTrigger(
   log: Parameters<typeof loadChannelKnobs>[3],
 ): Promise<Date | null> {
   const { knobs } = await loadChannelKnobs(pool, target.tenantId, target.channelSessionId, log);
-  if (janelaDeEnvioAberta(agora, knobs, false)) return null;
-  return proximaAberturaDaJanela(agora, knobs, false);
+  if (isSendWindowOpen(agora, knobs, false)) return null;
+  return nextWindowOpening(agora, knobs, false);
 }
 
 /**

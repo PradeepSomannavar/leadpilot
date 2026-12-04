@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 import {
-  avisarJanelaFechada,
-  resolverAvisoDeJanela,
+  notifyWindowClosed,
+  resolveWindowNotice,
   REF_KIND_JANELA,
 } from "@/lib/agent-engine/pacing/aviso-de-janela";
 
@@ -40,7 +40,7 @@ const BASE = {
 describe("window closed warning", () => {
   it("opens ONE notice per CHANNEL, with dedup — 50 people on Sunday did not see 50 notices", async () => {
     const { db, executados: executed } = doublePool();
-    await avisarJanelaFechada(db as never, BASE);
+    await notifyWindowClosed(db as never, BASE);
 
     const { sql, params } = executed[0]!;
     expect(sql).toContain("insert into agent_inbox_items");
@@ -74,7 +74,7 @@ describe("window closed warning", () => {
 
   it("the body tells you WHEN to return and WHAT TO DO — information with purpose", async () => {
     const { db, executados: executed } = doublePool();
-    await avisarJanelaFechada(db as never, BASE);
+    await notifyWindowClosed(db as never, BASE);
 
     const body = String(executed[0]!.params[2]);
     expect(body).toMatch(/2026-08-31/);
@@ -93,7 +93,7 @@ describe("window closed warning", () => {
 
 
     const { db, executados: executed } = doublePool();
-    await avisarJanelaFechada(db as never, { ...BASE, domingoDesligado: false });
+    await notifyWindowClosed(db as never, { ...BASE, domingoDesligado: false });
 
     const body = String(executed[0]!.params[2]);
     expect(body).not.toContain("Send on Sundays");
@@ -102,7 +102,7 @@ describe("window closed warning", () => {
 
   it("resolves warning when window reopens — loop closes where it was opened", async () => {
     const { db, executados: executed } = doublePool();
-    const n = await resolverAvisoDeJanela(db as never, {
+    const n = await resolveWindowNotice(db as never, {
       tenantId: ORG,
       channelSessionId: CHANNEL,
     });
@@ -118,7 +118,7 @@ describe("window closed warning", () => {
 
   it("returns 0 when there was already an open notice — the caller knows not to log in again", async () => {
     const { db } = doublePool(0);
-    expect(await avisarJanelaFechada(db as never, BASE)).toBe(0);
+    expect(await notifyWindowClosed(db as never, BASE)).toBe(0);
   });
 });
 
@@ -130,15 +130,15 @@ describe("the turn actually CALLS the warning — in both directions", () => {
 
   it("postponement by window opens notice", () => {
     expect(
-      /avisarJanelaFechada\s*\(/.test(shift),
-      "inbound-turn.ts não chama avisarJanelaFechada — o silêncio volta a ser invisível",
+      /notifyWindowClosed\s*\(/.test(shift),
+      "inbound-turn.ts não chama notifyWindowClosed — o silêncio volta a ser invisível",
     ).toBe(true);
   });
 
   it("open window solves the warning", () => {
     expect(
-      /resolverAvisoDeJanela\s*\(/.test(shift),
-      "inbound-turn.ts não chama resolverAvisoDeJanela — o aviso ficaria pendurado depois que o número volta a atender",
+      /resolveWindowNotice\s*\(/.test(shift),
+      "inbound-turn.ts não chama resolveWindowNotice — o aviso ficaria pendurado depois que o número volta a atender",
     ).toBe(true);
   });
 
@@ -146,10 +146,10 @@ describe("the turn actually CALLS the warning — in both directions", () => {
 
 
     const gate = shift.slice(
-      shift.indexOf("janelaDeEnvioAberta(agora, knobs"),
+      shift.indexOf("isSendWindowOpen(agora, knobs"),
       shift.indexOf("Fase 3: stickiness do router"),
     );
-    expect(gate).toContain("avisarJanelaFechada");
-    expect(gate).toContain("resolverAvisoDeJanela");
+    expect(gate).toContain("notifyWindowClosed");
+    expect(gate).toContain("resolveWindowNotice");
   });
 });

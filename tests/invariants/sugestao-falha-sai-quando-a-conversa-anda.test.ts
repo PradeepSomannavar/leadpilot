@@ -3,7 +3,7 @@ import pg from "pg";
 import { beforeAll, afterAll, it, expect } from "vitest";
 import { seedGov, GOV_AGENT_A, GOV_AGENT_B, GOV_VIEWER } from "./gov-helpers";
 import { criarOrigemDeFollowup } from "./followup-service-origin";
-import { listarSugestoesDaConversa } from "@/lib/agent-engine/agent/sugestoes-da-conversa";
+import { listConversationSuggestions } from "@/lib/agent-engine/agent/sugestoes-da-conversa";
 
 const pool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT ?? 54329}/postgres`,
@@ -101,7 +101,7 @@ async function messageOfOutput(f: F, status: string) {
 }
 
 async function status(f: F) {
-  return (await listarSugestoesDaConversa(pool, f.org, f.conversation))[0]?.status;
+  return (await listConversationSuggestions(pool, f.org, f.conversation))[0]?.status;
 }
 
 async function reviewOfConversation(f: F) {

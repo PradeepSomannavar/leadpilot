@@ -26,7 +26,7 @@ vi.mock("@/lib/prospecting/store", () => ({
 }));
 vi.mock("@/lib/prospecting/site-enrich", () => ({ enriquecerSitesPendentes: deps.enriquecer }));
 vi.mock("@/lib/agent-engine/agent/abordagem-de-formulario", () => ({
-  gerarAbordagemDeFormulario: deps.generate,
+  generateFormOutreach: deps.generate,
 }));
 
 import { POST } from "./route";

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { renderAgora, rotuloLocal } from "@/lib/tempo/agora";
 import { FUSO_PADRAO } from "@/lib/tempo/fusos";
-import { fusoDaOrganizacao } from "@/lib/agent-engine/agent/fuso-da-org";
+import { organizationTimeZone } from "@/lib/agent-engine/agent/fuso-da-org";
 
 
 const INSTANT = new Date("2026-09-04T03:30:00Z");
@@ -54,9 +54,9 @@ function databaseThatReturns(timezone: string | null | undefined) {
   } as never;
 }
 
-describe("fusoDaOrganizacao — where does the fuso come from, and what happens when it is no good", () => {
+describe("organizationTimeZone — where does the fuso come from, and what happens when it is no good", () => {
   it("uses the organization column", async () => {
-    expect(await fusoDaOrganizacao(databaseThatReturns("America/Manaus"), "org-1")).toBe(
+    expect(await organizationTimeZone(databaseThatReturns("America/Manaus"), "org-1")).toBe(
       "America/Manaus",
     );
   });
@@ -64,7 +64,7 @@ describe("fusoDaOrganizacao — where does the fuso come from, and what happens 
   it("value that Intl refuses becomes the default, and the reason goes to the log", async () => {
     const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 
-    expect(await fusoDaOrganizacao(databaseThatReturns("America/Asunción"), "org-1", log)).toBe(
+    expect(await organizationTimeZone(databaseThatReturns("America/Asunción"), "org-1", log)).toBe(
       FUSO_PADRAO,
     );
 
@@ -74,9 +74,9 @@ describe("fusoDaOrganizacao — where does the fuso come from, and what happens 
   });
 
   it("organization without a row, or with an empty column, falls into the pattern without launching", async () => {
-    expect(await fusoDaOrganizacao(databaseThatReturns(undefined), "org-1")).toBe(FUSO_PADRAO);
-    expect(await fusoDaOrganizacao(databaseThatReturns(null), "org-1")).toBe(FUSO_PADRAO);
-    expect(await fusoDaOrganizacao(databaseThatReturns("   "), "org-1")).toBe(FUSO_PADRAO);
+    expect(await organizationTimeZone(databaseThatReturns(undefined), "org-1")).toBe(FUSO_PADRAO);
+    expect(await organizationTimeZone(databaseThatReturns(null), "org-1")).toBe(FUSO_PADRAO);
+    expect(await organizationTimeZone(databaseThatReturns("   "), "org-1")).toBe(FUSO_PADRAO);
   });
 
   it("OPEN FAIL: bank out of air does not overturn the shift", async () => {
@@ -87,7 +87,7 @@ describe("fusoDaOrganizacao — where does the fuso come from, and what happens 
       query: vi.fn().mockRejectedValue(new Error('relation "organizations" does not exist')),
     } as never;
 
-    expect(await fusoDaOrganizacao(databaseBroken, "org-1", log)).toBe(FUSO_PADRAO);
+    expect(await organizationTimeZone(databaseBroken, "org-1", log)).toBe(FUSO_PADRAO);
     expect(log.warn).toHaveBeenCalledTimes(1);
   });
 });

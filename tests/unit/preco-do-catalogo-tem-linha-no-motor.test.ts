@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { costCents, precoDoModelo } from "@/lib/agent-engine/edge/llm/pricing";
+import { costCents, modelPrice } from "@/lib/agent-engine/edge/llm/pricing";
 
 const PROVEDORES = ["anthropic", "openai", "google"] as const;
 
@@ -51,7 +51,7 @@ describe("the catalog and the engine price list", () => {
   it("every curated chat model is priced in USD_PER_MTOK", () => {
     const withoutPrice = [...catalog.keys()]
       .filter((id) => !WITHOUT_PRICE_IN_ENGINE_KNOWN.has(id))
-      .filter((id) => precoDoModelo(id) === undefined)
+      .filter((id) => modelPrice(id) === undefined)
       .sort();
     expect(withoutPrice, "modelo oferecido na tela que o motor grava com custo NULL").toEqual([]);
   });
@@ -60,7 +60,7 @@ describe("the catalog and the engine price list", () => {
 
     for (const id of WITHOUT_PRICE_IN_ENGINE_KNOWN) {
       expect(catalog.has(id), `${id} saiu do catálogo`).toBe(true);
-      expect(precoDoModelo(id), `${id} já tem preço — tire da lista`).toBeUndefined();
+      expect(modelPrice(id), `${id} já tem preço — tire da lista`).toBeUndefined();
     }
   });
 

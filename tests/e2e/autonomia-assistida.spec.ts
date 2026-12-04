@@ -8,7 +8,7 @@ import { test, expect, type Page, type TestInfo, type Locator } from "./helpers/
 import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
 import { createApprovedReplyHandler } from "../../lib/agent-engine/agent/approved-reply";
 import { seedPlatformPlaybook } from "../../lib/agent-engine/agent/playbook-seed";
-import { CENARIO_DE_SILENCIO_ASSISTIDO } from "../../lib/agent-engine/agent/preview-fixture";
+import { ASSISTED_SILENCE_SCENARIO } from "../../lib/agent-engine/agent/preview-fixture";
 import { recordSend } from "../../lib/agent-engine/pacing/store";
 
 const credentials = credenciaisSupabaseDeTeste();
@@ -419,7 +419,7 @@ test("human request recovers initial silence and approval maintains pace veto", 
   try {
     const f = await fixture(
       pool,
-      `${CENARIO_DE_SILENCIO_ASSISTIDO} No automático, não responda a saudações.`,
+      `${ASSISTED_SILENCE_SCENARIO} No automático, não responda a saudações.`,
     );
     await pool.query(
       "update channel_sessions set daily_message_limit=2 where organization_id=$1 and id=$2",

@@ -3,7 +3,7 @@ import { getAction, registerAction } from "@/lib/automation/actions";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
 import type { DecisionOption } from "@/lib/automation/decider";
 import { isAiDecideEnabled } from "@/lib/automation/ai-decide-da-org";
-import { decidirAcao } from "@/lib/agent-engine/agent/decisao-de-acao";
+import { decideAction } from "@/lib/agent-engine/agent/decisao-de-acao";
 import { logger } from "@/lib/logger";
 import { errorMessage } from "@/lib/automation/actions/erro-legivel";
 
@@ -80,9 +80,9 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
 
 
 
-  let decisao: Awaited<ReturnType<typeof decidirAcao>>;
+  let decisao: Awaited<ReturnType<typeof decideAction>>;
   try {
-    decisao = await decidirAcao({
+    decisao = await decideAction({
       tenantId: ctx.organizationId,
       leadId: contactOfContext(ctx),
       instrucao: instruction,

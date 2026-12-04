@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { pickToolsFromMcp } from "@/lib/ai/runtime/tools";
-import { FORA_DO_OPERADOR, maoDoOperador } from "@/lib/agent-engine/agent/entrega-de-capacidade";
+import { EXCLUDED_FROM_OPERATOR, operatorToolset } from "@/lib/agent-engine/agent/entrega-de-capacidade";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 import { ToolPicker } from "@/app/app/ai/agents/[id]/_components/ToolPicker";
 import type { McpAuthResult } from "@/lib/mcp/auth";
@@ -60,18 +60,18 @@ describe("Operator's hand", () => {
   });
 
   it("marked on the Operator's list: not enough", () => {
-    const hand = build(maoDoOperador(VERSION));
+    const hand = build(operatorToolset(VERSION));
     expect(hand).not.toHaveProperty(DRAFT);
     expect(hand, "o resto da lista dele continua").toHaveProperty(SEARCH);
   });
 
   it("out of the list, with the key on: automatic addition is also not enough", () => {
-    expect(build(maoDoOperador({ ...VERSION, operatorToolIds: [SEARCH] }))).not.toHaveProperty(DRAFT);
+    expect(build(operatorToolset({ ...VERSION, operatorToolIds: [SEARCH] }))).not.toHaveProperty(DRAFT);
   });
 
   it("does not change the version received (the Conversator continues reading his)", () => {
     const version = { ...VERSION, operatorToolIds: [...VERSION.operatorToolIds] };
-    maoDoOperador(version);
+    operatorToolset(version);
     expect(version.operatorToolIds).toContain(DRAFT);
     expect(version.proposalAiDraftEnabled).toBe(true);
   });
@@ -82,8 +82,8 @@ describe("the Operator's turn uses the filtered hand", () => {
     join(process.cwd(), "lib/agent-engine/agent/operator-turn.ts"),
     "utf8",
   );
-  it("assemble the tools with maoDoOperador, never with the raw list", () => {
-    expect(source).toContain("const mao = maoDoOperador(agentConfig);");
+  it("assemble the tools with operatorToolset, never with the raw list", () => {
+    expect(source).toContain("const mao = operatorToolset(agentConfig);");
 
 
     expect(source).toContain("if (mao.toolIds.length > 0)");
@@ -137,8 +137,8 @@ describe("the Operator screen", () => {
     await waitFor(() => expect(screen.getByTestId("consumo-teto").textContent).toMatch(/^2 /));
   });
 
-  it("with FORA_DO_OPERADOR, the proposal does not count, nor does it become a 'capacity that no longer exists'", async () => {
-    open(FORA_DO_OPERADOR);
+  it("with EXCLUDED_FROM_OPERATOR, the proposal does not count, nor does it become a 'capacity that no longer exists'", async () => {
+    open(EXCLUDED_FROM_OPERATOR);
     await waitFor(() => expect(screen.getByTestId("consumo-teto").textContent).toMatch(/^1 /));
     expect(screen.queryByTestId("capacidades-orfas")).toBeNull();
     expect(screen.queryByText("Rascunhar proposta")).toBeNull();

@@ -17,9 +17,9 @@ describe("configurable output connected to automatic sends", () => {
     expect(end).toBeGreaterThan(start);
     const excerpt = src.slice(start, end);
     expect(excerpt).toContain("enviarComSaidaConfiguravel(");
-    expect(excerpt).toContain("return enviarComFotos(");
+    expect(excerpt).toContain("return sendWithPhotos(");
     expect(excerpt.indexOf("enviarComSaidaConfiguravel(")).toBeLessThan(
-      excerpt.indexOf("return enviarComFotos("),
+      excerpt.indexOf("return sendWithPhotos("),
     );
     expect(excerpt).toContain("preview ? null");
 

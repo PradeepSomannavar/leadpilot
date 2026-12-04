@@ -13,7 +13,7 @@ vi.mock('@/lib/agent-engine/agent/human-handoff', async (importOriginal) => ({
 }));
 vi.mock('@/lib/agent-engine/agent/aviso-de-escalacao', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  avisarLeadLendoOContato: mocks.aviso,
+  notifyLeadAfterLoadingContact: mocks.aviso,
 }));
 vi.mock('@/lib/agent-engine/agent/resolve-turn-agent', () => ({ resolveConversationTurn: mocks.roteador }));
 vi.mock('@/lib/ai/elegibilidade/consulta-pg', () => ({ decidirElegibilidadeDaConversa: vi.fn(async () => null) }));

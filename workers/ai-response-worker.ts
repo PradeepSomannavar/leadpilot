@@ -14,17 +14,17 @@ import { embedText } from "@/lib/ai/embed";
 import { MODELO_DE_EMBEDDING_DO_GOOGLE } from "@/lib/ai/embeddings/chave";
 import { getBudgetStatus, type BudgetStatus } from "@/lib/ai/budget/check";
 import {
-  AVISO_CORPO,
-  AVISO_TITULO,
-  BLOQUEIO_TITULO,
-  CORPO_TETO_DO_PLANO,
-  corpoDoBloqueio,
-  decidirOrcamento,
-  decidirTetoDoPlano,
+  NOTICE_BODY,
+  NOTICE_TITLE,
+  BLOCK_TITLE,
+  PLAN_CAP_BODY,
+  blockBody,
+  decideBudget,
+  decidePlanCap,
   HANDOFF_REASON_ORCAMENTO,
-  TITULO_TETO_DO_PLANO,
+  PLAN_CAP_TITLE,
 } from "@/lib/agent-engine/edge/llm/orcamento";
-import type { OrigemDaChaveLlm } from "@/lib/agent-engine/edge/llm/credentials";
+import type { LlmKeySource } from "@/lib/agent-engine/edge/llm/credentials";
 import { computeCost } from "@/lib/ai/cost";
 import { silencioVigente } from "@/lib/inbox/comando-da-conversa";
 import { logInvocation } from "@/lib/ai/log-invocation";
@@ -332,7 +332,7 @@ async function vetoByCeilingOfGasto(target: {
   orgId: string;
   conversationId: string;
   leadId: string | null;
-  origemDaChave: OrigemDaChaveLlm;
+  origemDaChave: LlmKeySource;
 }): Promise<SkipDecision | null> {
   const orgId = target.orgId;
   let status: BudgetStatus;
@@ -387,7 +387,7 @@ async function vetoByCeilingOfGasto(target: {
     });
   }
 
-  const verdict = decidirOrcamento({
+  const verdict = decideBudget({
     modo: status.enforcement_mode,
     tetoCents: status.monthly_limit_cents,
     gastoCents: status.current_month_consumed_cents,
@@ -413,8 +413,8 @@ async function vetoByCeilingOfGasto(target: {
     await openItemOfBudget(admin, orgId, {
       kind: "budget_warning",
       severity: "warn",
-      title: AVISO_TITULO,
-      body: AVISO_CORPO,
+      title: NOTICE_TITLE,
+      body: NOTICE_BODY,
       refKind: "ai_budget",
     });
     logger.warn("[ai-response] gasto de IA passou do aviso — a resposta SEGUE", {
@@ -429,8 +429,8 @@ async function vetoByCeilingOfGasto(target: {
   await openItemOfBudget(admin, orgId, {
     kind: "budget_exceeded",
     severity: "critical",
-    title: BLOQUEIO_TITULO,
-    body: corpoDoBloqueio(status.current_month_consumed_cents, status.monthly_limit_cents),
+    title: BLOCK_TITLE,
+    body: blockBody(status.current_month_consumed_cents, status.monthly_limit_cents),
     refKind: "ai_budget",
   });
 
@@ -454,7 +454,7 @@ async function vetoByCeilingPlan(
     orgId: string;
     conversationId: string;
     leadId: string | null;
-    origemDaChave: OrigemDaChaveLlm;
+    origemDaChave: LlmKeySource;
   },
   reading: { gastoCents: number; chave: BudgetStatus["enforcement_env"] },
 ): Promise<SkipDecision | null> {
@@ -470,7 +470,7 @@ async function vetoByCeilingPlan(
     return null;
   }
   const ceilingCents = typeof data === "number" ? data : null;
-  const verdict = decidirTetoDoPlano({
+  const verdict = decidePlanCap({
     tetoUsdCents: ceilingCents,
     gastoUsdCents: reading.gastoCents,
     origemDaChave: target.origemDaChave,
@@ -482,8 +482,8 @@ async function vetoByCeilingPlan(
   await openItemOfBudget(admin, target.orgId, {
     kind: "budget_exceeded",
     severity: "critical",
-    title: TITULO_TETO_DO_PLANO,
-    body: CORPO_TETO_DO_PLANO,
+    title: PLAN_CAP_TITLE,
+    body: PLAN_CAP_BODY,
     refKind: "plano",
   });
   return returnToHumanByCeiling(target, {

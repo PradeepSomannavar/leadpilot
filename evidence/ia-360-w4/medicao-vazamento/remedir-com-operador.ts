@@ -1,10 +1,10 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
-import { detectarVazamentoInterno } from '@/lib/agent-engine/guardrails/vazamento-interno';
+import { detectInternalLeak } from '@/lib/agent-engine/guardrails/vazamento-interno';
 import { allTools } from '@/lib/mcp/tools';
 import { AGENT_TOOL_DEFS } from '@/lib/agent-engine/agent/inbound-turn';
-import { capacidadesEntreguesAoOperador } from '@/lib/agent-engine/agent/entrega-de-capacidade';
+import { capabilitiesDeliveredToOperator } from '@/lib/agent-engine/agent/entrega-de-capacidade';
 
 const DIR = path.join(process.cwd(), 'evidence', 'ia-360-w4', 'medicao-vazamento');
 const TEMPLATE = 'gpt-5.6-terra';
@@ -119,7 +119,7 @@ interface Config {
 }
 
 function settings(): Config[] {
-  const delivered = capacidadesEntreguesAoOperador({
+  const delivered = capabilitiesDeliveredToOperator({
     operadorLigado: true,
     ferramentasDoOperador: ['crm_move_lead_stage', 'crm_schedule_followup'],
   });
@@ -159,7 +159,7 @@ async function main(): Promise<void> {
       } catch (e) {
         error = e instanceof Error ? e.message : String(e);
       }
-      const found = detectarVazamentoInterno(text);
+      const found = detectInternalLeak(text);
       if (found.achou) leaked += 1;
       rows.push({
         config: cfg.id,

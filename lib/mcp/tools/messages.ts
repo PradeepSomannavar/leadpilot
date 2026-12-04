@@ -5,8 +5,8 @@ import { z } from "zod";
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import {
-  canalDaConversa,
-  prepararMaterialDaEmpresa,
+  conversationChannel,
+  prepareCompanyMaterial,
 } from "@/lib/agent-engine/agent/materiais-da-empresa";
 import { copiarMaterialNoStorage } from "@/lib/materiais/copiar-no-storage";
 import { sendMessageSchema } from "@/lib/schemas/messaging";
@@ -177,7 +177,7 @@ export const crmSendMaterial: McpToolDefinition<typeof materialInputShape> = {
 
     // `agentId: null` — esta chamada é da ORGANIZAÇÃO (token), não de um agente
     // em turno: a lista `crm_materiais_do_agente` não se aplica a ela.
-    const prepared = await prepararMaterialDaEmpresa(
+    const prepared = await prepareCompanyMaterial(
       pool,
       copiarMaterialNoStorage({
         warn: (msg, fields) => console.warn(`[mcp.send_material] ${msg}`, fields ?? {}),
@@ -187,7 +187,7 @@ export const crmSendMaterial: McpToolDefinition<typeof materialInputShape> = {
         agentId: null,
         conversationId: input.conversation_id,
         materialId: input.material_id,
-        canal: await canalDaConversa(pool, {
+        canal: await conversationChannel(pool, {
           tenantId: ctx.organizationId,
           conversationId: input.conversation_id,
         }),

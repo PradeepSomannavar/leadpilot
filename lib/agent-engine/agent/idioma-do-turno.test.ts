@@ -5,32 +5,32 @@ import { describe, expect, it } from "vitest";
 
 import { FUSO_PADRAO } from "@/lib/tempo/fusos";
 import type { Queryable } from "../queue/queue";
-import { CHECKPOINT_INSTRUCTION, instrucaoDeFechamento } from "./abertura/checkpoint";
-import { DECLARACAO_INSTRUCTION, instrucaoDeDeclaracao } from "./declaracao";
+import { CHECKPOINT_INSTRUCTION, closingInstruction } from "./abertura/checkpoint";
+import { DECLARATION_INSTRUCTION, declarationInstruction } from "./declaracao";
 import {
-  INSTRUCAO_DA_CONSULTA_INTERNA,
-  PERSONA_NEUTRA,
-  instrucaoDaConsultaInterna,
-  montarSystem,
-  personaNeutra,
+  INTERNAL_CONSULTATION_INSTRUCTION,
+  NEUTRAL_PERSONA,
+  internalConsultationInstruction,
+  buildSystemPrompt,
+  neutralPersona,
 } from "./conversa-do-caso/contexto";
-import { fatosDaOrganizacao } from "./fatos-da-organizacao";
+import { organizationFacts } from "./fatos-da-organizacao";
 import {
-  FRASES_PT_DO_ITEM_1,
-  blocosNoIdioma,
-  diretivaDeIdioma,
-  ferramentasNoIdioma,
-  idiomaDoMotor,
+  ITEM_1_PT_PHRASES,
+  localizedBlocks,
+  languageDirective,
+  localizedTools,
+  engineLanguage,
 } from "./idioma-do-turno";
 import {
   AGENT_TOOL_DEFS,
-  AUTORIA_SYSTEM_BLOCK,
+  AUTHORSHIP_SYSTEM_BLOCK,
   CASES_SYSTEM_BLOCK,
-  TRANSPARENCIA_SYSTEM_BLOCK,
-  blocoDoModoDePrevia,
-  blocosDeAgendaResidentes,
+  TRANSPARENCY_SYSTEM_BLOCK,
+  previewModeBlock,
+  residentCalendarBlocks,
 } from "./inbound-turn";
-import { SYSTEM_DO_OPERADOR, systemDoOperador } from "./operator-turn";
+import { OPERATOR_SYSTEM_PROMPT, operatorSystemPrompt } from "./operator-turn";
 
 const ALL_TOOLS_OF_CALENDAR = [
   "crm_find_free_slots",
@@ -41,29 +41,29 @@ const ALL_TOOLS_OF_CALENDAR = [
 
 const BLOCKS_RESIDENT_PT = [
   "Organization memory.",
-  TRANSPARENCIA_SYSTEM_BLOCK,
-  AUTORIA_SYSTEM_BLOCK,
+  TRANSPARENCY_SYSTEM_BLOCK,
+  AUTHORSHIP_SYSTEM_BLOCK,
   CASES_SYSTEM_BLOCK,
-  ...blocosDeAgendaResidentes(ALL_TOOLS_OF_CALENDAR),
-  blocoDoModoDePrevia("sandbox"),
-  diretivaDeIdioma("en"),
+  ...residentCalendarBlocks(ALL_TOOLS_OF_CALENDAR),
+  previewModeBlock("sandbox"),
+  languageDirective("en"),
 ];
 
 
 function proseOfSystemOfTurn(idioma: "en"): string {
-  const resident = blocosNoIdioma(BLOCKS_RESIDENT_PT, idioma);
-  const descriptions = Object.values(ferramentasNoIdioma(AGENT_TOOL_DEFS, idioma)).map(
+  const resident = localizedBlocks(BLOCKS_RESIDENT_PT, idioma);
+  const descriptions = Object.values(localizedTools(AGENT_TOOL_DEFS, idioma)).map(
     (t) => t.description,
   );
   return [
     ...resident,
     ...descriptions,
-    montarSystem({ persona: "Persona do agente.", memoriaDaOrganizacao: null, idioma }),
-    instrucaoDeFechamento(idioma),
-    systemDoOperador(idioma),
-    personaNeutra(idioma),
-    instrucaoDaConsultaInterna(idioma),
-    instrucaoDeDeclaracao(idioma),
+    buildSystemPrompt({ persona: "Persona do agente.", memoriaDaOrganizacao: null, idioma }),
+    closingInstruction(idioma),
+    operatorSystemPrompt(idioma),
+    neutralPersona(idioma),
+    internalConsultationInstruction(idioma),
+    declarationInstruction(idioma),
   ].join("\n\n");
 }
 
@@ -109,7 +109,7 @@ describe("language reaches the turn without a new query", () => {
         return { rows: [{ timezone: "America/Sao_Paulo", locale: "es" }], rowCount: 1 };
       }) as unknown as Queryable["query"],
     };
-    await expect(fatosDaOrganizacao(db, "org-1")).resolves.toEqual({
+    await expect(organizationFacts(db, "org-1")).resolves.toEqual({
       fuso: "America/Sao_Paulo",
       idioma: "es",
     });
@@ -120,7 +120,7 @@ describe("language reaches the turn without a new query", () => {
     const nullValue: Queryable = {
       query: (async () => ({ rows: [{ timezone: "America/Sao_Paulo", locale: null }], rowCount: 1 })) as unknown as Queryable["query"],
     };
-    await expect(fatosDaOrganizacao(nullValue, "org-1")).resolves.toEqual({
+    await expect(organizationFacts(nullValue, "org-1")).resolves.toEqual({
       fuso: "America/Sao_Paulo",
       idioma: "en",
     });
@@ -130,17 +130,17 @@ describe("language reaches the turn without a new query", () => {
         throw new Error("banco fora");
       }) as unknown as Queryable["query"],
     };
-    await expect(fatosDaOrganizacao(exceeded, "org-1")).resolves.toEqual({
+    await expect(organizationFacts(exceeded, "org-1")).resolves.toEqual({
       fuso: FUSO_PADRAO,
       idioma: "en",
     });
   });
 
   it("normalizarIdioma restricts the organization field to the product default", () => {
-    expect(idiomaDoMotor("en")).toBe("en");
-    expect(idiomaDoMotor("pt-BR")).toBe("pt-BR");
-    expect(idiomaDoMotor(null)).toBe("pt-BR");
-    expect(idiomaDoMotor("klingon")).toBe("pt-BR");
+    expect(engineLanguage("en")).toBe("en");
+    expect(engineLanguage("pt-BR")).toBe("pt-BR");
+    expect(engineLanguage(null)).toBe("pt-BR");
+    expect(engineLanguage("klingon")).toBe("pt-BR");
   });
 });
 

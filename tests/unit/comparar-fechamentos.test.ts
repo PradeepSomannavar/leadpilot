@@ -6,23 +6,23 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
 import {
-  avaliarConversa,
-  entidades,
-  instante,
+  evaluateConversation,
+  entities,
+  instant,
   jaccard,
-  medirPar,
-  naoInferioridade,
-  notaDaIntencao,
-  notaDaPromessa,
-  parear,
-  resumir,
-  TETO_DE_SAIDA_DA_AVALIACAO,
+  measurePair,
+  noninferiority,
+  intentScore,
+  promiseScore,
+  pair,
+  summarize,
+  EVALUATION_OUTPUT_CAP,
   tokens,
-  type ConversaDoCorpus,
-  type MensagemDoFechamento,
+  type CorpusConversation,
+  type ClosingMessage,
 } from "@/lib/agent-engine/agent/abertura/comparar-fechamentos";
 import { CHECKPOINT_INSTRUCTION, type CheckpointContent } from "@/lib/agent-engine/agent/abertura/checkpoint";
-import { TETO_DE_SAIDA_PADRAO } from "@/lib/agent-engine/edge/llm/run-model-call";
+import { DEFAULT_OUTPUT_CAP } from "@/lib/agent-engine/edge/llm/run-model-call";
 
 function closing(p: Partial<CheckpointContent> = {}): CheckpointContent {
   return {
@@ -51,16 +51,16 @@ describe("tokens e Jaccard", () => {
 
 describe("moment of the deadline", () => {
   it("equal dates in different zones are the same minute; non-parseable text becomes normalized text; null becomes null", () => {
-    expect(instante("2026-11-12T10:00:00-03:00")).toBe(instante("2026-11-12T13:00:00Z"));
-    expect(instante("Amanhã  de manhã")).toBe("amanha de manha");
-    expect(instante(null)).toBeNull();
+    expect(instant("2026-11-12T10:00:00-03:00")).toBe(instant("2026-11-12T13:00:00Z"));
+    expect(instant("Amanhã  de manhã")).toBe("amanha de manha");
+    expect(instant(null)).toBeNull();
   });
 
   it("free text that V8's Date.parse accepts does not become the same minute", () => {
-    expect(instante("sexta 10")).not.toBe(instante("segunda 10"));
-    expect(instante("dia 12")).not.toBe(instante("até dia 12"));
-    expect(instante("2026-11-12")).toBe(instante(" 2026-11-12 "));
-    expect(typeof instante("2026-11-12")).toBe("number");
+    expect(instant("sexta 10")).not.toBe(instant("segunda 10"));
+    expect(instant("dia 12")).not.toBe(instant("até dia 12"));
+    expect(instant("2026-11-12")).toBe(instant(" 2026-11-12 "));
+    expect(typeof instant("2026-11-12")).toBe("number");
   });
 });
 
@@ -77,7 +77,7 @@ describe("promise pairing", () => {
     const braco = closing({
       declaracao: { intencoes: [], promessas: [promise("enviar o boleto do pedido", deadline)], nada_a_declarar: false },
     });
-    const m = medirPar(current, braco, null);
+    const m = measurePair(current, braco, null);
     expect(m.promessas_atual).toBe(2);
     expect(m.promessas_braco).toBe(1);
     expect(m.promessas_em_comum).toBe(1);
@@ -88,14 +88,14 @@ describe("promise pairing", () => {
   it("a promise from the arm never matches two from the current one, and the pair with the highest note wins", () => {
     const a = [promise("enviar o boleto hoje"), promise("enviar o boleto do pedido hoje")];
     const b = [promise("enviar o boleto do pedido hoje")];
-    expect(parear(a, b, notaDaPromessa)).toEqual([[1, 0]]);
+    expect(pair(a, b, promiseScore)).toEqual([[1, 0]]);
   });
 
   it("the same schedule does not make two different promises marry — not even with the same deadline", () => {
     const deadline = "2026-11-12T10:00:00-03:00";
-    expect(notaDaPromessa(promise("te mando o boleto amanhã 10h"), promise("vou confirmar a disponibilidade amanhã 10h"))).toBeNull();
+    expect(promiseScore(promise("te mando o boleto amanhã 10h"), promise("vou confirmar a disponibilidade amanhã 10h"))).toBeNull();
     expect(
-      notaDaPromessa(promise("te mando o boleto amanhã 10h", deadline), promise("vou confirmar a disponibilidade amanhã 10h", deadline)),
+      promiseScore(promise("te mando o boleto amanhã 10h", deadline), promise("vou confirmar a disponibilidade amanhã 10h", deadline)),
     ).toBeNull();
   });
 
@@ -105,20 +105,20 @@ describe("promise pairing", () => {
     const x = promise("enviar boleto atualizado", deadline);
     const y = promise("mandar boleto atualizado hoje", deadline);
     expect(jaccard(x.o_que, y.o_que)).toBeCloseTo(0.4, 5);
-    expect(notaDaPromessa(x, y)).not.toBeNull();
-    expect(notaDaPromessa({ ...x, prazo: null }, { ...y, prazo: null })).toBeNull();
+    expect(promiseScore(x, y)).not.toBeNull();
+    expect(promiseScore({ ...x, prazo: null }, { ...y, prazo: null })).toBeNull();
   });
 
   it("term null × null with different texts does not match", () => {
-    expect(notaDaPromessa(promise("verificar o estoque"), promise("retornar com o orçamento"))).toBeNull();
+    expect(promiseScore(promise("verificar o estoque"), promise("retornar com o orçamento"))).toBeNull();
   });
 });
 
 describe("intentions", () => {
   it("'want to reschedule' × 'want to cancel' → 0 in common (J = 1/3)", () => {
     expect(jaccard("quer remarcar", "quer cancelar")).toBeCloseTo(1 / 3, 5);
-    expect(notaDaIntencao(intention("quer remarcar"), intention("quer cancelar"))).toBeNull();
-    const m = medirPar(
+    expect(intentScore(intention("quer remarcar"), intention("quer cancelar"))).toBeNull();
+    const m = measurePair(
       closing({ declaracao: { intencoes: [intention("quer remarcar")], promessas: [], nada_a_declarar: false } }),
       closing({ declaracao: { intencoes: [intention("quer cancelar")], promessas: [], nada_a_declarar: false } }),
       null,
@@ -131,17 +131,17 @@ describe("intentions", () => {
 describe("retention of previous summary", () => {
   it("the previous summary has 'R$ 1,200', '12/11' and 'Joana'; arm loses '12/11' → 3 previous, 2 retained", () => {
     const previous = closing({ rolling_summary: "cliente quer pagar R$ 1.200 até 12/11 e falou com Joana." });
-    expect([...entidades(previous.rolling_summary)].sort()).toEqual(["12/11", "joana", "r$1.200"]);
+    expect([...entities(previous.rolling_summary)].sort()).toEqual(["12/11", "joana", "r$1.200"]);
     const current = closing({ rolling_summary: "Joana confirmou: pagamento de R$ 1.200 até 12/11." });
     const braco = closing({ rolling_summary: "Joana confirmou o pagamento de R$1.200 no mês que vem." });
-    const m = medirPar(current, braco, previous);
+    const m = measurePair(current, braco, previous);
     expect(m.entidades_anteriores).toBe(3);
     expect(m.retidas_atual).toBe(3);
     expect(m.retidas_braco).toBe(2);
   });
 
   it("no previous summary, nothing to retain", () => {
-    const m = medirPar(closing(), closing(), null);
+    const m = measurePair(closing(), closing(), null);
     expect([m.entidades_anteriores, m.retidas_atual, m.retidas_braco]).toEqual([0, 0, 0]);
   });
 });
@@ -150,7 +150,7 @@ describe("the other measurements of the pair", () => {
   it("missing declaration, nothing_to_declare, null next_action and summary similarity", () => {
     const current = closing({ next_action: null, rolling_summary: "cliente quer remarcar a consulta" });
     const braco = closing({ declaracao: undefined, rolling_summary: "cliente quer remarcar a consulta" });
-    const m = medirPar(current, braco, null);
+    const m = measurePair(current, braco, null);
     expect(m.declaracao_ausente_atual).toBe(false);
     expect(m.declaracao_ausente_braco).toBe(true);
     expect(m.nada_atual).toBe(true);
@@ -163,7 +163,7 @@ describe("the other measurements of the pair", () => {
 
 describe("non-inferiority (design ratio estimator)", () => {
   it("arm equal to control: delta 0 and limit 0", () => {
-    expect(naoInferioridade([{ n: 2, braco: 2, controle: 2 }, { n: 1, braco: 1, controle: 1 }])).toEqual({
+    expect(noninferiority([{ n: 2, braco: 2, controle: 2 }, { n: 1, braco: 1, controle: 1 }])).toEqual({
       n: 3,
       delta: 0,
       limite_inferior: 0,
@@ -172,11 +172,11 @@ describe("non-inferiority (design ratio estimator)", () => {
 
   it("arm loss: negative delta and limit below it; no sample, null", () => {
 
-    const r = naoInferioridade([{ n: 2, braco: 1, controle: 2 }, { n: 2, braco: 2, controle: 2 }]);
+    const r = noninferiority([{ n: 2, braco: 1, controle: 2 }, { n: 2, braco: 2, controle: 2 }]);
     expect(r?.n).toBe(4);
     expect(r?.delta).toBeCloseTo(-0.25, 10);
     expect(r?.limite_inferior).toBeCloseTo(-0.25 - (1.96 * Math.sqrt(0.5)) / 4, 10);
-    expect(naoInferioridade([{ n: 0, braco: 0, controle: 0 }])).toBeNull();
+    expect(noninferiority([{ n: 0, braco: 0, controle: 0 }])).toBeNull();
   });
 });
 
@@ -187,7 +187,7 @@ describe("evaluate a corpus conversation", () => {
       declaracao: { intencoes: [intention("SEGREDO-DA-INTENCAO")], promessas: [promise("SEGREDO-DA-PROMESSA")], nada_a_declarar: false },
     }),
   );
-  const conversation: ConversaDoCorpus = {
+  const conversation: CorpusConversation = {
     id: "c1",
     system: "system do agente",
     mensagens: [{ role: "user", content: "oi, quero remarcar" }],
@@ -195,12 +195,12 @@ describe("evaluate a corpus conversation", () => {
   };
 
   it("⭐ current, control and shadow receive the SAME request; the arm that refuses twice comes out 'refused', and the result only has numbers", async () => {
-    const orders: Array<{ modelo: string; system: string; mensagens: MensagemDoFechamento[] }> = [];
-    const call = vi.fn(async (template: string, system: string, messages: MensagemDoFechamento[]) => {
+    const orders: Array<{ modelo: string; system: string; mensagens: ClosingMessage[] }> = [];
+    const call = vi.fn(async (template: string, system: string, messages: ClosingMessage[]) => {
       orders.push({ modelo: template, system, mensagens: messages });
       return { text: template === "barato" ? "sem json" : VALIDO };
     });
-    const r = await avaliarConversa(conversation, call, { agente: "agente", economico: "barato" });
+    const r = await evaluateConversation(conversation, call, { agente: "agente", economico: "barato" });
 
 
     expect(orders.map((p) => p.modelo)).toEqual(["agente", "agente", "barato", "barato"]);
@@ -226,11 +226,11 @@ describe("evaluate a corpus conversation", () => {
       if (template === "barato") throw new Error("provider 503");
       return { text: VALIDO };
     });
-    const r = await avaliarConversa(conversation, failureInCheap, { agente: "agente", economico: "barato" });
+    const r = await evaluateConversation(conversation, failureInCheap, { agente: "agente", economico: "barato" });
     expect(r.bracos.find((b) => b.braco === "sombra")?.formato).toBe("falhou");
 
     const currentRefusal = vi.fn(async () => ({ text: "sem json" }));
-    const withoutCurrent = await avaliarConversa(conversation, currentRefusal, { agente: "agente", economico: "barato" });
+    const withoutCurrent = await evaluateConversation(conversation, currentRefusal, { agente: "agente", economico: "barato" });
     expect(withoutCurrent.atual.formato).toBe("recusado");
     expect(withoutCurrent.bracos).toEqual([]);
     expect(currentRefusal).toHaveBeenCalledTimes(2);
@@ -239,10 +239,10 @@ describe("evaluate a corpus conversation", () => {
   it("the corpus summary joins the valid pairs of shadow and control", async () => {
     const call = async () => ({ text: VALIDO });
     const reviews = [
-      await avaliarConversa(conversation, call, { agente: "agente", economico: "barato" }),
-      await avaliarConversa({ ...conversation, id: "c2" }, call, { agente: "agente", economico: "barato" }),
+      await evaluateConversation(conversation, call, { agente: "agente", economico: "barato" }),
+      await evaluateConversation({ ...conversation, id: "c2" }, call, { agente: "agente", economico: "barato" }),
     ];
-    const summary = resumir(reviews);
+    const summary = summarize(reviews);
     expect(summary.conversas).toBe(2);
     expect(summary.pares_validos).toBe(2);
     expect(summary.formato.sombra).toEqual({ ok: 2, corrigido: 0, recusado: 0, falhou: 0 });
@@ -260,7 +260,7 @@ describe("the script runs without Supabase variables", () => {
   afterAll(() => rmSync(DIR, { recursive: true, force: true }));
 
   it("the evaluation output ceiling is the seam pattern", () => {
-    expect(TETO_DE_SAIDA_DA_AVALIACAO).toBe(TETO_DE_SAIDA_PADRAO);
+    expect(EVALUATION_OUTPUT_CAP).toBe(DEFAULT_OUTPUT_CAP);
   });
 
 

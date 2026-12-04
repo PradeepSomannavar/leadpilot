@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { EstadoDaTarefa } from '@/lib/ai/decisao/config';
 import type { EscolhaDoJev, JevNoRoteador } from '@/lib/ai/decisao/roteador';
 
-import { agenteDoDestino, destinoDoVeredito, resolveConversationTurn, resolveTurnAgent } from './resolve-turn-agent';
+import { destinationAgent, verdictDestination, resolveConversationTurn, resolveTurnAgent } from './resolve-turn-agent';
 import type { PublishedAgentConfig } from './agent-config';
 import type { IntentVerdict } from './intent-classifier';
 import type { LoadedRouter } from './router-config';
@@ -844,13 +844,13 @@ describe('destinoDoVeredito — single rule (rules 2 to 5 without loading agents
     ['sem sticky, intenção desconhecida', undefined, null, { intentName: 'financeiro', confidence: 0.99 }, 'no_match', 'agent-reserva'],
     ['sticky, intenção desconhecida', sticky, 'vendas', { intentName: 'financeiro', confidence: 0.99 }, 'sticky', 'agent-vendas'],
   ] as const)('%s', (_case, stickyMember, stickyIntent, verdict, outcome, agent) => {
-    const d = destinoDoVeredito(r, stickyMember, stickyIntent, verdict);
+    const d = verdictDestination(r, stickyMember, stickyIntent, verdict);
     expect(d.outcome).toBe(outcome);
-    expect(agenteDoDestino(r, d)).toBe(agent);
+    expect(destinationAgent(r, d)).toBe(agent);
   });
 
   it("no router fallback agent means session's published agent; 'fallback' label on both sides", () => {
-    expect(agenteDoDestino(router(), destinoDoVeredito(router(), undefined, null, null))).toBe('fallback');
+    expect(destinationAgent(router(), verdictDestination(router(), undefined, null, null))).toBe('fallback');
   });
 });
 

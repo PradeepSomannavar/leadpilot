@@ -91,13 +91,13 @@ describe("the wiring of the predicate (who answers × who asks)", () => {
   it("gate reads the predicate, not 'the tool was called'", () => {
     const source = read("lib/agent-engine/guardrails/before-send.ts");
     expect(source).toMatch(/registro\.ferramentas\.some\(\(f\) => registro\.efeitos\.produziuEfeito\(f\)\)/);
-    const gate = source.slice(source.indexOf("export const registroSemEfeitoGate"));
+    const gate = source.slice(source.indexOf("export const ineffectiveWriteGate"));
     const body = gate.slice(0, gate.indexOf("export const disclosureGate"));
     expect(body).not.toContain("toolCalledThisTurn");
   });
 
   it("the register script family is a list, exported", () => {
     const source = read("lib/agent-engine/guardrails/registro-sem-efeito.ts");
-    expect(source).toMatch(/export const ESCRITAS_QUE_REGISTRAM_O_INTERESSE: readonly string\[\] = \["crm_create_lead"\]/);
+    expect(source).toMatch(/export const INTEREST_RECORDING_WRITES: readonly string\[\] = \["crm_create_lead"\]/);
   });
 });

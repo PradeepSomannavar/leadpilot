@@ -4,7 +4,7 @@ import * as path from "node:path";
 
 import pg from "pg";
 
-import { avisarCapacidadesAusentes } from "../lib/agent-engine/agent/inbound-turn";
+import { notifyMissingCapabilities } from "../lib/agent-engine/agent/inbound-turn";
 import { anunciarDestino, credenciaisSupabaseDeTeste } from "./lib/env-de-teste";
 
 // `process.env` VENCE o `.env.local` (ver scripts/lib/env-de-teste.ts).
@@ -29,7 +29,7 @@ const logSilent = {
   info: () => undefined,
   warn: () => undefined,
   error: () => undefined,
-} as unknown as Parameters<typeof avisarCapacidadesAusentes>[4];
+} as unknown as Parameters<typeof notifyMissingCapabilities>[4];
 
 async function main(): Promise<void> {
   const creds = JSON.parse(
@@ -51,7 +51,7 @@ async function main(): Promise<void> {
   const conversationId = creds.escalacao?.conversation_id ?? conv[0]?.id;
   if (!conversationId) throw new Error("nenhuma conversa na org para referenciar o aviso");
 
-  await avisarCapacidadesAusentes(pool, orgId, conversationId, REASON_REAL, logSilent);
+  await notifyMissingCapabilities(pool, orgId, conversationId, REASON_REAL, logSilent);
 
   const { rows } = await pool.query<{ kind: string; severity: string; title: string }>(
     `select kind, severity, title from agent_inbox_items

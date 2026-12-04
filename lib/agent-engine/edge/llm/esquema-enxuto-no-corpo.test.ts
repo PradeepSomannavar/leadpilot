@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import { llmEdgeConfigFromEnv } from "./credentials";
-import { buildStablePrefix, ESQUEMA_SEM_PADRAO_PADRAO, esquemaParaOProvedor } from "./stable-prefix";
+import { buildStablePrefix, DEFAULT_SCHEMA_WITHOUT_DEFAULTS, schemaForProvider } from "./stable-prefix";
 
 const REPLY = {
   id: "msg_1",
@@ -104,7 +104,7 @@ describe("the schema sent in the request body", () => {
 
   it("an absent option uses the single default (ESQUEMA_SEM_PADRAO_PADRAO)", async () => {
     const { b_marcar: b_book } = await bodySchemas(undefined);
-    expect("pattern" in b_book!.properties.id!).toBe(!ESQUEMA_SEM_PADRAO_PADRAO);
+    expect("pattern" in b_book!.properties.id!).toBe(!DEFAULT_SCHEMA_WITHOUT_DEFAULTS);
   });
 });
 
@@ -140,7 +140,7 @@ describe("knob off: apart from `$schema`, the wire schema is what zod generates"
   it("⭐ across all catalog and native tools", async () => {
     const { allTools } = await import("@/lib/mcp/tools");
     const { shapeToZodObject } = await import("@/lib/ai/runtime/tools");
-    const { AGENT_TOOL_DEFS, SCHEDULE_FOLLOWUP_COM_NEGOCIO: SCHEDULE_FOLLOWUP_WITH_DEAL } = await import(
+    const { AGENT_TOOL_DEFS, SCHEDULE_FOLLOWUP_WITH_DEAL: SCHEDULE_FOLLOWUP_WITH_DEAL } = await import(
       "@/lib/agent-engine/agent/inbound-turn"
     );
     const schemas: Array<[string, FlexibleSchema<unknown>]> = [
@@ -159,7 +159,7 @@ describe("knob off: apart from `$schema`, the wire schema is what zod generates"
     let withPattern = 0;
     for (const [name, schema] of schemas) {
       const { $schema: _meta, ...raw } = (await asSchema(schema).jsonSchema) as Record<string, unknown>;
-      const wire = await esquemaParaOProvedor(schema, { semPadrao: false });
+      const wire = await schemaForProvider(schema, { semPadrao: false });
       expect(wire, name).toEqual(raw);
       if (JSON.stringify(wire).includes('"pattern"')) withPattern += 1;
     }
@@ -171,7 +171,7 @@ describe("knob off: apart from `$schema`, the wire schema is what zod generates"
 
 describe("LLM_TOOL_SCHEMA_SEM_PADRAO reaches the seam configuration", () => {
   it("absent means the single default; 'on' enables; 'off' disables", () => {
-    expect(llmEdgeConfigFromEnv({}).esquemaSemPadrao).toBe(ESQUEMA_SEM_PADRAO_PADRAO);
+    expect(llmEdgeConfigFromEnv({}).esquemaSemPadrao).toBe(DEFAULT_SCHEMA_WITHOUT_DEFAULTS);
     expect(llmEdgeConfigFromEnv({ LLM_TOOL_SCHEMA_SEM_PADRAO: "on" }).esquemaSemPadrao).toBe(true);
     expect(llmEdgeConfigFromEnv({ LLM_TOOL_SCHEMA_SEM_PADRAO: "off" }).esquemaSemPadrao).toBe(false);
   });

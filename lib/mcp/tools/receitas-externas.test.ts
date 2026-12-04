@@ -12,7 +12,7 @@ vi.mock("@/lib/external-db/receitas/registro", async (importOriginal) => ({
 }));
 
 import { crmConsultarReceita } from "./receitas-externas";
-import { criarProcedenciaDeImagens } from "@/lib/agent-engine/agent/imagem-por-url";
+import { createImageProvenance } from "@/lib/agent-engine/agent/imagem-por-url";
 import type { McpContext } from "@/lib/mcp/types";
 
 const SENTINEL_ORG = "org-sentinela-isolamento";
@@ -161,7 +161,7 @@ describe("crm_consultar_receita — execuçãthe respeita limite and max_rows", 
       { acao: "executar", connection_id: CONNECTION, instancia_id: INSTANCE_ID, busca: { termos: ["casa"] } },
       ctx,
     );
-    const provenance = criarProcedenciaDeImagens();
+    const provenance = createImageProvenance();
     provenance.registrar(res, {});
     expect(provenance.viu(photo)).toBe(true);
   });

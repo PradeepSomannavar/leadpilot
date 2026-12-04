@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "@/lib/api/types";
 import { CHANNEL_CAPABILITIES } from "@/lib/channels/capabilities";
-import type { DecisaoDeEspacamento } from "@/lib/agent-engine/pacing/ledger-supabase";
+import type { SpacingDecision } from "@/lib/agent-engine/pacing/ledger-supabase";
 
 import {
   ESPERA_MAXIMA_MS,
@@ -24,7 +24,7 @@ const NOW = new Date("2026-09-22T15:00:00.000Z");
 
 function deps(
   channel: { channelSessionId: string; provider: string | null } | null,
-  decision: DecisaoDeEspacamento,
+  decision: SpacingDecision,
 ): DepsDoRitmo & { decide: ReturnType<typeof vi.fn>; sleep: ReturnType<typeof vi.fn> } {
   const decide = vi.fn(async () => decision);
   const sleep = vi.fn(async () => {});

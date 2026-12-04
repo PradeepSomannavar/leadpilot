@@ -63,8 +63,8 @@ import {
   carregarComportamentoPorPool,
   pisoDoComportamentoDoMotor,
 } from "@/lib/instalacao/comportamento-sql";
-import { prontidaoDoDrainDaIa, runDrainLoop } from "@/lib/agent-engine/edge/crm/drain";
-import { sincronizarAvisoDoDrain } from "@/lib/agent-engine/edge/crm/vigilancia-do-drain";
+import { aiDrainReadiness, runDrainLoop } from "@/lib/agent-engine/edge/crm/drain";
+import { syncDrainNotice } from "@/lib/agent-engine/edge/crm/vigilancia-do-drain";
 import { runEventLogDrainLoop } from "@/lib/event-log/drain-loop";
 import { crmEdgeConfigFromEnv } from "@/lib/agent-engine/edge/crm/mcp-client";
 import { enforceHolds } from "@/lib/agent-engine/edge/crm/session-watchdog";
@@ -81,22 +81,22 @@ import {
   recordRunMetrics,
   type CacheAlertKnobs,
 } from "@/lib/agent-engine/obs/metrics";
-import { rodarLoopDaFila } from "@/lib/agent-engine/queue/loop";
-import { criarSonecaDaFila } from "@/lib/agent-engine/queue/soneca";
+import { runQueueLoop } from "@/lib/agent-engine/queue/loop";
+import { createQueueSleep } from "@/lib/agent-engine/queue/soneca";
 import { createHealthzServer } from "./healthz";
 import { desligarNoPrazo } from "./desligamento-no-prazo";
 import {
-  adiarAteORecarregar,
-  avisarFaltaDeSaldo,
-  deveEsperarSaldo,
-  encerrarAvisoDeFaltaDeSaldo,
-  esperouPorSaldo,
-  jaNaoHaOQueResponder,
+  deferUntilTopUp,
+  notifyOutOfCredit,
+  shouldWaitForCredit,
+  closeOutOfCreditNotice,
+  waitedForCredit,
+  hasNothingLeftToReplyTo,
 } from "@/lib/agent-engine/queue/espera-de-saldo";
 import {
   claimJobs,
   completeJob,
-  faltaParaOProximoJob,
+  timeUntilNextJob,
   reapExpiredJobs,
   type JobKind,
   type JobRow,
@@ -193,9 +193,9 @@ export async function startWorker(
       .catch((err: unknown) => log.error("reaper falhou", { error: errMsg(err) }));
 
 
-    void sincronizarAvisoDoDrain(
+    void syncDrainNotice(
       pool,
-      prontidaoDoDrainDaIa().parado ? "parado" : "saudavel",
+      aiDrainReadiness().parado ? "parado" : "saudavel",
       log,
     );
   }, env.QUEUE_REAPER_INTERVAL_MS);
@@ -213,7 +213,7 @@ export async function startWorker(
   const loopsAbort = new AbortController();
 
 
-  const sonecaOfQueue = criarSonecaDaFila({ signal: loopsAbort.signal });
+  const sonecaOfQueue = createQueueSleep({ signal: loopsAbort.signal });
 
 
 
@@ -341,7 +341,7 @@ export async function startWorker(
       }
 
 
-      if (esperouPorSaldo(job) && (await jaNaoHaOQueResponder(pool, job))) {
+      if (waitedForCredit(job) && (await hasNothingLeftToReplyTo(pool, job))) {
         await completeJob(pool, job.id, workerId, undefined, claimOfJob(job)?.acquired_at);
         log.info("job encerrado: a conversa foi respondida enquanto a IA esperava saldo", {
           job_id: job.id,
@@ -352,9 +352,9 @@ export async function startWorker(
       await withServiceJob(pool, job, () => handler(job, pool, { workerId }));
       await completeJob(pool, job.id, workerId, undefined, claimOfJob(job)?.acquired_at);
       log.info("job concluído", { job_id: job.id, kind: job.kind });
-      if (esperouPorSaldo(job)) {
+      if (waitedForCredit(job)) {
         try {
-          await encerrarAvisoDeFaltaDeSaldo(pool, job.organization_id);
+          await closeOutOfCreditNotice(pool, job.organization_id);
         } catch (noticeErr) {
           log.error("aviso de falta de saldo não foi encerrado", { job_id: job.id, error: errMsg(noticeErr) });
         }
@@ -396,19 +396,19 @@ export async function startWorker(
       }
 
 
-      if (deveEsperarSaldo(job, err)) {
+      if (shouldWaitForCredit(job, err)) {
         log.warn("provedor de IA sem saldo — resposta esperando a recarga", {
           job_id: job.id,
           kind: job.kind,
           error: errMsg(err),
         });
         try {
-          await avisarFaltaDeSaldo(pool, job.organization_id, err);
+          await notifyOutOfCredit(pool, job.organization_id, err);
         } catch (noticeErr) {
           log.error("aviso de falta de saldo não entrou na Central", { job_id: job.id, error: errMsg(noticeErr) });
         }
         try {
-          await adiarAteORecarregar(pool, job, workerId, err, claimOfJob(job)?.acquired_at);
+          await deferUntilTopUp(pool, job, workerId, err, claimOfJob(job)?.acquired_at);
         } catch (postponeErr) {
           log.error("espera de saldo indisponível — lease expira via reaper", {
             job_id: job.id,
@@ -447,8 +447,8 @@ export async function startWorker(
     }
   };
 
-  const workerLoop = rodarLoopDaFila<JobRow>({
-    relogio: () => faltaParaOProximoJob(pool),
+  const workerLoop = runQueueLoop<JobRow>({
+    relogio: () => timeUntilNextJob(pool),
     claimar: () => claimJobs(pool, { workerId, maxConcurrency: env.QUEUE_MAX_CONCURRENCY }),
     aoClaimar: (jobs) => {
       for (const job of jobs) {

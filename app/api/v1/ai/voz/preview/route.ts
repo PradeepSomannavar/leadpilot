@@ -15,11 +15,11 @@ import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { loadEnv } from "@/lib/agent-engine/env";
 import { LlmNotConfiguredError, resolveOrgLlmConfig } from "@/lib/agent-engine/edge/llm/credentials";
 import {
-  aplicarOrcamento,
+  applyBudget,
   LlmBudgetExceededError,
   llmEdgeConfigFromEnv,
 } from "@/lib/agent-engine/edge/llm/run-model-call";
-import { registrarCustoDeVoz } from "@/lib/agent-engine/edge/crm/send-voice";
+import { recordVoiceCost } from "@/lib/agent-engine/edge/crm/send-voice";
 import { chaveDeOrcamentoDaInstalacao } from "@/lib/instalacao/comportamento";
 import { sintetizarVoz } from "@/lib/ai/voz/sintetizar";
 import { ErroDoProvedorDeVoz } from "@/lib/ai/voz/erro-do-provedor";
@@ -75,7 +75,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     const cfg = llmEdgeConfigFromEnv(loadEnv());
     const pool = getRequestPool();
     const elevenlabs = await resolveOrgLlmConfig(pool, cfg, org.orgId, { provider: "elevenlabs" });
-    await aplicarOrcamento({
+    await applyBudget({
       db: pool,
       organizationId: org.orgId,
       orcamentoDaConfig: elevenlabs.orcamento,
@@ -116,7 +116,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       modelId,
       texto: parsed.data.texto ?? DEFAULT_PHRASE,
     });
-    registrarCustoDeVoz({
+    recordVoiceCost({
       supabase: createAdminClient(),
       organizationId: org.orgId,
       jobId: null,

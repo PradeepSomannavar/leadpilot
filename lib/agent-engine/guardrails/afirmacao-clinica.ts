@@ -1,15 +1,15 @@
 
 
 
-export type CategoriaClinica =
+export type ClinicalCategory =
   | 'diagnostico'
   | 'prescricao'
   | 'promessa_de_resultado'
   | 'afirmacao_oncologica';
 
-export interface AchadoClinico {
+export interface ClinicalFinding {
   achou: boolean;
-  categorias: CategoriaClinica[];
+  categorias: ClinicalCategory[];
 }
 
 
@@ -55,7 +55,7 @@ const USAGE_VERBS =
 
 const NOT_NEGATED = String.raw`(?<!(?:n[aã]o|no|nem|ni|evite)\s+(?:(?:pode|puede)\s+)?)`;
 
-const RULES: ReadonlyArray<{ categoria: CategoriaClinica; padrao: RegExp; hipoteseDesarma: boolean }> = [
+const RULES: ReadonlyArray<{ categoria: ClinicalCategory; padrao: RegExp; hipoteseDesarma: boolean }> = [
   {
     categoria: 'diagnostico',
     padrao: new RegExp(
@@ -137,8 +137,8 @@ function phrases(text: string): string[] {
     .filter((f) => f.length > 0);
 }
 
-export function detectarAfirmacaoClinica(text: string): AchadoClinico {
-  const findings = new Set<CategoriaClinica>();
+export function detectClinicalClaim(text: string): ClinicalFinding {
+  const findings = new Set<ClinicalCategory>();
   for (const phrase of phrases(text)) {
 
     const question = phrase.endsWith('?');
@@ -154,7 +154,7 @@ export function detectarAfirmacaoClinica(text: string): AchadoClinico {
   return { achou: categories.length > 0, categorias: categories };
 }
 
-const WHAT_TO_DO: Record<CategoriaClinica, string> = {
+const WHAT_TO_DO: Record<ClinicalCategory, string> = {
   diagnostico: 'don\'t say what the person has — only the doctor, in a consultation, defines that',
   prescricao: 'don\'t recommend medication, ointment or dosage',
   promessa_de_resultado: 'don\'t guarantee results or a cure',
@@ -162,7 +162,7 @@ const WHAT_TO_DO: Record<CategoriaClinica, string> = {
 };
 
 
-export function renderVetoDeAfirmacaoClinica(categories: readonly CategoriaClinica[]): string {
+export function renderClinicalClaimVeto(categories: readonly ClinicalCategory[]): string {
   const rules = categories.map((c) => WHAT_TO_DO[c]).join('; ');
   return (
     `The message wasn't sent: it makes a clinical claim (${rules}). Rewrite it without a diagnosis, without recommending treatment and without promising results: say the doctor is the one who evaluates, in a consultation, and offer to book. If there's a sign of urgency, open a case for the team.`

@@ -8,7 +8,7 @@ vi.mock("@/lib/sentry/scrub", async (importOriginal) => {
   return { ...real, scrubMessage: (s: string) => (scrub.desligado ? s : real.scrubMessage(s)) };
 });
 
-import { normalizarErro, redigirMensagemDoProvedor } from "@/lib/agent-engine/edge/llm/run-model-call";
+import { normalizeError, redactProviderMessage } from "@/lib/agent-engine/edge/llm/run-model-call";
 import { scrubMessage } from "@/lib/sentry/scrub";
 
 afterEach(() => {
@@ -21,7 +21,7 @@ const KEY_JEV = `apikey_${"a1b2c3d4".repeat(4)}abcd_${"0f1e2d3c".repeat(8)}`;
 describe("Jev's key is redacted", () => {
   it("on an error that echoes the key, the recorded message does not contain it", () => {
     const error = Object.assign(new Error(`invalid api key: ${KEY_JEV} (request 42)`), { status: 401 });
-    const { error_message, error_code } = normalizarErro(error);
+    const { error_message, error_code } = normalizeError(error);
     expect(error_message).not.toContain(KEY_JEV);
     expect(error_message).not.toMatch(/0f1e2d3c/);
     expect(error_message).toContain("[CHAVE]");
@@ -35,7 +35,7 @@ describe("Jev's key is redacted", () => {
 
   it("the SEGREDO editor erases it alone, without the scrub behind it", () => {
     scrub.desligado = true;
-    const output = redigirMensagemDoProvedor(`invalid api key: ${KEY_JEV} (request 42)`);
+    const output = redactProviderMessage(`invalid api key: ${KEY_JEV} (request 42)`);
     expect(output).toBe("invalid api key: [CHAVE] (request 42)");
   });
 
@@ -50,7 +50,7 @@ describe("the keys from other providers as well", () => {
     ["OpenRouter", "sk-or-v1-0123456789abcdef"],
     ["Google", "AIzaSyA-0123456789abcdefgh"],
   ])("%s drops in the text", (name, key) => {
-    const output = redigirMensagemDoProvedor(`chave recusada: ${key}`);
+    const output = redactProviderMessage(`chave recusada: ${key}`);
     expect(output).not.toContain(key);
     expect(output).toContain("[CHAVE]");
   });
@@ -62,7 +62,7 @@ describe("the keys from other providers as well", () => {
   ])("the echoed header: %s", (text) => {
 
 
-    const output = redigirMensagemDoProvedor(text);
+    const output = redactProviderMessage(text);
     expect(output).not.toContain("tok_abcdefghijklmnop");
   });
 });

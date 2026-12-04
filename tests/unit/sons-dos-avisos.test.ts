@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { avisoDoEspelhoRecusado, type MirrorReason } from "@/lib/agent-engine/edge/crm/move-lead-stage";
+import { mirrorRejectedNotice, type MirrorReason } from "@/lib/agent-engine/edge/crm/move-lead-stage";
 import { ehAvisoDeEtapa, tituloDoAvisoDeEtapa } from "@/lib/leads/aviso-de-etapa";
 import { IDIOMAS } from "@/lib/i18n/idiomas";
 import { farejarAudio, somDoAviso, sonsNovos } from "@/lib/notifications/sons-da-org";
@@ -43,7 +43,7 @@ describe("what sound does each warning ask for", () => {
     ];
     let medidos = 0;
     for (const reason of reasons) {
-      const notice = avisoDoEspelhoRecusado({ motivo: reason, detalhe: "detalhe", etapaDeDestino: "Pedido confirmado" });
+      const notice = mirrorRejectedNotice({ motivo: reason, detalhe: "detalhe", etapaDeDestino: "Pedido confirmado" });
       if (!notice) continue;
       medidos += 1;
       const item = { kind: "other", ref_kind: "lead", title: notice.title };

@@ -1,7 +1,7 @@
 
 import type pg from 'pg';
 
-import { extrairJsonDoTexto } from '@/lib/agent-engine/texto/extrair-json-do-texto';
+import { extractJsonFromText } from '@/lib/agent-engine/texto/extrair-json-do-texto';
 
 import { runModelCall, type LlmEdgeConfig } from '../edge/llm/run-model-call';
 import type { Logger } from '../obs/logger';
@@ -114,7 +114,7 @@ function distillerPrompt(missingFacts: string[]): string {
 }
 
 function parseJson<T>(text: string): T {
-  const value = extrairJsonDoTexto(text);
+  const value = extractJsonFromText(text);
   if (value === null) throw new Error('model output without JSON');
   return value as T;
 }

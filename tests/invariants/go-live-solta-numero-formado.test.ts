@@ -2,8 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
 import {
-  CORPO_DO_GO_LIVE,
-  TITULO_DO_GO_LIVE,
+  GO_LIVE_BODY,
+  GO_LIVE_TITLE,
   channelHealthTick,
 } from "@/lib/agent-engine/health/circuit";
 import { enforceHolds } from "@/lib/agent-engine/edge/crm/session-watchdog";
@@ -259,7 +259,7 @@ describe("the new number lock item in the Central (circuit.ts)", () => {
         where organization_id = $1 and ref_id = any($2::uuid[]) and status = 'open'`,
       [ORG, [fresco, sessions.novo]],
     );
-    const expected = { severity: "warn", title: TITULO_DO_GO_LIVE, body: CORPO_DO_GO_LIVE };
+    const expected = { severity: "warn", title: GO_LIVE_TITLE, body: GO_LIVE_BODY };
     expect(rows.find((r) => r.ref_id === fresco)).toMatchObject(expected);
     expect(rows.find((r) => r.ref_id === sessions.novo)).toMatchObject(expected);
   });

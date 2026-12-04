@@ -49,7 +49,7 @@ import {
   JobSettledError,
   type InboundTurnDeps,
 } from "@/lib/agent-engine/agent/inbound-turn";
-import { CAMADA_RESTRICAO_COMERCIAL } from "@/lib/agent-engine/guardrails/camadas-da-org";
+import { COMMERCIAL_RESTRICTION_LAYER } from "@/lib/agent-engine/guardrails/camadas-da-org";
 import { StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
 import { PRESENTATION_SNAPSHOT_KEY, readCatalogPresentationSnapshot } from "@/lib/catalogo/snapshot-de-apresentacao";
 
@@ -106,7 +106,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.query.mockImplementation(async (sql: string, values: unknown[]) => {
     expect(sql).toBe("select enabled from org_guardrail_layers where organization_id = $1 and layer = $2");
-    expect(values).toEqual([IDS.organization, CAMADA_RESTRICAO_COMERCIAL]);
+    expect(values).toEqual([IDS.organization, COMMERCIAL_RESTRICTION_LAYER]);
     return { rows: [{ enabled: false }] };
   });
   mocks.handoff.mockResolvedValue(false);

@@ -4,7 +4,7 @@
 const INVISIBLE = /[\u200B\u200C\u200D\uFEFF]/g;
 
 
-export function normalizarParaComparacao(body: string): string {
+export function normalizeForComparison(body: string): string {
   return body
     .normalize('NFC')
     .replace(INVISIBLE, '')
@@ -25,7 +25,7 @@ function bigrams(s: string): Map<string, number> {
 }
 
 
-export function similaridadeDice(a: string, b: string): number {
+export function diceSimilarity(a: string, b: string): number {
   if (a === b) return 1;
   const charsA = Array.from(a);
   const charsB = Array.from(b);
@@ -45,7 +45,7 @@ export function similaridadeDice(a: string, b: string): number {
 }
 
 
-export const LIMIAR_DUPLICADO_PROXIMO = 0.9;
+export const NEAR_DUPLICATE_THRESHOLD = 0.9;
 
 
 const NEGATIONS = /\bn[ãa]o\b|\bnem\b|\bnunca\b|\bjamais\b/;
@@ -56,7 +56,7 @@ function numbers(text: string): string {
 }
 
 
-export function mudaInformacao(candidate: string, alreadySent: string): boolean {
+export function changesInformation(candidate: string, alreadySent: string): boolean {
   const hasDealC = NEGATIONS.test(candidate);
   const hasDealAnd = NEGATIONS.test(alreadySent);
   if (hasDealC !== hasDealAnd) return true;
@@ -64,33 +64,33 @@ export function mudaInformacao(candidate: string, alreadySent: string): boolean 
 }
 
 
-export function ehDuplicadoOuProximo(
+export function isDuplicateOrNearDuplicate(
   candidateLocal: string,
   alreadySentLocal: string,
-  threshold: number = LIMIAR_DUPLICADO_PROXIMO,
+  threshold: number = NEAR_DUPLICATE_THRESHOLD,
 ): boolean {
-  const c = normalizarParaComparacao(candidateLocal);
-  const e = normalizarParaComparacao(alreadySentLocal);
+  const c = normalizeForComparison(candidateLocal);
+  const e = normalizeForComparison(alreadySentLocal);
   if (c === e) return c.length > 0;
   if (c.length < 2 || e.length < 2) return false;
-  if (similaridadeDice(c, e) < threshold) return false;
-  return !mudaInformacao(c, e);
+  if (diceSimilarity(c, e) < threshold) return false;
+  return !changesInformation(c, e);
 }
 
 
-export function encontraDuplicado(
+export function findDuplicate(
   candidateLocal2: string,
   alreadySentLocal2: readonly string[],
-  thresholdLocal: number = LIMIAR_DUPLICADO_PROXIMO,
+  thresholdLocal: number = NEAR_DUPLICATE_THRESHOLD,
 ): string | null {
   for (const previous of alreadySentLocal2) {
-    if (ehDuplicadoOuProximo(candidateLocal2, previous, thresholdLocal)) return previous;
+    if (isDuplicateOrNearDuplicate(candidateLocal2, previous, thresholdLocal)) return previous;
   }
   return null;
 }
 
 
-export interface TravaDeDuplicata {
+export interface DuplicateGuard {
   checar(candidateLocal3: string): string | null;
   reservar(candidateLocal4: string): void;
   promover(candidateLocal5: string): void;
@@ -101,13 +101,13 @@ export interface TravaDeDuplicata {
   emVoo(): readonly string[];
 }
 
-export function criarTravaDeDuplicata(
-  thresholdLocal2: number = LIMIAR_DUPLICADO_PROXIMO,
-): TravaDeDuplicata {
+export function createDuplicateGuard(
+  thresholdLocal2: number = NEAR_DUPLICATE_THRESHOLD,
+): DuplicateGuard {
   const accepted: string[] = [];
   const inFlight: string[] = [];
   return {
-    checar: (candidateLocal7) => encontraDuplicado(candidateLocal7, [...accepted, ...inFlight], thresholdLocal2),
+    checar: (candidateLocal7) => findDuplicate(candidateLocal7, [...accepted, ...inFlight], thresholdLocal2),
     reservar: (candidateLocal8) => {
       inFlight.push(candidateLocal8);
     },

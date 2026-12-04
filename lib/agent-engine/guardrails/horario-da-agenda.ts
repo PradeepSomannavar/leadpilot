@@ -1,6 +1,6 @@
 
 
-export interface HorariosDaAgenda {
+export interface CalendarTimes {
 
   ativo: boolean;
 
@@ -15,7 +15,7 @@ export interface HorariosDaAgenda {
   vetosAnteriores: number;
 }
 
-export interface HorarioCitado {
+export interface MentionedTime {
   instante: number;
   rotulo: string;
 }
@@ -53,7 +53,7 @@ function timezoneOffset(instant: number, timezone: string): number {
 }
 
 
-export function instanteLocal(
+export function localInstant(
   year: number,
   month: number,
   day: number,
@@ -76,7 +76,7 @@ function localYear(instant: number, timezone: string): { ano: number; mes: numbe
 }
 
 
-export function horariosCitados(body: string, now: Date, timezone: string): HorarioCitado[] {
+export function mentionedTimes(body: string, now: Date, timezone: string): MentionedTime[] {
   const today = localYear(now.getTime(), timezone);
   const dates = [...body.matchAll(DM_DATE)]
     .map((m) => {
@@ -91,7 +91,7 @@ export function horariosCitados(body: string, now: Date, timezone: string): Hora
     .filter((d): d is NonNullable<typeof d> => d !== null);
   if (dates.length === 0) return [];
 
-  const out: HorarioCitado[] = [];
+  const out: MentionedTime[] = [];
   for (const h of body.matchAll(HOUR)) {
     const pos = h.index ?? 0;
     if (dates.some((d) => pos >= d.pos && pos < d.fim)) continue;
@@ -102,14 +102,14 @@ export function horariosCitados(body: string, now: Date, timezone: string): Hora
     const target = before.length > 0 ? before[before.length - 1] : dates.length === 1 ? dates[0] : undefined;
     if (!target) continue;
     out.push({
-      instante: instanteLocal(target.ano, target.mes, target.dia, hour, minute, timezone),
+      instante: localInstant(target.ano, target.mes, target.dia, hour, minute, timezone),
       rotulo: `${String(target.dia).padStart(2, '0')}/${String(target.mes).padStart(2, '0')} ${hour}h${minute ? String(minute).padStart(2, '0') : ''}`,
     });
   }
   return out;
 }
 
-export function afirmaQueMarcou(body: string): boolean {
+export function claimsBooking(body: string): boolean {
   const b = unaccented(body);
   return CONFIRMATION.some((re) => {
     const m = re.exec(b);
@@ -123,21 +123,21 @@ function minute(iso: string): number | null {
   return Number.isNaN(t) ? null : Math.floor(t / 60_000);
 }
 
-export type VereditoDoHorario =
+export type AppointmentTimeVerdict =
   | { pass: true }
   | { pass: false; code: 'agenda_confirmou_sem_marcar' | 'horario_sem_fonte'; reason: string };
 
 const TEAM_OUTPUT =
   "Don't write any day or time in this message and don't say it's booked. Say \"I'll ask the team to finish it and they'll get back to you here.\" and call the tool to hand over to a human.";
 
-export function avaliarHorarios(body: string, now: Date, h: HorariosDaAgenda | undefined): VereditoDoHorario {
+export function evaluateAppointmentTimes(body: string, now: Date, h: CalendarTimes | undefined): AppointmentTimeVerdict {
   if (h === undefined || !h.ativo) return { pass: true };
-  const cited = horariosCitados(body, now, h.fuso);
+  const cited = mentionedTimes(body, now, h.fuso);
   const fromContact = new Set(h.doContato.map(minute).filter((m): m is number => m !== null));
   const availableItems = new Set(h.livres.map(minute).filter((m): m is number => m !== null));
   const escalate = h.vetosAnteriores >= 2;
 
-  if (afirmaQueMarcou(body) && !h.marcouNesteTurno) {
+  if (claimsBooking(body) && !h.marcouNesteTurno) {
 
     const onExisting =
       cited.length > 0
@@ -194,7 +194,7 @@ function validInstant(v: unknown): v is string {
   return typeof v === 'string' && !Number.isNaN(Date.parse(v));
 }
 
-export interface ColheitaDaFerramenta {
+export interface CollectedToolEvidence {
 
   livres: string[];
 
@@ -204,7 +204,7 @@ export interface ColheitaDaFerramenta {
 }
 
 
-export function colherDaFerramenta(result: unknown): ColheitaDaFerramenta {
+export function collectToolEvidence(result: unknown): CollectedToolEvidence {
   const top = resultTop(result);
   if (top === null) return { livres: [], marcados: [], marcou: false, fuso: null };
   const times: unknown[] = Array.isArray(top.horarios) ? top.horarios : [];
@@ -213,7 +213,7 @@ export function colherDaFerramenta(result: unknown): ColheitaDaFerramenta {
     .filter((h) => h.disponivel !== false)
     .map((h) => h.inicio)
     .filter(validInstant);
-  const booked = marcouComSucesso(top);
+  const booked = bookedSuccessfully(top);
   const appointment =
     typeof top.compromisso === 'object' && top.compromisso !== null
       ? (top.compromisso as Record<string, unknown>)
@@ -226,7 +226,7 @@ export function colherDaFerramenta(result: unknown): ColheitaDaFerramenta {
 }
 
 
-export function marcouComSucesso(result: unknown): boolean {
+export function bookedSuccessfully(result: unknown): boolean {
   let r: unknown = result;
   if (typeof r === 'string') {
     try {

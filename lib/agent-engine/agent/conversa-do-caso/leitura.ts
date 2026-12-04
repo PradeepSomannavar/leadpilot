@@ -6,11 +6,11 @@ import { caseEventLabel } from "@/lib/ai/case-copy";
 import { lerContinuidadeHumana } from "@/lib/escalacao/continuidade";
 import { instanteDoBanco } from "@/lib/tempo/agora";
 
-import { corpoDaMensagem, type CorpoDaMensagemRow } from "../../edge/crm/get-lead-context";
-import type { FalaDaConversa, EventoDoCaso, MemoriaDoAtendimento } from "./contexto";
+import { messageBody, type MessageBodyRow } from "../../edge/crm/get-lead-context";
+import type { ConversationUtterance, CaseEvent, CustomerServiceMemory } from "./contexto";
 
 /** O caso, com o contato resolvido pela conversa (ids NUNCA vêm do body). */
-export interface CasoParaConversa {
+export interface CaseForConversation {
   id: string;
   title: string;
   kind: string | null;
@@ -24,12 +24,12 @@ export interface CasoParaConversa {
   context_snapshot: Record<string, unknown> | null;
 }
 
-export async function lerCaso(
+export async function readCase(
   db: pg.Pool,
   organizationId: string,
   caseId: string,
-): Promise<CasoParaConversa | null> {
-  const { rows } = await db.query<CasoParaConversa>(
+): Promise<CaseForConversation | null> {
+  const { rows } = await db.query<CaseForConversation>(
     `select ac.id, ac.title, ac.kind, ac.summary, ac.blocker, ac.status,
             ac.opened_at, ac.agent_id, ac.conversation_id, ac.context_snapshot,
             conv.contact_id
@@ -42,12 +42,12 @@ export async function lerCaso(
   return rows[0] ?? null;
 }
 
-export async function lerEventosDoCaso(
+export async function readCaseEvents(
   db: pg.Pool,
   organizationId: string,
   caseId: string,
   limit = 30,
-): Promise<EventoDoCaso[]> {
+): Promise<CaseEvent[]> {
   const { rows } = await db.query<{
     kind: string;
     actor_kind: string;
@@ -81,7 +81,7 @@ export async function lerEventosDoCaso(
 }
 
 
-export async function lerConversaDoCaso(
+export async function readCaseConversation(
   db: pg.Pool,
   organizationId: string,
   input: {
@@ -92,9 +92,9 @@ export async function lerConversaDoCaso(
 
     verImagens: boolean;
   },
-): Promise<{ origem: FalaDaConversa[]; depois: FalaDaConversa[] }> {
+): Promise<{ origem: ConversationUtterance[]; depois: ConversationUtterance[] }> {
   const { rows } = await db.query<
-    CorpoDaMensagemRow & { direction: string; sent_at: Date | null; depois_da_abertura: boolean }
+    MessageBodyRow & { direction: string; sent_at: Date | null; depois_da_abertura: boolean }
   >(
     `select direction, type, body, media_url, media_storage_path, media_derived_text,
             sent_at, (sent_at > $5) as depois_da_abertura
@@ -108,11 +108,11 @@ export async function lerConversaDoCaso(
     [organizationId, input.conversationId, input.serviceRevision, input.limite, input.abertoEm],
   );
   const utterances = rows.reverse().map((r) => ({
-    de: (r.direction === "inbound" ? "cliente" : "nos") as FalaDaConversa["de"],
+    de: (r.direction === "inbound" ? "cliente" : "nos") as ConversationUtterance["de"],
     quando: r.sent_at ? new Date(r.sent_at).toISOString() : input.abertoEm,
 
 
-    texto: corpoDaMensagem(r, input.verImagens),
+    texto: messageBody(r, input.verImagens),
     depois: r.depois_da_abertura,
   }));
   return {
@@ -122,12 +122,12 @@ export async function lerConversaDoCaso(
 }
 
 
-export async function lerMemoriaDoAtendimento(
+export async function readCustomerServiceMemory(
   db: pg.Pool,
   organizationId: string,
   contactId: string,
   conversationId: string,
-): Promise<MemoriaDoAtendimento | null> {
+): Promise<CustomerServiceMemory | null> {
   const { rows } = await db.query<{
     commitments: unknown;
     objections: unknown;
@@ -154,7 +154,7 @@ export async function lerMemoriaDoAtendimento(
 }
 
 
-export async function lerDecisoesDaEquipe(
+export async function readTeamDecisions(
   admin: SupabaseClient,
   organizationId: string,
   conversationId: string,
@@ -164,13 +164,13 @@ export async function lerDecisoesDaEquipe(
 }
 
 
-export function falasDoSnapshot(
+export function snapshotUtterances(
   snapshot: Record<string, unknown> | null,
   openIn: string,
-): FalaDaConversa[] {
+): ConversationUtterance[] {
   const raw = snapshot?.last_messages;
   if (!Array.isArray(raw)) return [];
-  return raw.flatMap((m): FalaDaConversa[] => {
+  return raw.flatMap((m): ConversationUtterance[] => {
     if (typeof m !== "object" || m === null) return [];
     const r = m as Record<string, unknown>;
     const texto = typeof r.body === "string" ? r.body : null;

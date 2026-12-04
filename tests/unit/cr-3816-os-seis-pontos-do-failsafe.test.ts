@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { casePromiseGate, type GateContext } from "@/lib/agent-engine/guardrails/before-send";
-import { deveAbrirCasoDoFailsafe } from "@/lib/agent-engine/guardrails/failsafe-do-caso";
+import { shouldOpenFailsafeCase } from "@/lib/agent-engine/guardrails/failsafe-do-caso";
 import {
   detectHumanHandoffPromise,
   detectHumanPromise,
 } from "@/lib/agent-engine/guardrails/human-promise";
-import { detectarPromessaDeRetornoDoAssistente } from "@/lib/agent-engine/guardrails/retorno-do-assistente";
+import { detectAssistantCallbackPromise } from "@/lib/agent-engine/guardrails/retorno-do-assistente";
 import { agentConfigPatchSchema } from "@/lib/ai/guardrails-schema";
 import { montarResumoDoCaso } from "@/lib/escalacao/resumo-do-caso";
 import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";
@@ -119,7 +119,7 @@ describe("point 2 — the fail-safe rule: a message with a person sign is enough
       ],
     ]) {
       expect(
-        deveAbrirCasoDoFailsafe({ mensagens: conversation, corpo: BODY_OF_RESUME }),
+        shouldOpenFailsafeCase({ mensagens: conversation, corpo: BODY_OF_RESUME }),
         JSON.stringify(conversation),
       ).toBe(false);
     }
@@ -137,7 +137,7 @@ describe("point 2 — the fail-safe rule: a message with a person sign is enough
     ];
     for (const order of orders) {
       expect(
-        deveAbrirCasoDoFailsafe({
+        shouldOpenFailsafeCase({
           mensagens: [
             { direction: "outbound", body: "Tem algum dia ou período melhor para o contato?" },
             { direction: "inbound", body: order },
@@ -151,7 +151,7 @@ describe("point 2 — the fail-safe rule: a message with a person sign is enough
 
   it("(2c) the signal can be in ANY message in the demand, not just the last one", () => {
     expect(
-      deveAbrirCasoDoFailsafe({
+      shouldOpenFailsafeCase({
         mensagens: [
           { direction: "inbound", body: "quero falar com um atendente de verdade" },
           { direction: "outbound", body: "Claro! Antes, me conta o que você precisa." },
@@ -164,7 +164,7 @@ describe("point 2 — the fail-safe rule: a message with a person sign is enough
 
   it("(2d) the signal is only valid coming from the CLIENT — the AI's speech does not open a case alone", () => {
     expect(
-      deveAbrirCasoDoFailsafe({
+      shouldOpenFailsafeCase({
         mensagens: [
           { direction: "outbound", body: "Vou pedir para um atendente humano te ligar." },
           { direction: "inbound", body: "Ok" },
@@ -176,7 +176,7 @@ describe("point 2 — the fail-safe rule: a message with a person sign is enough
 
   it("(2e) AI's explicit promise of ACTION keeps opening case even without request", () => {
     expect(
-      deveAbrirCasoDoFailsafe({
+      shouldOpenFailsafeCase({
         mensagens: CONVERSATION_NOT,
         corpo: "Já encaminhei para a equipe.",
       }),
@@ -265,7 +265,7 @@ describe("point 6 — the new case of #3856: the team phrase with `casesEnabled=
       "Nosso time vai te dar um retorno em breve.",
       "Nossa equipe vai te responder ainda hoje.",
     ]) {
-      expect(detectarPromessaDeRetornoDoAssistente(phrase), phrase).toBe(true);
+      expect(detectAssistantCallbackPromise(phrase), phrase).toBe(true);
     }
   });
 

@@ -6,7 +6,7 @@ import { etiquetarNegocioComProdutoApresentado } from '@/lib/leads/etiqueta-do-p
 import type { ChannelSendResult } from '../channel-adapter';
 import type { Logger } from '../obs/logger';
 
-export async function etiquetarProdutoAposEnvio(
+export async function tagProductAfterSend(
   pool: pg.Pool,
   log: Logger,
   input: {

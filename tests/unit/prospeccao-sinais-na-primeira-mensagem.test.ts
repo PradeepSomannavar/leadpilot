@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { blocoDeModo, formatarDados, type OrigemDaAbordagem } from "@/lib/agent-engine/agent/abordagem-de-formulario";
+import { modeBlock, formatData, type OutreachSource } from "@/lib/agent-engine/agent/abordagem-de-formulario";
 import {
   estrategiaDoCandidato,
   instrucaoDeAbordagemFria,
@@ -51,9 +51,9 @@ function promptOf(p: Prospect) {
   );
   return {
     dados: data,
-    ficha: formatarDados(data),
+    ficha: formatData(data),
     instrucao: instruction,
-    prompt: blocoDeModo("prospeccao_fria", "abcd1234", instruction),
+    prompt: modeBlock("prospeccao_fria", "abcd1234", instruction),
   };
 }
 
@@ -133,8 +133,8 @@ describe("#4459 — the company WITHOUT a website takes the other signals to the
   });
 
   it("the permission is from the FRIO branch: form and automation do not gain the reason for the form", () => {
-    for (const origin of ["formulario", "automacao"] as OrigemDaAbordagem[]) {
-      expect(blocoDeModo(origin, "abcd1234", "x")).not.toContain("Reason for contact:");
+    for (const origin of ["formulario", "automacao"] as OutreachSource[]) {
+      expect(modeBlock(origin, "abcd1234", "x")).not.toContain("Reason for contact:");
     }
   });
 

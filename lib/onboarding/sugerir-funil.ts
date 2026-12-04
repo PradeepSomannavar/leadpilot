@@ -1,5 +1,5 @@
 /** A SUGESTÃO DO QUADRO — o que se pergunta à IA e o que se faz com a resposta. */
-import { extrairObjetoJsonDoTexto } from "@/lib/agent-engine/texto/extrair-json-do-texto";
+import { extractJsonObjectFromText } from "@/lib/agent-engine/texto/extrair-json-do-texto";
 import {
   normalizarProposta,
   validarProposta,
@@ -72,7 +72,7 @@ export function pedidoDeSugestao(
 
 /** Acha o JSON no que o modelo devolveu. */
 export function extrairJson(text: string): unknown {
-  return extrairObjetoJsonDoTexto(text);
+  return extractJsonObjectFromText(text);
 }
 
 /** De onde veio o quadro que a tela vai mostrar. A tela DIZ isto à pessoa. */

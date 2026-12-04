@@ -2,9 +2,9 @@ import { generateText, tool, type FinishReason, type ModelMessage } from "ai";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { CENARIO_DE_SILENCIO_ASSISTIDO, previewFixtureRegistry } from "./preview-fixture";
+import { ASSISTED_SILENCE_SCENARIO, previewFixtureRegistry } from "./preview-fixture";
 import { createFakeRegistry } from "../edge/llm/providers";
-import { INSTRUCAO_DO_PEDIDO_HUMANO, previaContinuaAtePropor } from "./proposta-sob-pedido";
+import { HUMAN_REQUEST_INSTRUCTION, previewContinuesUntilProposal } from "./proposta-sob-pedido";
 
 
 type TerminoDoProvider = Exclude<FinishReason, "interrupted">;
@@ -34,13 +34,13 @@ const inbound: ModelMessage = { role: "user", content: "Bom dia! Como posso ajud
 
 describe("QA provider remains silent until receiving a human request", () => {
   it("journey's first call stays silent", async () => {
-    expect(await generate(CENARIO_DE_SILENCIO_ASSISTIDO, [inbound])).toEqual([]);
+    expect(await generate(ASSISTED_SILENCE_SCENARIO, [inbound])).toEqual([]);
   });
 
   it("the same text starts proposing with human instructions in the conversation", async () => {
-    expect(await generate(CENARIO_DE_SILENCIO_ASSISTIDO, [
+    expect(await generate(ASSISTED_SILENCE_SCENARIO, [
       inbound,
-      { role: "user", content: INSTRUCAO_DO_PEDIDO_HUMANO },
+      { role: "user", content: HUMAN_REQUEST_INSTRUCTION },
     ])).toEqual(["Good morning! Can I help with your order?"]);
   });
 
@@ -72,7 +72,7 @@ describe("empty real-SDK output permits human request only after stop terminatio
 
     expect(result.text).toBe("");
     expect(result.finishReason).toBe(finishReason);
-    expect(previaContinuaAtePropor({
+    expect(previewContinuesUntilProposal({
       candidatos: 0,
       propostas: 0,
       impedimentos: [],

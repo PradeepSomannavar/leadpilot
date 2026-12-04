@@ -4,7 +4,7 @@ import path from "node:path";
 import type pg from "pg";
 import { describe, expect, it, vi } from "vitest";
 
-import { MAX_VETOS_DE_VOCABULARIO_INTERNO } from "@/lib/agent-engine/agent/inbound-turn";
+import { MAX_INTERNAL_VOCABULARY_VETOES } from "@/lib/agent-engine/agent/inbound-turn";
 import {
   BEFORE_SEND_GATES,
   internalVocabularyGate,
@@ -199,13 +199,13 @@ describe("gate wiring — armed on the agent, disarmed where the veto would be s
     const body = bodyExecute("send_message: tool({", "update_lead_state: tool({");
     expect(body).toMatch(/chain\.code === 'internal_vocabulary_leak'/);
     expect(body).toMatch(/internalVocabularyVetoCount \+= 1/);
-    expect(body).toMatch(/internalVocabularyVetoCount < MAX_VETOS_DE_VOCABULARIO_INTERNO/);
+    expect(body).toMatch(/internalVocabularyVetoCount < MAX_INTERNAL_VOCABULARY_VETOES/);
     expect(body).toMatch(/runBeforeSend\(\{[\s\S]*?enforceInternalVocabulary: false/);
   });
 
   it("fail-safe ceiling leaves at least ONE chance for rewrite before releasing", () => {
 
 
-    expect(MAX_VETOS_DE_VOCABULARIO_INTERNO).toBeGreaterThanOrEqual(2);
+    expect(MAX_INTERNAL_VOCABULARY_VETOES).toBeGreaterThanOrEqual(2);
   });
 });

@@ -20,7 +20,7 @@ import { audit } from "@/lib/audit";
 import {
   LlmNotConfiguredError,
   resolveOrgLlmConfig,
-  temChaveDeReserva,
+  hasFallbackKey,
 } from "@/lib/agent-engine/edge/llm/credentials";
 import {
   createDefaultRegistry,
@@ -245,14 +245,14 @@ describe("2. resolveOrgLlmConfig: subscription → reservation → old error", (
     await expect(resolveOrgLlmConfig(pool, cfg, ORG)).rejects.toBeInstanceOf(LlmNotConfiguredError);
   });
 
-  it("temChaveDeReserva is the policy question: true with key, false without", async () => {
+  it("hasFallbackKey is the policy question: true with key, false without", async () => {
     const withKey = poolOfOrg({ credenciais: [rowOfReserve()] });
     const withoutKey = poolOfOrg({ credenciais: [] });
-    expect(await temChaveDeReserva(withKey.pool, cfg, ORG)).toBe(true);
-    expect(await temChaveDeReserva(withoutKey.pool, cfg, ORG)).toBe(false);
+    expect(await hasFallbackKey(withKey.pool, cfg, ORG)).toBe(true);
+    expect(await hasFallbackKey(withoutKey.pool, cfg, ORG)).toBe(false);
 
 
-    expect(await temChaveDeReserva(withoutKey.pool, cfgWithReserve, ORG)).toBe(true);
+    expect(await hasFallbackKey(withoutKey.pool, cfgWithReserve, ORG)).toBe(true);
   });
 });
 

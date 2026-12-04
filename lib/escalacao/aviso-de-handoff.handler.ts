@@ -2,7 +2,7 @@ import type { EventHandler } from '@/lib/event-log/dispatcher';
 import { env } from '@/lib/env';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { origemDoDreno } from '@/lib/event-log/origem-do-dreno';
-import { criarPacingDoCanal } from '@/lib/agent-engine/pacing/ledger-supabase';
+import { createChannelPacing } from '@/lib/agent-engine/pacing/ledger-supabase';
 import { createSupabaseAvisoDb } from './aviso-ao-suporte';
 import { criarTransporteDoAviso } from './aviso-ao-suporte.handler';
 import {
@@ -21,7 +21,7 @@ export const avisoDeHandoffHandler: EventHandler = {
         ...criarPersistenciaAvisoHandoff(admin),
         db: createSupabaseAvisoDb(admin),
         transporte: await criarTransporteDoAviso(admin),
-        pacing: await criarPacingDoCanal(admin),
+        pacing: await createChannelPacing(admin),
         clock: () => new Date(), urlPublica: env.NEXT_PUBLIC_APP_URL, origemDoDreno,
       }, row);
     } catch {

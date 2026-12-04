@@ -199,7 +199,7 @@ async function sendConfirmation(
   type: "accepted" | "unavailable" | "malformed",
 ): Promise<void> {
   try {
-    const [{ criarTransporteDoAviso: createTransportOfNotice }, { criarPacingDoCanal: createPacingOfChannel }] = await Promise.all([
+    const [{ criarTransporteDoAviso: createTransportOfNotice }, { createChannelPacing: createPacingOfChannel }] = await Promise.all([
       import("@/lib/escalacao/aviso-ao-suporte.handler"),
       import("@/lib/agent-engine/pacing/ledger-supabase"),
     ]);

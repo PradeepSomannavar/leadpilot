@@ -2,10 +2,10 @@
 
 
 
-import { matchesHandoffKeyword, palavrasDePassagem } from "@/lib/agent-engine/agent/agent-config";
+import { matchesHandoffKeyword, handoffKeywords } from "@/lib/agent-engine/agent/agent-config";
 import { detectHumanHandoffRequest, isLeadInHandoff } from "@/lib/agent-engine/agent/human-handoff";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
-import { corpoDaMensagem, type CorpoDaMensagemRow } from "@/lib/agent-engine/edge/crm/get-lead-context";
+import { messageBody, type MessageBodyRow } from "@/lib/agent-engine/edge/crm/get-lead-context";
 import { haQuemAtendaASessao, palavrasDeQuemPodeAtender } from "@/lib/ai/agents/quem-atende-a-sessao";
 import type { ConfigDoJev } from "@/lib/ai/decisao/config";
 import {
@@ -45,7 +45,7 @@ export async function mensagensDoClienteSemResposta(
   organizationId: string,
   conversationId: string,
 ): Promise<string[]> {
-  const { rows } = await db.query<CorpoDaMensagemRow>(
+  const { rows } = await db.query<MessageBodyRow>(
     `select m.type, m.body, m.media_url, m.media_storage_path, m.media_derived_text
        from messages m
        join conversations c on c.organization_id = m.organization_id and c.id = m.conversation_id
@@ -65,7 +65,7 @@ export async function mensagensDoClienteSemResposta(
   return rows
     .reverse()
 
-    .map((m) => corpoDaMensagem(m))
+    .map((m) => messageBody(m))
     .filter((body) => body.trim() !== "");
 }
 
@@ -118,7 +118,7 @@ export async function perguntarOsPedidosDoCliente(
         .maybeSingle(),
       isLeadInHandoff(pool, c.organizationId, contactId, { conversationId }),
       c.sessaoId === null ? null : haQuemAtendaASessao(pool, c.organizationId, c.sessaoId, { ignorarPausados: true }),
-      palavrasDeQuemPodeAtender(pool, c.organizationId, c.sessaoId, conversationId).then(palavrasDePassagem),
+      palavrasDeQuemPodeAtender(pool, c.organizationId, c.sessaoId, conversationId).then(handoffKeywords),
       mensagensDoClienteSemResposta(pool, c.organizationId, conversationId),
     ]);
     return await observarPedidos(admin, {

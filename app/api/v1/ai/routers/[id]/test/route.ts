@@ -12,11 +12,11 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getSkillsPool } from "@/lib/ai/skills/db";
 import { env } from "@/lib/env";
-import { llmEdgeConfigFromEnv, temIaDeSempre } from "@/lib/agent-engine/edge/llm/credentials";
+import { llmEdgeConfigFromEnv, hasUsualAi } from "@/lib/agent-engine/edge/llm/credentials";
 import { createLogger } from "@/lib/agent-engine/obs/logger";
 import { loadActiveRouter } from "@/lib/agent-engine/agent/router-config";
 import { classifyIntent, type IntentVerdict } from "@/lib/agent-engine/agent/intent-classifier";
-import { destinoDoVeredito, vereditoConfiavelDoRoteador } from "@/lib/agent-engine/agent/resolve-turn-agent";
+import { verdictDestination, trustedRouterVerdict } from "@/lib/agent-engine/agent/resolve-turn-agent";
 import { consultarJevNoRoteador, registrarRoteadorDoJev } from "@/lib/ai/decisao/roteador";
 import { traduzir } from "@/lib/i18n/dicionario";
 
@@ -115,7 +115,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   // The same turn rule (decision B, doc 89): without the always-on AI, the Jev doesn't
   // decide on its own even in the preview — the comparison applies, and R2.
   const independent = mode === "sob_demanda" && jevState === "decidindo" &&
-    await temIaDeSempre(pool, llmCfg, organizationId, loaded.classifierProvider);
+    await hasUsualAi(pool, llmCfg, organizationId, loaded.classifierProvider);
   const classify = () => classifyIntent(
     pool, llmCfg,
     { tenantId: organizationId, leadId: null, jobId: null, router: loaded, signal: parsed.data.message },
@@ -125,7 +125,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   // the same rule as the real turn determines whether the reserve must be called.
   const comparison = independent ? null : classify();
   const jevChoice = await jev.escolha;
-  const jevTrusted = vereditoConfiavelDoRoteador(loaded, jevChoice?.veredito ?? null);
+  const jevTrusted = trustedRouterVerdict(loaded, jevChoice?.veredito ?? null);
   const aiConsulted = !independent || !jevTrusted;
   const verdict = comparison !== null ? await comparison : aiConsulted ? await classify() : null;
   if (jevChoice !== null) {
@@ -142,7 +142,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   // Without a verdict, or below the minimum, production falls back to fallback/generic — and the
   // test panel can't pretend it matched (whole-branch review item 3).
   const agentFor = (v: IntentVerdict | null): string | null =>
-    destinoDoVeredito(loaded, undefined, null, v).membro?.agentId ?? loaded.fallbackAgentId;
+    verdictDestination(loaded, undefined, null, v).membro?.agentId ?? loaded.fallbackAgentId;
   const lookupAgentName = async (agentId: string | null): Promise<string | null> => {
     if (!agentId) return null;
     const { data: agentRow } = await admin

@@ -10,15 +10,15 @@ import { provedorDaChamada } from "@/lib/ai/log-invocation";
 import { visaoEmVigor } from "@/lib/ai/pontos/capacidade-em-vigor";
 import { PONTO_TRANSCRICAO_DE_AUDIO, PONTO_VISAO_DE_IMAGEM } from "@/lib/ai/pontos/registro";
 import { costCents, type TokenUsage } from "@/lib/agent-engine/edge/llm/pricing";
-import { custoDoModeloForaDoMotor } from "@/lib/agent-engine/edge/llm/pricing-do-catalogo";
+import { modelCostOutsideEngine } from "@/lib/agent-engine/edge/llm/pricing-do-catalogo";
 import {
-  aplicarOrcamento,
+  applyBudget,
   LlmBudgetExceededError,
-  normalizarErro,
-  tetoDeSaida,
-  tetoDeSaidaDaOrganizacao,
+  normalizeError,
+  outputCap,
+  organizationOutputCap,
 } from "@/lib/agent-engine/edge/llm/run-model-call";
-import { normalizarChaveDeOrcamento } from "@/lib/agent-engine/edge/llm/orcamento";
+import { normalizeBudgetKey } from "@/lib/agent-engine/edge/llm/orcamento";
 import { chaveDeOrcamentoDaInstalacao } from "@/lib/instalacao/comportamento";
 import {
   resolveOrgLlmConfig,
@@ -487,13 +487,13 @@ function buildDeriveDeps(
     origem: string;
   }): Promise<boolean> => {
     try {
-      await aplicarOrcamento({
+      await applyBudget({
         db: derivePool(),
         organizationId: orgId,
         orcamentoDaConfig: llm.orcamento,
         orcamentoIndisponivelPorque: llm.orcamentoIndisponivelPorque,
 
-        chave: chaveDeOrcamentoDaInstalacao(normalizarChaveDeOrcamento(env.AI_BUDGET_ENFORCEMENT)),
+        chave: chaveDeOrcamentoDaInstalacao(normalizeBudgetKey(env.AI_BUDGET_ENFORCEMENT)),
 
         origemDaChave: llm.origemDaChave,
         purpose: d.purpose,
@@ -612,7 +612,7 @@ function buildDeriveDeps(
         ],
 
 
-        maxOutputTokens: tetoDeSaida(tetoDeSaidaDaOrganizacao(llm.params), undefined),
+        maxOutputTokens: outputCap(organizationOutputCap(llm.params), undefined),
       });
     } catch (err) {
       recordCallOfMedia(admin, orgId, () =>
@@ -776,7 +776,7 @@ function rowOfFailure(
     cost_cents: null,
     latency_ms: Date.now() - d.inicio,
     status: "erro",
-    ...normalizarErro(err),
+    ...normalizeError(err),
   };
 }
 
@@ -851,7 +851,7 @@ function costWithCatalog(
 ): CallOfMedia | Promise<CallOfMedia> {
   const doEngine = costCents(model, use);
   if (doEngine !== null) return rowWith(doEngine);
-  return custoDoModeloForaDoMotor(derivePool(), { model, provider, usage: use, log: logger }).then(rowWith);
+  return modelCostOutsideEngine(derivePool(), { model, provider, usage: use, log: logger }).then(rowWith);
 }
 
 

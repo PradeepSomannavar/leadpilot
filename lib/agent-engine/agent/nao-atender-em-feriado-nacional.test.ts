@@ -3,36 +3,36 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const spyOfNotice = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/agent-engine/agent/destino-da-intencao", () => ({
-  aplicaDestinoDaIntencao: vi.fn().mockResolvedValue({ status: "movido" }),
-  funisDeProdutoDoRoteador: vi.fn().mockResolvedValue([]),
+  applyIntentDestination: vi.fn().mockResolvedValue({ status: "movido" }),
+  routerProductPipelines: vi.fn().mockResolvedValue([]),
 }));
 
 vi.mock("@/lib/agent-engine/agent/aviso-fora-do-horario", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/lib/agent-engine/agent/aviso-fora-do-horario")>();
-  return { ...real, enviaAvisoForaDoHorario: spyOfNotice };
+  return { ...real, sendAfterHoursNotice: spyOfNotice };
 });
 
-import { ehFeriadoNacionalNoFuso } from "@/lib/agent-engine/agent/feriado-nacional";
+import { isNationalHolidayInTimeZone } from "@/lib/agent-engine/agent/feriado-nacional";
 import { runAgentTurn } from "@/lib/agent-engine/agent/inbound-turn";
 import {
-  lerFechadoEmFeriadoNacional,
-  msAteAJanelaAbrir,
-  msAteAJanelaAbrirPulandoFeriado,
-  type JanelaDeAtendimento,
+  readClosedOnNationalHoliday,
+  msUntilWindowOpens,
+  msUntilWindowOpensSkippingHolidays,
+  type CustomerServiceWindow,
 } from "@/lib/agent-engine/agent/janela-de-atendimento";
 import { versionPatchSchema } from "@/lib/ai/agents/validation";
 
 const TIME = 60 * 60_000;
 
 
-const WINDOW: JanelaDeAtendimento = {
+const WINDOW: CustomerServiceWindow = {
   timezone: "America/Sao_Paulo",
   start: "08:00",
   end: "18:00",
   weekdays: [1, 2, 3, 4, 5],
 };
 
-const isHoliday = (instant: Date) => ehFeriadoNacionalNoFuso(instant, WINDOW.timezone);
+const isHoliday = (instant: Date) => isNationalHolidayInTimeZone(instant, WINDOW.timezone);
 
 
 const ALL_SOULS_DAY_10_H = new Date("2026-11-02T13:00:00.000Z");
@@ -51,43 +51,43 @@ const CARNIVAL_SECOND_10_H = new Date("2027-02-08T13:00:00.000Z");
 
 describe("msAteAJanelaAbrirPulandoFeriado — next BUSINESS day in the window", () => {
   it("holiday within hours: waits for next-day opening (All Souls' Day 10h → Tuesday 8h)", () => {
-    expect(msAteAJanelaAbrirPulandoFeriado(WINDOW, ALL_SOULS_DAY_10_H, isHoliday)).toBe(22 * TIME);
+    expect(msUntilWindowOpensSkippingHolidays(WINDOW, ALL_SOULS_DAY_10_H, isHoliday)).toBe(22 * TIME);
 
-    expect(msAteAJanelaAbrir(WINDOW, ALL_SOULS_DAY_10_H)).toBeNull();
+    expect(msUntilWindowOpens(WINDOW, ALL_SOULS_DAY_10_H)).toBeNull();
   });
 
   it("holiday before opening: skips holiday opening (All Souls' Day 6h → Tuesday 8h)", () => {
-    expect(msAteAJanelaAbrirPulandoFeriado(WINDOW, ALL_SOULS_DAY_06_H, isHoliday)).toBe(26 * TIME);
+    expect(msUntilWindowOpensSkippingHolidays(WINDOW, ALL_SOULS_DAY_06_H, isHoliday)).toBe(26 * TIME);
   });
 
   it("holiday eve: skips Monday opening (Sunday 20h → Tuesday 8h)", () => {
-    expect(msAteAJanelaAbrirPulandoFeriado(WINDOW, SUNDAY_BEFORE_OF_ALL_SOULS_DAY_20_H, isHoliday)).toBe(36 * TIME);
+    expect(msUntilWindowOpensSkippingHolidays(WINDOW, SUNDAY_BEFORE_OF_ALL_SOULS_DAY_20_H, isHoliday)).toBe(36 * TIME);
   });
 
   it("Friday holiday: next business day is Monday (20/11 10h → 23/11 8h)", () => {
-    expect(msAteAJanelaAbrirPulandoFeriado(WINDOW, AWARENESS_BLACK_10_H, isHoliday)).toBe(70 * TIME);
+    expect(msUntilWindowOpensSkippingHolidays(WINDOW, AWARENESS_BLACK_10_H, isHoliday)).toBe(70 * TIME);
   });
 
   it("consecutive Carnival holidays: Monday 10h → Wednesday 8h", () => {
-    expect(msAteAJanelaAbrirPulandoFeriado(WINDOW, CARNIVAL_SECOND_10_H, isHoliday)).toBe(46 * TIME);
+    expect(msUntilWindowOpensSkippingHolidays(WINDOW, CARNIVAL_SECOND_10_H, isHoliday)).toBe(46 * TIME);
   });
 
   it("ordinary business day: identical to the weekly window", () => {
-    expect(msAteAJanelaAbrirPulandoFeriado(WINDOW, TUESDAY_10_H, isHoliday)).toBeNull();
-    expect(msAteAJanelaAbrirPulandoFeriado(WINDOW, TUESDAY_20_H, isHoliday)).toBe(msAteAJanelaAbrir(WINDOW, TUESDAY_20_H));
-    expect(msAteAJanelaAbrirPulandoFeriado(WINDOW, TUESDAY_20_H, isHoliday)).toBe(12 * TIME);
+    expect(msUntilWindowOpensSkippingHolidays(WINDOW, TUESDAY_10_H, isHoliday)).toBeNull();
+    expect(msUntilWindowOpensSkippingHolidays(WINDOW, TUESDAY_20_H, isHoliday)).toBe(msUntilWindowOpens(WINDOW, TUESDAY_20_H));
+    expect(msUntilWindowOpensSkippingHolidays(WINDOW, TUESDAY_20_H, isHoliday)).toBe(12 * TIME);
   });
 
   it("a rule that never sees holidays matches the weekly window, even on holidays", () => {
     const never = () => false;
     for (const instantLocal of [ALL_SOULS_DAY_10_H, ALL_SOULS_DAY_06_H, SUNDAY_BEFORE_OF_ALL_SOULS_DAY_20_H, TUESDAY_20_H]) {
-      expect(msAteAJanelaAbrirPulandoFeriado(WINDOW, instantLocal, never)).toBe(msAteAJanelaAbrir(WINDOW, instantLocal));
+      expect(msUntilWindowOpensSkippingHolidays(WINDOW, instantLocal, never)).toBe(msUntilWindowOpens(WINDOW, instantLocal));
     }
   });
 
   it("a rule that sees every day as a holiday fails OPEN to the weekly window, never silences", () => {
     const always = () => true;
-    expect(msAteAJanelaAbrirPulandoFeriado(WINDOW, TUESDAY_10_H, always)).toBe(msAteAJanelaAbrir(WINDOW, TUESDAY_10_H));
+    expect(msUntilWindowOpensSkippingHolidays(WINDOW, TUESDAY_10_H, always)).toBe(msUntilWindowOpens(WINDOW, TUESDAY_10_H));
   });
 });
 
@@ -95,13 +95,13 @@ describe("trigger_config option — disabled by default", () => {
   const config = (bh: Record<string, unknown> | null) => ({ filters: { business_hours: bh } });
 
   it("only `true` enables it; absent, false, wrong type or missing hours means DISABLED", () => {
-    expect(lerFechadoEmFeriadoNacional(config({ ...WINDOW, fechado_em_feriado_nacional: true }))).toBe(true);
-    expect(lerFechadoEmFeriadoNacional(config({ ...WINDOW }))).toBe(false);
-    expect(lerFechadoEmFeriadoNacional(config({ ...WINDOW, fechado_em_feriado_nacional: false }))).toBe(false);
-    expect(lerFechadoEmFeriadoNacional(config({ ...WINDOW, fechado_em_feriado_nacional: "true" }))).toBe(false);
-    expect(lerFechadoEmFeriadoNacional(config(null))).toBe(false);
-    expect(lerFechadoEmFeriadoNacional(null)).toBe(false);
-    expect(lerFechadoEmFeriadoNacional("lixo")).toBe(false);
+    expect(readClosedOnNationalHoliday(config({ ...WINDOW, fechado_em_feriado_nacional: true }))).toBe(true);
+    expect(readClosedOnNationalHoliday(config({ ...WINDOW }))).toBe(false);
+    expect(readClosedOnNationalHoliday(config({ ...WINDOW, fechado_em_feriado_nacional: false }))).toBe(false);
+    expect(readClosedOnNationalHoliday(config({ ...WINDOW, fechado_em_feriado_nacional: "true" }))).toBe(false);
+    expect(readClosedOnNationalHoliday(config(null))).toBe(false);
+    expect(readClosedOnNationalHoliday(null)).toBe(false);
+    expect(readClosedOnNationalHoliday("lixo")).toBe(false);
   });
 
   it("version-saving API PRESERVES the option; Zod does not discard it", () => {
@@ -110,7 +110,7 @@ describe("trigger_config option — disabled by default", () => {
     });
 
     expect(parsed.success).toBe(true);
-    expect(lerFechadoEmFeriadoNacional(parsed.data?.trigger_config)).toBe(true);
+    expect(readClosedOnNationalHoliday(parsed.data?.trigger_config)).toBe(true);
   });
 
   it("API rejects non-boolean values", () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { rodarLoopDaFila } from "@/lib/agent-engine/queue/loop";
+import { runQueueLoop } from "@/lib/agent-engine/queue/loop";
 import type { Logger } from "@/lib/agent-engine/obs/logger";
 
 const HORIZONTE_MS = 600_000;
@@ -22,7 +22,7 @@ async function harness(options: {
   let queries = 0;
   const dormidas: number[] = [];
 
-  await rodarLoopDaFila<{ id: string }>({
+  await runQueueLoop<{ id: string }>({
     relogio: async () => {
       queries += 1;
       return options.respostaDoRelogio(queries - 1);

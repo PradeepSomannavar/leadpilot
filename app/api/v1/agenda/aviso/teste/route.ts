@@ -9,7 +9,7 @@ import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { criarPacingDoCanal } from "@/lib/agent-engine/pacing/ledger-supabase";
+import { createChannelPacing } from "@/lib/agent-engine/pacing/ledger-supabase";
 import { env } from "@/lib/env";
 import { createSupabaseAvisoDb, mascara } from "@/lib/escalacao/aviso-ao-suporte";
 import { criarTransporteDoAviso } from "@/lib/escalacao/aviso-ao-suporte.handler";
@@ -74,7 +74,7 @@ export async function POST(_req: NextRequest): Promise<Response> {
     {
       db: noticeDb,
       transporte: await criarTransporteDoAviso(admin),
-      pacing: await criarPacingDoCanal(admin),
+      pacing: await createChannelPacing(admin),
       clock: () => new Date(),
       urlPublica: env.NEXT_PUBLIC_APP_URL,
     },

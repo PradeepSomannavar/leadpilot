@@ -8,7 +8,7 @@ import { ehToolIdRemoto } from "@/lib/mcp/servidor-externo/ids";
 import { SEND_CHOICES } from "@/lib/agenda/escolha-no-envio";
 import { VALID_TOOL_IDS } from "@/lib/mcp/tools/catalog";
 import { TETO_TOOLS_POR_AGENTE } from "@/lib/mcp/tools/selecao-por-pacote";
-import { TETO_DO_PUBLICO } from "@/lib/agent-engine/agent/publico-do-gatilho";
+import { AUDIENCE_CAP } from "@/lib/agent-engine/agent/publico-do-gatilho";
 import { IDS_DE_PROVEDOR } from "@/lib/ai/pontos/provedores";
 
 
@@ -46,14 +46,14 @@ const triggerConfigSchema = z
           .default(null),
 
 
-        include_tags: z.array(z.string().trim().min(1).max(60)).max(TETO_DO_PUBLICO).default([]),
-        exclude_tags: z.array(z.string().trim().min(1).max(60)).max(TETO_DO_PUBLICO).default([]),
-        include_pipeline_ids: z.array(UUID).max(TETO_DO_PUBLICO).default([]),
-        exclude_pipeline_ids: z.array(UUID).max(TETO_DO_PUBLICO).default([]),
+        include_tags: z.array(z.string().trim().min(1).max(60)).max(AUDIENCE_CAP).default([]),
+        exclude_tags: z.array(z.string().trim().min(1).max(60)).max(AUDIENCE_CAP).default([]),
+        include_pipeline_ids: z.array(UUID).max(AUDIENCE_CAP).default([]),
+        exclude_pipeline_ids: z.array(UUID).max(AUDIENCE_CAP).default([]),
 
 
-        include_sources: z.array(z.string().trim().min(1).max(60)).max(TETO_DO_PUBLICO).default([]),
-        exclude_sources: z.array(z.string().trim().min(1).max(60)).max(TETO_DO_PUBLICO).default([]),
+        include_sources: z.array(z.string().trim().min(1).max(60)).max(AUDIENCE_CAP).default([]),
+        exclude_sources: z.array(z.string().trim().min(1).max(60)).max(AUDIENCE_CAP).default([]),
       })
       .default({
         ignore_groups: true,

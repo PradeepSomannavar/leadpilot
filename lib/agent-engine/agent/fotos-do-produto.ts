@@ -7,14 +7,14 @@ import type { Queryable } from '../queue/queue';
 import { OK_KINDS, type BubbleOutcome } from './split-message';
 
 
-export const LIMITE_DA_LEGENDA = 1024;
+export const CAPTION_LIMIT = 1024;
 
 const BUCKET_FROM_CONVERSATION = 'whatsapp-media';
 
 
-export const PASTA_DE_TESTE_DE_MIDIA = 'dry-run';
+export const MEDIA_TEST_FOLDER = 'dry-run';
 
-export interface FotoParaEnvio {
+export interface PhotoToSend {
 
   kind?: 'image';
 
@@ -27,7 +27,7 @@ export interface FotoParaEnvio {
 }
 
 
-export interface MidiaPreparada {
+export interface PreparedMedia {
 
   codigo: string;
 
@@ -37,19 +37,19 @@ export interface MidiaPreparada {
 
   fotosPreparadas: number;
 
-  anexos: FotoParaEnvio[];
+  anexos: PhotoToSend[];
 
   falha?: { code: string; message: string };
 }
 
 
-export type CopiarFoto = (origin: string, destination: string) => Promise<boolean>;
+export type CopyPhoto = (origin: string, destination: string) => Promise<boolean>;
 
 interface Log {
   warn(msg: string, fields?: Record<string, unknown>): void;
 }
 
-export function copiarFotoNoStorage(log: Log): CopiarFoto {
+export function copyPhotoInStorage(log: Log): CopyPhoto {
   return async (originLocal, destinationLocal) => {
     const { error } = await createAdminClient()
       .storage.from(PHOTO_BUCKET)
@@ -64,16 +64,16 @@ export function copiarFotoNoStorage(log: Log): CopiarFoto {
   };
 }
 
-export type FotosPreparadas =
-  | { ok: true; fotos: FotoParaEnvio[]; tinha: number }
+export type PreparedPhotos =
+  | { ok: true; fotos: PhotoToSend[]; tinha: number }
   | { ok: false; code: 'produto_nao_encontrado'; message: string };
 
 
-export async function prepararFotosDoProduto(
+export async function prepareProductPhotos(
   db: Queryable,
-  copyLocal: CopiarFoto,
+  copyLocal: CopyPhoto,
   input: { tenantId: string; conversationId: string; codigo: string },
-): Promise<FotosPreparadas> {
+): Promise<PreparedPhotos> {
   const { rows } = await db.query<{ id: string; fotos: string[] | null }>(
     'select id, fotos from catalog_products where organization_id = $1 and codigo = $2 and ativo',
     [input.tenantId, input.codigo.trim()],
@@ -92,7 +92,7 @@ export async function prepararFotosDoProduto(
   const thisValue = (product.fotos ?? []).filter((c) =>
     photoBelongsToProduct(c, input.tenantId, product.id),
   );
-  const photos: FotoParaEnvio[] = [];
+  const photos: PhotoToSend[] = [];
   for (const originLocal2 of thisValue) {
     const destinationLocal2 = `${input.tenantId}/${input.conversationId}/catalogo-${originLocal2.split('/').pop()}`;
     if (await copyLocal(originLocal2, destinationLocal2))
@@ -102,12 +102,12 @@ export async function prepararFotosDoProduto(
 }
 
 
-export async function enviarComFotos<T extends BubbleOutcome>(
+export async function sendWithPhotos<T extends BubbleOutcome>(
   body: string,
-  photosLocal: readonly FotoParaEnvio[],
+  photosLocal: readonly PhotoToSend[],
   opts: {
     enviarTexto: (body: string) => Promise<T>;
-    enviarFoto: (photo: FotoParaEnvio, caption: string) => Promise<T>;
+    enviarFoto: (photo: PhotoToSend, caption: string) => Promise<T>;
     sleep: (ms: number) => Promise<void>;
     jitter: () => number;
     restantes?: () => number;
@@ -116,7 +116,7 @@ export async function enviarComFotos<T extends BubbleOutcome>(
   const fitsMoreOne = () => (opts.restantes?.() ?? Number.POSITIVE_INFINITY) > 0;
   const [cover, ...remaining] = photosLocal;
   if (!cover || !fitsMoreOne()) return opts.enviarTexto(body);
-  const captionFits = body.length <= LIMITE_DA_LEGENDA;
+  const captionFits = body.length <= CAPTION_LIMIT;
   let last = captionFits ? await opts.enviarFoto(cover, body) : await opts.enviarTexto(body);
   for (const photoLocal of captionFits ? remaining : photosLocal) {
     if (!OK_KINDS.has(last.kind)) return last;

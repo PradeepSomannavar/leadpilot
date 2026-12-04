@@ -321,6 +321,6 @@ describe("the three places that decided alone continue to ask the rule", () => {
     expect(
       source,
       "o texto do aviso voltou a ignorar o que o catálogo sabe",
-    ).not.toMatch(/motivo\s*=\s*capacidadeEhConhecida\(/);
+    ).not.toMatch(/motivo\s*=\s*isKnownCapability\(/);
   });
 });

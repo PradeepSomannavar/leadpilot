@@ -179,7 +179,7 @@ async function sendsByWhatsApp(
 
 
 
-  const { criarPacingDoCanal: createPacingOfChannel } = await import("@/lib/agent-engine/pacing/ledger-supabase");
+  const { createChannelPacing: createPacingOfChannel } = await import("@/lib/agent-engine/pacing/ledger-supabase");
   await (await createPacingOfChannel(ctx.admin)).registraEnvio(ctx.organizationId, channel.id, now);
 
   return {
@@ -197,7 +197,7 @@ async function decideWait(ctx: ActionCtx): Promise<string | null> {
   if (channel === null) return null;
   const template = await templateIfChannelRequires(ctx.admin, ctx.organizationId, channel, number);
   if ((await reasonOfBlockOfChannel(channel, template)) !== null) return null;
-  const { criarPacingDoCanal: createPacingOfChannel } = await import("@/lib/agent-engine/pacing/ledger-supabase");
+  const { createChannelPacing: createPacingOfChannel } = await import("@/lib/agent-engine/pacing/ledger-supabase");
   const pacing = await createPacingOfChannel(ctx.admin);
   const decision = await pacing.decide(ctx.organizationId, channel.id, new Date());
   if (decision.liberado) return null;

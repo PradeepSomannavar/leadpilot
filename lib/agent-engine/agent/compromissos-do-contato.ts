@@ -4,7 +4,7 @@ import { isoLocalComOffset, rotuloLocal } from "@/lib/tempo/agora";
 import { FUSO_PADRAO, fusoValido } from "@/lib/tempo/fusos";
 import { locationLabel } from "@/lib/agenda/locais";
 
-export interface CompromissoDoContato {
+export interface ContactAppointment {
   id: string;
   title: string | null;
   starts_at: string | Date;
@@ -18,16 +18,16 @@ export interface CompromissoDoContato {
 }
 
 
-export const MAXIMO_DE_COMPROMISSOS_NO_BLOCO = 5;
+export const MAX_APPOINTMENTS_IN_BLOCK = 5;
 
 
-export async function compromissosDoContato(
+export async function contactAppointments(
   db: Queryable,
   organizationId: string,
   contactId: string,
   now: Date,
-): Promise<CompromissoDoContato[]> {
-  const { rows } = await db.query<CompromissoDoContato>(
+): Promise<ContactAppointment[]> {
+  const { rows } = await db.query<ContactAppointment>(
     `select id, title, starts_at, ends_at, time_zone, status, meeting_state, meeting_url,
             location_kind, location_details
        from calendar_appointments
@@ -37,17 +37,17 @@ export async function compromissosDoContato(
         and ends_at >= $3
       order by starts_at
       limit $4`,
-    [organizationId, contactId, now.toISOString(), MAXIMO_DE_COMPROMISSOS_NO_BLOCO + 1],
+    [organizationId, contactId, now.toISOString(), MAX_APPOINTMENTS_IN_BLOCK + 1],
   );
   return rows;
 }
 
 
-export function renderCompromissos(rowsLocal: readonly CompromissoDoContato[]): string {
+export function renderAppointments(rowsLocal: readonly ContactAppointment[]): string {
   if (rowsLocal.length === 0) return "";
 
-  const fit = rowsLocal.slice(0, MAXIMO_DE_COMPROMISSOS_NO_BLOCO);
-  const truncated = rowsLocal.length > MAXIMO_DE_COMPROMISSOS_NO_BLOCO;
+  const fit = rowsLocal.slice(0, MAX_APPOINTMENTS_IN_BLOCK);
+  const truncated = rowsLocal.length > MAX_APPOINTMENTS_IN_BLOCK;
 
   const items = fit.map((c) => {
     const titleLocal = (c.title ?? "").trim() || "compromisso";
@@ -64,17 +64,17 @@ export function renderCompromissos(rowsLocal: readonly CompromissoDoContato[]): 
 
   if (truncated) {
     items.push(
-      `- (there are more appointments besides these ${MAXIMO_DE_COMPROMISSOS_NO_BLOCO}. DON'T say this is the complete list — check with crm_list_appointments if you need to.)`,
+      `- (there are more appointments besides these ${MAX_APPOINTMENTS_IN_BLOCK}. DON'T say this is the complete list — check with crm_list_appointments if you need to.)`,
     );
   }
   return items.join("\n");
 }
 
-export async function buildCompromissosBlock(
+export async function buildAppointmentsBlock(
   db: Queryable,
   organizationId: string,
   contactId: string,
   nowLocal: Date,
 ): Promise<string> {
-  return renderCompromissos(await compromissosDoContato(db, organizationId, contactId, nowLocal));
+  return renderAppointments(await contactAppointments(db, organizationId, contactId, nowLocal));
 }

@@ -2,9 +2,9 @@
 import { z } from "zod";
 
 import {
-  encerrarChamadoPeloAgente,
-  registrarNotaDoAgente,
-  type DesfechoDoChamado,
+  closeTicketAsAgent,
+  recordAgentNote,
+  type TicketOutcome,
 } from "@/lib/agent-engine/agent/human-cases";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { audit } from "@/lib/audit";
@@ -187,7 +187,7 @@ export const crmAddCaseNote: McpToolDefinition<typeof noteInputShape> = {
   requiresRole: "agent",
   requiresScope: "mcp:write",
   handler: async (input, ctx) => {
-    const registered = await registrarNotaDoAgente(
+    const registered = await recordAgentNote(
       getRequestPool(),
       ctx.organizationId,
       input.case_id,
@@ -233,11 +233,11 @@ export const crmCloseHumanCase: McpToolDefinition<typeof closeInputShape> = {
   requiresRole: "agent",
   requiresScope: "mcp:write",
   handler: async (input, ctx) => {
-    const closed = await encerrarChamadoPeloAgente(
+    const closed = await closeTicketAsAgent(
       getRequestPool(),
       ctx.organizationId,
       input.case_id,
-      { desfecho: input.outcome as DesfechoDoChamado, nota: input.note },
+      { desfecho: input.outcome as TicketOutcome, nota: input.note },
     );
     if (!closed) throw new Error("case_not_open");
 

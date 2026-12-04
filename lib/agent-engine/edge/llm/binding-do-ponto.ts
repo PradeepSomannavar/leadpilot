@@ -10,7 +10,7 @@ import {
   type LinhaDeBinding,
   type ModeloDoCatalogoEconomico,
 } from '../../../ai/pontos/resolver';
-import { temPrecoNoMotor } from './pricing';
+import { hasEnginePrice } from './pricing';
 
 /**
  * O catálogo é da INSTALAÇÃO (sem `organization_id`) e só muda por migration
@@ -24,7 +24,7 @@ const FAILURE_TTL_MS = 30 * 60_000;
 const failedEconomicalModels = new Map<string, number>();
 const failureKey = (org: string, provider: string, model: string) => `${org}|${provider}|${model}`;
 
-export function marcarEconomicoQueFalhou(org: string, provider: string, model: string, now: number): void {
+export function markFailedEconomyModel(org: string, provider: string, model: string, now: number): void {
   failedEconomicalModels.set(failureKey(org, provider, model), now + FAILURE_TTL_MS);
 }
 
@@ -37,7 +37,7 @@ function isEconomicalCoolingDown(org: string, provider: string, model: string, n
 }
 
 
-export function esquecerCatalogoEconomico(): void {
+export function clearEconomyCatalog(): void {
   inMemoryCatalog = null;
   failedEconomicalModels.clear();
 }
@@ -57,7 +57,7 @@ async function economicalCatalog(db: pg.Pool, now: number): Promise<ModeloDoCata
 }
 
 
-export async function carregarBinding(
+export async function loadBinding(
   db: pg.Pool,
   organizationId: string,
   purpose: string,
@@ -73,14 +73,14 @@ export async function carregarBinding(
 }
 
 
-export async function bindingOuNulo(
+export async function bindingOrNull(
   db: pg.Pool,
   organizationId: string,
   purpose: string,
   log?: { warn: (msg: string, meta?: Record<string, unknown>) => void },
 ): Promise<LinhaDeBinding | null> {
   try {
-    return await carregarBinding(db, organizationId, purpose);
+    return await loadBinding(db, organizationId, purpose);
   } catch (err) {
 
 
@@ -93,7 +93,7 @@ export async function bindingOuNulo(
   }
 }
 
-export interface EntradaDoSeam {
+export interface SeamInput {
   organizationId: string;
   purpose: string;
 
@@ -106,12 +106,12 @@ export interface EntradaDoSeam {
 }
 
 
-export async function decidirParaOSeam(
+export async function decideForSeam(
   db: pg.Pool,
-  input: EntradaDoSeam,
+  input: SeamInput,
   deps: { log?: { warn: (msg: string, meta?: Record<string, unknown>) => void } } = {},
 ): Promise<DecisaoDeBinding> {
-  const binding = await bindingOuNulo(db, input.organizationId, input.purpose, deps.log);
+  const binding = await bindingOrNull(db, input.organizationId, input.purpose, deps.log);
 
 
   let catalog: ModeloDoCatalogoEconomico[] | null = null;
@@ -145,7 +145,7 @@ export async function decidirParaOSeam(
               provider,
               currentModel,
               input.modelosHabilitados ?? [],
-              temPrecoNoMotor,
+              hasEnginePrice,
             );
             return selected !== null &&
               isEconomicalCoolingDown(input.organizationId, provider, selected, Date.now())

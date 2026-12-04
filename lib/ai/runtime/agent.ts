@@ -7,7 +7,7 @@ import { generateText, stepCountIs, streamText, type LanguageModel, type StopCon
 
 
 import {
-  cabecalhosDeAtribuicaoOpenRouter,
+  openRouterAttributionHeaders,
   DEEPSEEK_ENDPOINT,
   OPENAI_CODEX_ENDPOINT,
   OPENROUTER_ENDPOINT,
@@ -160,7 +160,7 @@ export function buildModel(
       return createOpenAI({
         apiKey,
         baseURL: OPENROUTER_ENDPOINT,
-        headers: cabecalhosDeAtribuicaoOpenRouter(),
+        headers: openRouterAttributionHeaders(),
       }).chat(modelId);
 
     case "deepseek":

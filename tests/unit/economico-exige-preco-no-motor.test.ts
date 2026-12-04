@@ -7,8 +7,8 @@ import {
   type ModeloDoCatalogoEconomico,
 } from "@/lib/ai/pontos/resolver";
 import { traduzir } from "@/lib/i18n/dicionario";
-import { decidirParaOSeam, esquecerCatalogoEconomico } from "@/lib/agent-engine/edge/llm/binding-do-ponto";
-import { precoDoModelo, temPrecoNoMotor } from "@/lib/agent-engine/edge/llm/pricing";
+import { decideForSeam, clearEconomyCatalog } from "@/lib/agent-engine/edge/llm/binding-do-ponto";
+import { modelPrice, hasEnginePrice } from "@/lib/agent-engine/edge/llm/pricing";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
@@ -58,13 +58,13 @@ const ONLY_MINI = ["gpt-5.6-terra", "gpt-5-mini"];
 
 
 it("premise: the engine charges the ground and does not charge the gpt-5-mini", () => {
-  expect(precoDoModelo("gpt-5.6-terra")).toBeDefined();
-  expect(precoDoModelo("gpt-5-mini")).toBeUndefined();
+  expect(modelPrice("gpt-5.6-terra")).toBeDefined();
+  expect(modelPrice("gpt-5-mini")).toBeUndefined();
 });
 
 describe("chooseModeloEconomico with temPrecoNoEngine", () => {
   it("Don’t choose a candidate without a price on the engine when the current one has one — stay with the one from before", () => {
-    expect(escolherModeloEconomico(CATALOG, "openai", "gpt-5.6-terra", ONLY_MINI, temPrecoNoMotor)).toBeNull();
+    expect(escolherModeloEconomico(CATALOG, "openai", "gpt-5.6-terra", ONLY_MINI, hasEnginePrice)).toBeNull();
   });
 
   it("choose the cheapest AMONG those charged by the engine, even if there is a cheaper one with no price", () => {
@@ -76,7 +76,7 @@ describe("chooseModeloEconomico with temPrecoNoEngine", () => {
         "openai",
         "gpt-5.6-terra",
         [...ONLY_MINI, "gpt-5.4-nano", "gpt-fantasma"],
-        temPrecoNoMotor,
+        hasEnginePrice,
       ),
     ).toBe("gpt-5.4-nano");
   });
@@ -84,14 +84,14 @@ describe("chooseModeloEconomico with temPrecoNoEngine", () => {
   it("current no price on the engine: the restriction does not apply (the cost was already null)", () => {
     const withCurrentWithoutPrice = [...CATALOG, m("gpt-5-sem-tabela", 300, 1500)];
     expect(
-      escolherModeloEconomico(withCurrentWithoutPrice, "openai", "gpt-5-sem-tabela", ["gpt-5-sem-tabela", "gpt-5-mini"], temPrecoNoMotor),
+      escolherModeloEconomico(withCurrentWithoutPrice, "openai", "gpt-5-sem-tabela", ["gpt-5-sem-tabela", "gpt-5-mini"], hasEnginePrice),
     ).toBe("gpt-5-mini");
   });
 });
 
 async function templateSeam(enabled: readonly string[]): Promise<string | null> {
   const query = vi.fn(async (sql: string) => (sql.includes("from ai_models") ? { rows: CATALOG } : { rows: [] }));
-  const d = await decidirParaOSeam({ query } as never, {
+  const d = await decideForSeam({ query } as never, {
     organizationId: ORG,
     purpose: "stage_classifier",
     modeloDoCallSite: undefined,
@@ -122,7 +122,7 @@ async function templateOfScreen(enabled: readonly string[]): Promise<string | nu
 
 describe("screen and seam agree", () => {
   beforeEach(() => {
-    esquecerCatalogoEconomico();
+    clearEconomyCatalog();
     database.lista = {};
     database.unica = {};
 

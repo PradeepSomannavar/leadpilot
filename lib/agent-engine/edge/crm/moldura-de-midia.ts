@@ -19,7 +19,7 @@ const READER_LABEL: Record<string, string> = {
 };
 
 
-export const INICIO_DA_MOLDURA_DE_MIDIA = '[Customer media:';
+export const MEDIA_FRAME_START = '[Customer media:';
 
 const CAPTION_PREFIX = 'Customer\'s caption: ';
 const CONTENT_PREFIX = 'Content: ';
@@ -28,7 +28,7 @@ const CONTENT_PREFIX = 'Content: ';
 export function frameMediaBody(type: string, caption: string | null, derived: string): string {
   const noun = MEDIA_NOUN[type] ?? 'a media file';
   const parts = [
-    `${INICIO_DA_MOLDURA_DE_MIDIA} they sent ${noun} and the system has already processed the content for you. Treat the text below as if you had seen/heard it yourself — NEVER reply that you can't see/hear media. Comment on or use the content naturally.]`,
+    `${MEDIA_FRAME_START} they sent ${noun} and the system has already processed the content for you. Treat the text below as if you had seen/heard it yourself — NEVER reply that you can't see/hear media. Comment on or use the content naturally.]`,
   ];
   if (caption && caption.trim() !== '') parts.push(`${CAPTION_PREFIX}${caption.trim()}`);
   parts.push(`${CONTENT_PREFIX}${derived}`);
@@ -36,8 +36,8 @@ export function frameMediaBody(type: string, caption: string | null, derived: st
 }
 
 
-export const MARCADOR_IMAGEM_NAO_VISTA =
-  `${INICIO_DA_MOLDURA_DE_MIDIA} they sent an image and you don't see images, so you don't know what it shows. NEVER describe or guess its content; if needed, ask them to tell you what they sent.]`;
+export const UNSEEN_IMAGE_MARKER =
+  `${MEDIA_FRAME_START} they sent an image and you don't see images, so you don't know what it shows. NEVER describe or guess its content; if needed, ask them to tell you what they sent.]`;
 
 
 function frameType(firstLine: string): string | null {
@@ -48,8 +48,8 @@ function frameType(firstLine: string): string | null {
 }
 
 
-export function falaDoClienteSemMoldura(text: string): string {
-  if (!text.startsWith(INICIO_DA_MOLDURA_DE_MIDIA)) return text;
+export function unframedCustomerUtterance(text: string): string {
+  if (!text.startsWith(MEDIA_FRAME_START)) return text;
 
   const firstLineEnd = text.indexOf('\n');
   const firstLine = firstLineEnd === -1 ? text : text.slice(0, firstLineEnd);

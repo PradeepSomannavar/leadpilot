@@ -4,15 +4,15 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
-  abreAvisoDoEspelhoRecusado,
-  avisoDoEspelhoRecusado,
+  openMirrorRejectedNotice,
+  mirrorRejectedNotice,
 } from "@/lib/agent-engine/edge/crm/move-lead-stage";
 
 const STAGE = "Lost";
 
 describe("the stage of loss for no reason becomes ACTION for the human, not an incident", () => {
   it("the notice talks about LOST business and informing the reason", () => {
-    const notice = avisoDoEspelhoRecusado({
+    const notice = mirrorRejectedNotice({
       motivo: "perda_sem_motivo",
       detalhe: "a etapa de destino fecha o negócio como perdido",
       etapaDeDestino: STAGE,
@@ -25,7 +25,7 @@ describe("the stage of loss for no reason becomes ACTION for the human, not an i
   });
 
   it("the instruction leads to the action that ASKS why — not the drag, which returns the card", () => {
-    const notice = avisoDoEspelhoRecusado({
+    const notice = mirrorRejectedNotice({
       motivo: "perda_sem_motivo",
       detalhe: "d",
       etapaDeDestino: STAGE,
@@ -44,17 +44,17 @@ describe("the stage of loss for no reason becomes ACTION for the human, not an i
   });
 
   it("the warning is NOT repeated every shift — and does not swallow the brother in the same business", () => {
-    const loss = avisoDoEspelhoRecusado({
+    const loss = mirrorRejectedNotice({
       motivo: "perda_sem_motivo",
       detalhe: "d",
       etapaDeDestino: STAGE,
     });
-    const scope = avisoDoEspelhoRecusado({
+    const scope = mirrorRejectedNotice({
       motivo: "fora_do_escopo",
       detalhe: "d",
       etapaDeDestino: STAGE,
     });
-    const incident = avisoDoEspelhoRecusado({
+    const incident = mirrorRejectedNotice({
       motivo: "crm_unavailable",
       detalhe: "d",
       etapaDeDestino: STAGE,
@@ -69,7 +69,7 @@ describe("the stage of loss for no reason becomes ACTION for the human, not an i
   });
 
   it("and it is NOT the incident notice — nothing broke, there is nothing to reconcile", () => {
-    const notice = avisoDoEspelhoRecusado({
+    const notice = mirrorRejectedNotice({
       motivo: "perda_sem_motivo",
       detalhe: "a etapa de destino fecha o negócio como perdido",
       etapaDeDestino: STAGE,
@@ -81,7 +81,7 @@ describe("the stage of loss for no reason becomes ACTION for the human, not an i
   });
 
   it("tells which stage of the FUNNEL the assistant wanted to take the business to", () => {
-    const notice = avisoDoEspelhoRecusado({
+    const notice = mirrorRejectedNotice({
       motivo: "perda_sem_motivo",
       detalhe: "…",
       etapaDeDestino: "lost",
@@ -94,7 +94,7 @@ describe("the stage of loss for no reason becomes ACTION for the human, not an i
 
 describe("the other refusals continue with their warning", () => {
   it("`fora_do_escopo` asks to release the funnel, does not give a reason", () => {
-    const notice = avisoDoEspelhoRecusado({
+    const notice = mirrorRejectedNotice({
       motivo: "fora_do_escopo",
       detalhe: "no pipeline enabled for this assistant",
       etapaDeDestino: STAGE,
@@ -109,7 +109,7 @@ describe("the other refusals continue with their warning", () => {
   it("real incident remains an incident", () => {
 
 
-    const notice = avisoDoEspelhoRecusado({
+    const notice = mirrorRejectedNotice({
       motivo: "crm_unavailable",
       detalhe: "o banco do CRM não respondeu",
       etapaDeDestino: STAGE,
@@ -122,7 +122,7 @@ describe("the other refusals continue with their warning", () => {
   it("warn-only does not produce any items in Central", () => {
     for (const reason of ["not_configured", "human_conflict"] as const) {
       expect(
-        avisoDoEspelhoRecusado({ motivo: reason, detalhe: "…", etapaDeDestino: STAGE }),
+        mirrorRejectedNotice({ motivo: reason, detalhe: "…", etapaDeDestino: STAGE }),
         `esperava warn-only para ${reason}`,
       ).toBeNull();
     }
@@ -144,7 +144,7 @@ describe("open the notice in the Center", () => {
   it("loss without reason records ONE warning, with the guard by kind + ref + title turned on", async () => {
     const { db, chamadas: calls } = databaseThatRecords();
 
-    await abreAvisoDoEspelhoRecusado(db, "org-1", {
+    await openMirrorRejectedNotice(db, "org-1", {
       negocioId: "negocio-1",
       motivo: "perda_sem_motivo",
       detalhe: "d",
@@ -154,7 +154,7 @@ describe("open the notice in the Center", () => {
     expect(calls).toHaveLength(1);
     const { sql, params } = calls[0]!;
     expect(sql).toContain("where not exists");
-    const titulo = avisoDoEspelhoRecusado({
+    const titulo = mirrorRejectedNotice({
       motivo: "perda_sem_motivo",
       detalhe: "d",
       etapaDeDestino: STAGE,
@@ -169,7 +169,7 @@ describe("open the notice in the Center", () => {
   it("warn-only does not reach the bank", async () => {
     const { db, chamadas: calls } = databaseThatRecords();
 
-    await abreAvisoDoEspelhoRecusado(db, "org-1", {
+    await openMirrorRejectedNotice(db, "org-1", {
       negocioId: "negocio-1",
       motivo: "human_conflict",
       detalhe: "d",
@@ -189,7 +189,7 @@ describe("open the notice in the Center", () => {
     expect(i).toBeGreaterThan(-1);
     expect(j).toBeGreaterThan(i);
     const branch = source.slice(i, j);
-    expect(branch).toMatch(/if \(!mirror\.ok\) \{[\s\S]*await abreAvisoDoEspelhoRecusado\(pool, tenantId, \{/);
+    expect(branch).toMatch(/if \(!mirror\.ok\) \{[\s\S]*await openMirrorRejectedNotice\(pool, tenantId, \{/);
     expect(branch).not.toMatch(/insertInboxItem\(/);
   });
 });

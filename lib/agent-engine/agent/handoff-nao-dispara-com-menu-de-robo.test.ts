@@ -4,16 +4,16 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
-  chegouNaJanelaDaSaudacaoAutomatica,
+  arrivedInAutoGreetingWindow,
   detectHumanHandoffRequest,
-  ehMensagemDeRobo,
-  ehMenuDeOpcoesNumeradas,
-  ehRespostaDeRobo,
-  type MensagemDoHistorico,
+  isBotMessage,
+  isNumberedOptionsMenu,
+  isBotReply,
+  type HistoryMessage,
 } from "@/lib/agent-engine/agent/human-handoff";
 
-function requestOfPeople(text: string, history: readonly MensagemDoHistorico[]): boolean {
-  return detectHumanHandoffRequest(text) && !ehRespostaDeRobo(text, history);
+function requestOfPeople(text: string, history: readonly HistoryMessage[]): boolean {
+  return detectHumanHandoffRequest(text) && !isBotReply(text, history);
 }
 
 
@@ -36,7 +36,7 @@ const OUR_OPENING =
   "Boa tarde! Falo do time da Webtecnica. Vi que o site de vocês estava fora do ar ontem — posso te mostrar o que medimos?";
 
 
-function historyEstablished(): MensagemDoHistorico[] {
+function historyEstablished(): HistoryMessage[] {
   return [
     { direction: "inbound", body: "boa tarde, tudo bem?", sent_at: "2026-10-19T09:00:00-03:00" },
     { direction: "outbound", body: "Tudo ótimo! Como posso ajudar?", sent_at: "2026-10-19T09:02:00-03:00" },
@@ -46,7 +46,7 @@ function historyEstablished(): MensagemDoHistorico[] {
 }
 
 
-function historyOfProspecting(textOfRobot: string, secondsAfter: number): MensagemDoHistorico[] {
+function historyOfProspecting(textOfRobot: string, secondsAfter: number): HistoryMessage[] {
   const opening = Date.parse("2026-10-19T14:00:00-03:00");
   return [
     { direction: "outbound", body: OUR_OPENING, sent_at: new Date(opening).toISOString() },
@@ -61,11 +61,11 @@ function historyOfProspecting(textOfRobot: string, secondsAfter: number): Mensag
 describe("1 — numbered robot menu does NOT trigger handoff (the issue's defect)", () => {
   it("label '4 - Falar com um atendente' matches the pattern that previously caused handoff", () => {
     expect(detectHumanHandoffRequest(MENU_OF_ROBOT)).toBe(true);
-    expect(ehMenuDeOpcoesNumeradas(MENU_OF_ROBOT)).toBe(true);
+    expect(isNumberedOptionsMenu(MENU_OF_ROBOT)).toBe(true);
   });
 
   it("ordinary conversations do not turn menus into human handoffs", () => {
-    expect(ehRespostaDeRobo(MENU_OF_ROBOT, historyEstablished())).toBe(true);
+    expect(isBotReply(MENU_OF_ROBOT, historyEstablished())).toBe(true);
     expect(requestOfPeople(MENU_OF_ROBOT, historyEstablished())).toBe(false);
   });
 });
@@ -73,7 +73,7 @@ describe("1 — numbered robot menu does NOT trigger handoff (the issue's defect
 describe("2 — real people's human requests still trigger handoff", () => {
   it("a real customer question with an attached request hands off the conversation", () => {
     const request = "Boa tarde, o preço do C180 é esse mesmo? Quero falar com um atendente para fechar.";
-    expect(ehRespostaDeRobo(request, historyEstablished())).toBe(false);
+    expect(isBotReply(request, historyEstablished())).toBe(false);
     expect(requestOfPeople(request, historyEstablished())).toBe(true);
   });
 
@@ -92,15 +92,15 @@ describe("3 — robot speech seconds after OUR opening does NOT trigger handoff"
   it("recognizes unnumbered automatic greetings within the opening window", () => {
     const historyLocal = historyOfProspecting(GREETING_OF_ROBOT, 4);
 
-    expect(chegouNaJanelaDaSaudacaoAutomatica(GREETING_OF_ROBOT, historyLocal)).toBe(true);
-    expect(ehRespostaDeRobo(GREETING_OF_ROBOT, historyLocal)).toBe(true);
+    expect(arrivedInAutoGreetingWindow(GREETING_OF_ROBOT, historyLocal)).toBe(true);
+    expect(isBotReply(GREETING_OF_ROBOT, historyLocal)).toBe(true);
     expect(requestOfPeople(GREETING_OF_ROBOT, historyLocal)).toBe(false);
   });
 
   it("the SAME phrase counts again in an old conversation; the window is deliberately short", () => {
 
     const historyLocal2 = historyOfProspecting(GREETING_OF_ROBOT, 15 * 60);
-    expect(chegouNaJanelaDaSaudacaoAutomatica(GREETING_OF_ROBOT, historyLocal2)).toBe(false);
+    expect(arrivedInAutoGreetingWindow(GREETING_OF_ROBOT, historyLocal2)).toBe(false);
     expect(requestOfPeople(GREETING_OF_ROBOT, historyLocal2)).toBe(true);
   });
 });
@@ -108,8 +108,8 @@ describe("3 — robot speech seconds after OUR opening does NOT trigger handoff"
 describe("4 — prospecting conversations without human speech do NOT trigger handoff", () => {
   it("a robot menu replying to our trigger opens neither Queue nor request", () => {
     const historyLocal3 = historyOfProspecting(MENU_OF_ROBOT, 6);
-    expect(ehMensagemDeRobo(MENU_OF_ROBOT)).toBe(true);
-    expect(ehRespostaDeRobo(MENU_OF_ROBOT, historyLocal3)).toBe(true);
+    expect(isBotMessage(MENU_OF_ROBOT)).toBe(true);
+    expect(isBotReply(MENU_OF_ROBOT, historyLocal3)).toBe(true);
     expect(requestOfPeople(MENU_OF_ROBOT, historyLocal3)).toBe(false);
   });
 
@@ -118,7 +118,7 @@ describe("4 — prospecting conversations without human speech do NOT trigger ha
 
     const requestLocal = "vi seu contato aqui, quero falar com um atendente sobre o site de vocês";
     const historyLocal4 = historyOfProspecting(requestLocal, 15 * 60);
-    expect(ehRespostaDeRobo(requestLocal, historyLocal4)).toBe(false);
+    expect(isBotReply(requestLocal, historyLocal4)).toBe(false);
     expect(requestOfPeople(requestLocal, historyLocal4)).toBe(true);
   });
 });
@@ -129,48 +129,48 @@ describe("5 — CONTROL: deterministic detection still applies outside these con
   });
 
   it("history without dates does not disable handoff (fails open)", () => {
-    const withoutData: MensagemDoHistorico[] = [
+    const withoutData: HistoryMessage[] = [
       { direction: "outbound", body: OUR_OPENING },
       { direction: "inbound", body: GREETING_OF_ROBOT },
     ];
-    expect(chegouNaJanelaDaSaudacaoAutomatica(GREETING_OF_ROBOT, withoutData)).toBe(false);
+    expect(arrivedInAutoGreetingWindow(GREETING_OF_ROBOT, withoutData)).toBe(false);
     expect(requestOfPeople(GREETING_OF_ROBOT, withoutData)).toBe(true);
   });
 
   it("empty messages are never requests, from people or robots", () => {
-    expect(ehRespostaDeRobo("   ", historyEstablished())).toBe(false);
+    expect(isBotReply("   ", historyEstablished())).toBe(false);
     expect(requestOfPeople("   ", historyEstablished())).toBe(false);
   });
 });
 
 describe("the three markers, individually", () => {
   it("menu: two numbered options suffice; an isolated quotation is not a menu", () => {
-    expect(ehMenuDeOpcoesNumeradas("1 - Agendar\n2 - Falar com um atendente")).toBe(true);
-    expect(ehMenuDeOpcoesNumeradas("1️⃣ Agendar\n2️⃣ Falar com um atendente")).toBe(true);
-    expect(ehMenuDeOpcoesNumeradas("Olá! Digite o número da opção desejada")).toBe(true);
+    expect(isNumberedOptionsMenu("1 - Agendar\n2 - Falar com um atendente")).toBe(true);
+    expect(isNumberedOptionsMenu("1️⃣ Agendar\n2️⃣ Falar com um atendente")).toBe(true);
+    expect(isNumberedOptionsMenu("Olá! Digite o número da opção desejada")).toBe(true);
 
-    expect(ehMenuDeOpcoesNumeradas("quero a opção 4, falar com um atendente")).toBe(false);
-    expect(ehMenuDeOpcoesNumeradas("chegou em 2 minutos, quero falar com um atendente")).toBe(false);
+    expect(isNumberedOptionsMenu("quero a opção 4, falar com um atendente")).toBe(false);
+    expect(isNumberedOptionsMenu("chegou em 2 minutos, quero falar com um atendente")).toBe(false);
   });
 
   it("robot marker: self-declared automation is not a person requesting a human", () => {
-    expect(ehMensagemDeRobo("Sou o assistente virtual da loja, fale com um atendente")).toBe(true);
-    expect(ehMensagemDeRobo("Esta é uma mensagem automática de retorno")).toBe(true);
-    expect(ehMensagemDeRobo("quero falar com um atendente, por favor")).toBe(false);
+    expect(isBotMessage("Sou o assistente virtual da loja, fale com um atendente")).toBe(true);
+    expect(isBotMessage("Esta é uma mensagem automática de retorno")).toBe(true);
+    expect(isBotMessage("quero falar com um atendente, por favor")).toBe(false);
   });
 
   it("opening window: only when WE initiated the conversation", () => {
 
-    expect(chegouNaJanelaDaSaudacaoAutomatica("qualquer texto", historyEstablished())).toBe(false);
+    expect(arrivedInAutoGreetingWindow("qualquer texto", historyEstablished())).toBe(false);
 
     expect(
-      chegouNaJanelaDaSaudacaoAutomatica("texto que não está lá", historyOfProspecting(MENU_OF_ROBOT, 6)),
+      arrivedInAutoGreetingWindow("texto que não está lá", historyOfProspecting(MENU_OF_ROBOT, 6)),
     ).toBe(false);
-    expect(chegouNaJanelaDaSaudacaoAutomatica(MENU_OF_ROBOT, historyOfProspecting(MENU_OF_ROBOT, 6))).toBe(
+    expect(arrivedInAutoGreetingWindow(MENU_OF_ROBOT, historyOfProspecting(MENU_OF_ROBOT, 6))).toBe(
       true,
     );
 
-    expect(chegouNaJanelaDaSaudacaoAutomatica(MENU_OF_ROBOT, historyOfProspecting(MENU_OF_ROBOT, 61))).toBe(
+    expect(arrivedInAutoGreetingWindow(MENU_OF_ROBOT, historyOfProspecting(MENU_OF_ROBOT, 61))).toBe(
       false,
     );
   });

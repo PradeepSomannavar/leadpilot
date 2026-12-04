@@ -3,18 +3,18 @@ import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type pg from 'pg';
 
-import { destinoDoVeredito, passagemExplicitaPendente, resolveConversationTurn } from './resolve-turn-agent';
+import { verdictDestination, pendingExplicitHandoff, resolveConversationTurn } from './resolve-turn-agent';
 import { loadPublishedAgentConfigById, type PublishedAgentConfig } from './agent-config';
-import { agenteDaCampanhaDaConversa } from './agente-da-campanha';
+import { conversationCampaignAgent } from './agente-da-campanha';
 import { loadActiveRouter, type LoadedRouter } from './router-config';
-import { transferirAgenteDaConversa } from './transferir-agente';
+import { transferConversationAgent } from './transferir-agente';
 
 vi.mock('./router-config', () => ({ loadActiveRouter: vi.fn() }));
-vi.mock('./agente-da-campanha', () => ({ agenteDaCampanhaDaConversa: vi.fn() }));
+vi.mock('./agente-da-campanha', () => ({ conversationCampaignAgent: vi.fn() }));
 vi.mock('./agent-config', () => ({
   loadPublishedAgentConfigById: vi.fn(),
   loadPublishedAgentConfig: vi.fn(),
-  escolherAgenteDoNumero: vi.fn(),
+  chooseAgentForNumber: vi.fn(),
 }));
 
 const ORG = '11111111-1111-4111-8111-111111111111';
@@ -203,7 +203,7 @@ const inputOfTurn = {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(loadActiveRouter).mockResolvedValue(router());
-  vi.mocked(agenteDaCampanhaDaConversa).mockResolvedValue(null);
+  vi.mocked(conversationCampaignAgent).mockResolvedValue(null);
   vi.mocked(loadPublishedAgentConfigById).mockImplementation(async (_db, _org, id) => published(id));
 });
 
@@ -213,7 +213,7 @@ describe('#4318 — explicit handoff survives the next turn', () => {
     const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 
 
-    await transferirAgenteDaConversa(database.pool, {
+    await transferConversationAgent(database.pool, {
       organizationId: ORG,
       conversationId: CONVERSATION,
       agenteDestinoId: AGENT_AUTOMATION,
@@ -224,7 +224,7 @@ describe('#4318 — explicit handoff survives the next turn', () => {
     expect(database.conversa.active_intent).toBe('automacao');
 
     expect(database.conversa.active_agent_transfer_at).toBe(database.conversa.active_agent_set_at);
-    expect(passagemExplicitaPendente(database.conversa.active_agent_set_at, database.conversa.active_agent_transfer_at)).toBe(true);
+    expect(pendingExplicitHandoff(database.conversa.active_agent_set_at, database.conversa.active_agent_transfer_at)).toBe(true);
 
 
     const classifyIntent = vi.fn().mockResolvedValue({ intentName: 'vendas', confidence: 0.93 });
@@ -242,7 +242,7 @@ describe('#4318 — explicit handoff survives the next turn', () => {
 
   it('turn 3 after assigned-agent service: classifier resumes control; router does not become inert', async () => {
     const databaseLocal = databaseFake();
-    await transferirAgenteDaConversa(databaseLocal.pool, {
+    await transferConversationAgent(databaseLocal.pool, {
       organizationId: ORG, conversationId: CONVERSATION, agenteDestinoId: AGENT_AUTOMATION,
       motivo: 'pedido_do_operador', solicitadoPor: USER,
     });
@@ -252,7 +252,7 @@ describe('#4318 — explicit handoff survives the next turn', () => {
     expect(turn2.config?.agentId).toBe(AGENT_AUTOMATION);
 
     await databaseLocal.persistirStickyDoTurno(turn2.config!.agentId, turn2.intentName);
-    expect(passagemExplicitaPendente(databaseLocal.conversa.active_agent_set_at, databaseLocal.conversa.active_agent_transfer_at)).toBe(false);
+    expect(pendingExplicitHandoff(databaseLocal.conversa.active_agent_set_at, databaseLocal.conversa.active_agent_transfer_at)).toBe(false);
 
 
     const turn3 = await resolveConversationTurn(databaseLocal.pool, {} as never, inputOfTurn, depsOfTurn(classifyIntent));
@@ -266,7 +266,7 @@ describe('#4318 — explicit handoff survives the next turn', () => {
     databaseLocal2.conversa.active_ai_agent_id = AGENT_AUTOMATION;
     databaseLocal2.conversa.active_intent = 'automacao';
     databaseLocal2.conversa.active_agent_set_at = new Date(Date.UTC(2026, 10, 12, 12, 0, 0)).toISOString();
-    expect(passagemExplicitaPendente(databaseLocal2.conversa.active_agent_set_at, databaseLocal2.conversa.active_agent_transfer_at)).toBe(false);
+    expect(pendingExplicitHandoff(databaseLocal2.conversa.active_agent_set_at, databaseLocal2.conversa.active_agent_transfer_at)).toBe(false);
 
     const classifyIntent = vi.fn().mockResolvedValue({ intentName: 'vendas', confidence: 0.93 });
     const turn = await resolveConversationTurn(databaseLocal2.pool, {} as never, inputOfTurn, depsOfTurn(classifyIntent));
@@ -276,7 +276,7 @@ describe('#4318 — explicit handoff survives the next turn', () => {
 
   it('ARCHIVED conversation: handoff survives; the turn never reads `status` to undo it', async () => {
     const databaseLocal3 = databaseFake({ status: 'archived' });
-    await transferirAgenteDaConversa(databaseLocal3.pool, {
+    await transferConversationAgent(databaseLocal3.pool, {
       organizationId: ORG, conversationId: CONVERSATION, agenteDestinoId: AGENT_AUTOMATION,
       motivo: 'pedido_do_operador', solicitadoPor: USER,
     });
@@ -290,7 +290,7 @@ describe('#4318 — explicit handoff survives the next turn', () => {
 
   it('destination agent DISABLED and removed from router: no handoff to retain; normal rules apply', async () => {
     const databaseLocal4 = databaseFake();
-    await transferirAgenteDaConversa(databaseLocal4.pool, {
+    await transferConversationAgent(databaseLocal4.pool, {
       organizationId: ORG, conversationId: CONVERSATION, agenteDestinoId: AGENT_AUTOMATION,
       motivo: 'pedido_do_operador', solicitadoPor: USER,
     });
@@ -308,7 +308,7 @@ describe('#4318 — explicit handoff survives the next turn', () => {
 
   it('destination agent PAUSED after handoff: classifier applies instead of silencing the conversation', async () => {
     const databaseLocal5 = databaseFake();
-    await transferirAgenteDaConversa(databaseLocal5.pool, {
+    await transferConversationAgent(databaseLocal5.pool, {
       organizationId: ORG, conversationId: CONVERSATION, agenteDestinoId: AGENT_AUTOMATION,
       motivo: 'pedido_do_operador', solicitadoPor: USER,
     });
@@ -329,7 +329,7 @@ describe('#4318 — explicit handoff survives the next turn', () => {
 
   it('LOW-confidence verdict: already sticky under rule 2, not retained by handoff', async () => {
     const databaseLocal6 = databaseFake();
-    await transferirAgenteDaConversa(databaseLocal6.pool, {
+    await transferConversationAgent(databaseLocal6.pool, {
       organizationId: ORG, conversationId: CONVERSATION, agenteDestinoId: AGENT_AUTOMATION,
       motivo: 'pedido_do_operador', solicitadoPor: USER,
     });
@@ -352,11 +352,11 @@ describe('#4318 — explicit handoff survives the next turn', () => {
     const memberPast = r.members.find((m) => m.agentId === AGENT_AUTOMATION)!;
     const verdict = { intentName: 'vendas', confidence: 0.93 };
 
-    const withoutHandoff = destinoDoVeredito(r, memberPast, 'automacao', verdict);
+    const withoutHandoff = verdictDestination(r, memberPast, 'automacao', verdict);
     expect(withoutHandoff.outcome).toBe('reclassified');
     expect(withoutHandoff.membro?.agentId).toBe(AGENT_SALES);
 
-    const withHandoff = destinoDoVeredito(r, memberPast, 'automacao', verdict, true);
+    const withHandoff = verdictDestination(r, memberPast, 'automacao', verdict, true);
     expect(withHandoff.outcome).toBe('sticky');
     expect(withHandoff.membro?.agentId).toBe(AGENT_AUTOMATION);
     expect(withHandoff).toMatchObject({ intentName: 'automacao', confidence: 0.93 });
@@ -364,11 +364,11 @@ describe('#4318 — explicit handoff survives the next turn', () => {
 
   it('marker requires BOTH non-null timestamps at the same instant', () => {
     const t = '2026-11-12T13:00:01.000Z';
-    expect(passagemExplicitaPendente(t, t)).toBe(true);
-    expect(passagemExplicitaPendente(t, '2026-11-12T13:00:02.000Z')).toBe(false);
-    expect(passagemExplicitaPendente(null, t)).toBe(false);
-    expect(passagemExplicitaPendente(t, null)).toBe(false);
-    expect(passagemExplicitaPendente(null, null)).toBe(false);
+    expect(pendingExplicitHandoff(t, t)).toBe(true);
+    expect(pendingExplicitHandoff(t, '2026-11-12T13:00:02.000Z')).toBe(false);
+    expect(pendingExplicitHandoff(null, t)).toBe(false);
+    expect(pendingExplicitHandoff(t, null)).toBe(false);
+    expect(pendingExplicitHandoff(null, null)).toBe(false);
   });
 
   it('source fence: turn still rewrites `active_agent_set_at`, consuming the marker', () => {

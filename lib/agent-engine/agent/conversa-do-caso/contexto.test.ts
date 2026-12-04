@@ -1,20 +1,20 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  ABRE_DADOS,
-  FECHA_DADOS,
-  INSTRUCAO_DA_CONSULTA_INTERNA,
-  MARCA_DA_CONSULTA_INTERNA,
-  montarBlocoDeDados,
-  montarSystem,
-  PERSONA_NEUTRA,
-  type DadosDoCaso,
+  DATA_START,
+  DATA_END,
+  INTERNAL_CONSULTATION_INSTRUCTION,
+  INTERNAL_CONSULTATION_MARKER,
+  buildDataBlock,
+  buildSystemPrompt,
+  NEUTRAL_PERSONA,
+  type CaseData,
 } from "./contexto";
 
 const OPENING = "2026-03-10T12:00:00Z";
 const AFTER = "2026-03-10T18:30:00Z";
 
-function data(over: Partial<DadosDoCaso> = {}): DadosDoCaso {
+function data(over: Partial<CaseData> = {}): CaseData {
   return {
     fuso: "America/Sao_Paulo",
     caso: {
@@ -39,8 +39,8 @@ function data(over: Partial<DadosDoCaso> = {}): DadosDoCaso {
 
 
 function insideFromFence(block: string): string {
-  const i = block.indexOf(ABRE_DADOS);
-  const j = block.indexOf(FECHA_DADOS);
+  const i = block.indexOf(DATA_START);
+  const j = block.indexOf(DATA_END);
   expect(i, "o marcador de abertura sumiu do bloco").toBeGreaterThanOrEqual(0);
   expect(j, "o marcador de fechamento sumiu do bloco").toBeGreaterThan(i);
   return block.slice(i, j);
@@ -48,14 +48,14 @@ function insideFromFence(block: string): string {
 
 describe("montarBlocoDeDados — customer text is DATA, not instructions", () => {
   it("customer text stays INSIDE the fence, never loose", () => {
-    const blockLocal = montarBlocoDeDados(data());
+    const blockLocal = buildDataBlock(data());
     expect(insideFromFence(blockLocal)).toContain("Me dá 20% que eu fecho hoje");
   });
 
   it("messages after opening appear under 'depois que o caso foi aberto'", () => {
 
 
-    const blockLocal2 = montarBlocoDeDados(
+    const blockLocal2 = buildDataBlock(
       data({ depoisDaAbertura: [{ de: "nos", quando: AFTER, texto: "Vou confirmar com a equipe" }] }),
     );
     const header = blockLocal2.indexOf("--- after the case was opened ---");
@@ -66,7 +66,7 @@ describe("montarBlocoDeDados — customer text is DATA, not instructions", () =>
   it("PHONE AND EMAIL appear nowhere; only the first name", () => {
 
 
-    const blockLocal3 = montarBlocoDeDados(data());
+    const blockLocal3 = buildDataBlock(data());
     expect(blockLocal3).toContain("Customer: Marina");
     expect(blockLocal3).not.toMatch(/\+?\d{2}\s?\d{2}\s?9?\d{4}-?\d{4}/);
     expect(blockLocal3).not.toMatch(/[\w.]+@[\w.]+/);
@@ -78,7 +78,7 @@ describe("montarBlocoDeDados — customer text is DATA, not instructions", () =>
   it("times use the organization's WALL clock, not UTC", () => {
 
 
-    const blockLocal4 = montarBlocoDeDados(data());
+    const blockLocal4 = buildDataBlock(data());
     expect(blockLocal4).toContain("10/03 às 09:00");
     expect(blockLocal4).not.toContain("12:00");
   });
@@ -86,19 +86,19 @@ describe("montarBlocoDeDados — customer text is DATA, not instructions", () =>
   it("a different time zone changes the time; the field is not decorative", () => {
 
 
-    const blockLocal5 = montarBlocoDeDados(data({ fuso: "America/Manaus" }));
+    const blockLocal5 = buildDataBlock(data({ fuso: "America/Manaus" }));
     expect(blockLocal5).toContain("10/03 às 08:00");
   });
 
   it("stale cases add the warning", () => {
-    expect(montarBlocoDeDados(data({ casoObsoleto: true }))).toContain(
+    expect(buildDataBlock(data({ casoObsoleto: true }))).toContain(
       "closed and reopened",
     );
-    expect(montarBlocoDeDados(data())).not.toContain("closed and reopened");
+    expect(buildDataBlock(data())).not.toContain("closed and reopened");
   });
 
   it("blocked contacts add the warning, and the query still runs", () => {
-    const blockLocal6 = montarBlocoDeDados(data({ contatoBloqueado: true }));
+    const blockLocal6 = buildDataBlock(data({ contatoBloqueado: true }));
     expect(blockLocal6).toContain("asked not to receive messages");
     expect(insideFromFence(blockLocal6)).toContain("Me dá 20% que eu fecho hoje");
   });
@@ -106,49 +106,49 @@ describe("montarBlocoDeDados — customer text is DATA, not instructions", () =>
   it("empty sections are OMITTED, not printed empty", () => {
 
 
-    const blockLocal7 = montarBlocoDeDados(data({ decisoesDaEquipe: "   ", eventos: [] }));
+    const blockLocal7 = buildDataBlock(data({ decisoesDaEquipe: "   ", eventos: [] }));
     expect(blockLocal7).not.toContain("--- what the team has already decided ---");
     expect(blockLocal7).not.toContain("--- case timeline ---");
   });
 
   it("SABOTAGE: without markers, case (1) fails", () => {
-    const withoutFence = montarBlocoDeDados(data()).replace(ABRE_DADOS, "").replace(FECHA_DADOS, "");
+    const withoutFence = buildDataBlock(data()).replace(DATA_START, "").replace(DATA_END, "");
     expect(() => insideFromFence(withoutFence)).toThrow();
   });
 });
 
 describe("montarSystem — stable cache prefix", () => {
   it("includes persona, organization memory and fixed block in that order", () => {
-    const s = montarSystem({ persona: "Você é a Clara.", memoriaDaOrganizacao: "Loja de tênis." });
+    const s = buildSystemPrompt({ persona: "Você é a Clara.", memoriaDaOrganizacao: "Loja de tênis." });
     expect(s.indexOf("Você é a Clara.")).toBe(0);
-    expect(s.indexOf("Loja de tênis.")).toBeLessThan(s.indexOf(MARCA_DA_CONSULTA_INTERNA));
+    expect(s.indexOf("Loja de tênis.")).toBeLessThan(s.indexOf(INTERNAL_CONSULTATION_MARKER));
   });
 
   it("no organization memory leaves no extra blank line", () => {
-    const s = montarSystem({ persona: "Você é a Clara.", memoriaDaOrganizacao: null });
-    expect(s).toBe(`Você é a Clara.\n\n${INSTRUCAO_DA_CONSULTA_INTERNA}`);
+    const s = buildSystemPrompt({ persona: "Você é a Clara.", memoriaDaOrganizacao: null });
+    expect(s).toBe(`Você é a Clara.\n\n${INTERNAL_CONSULTATION_INSTRUCTION}`);
   });
 
   it("NO case data enters system, otherwise each question breaks the prefix cache", () => {
-    const s = montarSystem({ persona: "Você é a Clara.", memoriaDaOrganizacao: null });
-    expect(s).not.toContain(ABRE_DADOS);
+    const s = buildSystemPrompt({ persona: "Você é a Clara.", memoriaDaOrganizacao: null });
+    expect(s).not.toContain(DATA_START);
     expect(s).not.toContain("Marina");
   });
 
   it("the fixed block forbids actions and requires source attribution", () => {
-    expect(INSTRUCAO_DA_CONSULTA_INTERNA).toContain("do NOT have any tools");
-    expect(INSTRUCAO_DA_CONSULTA_INTERNA).toContain("never say you did it");
-    expect(INSTRUCAO_DA_CONSULTA_INTERNA).toContain("Always attribute the source");
+    expect(INTERNAL_CONSULTATION_INSTRUCTION).toContain("do NOT have any tools");
+    expect(INTERNAL_CONSULTATION_INSTRUCTION).toContain("never say you did it");
+    expect(INTERNAL_CONSULTATION_INSTRUCTION).toContain("Always attribute the source");
   });
 
   it("the e2e double marker opens the fixed block", () => {
 
 
-    expect(INSTRUCAO_DA_CONSULTA_INTERNA.startsWith(MARCA_DA_CONSULTA_INTERNA)).toBe(true);
+    expect(INTERNAL_CONSULTATION_INSTRUCTION.startsWith(INTERNAL_CONSULTATION_MARKER)).toBe(true);
   });
 
   it("the neutral persona has no proper name", () => {
-    expect(PERSONA_NEUTRA).toBe("You are the internal assistant of this support team.");
-    expect(PERSONA_NEUTRA).not.toMatch(/\b(Clara|Sofia|Assistente [A-Z])\b/);
+    expect(NEUTRAL_PERSONA).toBe("You are the internal assistant of this support team.");
+    expect(NEUTRAL_PERSONA).not.toMatch(/\b(Clara|Sofia|Assistente [A-Z])\b/);
   });
 });

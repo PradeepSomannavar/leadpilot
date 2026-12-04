@@ -28,7 +28,7 @@ export const STAGE_CLASSIFIER_INSTRUCTION =
 Reply with ONLY one word — the exact name of the stage, in English. No explanation, no punctuation.`;
 
 
-export const MENSAGENS_PARA_O_ESTAGIO = 10;
+export const MESSAGES_FOR_STAGE = 10;
 
 const CHARACTERS_BY_MESSAGE = 600;
 
@@ -38,7 +38,7 @@ export function buildClassifierMessage(
   currentStage: LeadStage,
   resumo: string | null = null,
 ): string {
-  const recent = context.messages.slice(-MENSAGENS_PARA_O_ESTAGIO).map((m) => {
+  const recent = context.messages.slice(-MESSAGES_FOR_STAGE).map((m) => {
     const who = m.direction === 'inbound' ? 'cliente' : 'loja';
     const textLocal =
       m.body.length > CHARACTERS_BY_MESSAGE ? `${m.body.slice(0, CHARACTERS_BY_MESSAGE)}…` : m.body;

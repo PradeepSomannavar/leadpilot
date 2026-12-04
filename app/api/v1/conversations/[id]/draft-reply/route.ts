@@ -6,8 +6,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { requestTurnDeps } from "@/lib/agent-engine/agent/request-deps";
 import { generateReplyDraft } from "@/lib/agent-engine/agent/reply-drafts";
-import { listarSugestoesDaConversa } from "@/lib/agent-engine/agent/sugestoes-da-conversa";
-import { motivoDaFalha } from "@/lib/agent-engine/agent/sugestao-de-resposta";
+import { listConversationSuggestions } from "@/lib/agent-engine/agent/sugestoes-da-conversa";
+import { failureReason } from "@/lib/agent-engine/agent/sugestao-de-resposta";
 import { logger } from "@/lib/logger";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
@@ -34,7 +34,7 @@ export async function GET(_req: NextRequest, ctx: RouteContext) {
   const requestId = randomUUID(),
     c = await loadContext(ctx, requestId);
   if ("response" in c) return c.response;
-  const suggestions = await listarSugestoesDaConversa(
+  const suggestions = await listConversationSuggestions(
     getRequestPool(),
     c.auth.org.orgId,
     c.conversation.id,
@@ -74,16 +74,16 @@ export async function POST(_req: NextRequest, ctx: RouteContext) {
       { requestId },
     );
   } catch (error) {
-    const failureReason = motivoDaFalha(error);
+    const reason = failureReason(error);
     // This `catch` used to have NO NAME, and the cause died here. Logging is
     // half of the fix:
     logger.error("[draft-reply] não foi possível gerar a sugestão", {
       requestId,
       organizationId: c.auth.org.orgId,
       conversationId,
-      motivo: failureReason.codigo,
+      motivo: reason.codigo,
       erro: error instanceof Error ? error.message : String(error),
     });
-    return fail(failureReason.codigo, c.t(failureReason.texto), 422, { requestId });
+    return fail(reason.codigo, c.t(reason.texto), 422, { requestId });
   }
 }

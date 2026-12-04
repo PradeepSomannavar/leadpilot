@@ -3,24 +3,24 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { decidirSeEnfileiraOperador } from "@/lib/agent-engine/agent/inbound-turn";
+import { decideWhetherToQueueOperator } from "@/lib/agent-engine/agent/inbound-turn";
 
-describe("decidirSeEnfileiraOperador", () => {
+describe("decideWhetherToQueueOperator", () => {
   it("no published agent does not queue — no role config to read", () => {
     expect(
-      decidirSeEnfileiraOperador({ temAgentePublicado: false, papelLigado: false }),
+      decideWhetherToQueueOperator({ temAgentePublicado: false, papelLigado: false }),
     ).toEqual({ enfileira: false, porque: "sem_agente" });
   });
 
   it("ORDER: no agent wins linked role — the config read would be from another agent", () => {
     expect(
-      decidirSeEnfileiraOperador({ temAgentePublicado: false, papelLigado: true }),
+      decideWhetherToQueueOperator({ temAgentePublicado: false, papelLigado: true }),
     ).toEqual({ enfileira: false, porque: "sem_agente" });
   });
 
   it("published agent with the role turned off does not queue, and says why", () => {
     expect(
-      decidirSeEnfileiraOperador({ temAgentePublicado: true, papelLigado: false }),
+      decideWhetherToQueueOperator({ temAgentePublicado: true, papelLigado: false }),
     ).toEqual({ enfileira: false, porque: "papel_desligado" });
   });
 
@@ -28,7 +28,7 @@ describe("decidirSeEnfileiraOperador", () => {
 
 
     expect(
-      decidirSeEnfileiraOperador({ temAgentePublicado: true, papelLigado: true }),
+      decideWhetherToQueueOperator({ temAgentePublicado: true, papelLigado: true }),
     ).toEqual({ enfileira: true, porque: "ligado" });
   });
 });
@@ -47,7 +47,7 @@ describe("the caller honors the decision", () => {
 
     const before = source.slice(Math.max(0, i - 700), i);
     expect(
-      before.includes("decidirSeEnfileiraOperador("),
+      before.includes("decideWhetherToQueueOperator("),
       "o turno voltou a enfileirar sem consultar a decisão: com o papel desligado " +
         "(o default de toda instalação) volta a gastar um job, um slot de concorrência " +
         "e a vaga do lead no claim para escrever uma linha de log.",

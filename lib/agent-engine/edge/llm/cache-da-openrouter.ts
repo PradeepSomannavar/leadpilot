@@ -2,14 +2,14 @@
 import type { CacheTtl } from './stable-prefix';
 
 
-export interface CacheDaChamada {
+export interface CallCache {
   ttl: CacheTtl;
   cauda: boolean;
   sessao: string;
 }
 
 
-export function comCacheDaAnthropicNoOpenRouter(inner: typeof fetch, cache: CacheDaChamada): typeof fetch {
+export function withAnthropicCachingOnOpenRouter(inner: typeof fetch, cache: CallCache): typeof fetch {
   return (input, init) => {
     const body = init?.body;
     let newValue: string | undefined;

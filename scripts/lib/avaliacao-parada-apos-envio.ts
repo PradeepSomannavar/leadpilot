@@ -2,7 +2,7 @@
 
 
 
-import { envioAnunciaAcaoSeguinte } from "@/lib/agent-engine/agent/parada-apos-envio";
+import { sendAnnouncesNextAction } from "@/lib/agent-engine/agent/parada-apos-envio";
 import type { Database } from "@/lib/database.types";
 
 export type Braco = "off" | "observe";
@@ -224,7 +224,7 @@ export function classificarTurno(t: TurnoMedido, scenarioLocal2: Cenario): Turno
         t.casoAutomatico ||
         before.some((f) => ok(f) && (f.nome === "request_human_handoff" || f.nome === "open_human_case"));
       const returnGuaranteed = humanTriggered || before.some((f) => ok(f) && f.nome === "schedule_followup");
-      outcome = envioAnunciaAcaoSeguinte(t.corpos.join("\n"), t.handoffKeywords, {
+      outcome = sendAnnouncesNextAction(t.corpos.join("\n"), t.handoffKeywords, {
         humanoAcionado: humanTriggered,
         retornoGarantido: returnGuaranteed,
       })

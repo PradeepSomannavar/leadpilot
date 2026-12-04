@@ -1,6 +1,6 @@
 
 import { webhookSignatureEnforcementFloor } from "@/lib/channels/exigencia-de-assinatura";
-import { normalizarChaveDeOrcamento } from "@/lib/agent-engine/edge/llm/orcamento";
+import { normalizeBudgetKey } from "@/lib/agent-engine/edge/llm/orcamento";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -19,7 +19,7 @@ const COLUMNS =
 
 export function pisoDaInstalacao(): ComportamentoDaInstalacao {
   return {
-    orcamento_de_ia: normalizarChaveDeOrcamento(env.AI_BUDGET_ENFORCEMENT),
+    orcamento_de_ia: normalizeBudgetKey(env.AI_BUDGET_ENFORCEMENT),
     exigir_assinatura_no_webhook: webhookSignatureEnforcementFloor(),
     divulgacao_de_pagamento: modeOfDisclosureOfEnv(env.DISCLOSURE_MODE),
     promessa_semantica: env.PROMISE_SEMANTIC_ENABLED !== "false",

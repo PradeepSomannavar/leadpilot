@@ -8,7 +8,7 @@ import {
   supabaseSendLedger,
 } from "@/lib/agent-engine/edge/crm/send-ledger";
 import { countPriorAcceptedSends } from "@/lib/agent-engine/guardrails/disclosure/template";
-import { profundidadeDaFilaViva } from "@/lib/agent-engine/obs/metrics";
+import { liveQueueDepth } from "@/lib/agent-engine/obs/metrics";
 import { loadPacingState } from "@/lib/agent-engine/pacing/store";
 import type { Queryable } from "@/lib/agent-engine/queue/queue";
 
@@ -163,7 +163,7 @@ describe("disclosure: first outbound asks if it exists, it doesn’t count", () 
 describe("/healthz: only the live queue, based on partial indexes", () => {
   it("two counts per status, no group by", async () => {
     const db = fakeDb([[{ pending: 4, running: 1 }]]);
-    expect(await profundidadeDaFilaViva(db)).toEqual({ pending: 4, running: 1 });
+    expect(await liveQueueDepth(db)).toEqual({ pending: 4, running: 1 });
     expect(db.sqls[0]).not.toMatch(/group by/i);
     expect(db.sqls[0]).toContain("where status = 'pending'");
     expect(db.sqls[0]).toContain("where status = 'running'");
@@ -172,12 +172,12 @@ describe("/healthz: only the live queue, based on partial indexes", () => {
   it("the worker handler uses the function, not the old group by", () => {
 
     const main = readFileSync(join(process.cwd(), "workers", "agent-worker", "healthz.ts"), "utf8");
-    expect(main).toContain("await profundidadeDaFilaViva(pool)");
+    expect(main).toContain("await liveQueueDepth(pool)");
     const start = main.indexOf("const uptime_s");
 
 
     const healthz = main.slice(start, main.indexOf("respond(res, 503", start));
-    expect(healthz).toContain("profundidadeDaFilaViva(pool)");
+    expect(healthz).toContain("liveQueueDepth(pool)");
     expect(healthz).not.toMatch(/group by/i);
   });
 

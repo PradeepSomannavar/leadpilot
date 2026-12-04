@@ -7,7 +7,7 @@ import {
   type PacingKnobs,
 } from "@/lib/agent-engine/pacing/defaults";
 import { warmupCapFor } from "@/lib/agent-engine/pacing/engine";
-import { fusoDaJanela, parseDiasDaProspeccao, parseWarmupCaps } from "@/lib/agent-engine/pacing/store";
+import { windowTimeZone, parseProspectingDays, parseWarmupCaps } from "@/lib/agent-engine/pacing/store";
 
 function isValidTimezone(tz: string): boolean {
   try {
@@ -134,8 +134,8 @@ export function effectiveKnobs(row: ChannelKnobsRow | null, orgTimezone?: string
     allowSunday: row?.allow_sunday ?? PACING_DEFAULTS.allowSunday,
 
 
-    prospeccaoDias: parseDiasDaProspeccao(row?.prospeccao_dias) ?? PACING_DEFAULTS.prospeccaoDias,
-    timezone: fusoDaJanela(row?.timezone, orgTimezone),
+    prospeccaoDias: parseProspectingDays(row?.prospeccao_dias) ?? PACING_DEFAULTS.prospeccaoDias,
+    timezone: windowTimeZone(row?.timezone, orgTimezone),
     warmupDailyCaps: parseWarmupCaps(row?.warmup_daily_caps) ?? PACING_DEFAULTS.warmupDailyCaps,
   };
 }

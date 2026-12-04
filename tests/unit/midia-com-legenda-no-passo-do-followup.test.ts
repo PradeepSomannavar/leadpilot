@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { corpoDoEnvio } from "@/lib/agent-engine/edge/crm/send-message";
+import { sendBody } from "@/lib/agent-engine/edge/crm/send-message";
 import { actionConfigSchema } from "@/lib/followup/graph-schema";
 import { classificarMidiaComLegenda } from "@/lib/messaging/media/midia-com-legenda";
 
@@ -107,7 +107,7 @@ describe("sendbody — the step media arrives at the handler as MEDIA, not as te
 
   it("image url: `type: image` + `media_url` + mime, and the caption in the body", () => {
     expect(
-      corpoDoEnvio(
+      sendBody(
         { ...base, body: "legenda", media: { url: "https://cdn.exemplo/a.png", mime: "image/png", type: "image" } },
         "k",
       ),
@@ -123,7 +123,7 @@ describe("sendbody — the step media arrives at the handler as MEDIA, not as te
 
   it("PDF url: `type: document` — the type is decided, it is not always `image`", () => {
     expect(
-      corpoDoEnvio(
+      sendBody(
         { ...base, body: "segue", media: { url: "https://cdn.exemplo/a.pdf", mime: "application/pdf", type: "document" } },
         "k",
       ),
@@ -131,7 +131,7 @@ describe("sendbody — the step media arrives at the handler as MEDIA, not as te
   });
 
   it("private audio of the presentation keeps the type and does not become an image", () => {
-    const body = corpoDoEnvio({ ...base, body: "", media: {
+    const body = sendBody({ ...base, body: "", media: {
       kind: "audio", storagePath: "org/conversa/catalogo-apresentacao.ogg", mime: "audio/ogg;codecs=opus",
     } }, "audio-k");
     expect(body).toEqual({
@@ -143,7 +143,7 @@ describe("sendbody — the step media arrives at the handler as MEDIA, not as te
 
   it("the OLD Storage path (catalogue photo) remains identical", () => {
     expect(
-      corpoDoEnvio({ ...base, body: "legenda", media: { storagePath: "p.jpg", mime: "image/jpeg" } }, "k"),
+      sendBody({ ...base, body: "legenda", media: { storagePath: "p.jpg", mime: "image/jpeg" } }, "k"),
     ).toMatchObject({ type: "image", media_storage_path: "p.jpg", media_mime: "image/jpeg" });
   });
 });

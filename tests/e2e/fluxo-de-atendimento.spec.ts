@@ -8,7 +8,7 @@ import { expect, test, type Page } from "./helpers/test";
 import pg from "pg";
 
 import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
-import { garantirPerguntaDoRoteiro, prepararRoteiroDoTurno } from "../../lib/agent-engine/agent/roteiro-no-turno";
+import { ensureScriptQuestion, prepareTurnScript } from "../../lib/agent-engine/agent/roteiro-no-turno";
 import { moduloLigado } from "../../lib/instalacao/modulos";
 import { lerCreds, loginComoDono } from "./helpers/login-admin";
 import { zoomAte } from "./utils/canvas-do-fluxo";
@@ -123,7 +123,7 @@ async function shiftOfAgent(pool: pg.Pool, externalId: string): Promise<string> 
   if (error || !msg) throw new Error(`mensagem não gravada pelo webhook: ${error?.message ?? "ausente"}`);
   const text = msg.body as string;
   const log = { info: () => {}, debug: () => {}, warn: console.warn, error: console.error };
-  const script = await prepararRoteiroDoTurno(
+  const script = await prepareTurnScript(
     {
       pool,
       moduloLigado: () => moduloLigado(db, "fluxos_atendimento"),
@@ -141,7 +141,7 @@ async function shiftOfAgent(pool: pg.Pool, externalId: string): Promise<string> 
     },
   );
   if (script !== null) {
-    await garantirPerguntaDoRoteiro(
+    await ensureScriptQuestion(
       { pool, log: log as never },
       { organizationId: msg.organization_id as string, roteiro: script, corposEnviados: [], enviar: async () => true },
     );

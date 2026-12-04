@@ -44,7 +44,7 @@ const RESUMPTION_WITH_WHEN = new RegExp(
 );
 
 
-export function detectarPromessaDeRetornoDoAssistente(body: string): boolean {
+export function detectAssistantCallbackPromise(body: string): boolean {
   if (body.trim() === "") return false;
   const text = normalize(body);
   return PATTERNS.some((re) => re.test(text)) || RESUMPTION_WITH_WHEN.test(text);

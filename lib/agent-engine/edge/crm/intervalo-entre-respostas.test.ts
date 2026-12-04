@@ -2,10 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import type pg from 'pg';
 
 import {
-  intervaloEfetivo,
-  runAfterComIntervalo,
-  TETO_INTERVALO_ENTRE_RESPOSTAS_MS,
-  ultimaRespostaDaIa,
+  effectiveInterval,
+  runAfterWithInterval,
+  INTER_REPLY_INTERVAL_CAP_MS,
+  lastAiReply,
 } from './intervalo-entre-respostas';
 
 const NOW = Date.parse('2026-11-03T12:00:00Z');
@@ -13,44 +13,44 @@ const inValue = (ms: number) => new Date(NOW + ms);
 
 describe('intervaloEfetivo', () => {
   it("absent, null or invalid means no interval", () => {
-    expect(intervaloEfetivo(null)).toBe(0);
-    expect(intervaloEfetivo(undefined)).toBe(0);
-    expect(intervaloEfetivo(Number.NaN)).toBe(0);
-    expect(intervaloEfetivo(-5)).toBe(0);
+    expect(effectiveInterval(null)).toBe(0);
+    expect(effectiveInterval(undefined)).toBe(0);
+    expect(effectiveInterval(Number.NaN)).toBe(0);
+    expect(effectiveInterval(-5)).toBe(0);
   });
 
   it("respects the configured value and clamps at the 10 min cap", () => {
-    expect(intervaloEfetivo(30_000)).toBe(30_000);
-    expect(intervaloEfetivo(TETO_INTERVALO_ENTRE_RESPOSTAS_MS + 1)).toBe(TETO_INTERVALO_ENTRE_RESPOSTAS_MS);
-    expect(intervaloEfetivo(10 ** 9)).toBe(600_000);
+    expect(effectiveInterval(30_000)).toBe(30_000);
+    expect(effectiveInterval(INTER_REPLY_INTERVAL_CAP_MS + 1)).toBe(INTER_REPLY_INTERVAL_CAP_MS);
+    expect(effectiveInterval(10 ** 9)).toBe(600_000);
   });
 });
 
 describe('runAfterComIntervalo', () => {
   it("without an interval, nothing changes (zero regression)", () => {
-    expect(runAfterComIntervalo(undefined, inValue(-1_000), 0, NOW)).toBeUndefined();
+    expect(runAfterWithInterval(undefined, inValue(-1_000), 0, NOW)).toBeUndefined();
     const burst = inValue(8_000);
-    expect(runAfterComIntervalo(burst, inValue(-1_000), 0, NOW)).toBe(burst);
+    expect(runAfterWithInterval(burst, inValue(-1_000), 0, NOW)).toBe(burst);
   });
 
   it("AI has never replied in this conversation: nothing to defer", () => {
-    expect(runAfterComIntervalo(undefined, null, 60_000, NOW)).toBeUndefined();
+    expect(runAfterWithInterval(undefined, null, 60_000, NOW)).toBeUndefined();
   });
 
   it("the interval has already elapsed: nothing to defer", () => {
-    expect(runAfterComIntervalo(undefined, inValue(-61_000), 60_000, NOW)).toBeUndefined();
+    expect(runAfterWithInterval(undefined, inValue(-61_000), 60_000, NOW)).toBeUndefined();
     const burst = inValue(8_000);
-    expect(runAfterComIntervalo(burst, inValue(-61_000), 60_000, NOW)).toBe(burst);
+    expect(runAfterWithInterval(burst, inValue(-61_000), 60_000, NOW)).toBe(burst);
   });
 
   it("a reply 20 s ago with a 60 s interval makes the turn wait 40 s", () => {
-    expect(runAfterComIntervalo(undefined, inValue(-20_000), 60_000, NOW)?.getTime()).toBe(NOW + 40_000);
+    expect(runAfterWithInterval(undefined, inValue(-20_000), 60_000, NOW)?.getTime()).toBe(NOW + 40_000);
   });
 
   it("the interval overrides a shorter burst but never shortens a longer one", () => {
-    expect(runAfterComIntervalo(inValue(8_000), inValue(-20_000), 60_000, NOW)?.getTime()).toBe(NOW + 40_000);
+    expect(runAfterWithInterval(inValue(8_000), inValue(-20_000), 60_000, NOW)?.getTime()).toBe(NOW + 40_000);
     const longerBurst = inValue(50_000);
-    expect(runAfterComIntervalo(longerBurst, inValue(-20_000), 60_000, NOW)).toBe(longerBurst);
+    expect(runAfterWithInterval(longerBurst, inValue(-20_000), 60_000, NOW)).toBe(longerBurst);
   });
 });
 
@@ -59,13 +59,13 @@ describe('ultimaRespostaDaIa', () => {
   const target = { organizationId: 'org-1', conversationId: 'conv-1' };
 
   it("returns null when AI has never replied", async () => {
-    expect(await ultimaRespostaDaIa(poolWith([{ em: null }]), target)).toBeNull();
-    expect(await ultimaRespostaDaIa(poolWith([]), target)).toBeNull();
+    expect(await lastAiReply(poolWith([{ em: null }]), target)).toBeNull();
+    expect(await lastAiReply(poolWith([]), target)).toBeNull();
   });
 
   it("returns the last reply date and filters by organization, conversation, AI and nonfailure", async () => {
     const pool = poolWith([{ em: '2026-11-03T11:59:00.000Z' }]);
-    const r = await ultimaRespostaDaIa(pool, target);
+    const r = await lastAiReply(pool, target);
     expect(r?.toISOString()).toBe('2026-11-03T11:59:00.000Z');
     const [sql, params] = (pool.query as ReturnType<typeof vi.fn>).mock.calls[0] as [string, unknown[]];
     expect(params).toEqual(['org-1', 'conv-1']);

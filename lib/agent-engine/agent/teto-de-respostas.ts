@@ -15,12 +15,12 @@ const MS_BY_MINUTE = 60_000;
 export const CODIGO_DO_TETO_DE_RESPOSTAS = 'teto_de_respostas';
 
 
-export const TETO_DE_RESPOSTAS_PADRAO = 20;
+export const DEFAULT_REPLY_CAP = 20;
 
 
-export const JANELA_DO_TETO_DE_RESPOSTAS_MINUTOS_PADRAO = 60;
+export const DEFAULT_REPLY_CAP_WINDOW_MINUTES = 60;
 
-export interface TetoDeRespostasKnobs {
+export interface ReplyCapSettings {
 
   porConversa: number;
 
@@ -28,12 +28,12 @@ export interface TetoDeRespostasKnobs {
 }
 
 
-export interface TetoDeRespostasArmado extends TetoDeRespostasKnobs {
+export interface ArmedReplyCap extends ReplyCapSettings {
   conversationId: string;
 }
 
 
-export interface RespostasDaConversa extends TetoDeRespostasKnobs {
+export interface ConversationReplies extends ReplyCapSettings {
 
   naJanela: number | null;
 
@@ -41,25 +41,25 @@ export interface RespostasDaConversa extends TetoDeRespostasKnobs {
 }
 
 
-export function knobsDoTetoDeRespostas(
-  partial?: Partial<TetoDeRespostasKnobs> | null,
-): TetoDeRespostasKnobs {
+export function replyCapSettings(
+  partial?: Partial<ReplyCapSettings> | null,
+): ReplyCapSettings {
   const n = partial?.porConversa;
   const w = partial?.janelaMinutos;
   return {
     porConversa:
       typeof n === 'number' && Number.isFinite(n) && n >= 1
         ? Math.floor(n)
-        : TETO_DE_RESPOSTAS_PADRAO,
+        : DEFAULT_REPLY_CAP,
     janelaMinutos:
       typeof w === 'number' && Number.isFinite(w) && w >= 1
         ? Math.floor(w)
-        : JANELA_DO_TETO_DE_RESPOSTAS_MINUTOS_PADRAO,
+        : DEFAULT_REPLY_CAP_WINDOW_MINUTES,
   };
 }
 
 
-export async function contarRespostasAutomaticas(
+export async function countAutomaticReplies(
   db: Queryable,
   input: {
     organizationId: string;
@@ -96,17 +96,17 @@ export async function contarRespostasAutomaticas(
 }
 
 
-export async function carregarRespostasDaConversa(
+export async function loadConversationReplies(
   db: Queryable,
   input: {
     organizationId: string;
-    armado: TetoDeRespostasArmado;
+    armado: ArmedReplyCap;
     now: Date;
     log?: Logger;
   },
-): Promise<RespostasDaConversa> {
-  const { porConversa: byConversation, janelaMinutos: windowMinutes } = knobsDoTetoDeRespostas(input.armado);
-  const count = await contarRespostasAutomaticas(db, {
+): Promise<ConversationReplies> {
+  const { porConversa: byConversation, janelaMinutos: windowMinutes } = replyCapSettings(input.armado);
+  const count = await countAutomaticReplies(db, {
     organizationId: input.organizationId,
     conversationId: input.armado.conversationId,
     now: input.now,
@@ -124,7 +124,7 @@ export async function carregarRespostasDaConversa(
 }
 
 
-export const tetoDeRespostasGate: Gate = {
+export const replyCapGate: Gate = {
   name: 'teto_de_respostas',
   evaluate(ctx: GateContext): GateVerdict {
     const state = ctx.tetoDeRespostas;
@@ -155,11 +155,11 @@ export const tetoDeRespostasGate: Gate = {
 };
 
 
-export const TITULO_DO_AVISO_DO_TETO_DE_RESPOSTAS =
+export const REPLY_CAP_NOTICE_TITLE =
   'The AI stopped replying to this conversation: too many replies in a short time';
 
 
-export async function avisarEquipeDoTetoDeRespostas(
+export async function notifyTeamOfReplyCap(
   db: Queryable,
   input: {
     organizationId: string;
@@ -176,7 +176,7 @@ export async function avisarEquipeDoTetoDeRespostas(
       {
         kind: 'other',
         severity: 'warn',
-        title: TITULO_DO_AVISO_DO_TETO_DE_RESPOSTAS,
+        title: REPLY_CAP_NOTICE_TITLE,
         body:
           `The AI has already sent ${input.porConversa} replies in this conversation in ${input.janelaMinutos} min and stopped replying. Check whether the other side is a bot (automated support) or a customer. If it's a customer, take over the conversation.`,
         refKind: 'conversation',

@@ -140,7 +140,7 @@ export function composePlaybook(
 }
 
 
-export function textoDaOrganizacao(prompt: string): string {
+export function organizationText(prompt: string): string {
   return prompt
     .split(/^(?==== playbook:\w+ ===$)/m)
     .filter((s) => !s.startsWith('=== playbook:platform ==='))

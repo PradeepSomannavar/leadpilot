@@ -5,8 +5,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   AGENT_TOOL_DEFS,
-  aplicaAChaveDeAssuntoJuridico,
-  descricaoDaFerramentaDePassagem,
+  applyLegalTopicSetting,
+  handoffToolDescription,
 } from "@/lib/agent-engine/agent/inbound-turn";
 import { detectHumanHandoffRequest } from "@/lib/agent-engine/agent/human-handoff";
 
@@ -25,18 +25,18 @@ const DESCRIPTION_ENABLED = AGENT_TOOL_DEFS.request_human_handoff.description as
 describe("case 1 — key on: the description remains the same as today", () => {
   it("byte by byte with the text that already existed (contains 'sensitive legal/financial issue')", () => {
     const tools = toolsLocal(DESCRIPTION_ENABLED);
-    aplicaAChaveDeAssuntoJuridico(tools, true);
+    applyLegalTopicSetting(tools, true);
     expect(tools.request_human_handoff).toMatchObject({ description: DESCRIPTION_ENABLED });
     expect(DESCRIPTION_ENABLED).toContain("(serious complaint, sensitive legal/financial issue)");
   });
 
   it("the static description of the module is that of the function of the connected side (one source only)", () => {
-    expect(descricaoDaFerramentaDePassagem(true)).toBe(DESCRIPTION_ENABLED);
+    expect(handoffToolDescription(true)).toBe(DESCRIPTION_ENABLED);
   });
 
   it("Missing key on old fixture counts as on — safe side", () => {
     const tools = toolsLocal(DESCRIPTION_ENABLED);
-    aplicaAChaveDeAssuntoJuridico(tools, undefined);
+    applyLegalTopicSetting(tools, undefined);
     expect(tools.request_human_handoff).toMatchObject({ description: DESCRIPTION_ENABLED });
   });
 });
@@ -44,7 +44,7 @@ describe("case 1 — key on: the description remains the same as today", () => {
 describe("case 2 — key off: without 'legal' and with the new phrase", () => {
   it("removes the ticket for 'legal issue' and says that legal issue is normal work", () => {
     const tools = toolsLocal(DESCRIPTION_ENABLED);
-    aplicaAChaveDeAssuntoJuridico(tools, false);
+    applyLegalTopicSetting(tools, false);
     const after = (tools.request_human_handoff as { description: string }).description;
 
     expect(after, "a descrição desligada ainda manda passar por questão jurídica").not.toContain(
@@ -62,7 +62,7 @@ describe("case 2 — key off: without 'legal' and with the new phrase", () => {
 
   it("change ONLY the description: execute and the other tools remain intact", () => {
     const tools = toolsLocal(DESCRIPTION_ENABLED);
-    aplicaAChaveDeAssuntoJuridico(tools, false);
+    applyLegalTopicSetting(tools, false);
     expect(Object.keys(tools).sort()).toEqual(["get_lead_context", "request_human_handoff"]);
     expect(tools.get_lead_context).toEqual({
       description: "outra ferramenta",
@@ -77,7 +77,7 @@ describe("case 3 — handoff_tool_enabled off: tool is still missing", () => {
     const withoutTool: Record<string, unknown> = {
       get_lead_context: { description: "outra ferramenta", execute: () => "contexto" },
     };
-    aplicaAChaveDeAssuntoJuridico(withoutTool, false);
+    applyLegalTopicSetting(withoutTool, false);
     expect(withoutTool.request_human_handoff).toBeUndefined();
     expect(Object.keys(withoutTool)).toEqual(["get_lead_context"]);
   });
@@ -85,7 +85,7 @@ describe("case 3 — handoff_tool_enabled off: tool is still missing", () => {
   it("in the turn, the removal of the sister happens BEFORE the exchange (order in the source)", () => {
     const shift = source("lib/agent-engine/agent/inbound-turn.ts");
     const remove = shift.indexOf("delete rawTools.request_human_handoff;");
-    const switchValue = shift.indexOf("aplicaAChaveDeAssuntoJuridico(rawTools,");
+    const switchValue = shift.indexOf("applyLegalTopicSetting(rawTools,");
     expect(remove, "o ponto que remove a ferramenta sumiu do turno").toBeGreaterThan(-1);
     expect(switchValue, "a chamada da chave nova sumiu do turno").toBeGreaterThan(-1);
     expect(remove).toBeLessThan(switchValue);
@@ -108,7 +108,7 @@ describe("case 4 — key off and explicit request: the conversation still goes t
 
 
     const shift = source("lib/agent-engine/agent/inbound-turn.ts");
-    const body = /export function aplicaAChaveDeAssuntoJuridico\([\s\S]*?\n\}/.exec(shift)?.[0];
+    const body = /export function applyLegalTopicSetting\([\s\S]*?\n\}/.exec(shift)?.[0];
     expect(body, "não achei o corpo da troca no turno").toBeTruthy();
     expect(body).not.toContain("handoff_keywords");
     expect(body).not.toContain("detectHumanHandoffRequest");

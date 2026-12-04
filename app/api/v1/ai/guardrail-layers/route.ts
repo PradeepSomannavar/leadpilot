@@ -7,7 +7,7 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { roleAtLeast } from "@/lib/auth/types";
-import { CAMADAS_CONFIGURAVEIS, padraoDasCamadasNoAmbiente } from "@/lib/agent-engine/guardrails/camadas-da-org";
+import { CONFIGURABLE_LAYERS, environmentLayerDefaults } from "@/lib/agent-engine/guardrails/camadas-da-org";
 import { createClient } from "@/lib/supabase/server";
 import { traduzir } from "@/lib/i18n/dicionario";
 
@@ -29,10 +29,10 @@ export async function GET(): Promise<Response> {
   const chosen = new Map((data ?? []).map((r) => [r.layer as string, r.enabled as boolean]));
   // The default as the WORKER builds it — see `padraoDasCamadasNoAmbiente`. The screen uses
   // this only to say where the decision comes from when the organization hasn't chosen.
-  const defaults = padraoDasCamadasNoAmbiente();
+  const defaults = environmentLayerDefaults();
 
   return ok({
-    camadas: CAMADAS_CONFIGURAVEIS.map((layer) => ({
+    camadas: CONFIGURABLE_LAYERS.map((layer) => ({
       layer,
       /** `null` = the organization hasn't chosen; the environment applies. */
       escolha: chosen.get(layer) ?? null,
@@ -46,7 +46,7 @@ export async function GET(): Promise<Response> {
 const putBody = z.object({
   // Only the layers that HAVE a choice. A value outside the list isn't "unknown":
   // it's someone trying to turn off through the API what the screen doesn't offer.
-  layer: z.enum(CAMADAS_CONFIGURAVEIS),
+  layer: z.enum(CONFIGURABLE_LAYERS),
   enabled: z.boolean(),
 });
 

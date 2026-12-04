@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import { colisoesNaJanela, type RecentCopy } from "@/lib/agent-engine/spinning/engine";
+import { collisionsInWindow, type RecentCopy } from "@/lib/agent-engine/spinning/engine";
 import type { SpinningKnobs } from "@/lib/agent-engine/spinning/defaults";
 
 
@@ -48,7 +48,7 @@ export function redacaoQuePassaNaJanela(
 ): string | null {
   let best: { redacao: string; colisoes: number } | null = null;
   for (const wordingLocal2 of wordingsLocal2) {
-    const collisions = colisoesNaJanela({ candidate: wordingLocal2, window: [...windowLocal], knobs });
+    const collisions = collisionsInWindow({ candidate: wordingLocal2, window: [...windowLocal], knobs });
     if (best === null || collisions < best.colisoes) best = { redacao: wordingLocal2, colisoes: collisions };
   }
   if (best === null || best.colisoes >= knobs.repetitionThreshold) return null;

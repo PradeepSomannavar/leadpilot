@@ -7,12 +7,12 @@ vi.mock("@/lib/crypto/aes_gcm", () => ({
   decryptKey: () => "chave-da-empresa",
 }));
 
-import { prazoLegivel, RECUSA_A_PARTIR_DE } from "@/lib/agent-engine/edge/llm/prazo-do-endereco-proprio";
+import { readableDeadline, REJECT_FROM } from "@/lib/agent-engine/edge/llm/prazo-do-endereco-proprio";
 import {
-  LlmEnderecoExigeChaveDaEmpresaError,
-  TITULO_ENDERECO_SEM_CHAVE_DA_EMPRESA,
-  TITULO_ENDERECO_SEM_CHAVE_PRAZO,
-  normalizarErro,
+  LlmEndpointRequiresCompanyKeyError,
+  ENDPOINT_WITHOUT_COMPANY_KEY_TITLE,
+  ENDPOINT_WITHOUT_KEY_DEADLINE_TITLE,
+  normalizeError,
   runModelCall,
 } from "@/lib/agent-engine/edge/llm/run-model-call";
 
@@ -139,7 +139,7 @@ describe("company address + INSTALLATION key: the key does not come out", () => 
   it("refusal before factory, with typed error", async () => {
     const { execucao: execution, chamadas: calls } = await call({ baseUrl: ADDRESS_OF_COMPANY, empresaTemCredencial: false });
 
-    await expect(execution).rejects.toBeInstanceOf(LlmEnderecoExigeChaveDaEmpresaError);
+    await expect(execution).rejects.toBeInstanceOf(LlmEndpointRequiresCompanyKeyError);
 
 
     expect(calls).toHaveLength(0);
@@ -156,7 +156,7 @@ describe("company address + INSTALLATION key: the key does not come out", () => 
     expect(notices).toHaveLength(1);
     const [org, titulo, body] = notices[0]!.params as [string, string, string];
     expect(org).toBe(ORG);
-    expect(titulo).toBe(TITULO_ENDERECO_SEM_CHAVE_DA_EMPRESA);
+    expect(titulo).toBe(ENDPOINT_WITHOUT_COMPANY_KEY_TITLE);
     expect(notices[0]!.sql).toContain("'critical'");
 
     expect(notices[0]!.sql).toContain("not exists");
@@ -176,7 +176,7 @@ describe("company address + INSTALLATION key: the key does not come out", () => 
     const failures = failuresGravadas(queries);
     expect(failures).toHaveLength(1);
     expect(failures[0]!.params).toContain("endereco_exige_chave_da_empresa");
-    expect(normalizarErro(new LlmEnderecoExigeChaveDaEmpresaError()).error_code).toBe(
+    expect(normalizeError(new LlmEndpointRequiresCompanyKeyError()).error_code).toBe(
       "endereco_exige_chave_da_empresa",
     );
   });
@@ -190,7 +190,7 @@ describe("company address + INSTALLATION key: the key does not come out", () => 
       empresaTemCredencial: false,
     });
 
-    await expect(execution).rejects.toBeInstanceOf(LlmEnderecoExigeChaveDaEmpresaError);
+    await expect(execution).rejects.toBeInstanceOf(LlmEndpointRequiresCompanyKeyError);
     expect(calls).toHaveLength(0);
   });
 
@@ -201,14 +201,14 @@ describe("company address + INSTALLATION key: the key does not come out", () => 
       avisoFalha: true,
     });
 
-    await expect(execution).rejects.toBeInstanceOf(LlmEnderecoExigeChaveDaEmpresaError);
+    await expect(execution).rejects.toBeInstanceOf(LlmEndpointRequiresCompanyKeyError);
     expect(calls).toHaveLength(0);
   });
 
   it("it is not a veto `terminal`: the queue tries again, and whoever corrects it in time has the conversation answered", () => {
 
 
-    expect((new LlmEnderecoExigeChaveDaEmpresaError() as { terminal?: unknown }).terminal).toBeUndefined();
+    expect((new LlmEndpointRequiresCompanyKeyError() as { terminal?: unknown }).terminal).toBeUndefined();
   });
 });
 
@@ -276,9 +276,9 @@ describe("the term step", () => {
     expect(notices).toHaveLength(1);
     const [, titulo, body] = notices[0]!.params as [string, string, string];
 
-    expect(titulo).toBe(TITULO_ENDERECO_SEM_CHAVE_PRAZO);
-    expect(titulo).toContain(prazoLegivel());
-    expect(body).toContain(prazoLegivel());
+    expect(titulo).toBe(ENDPOINT_WITHOUT_KEY_DEADLINE_TITLE);
+    expect(titulo).toContain(readableDeadline());
+    expect(body).toContain(readableDeadline());
     expect(body).toContain("The call WENT THROUGH this time, but that has a deadline:");
 
     expect(body, "contagem relativa envelhece na tela").not.toMatch(/em \d+ dias/);
@@ -302,7 +302,7 @@ describe("the term step", () => {
       agora: AFTER_DEADLINE,
     });
 
-    await expect(execution).rejects.toBeInstanceOf(LlmEnderecoExigeChaveDaEmpresaError);
+    await expect(execution).rejects.toBeInstanceOf(LlmEndpointRequiresCompanyKeyError);
     expect(calls).toHaveLength(0);
   });
 
@@ -310,10 +310,10 @@ describe("the term step", () => {
     const { execucao: execution } = await call({
       baseUrl: ADDRESS_OF_COMPANY,
       empresaTemCredencial: false,
-      agora: new Date(RECUSA_A_PARTIR_DE),
+      agora: new Date(REJECT_FROM),
     });
 
-    await expect(execution).rejects.toBeInstanceOf(LlmEnderecoExigeChaveDaEmpresaError);
+    await expect(execution).rejects.toBeInstanceOf(LlmEndpointRequiresCompanyKeyError);
   });
 
   it("company WITH its own key is not touched by the deadline, on both sides of the date", async () => {

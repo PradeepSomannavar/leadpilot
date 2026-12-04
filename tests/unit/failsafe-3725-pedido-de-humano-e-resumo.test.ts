@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { detectHumanHandoffRequest } from "@/lib/agent-engine/agent/human-handoff";
-import { deveAbrirCasoDoFailsafe } from "@/lib/agent-engine/guardrails/failsafe-do-caso";
+import { shouldOpenFailsafeCase } from "@/lib/agent-engine/guardrails/failsafe-do-caso";
 import {
   detectHumanHandoffPromise,
   detectHumanPromise,
@@ -37,7 +37,7 @@ describe("#3725 (a) — short yes/no answer is not a human request", () => {
   it("the 'No' conversation does NOT open a fail-safe case (it does today)", () => {
     expect(lerFraseDoAvisoConfigurada({})).toBeNull();
     expect(
-      deveAbrirCasoDoFailsafe({
+      shouldOpenFailsafeCase({
         mensagens: CONVERSATION_NOT,
         corpo: PROMISE_OF_RESUME,
       }),
@@ -53,7 +53,7 @@ describe("#3725 (a) — short yes/no answer is not a human request", () => {
 
   it("'I want to talk to someone' OPENS fail-safe case", () => {
     expect(
-      deveAbrirCasoDoFailsafe({
+      shouldOpenFailsafeCase({
         mensagens: [
           { direction: "outbound", body: "Tem algum dia ou período melhor para o contato?" },
           { direction: "inbound", body: "quero falar com uma pessoa" },
@@ -70,7 +70,7 @@ describe("#3725 (a) — short yes/no answer is not a human request", () => {
       "Passei seu pedido para um atendente humano agora.",
     ]) {
       expect(
-        deveAbrirCasoDoFailsafe({
+        shouldOpenFailsafeCase({
           mensagens: CONVERSATION_NOT,
           corpo: body,
         }),
@@ -81,7 +81,7 @@ describe("#3725 (a) — short yes/no answer is not a human request", () => {
 
   it("human offer does not open the case (it's a question, not a promise)", () => {
     expect(
-      deveAbrirCasoDoFailsafe({
+      shouldOpenFailsafeCase({
         mensagens: CONVERSATION_NOT,
         corpo: "Entendi! Quer que eu encaminhe para a equipe?",
       }),

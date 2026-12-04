@@ -1,5 +1,5 @@
 import { audit } from "@/lib/audit";
-import { criarPacingDoCanal } from "@/lib/agent-engine/pacing/ledger-supabase";
+import { createChannelPacing } from "@/lib/agent-engine/pacing/ledger-supabase";
 import { createSupabaseAvisoDb } from "@/lib/escalacao/aviso-ao-suporte";
 import { criarTransporteDoAviso } from "@/lib/escalacao/aviso-ao-suporte.handler";
 import type { EventHandler, HandlerResult } from "@/lib/event-log/dispatcher";
@@ -21,7 +21,7 @@ export async function createAppointmentNoticeDeps(): Promise<Omit<AppointmentNot
   return {
     db: createSupabaseAppointmentNoticeDb(admin, createSupabaseAvisoDb(admin)),
     transporte: await criarTransporteDoAviso(admin),
-    pacing: await criarPacingDoCanal(admin),
+    pacing: await createChannelPacing(admin),
     clock: () => new Date(),
     audita: (entry) => {
       void audit({

@@ -11,9 +11,9 @@ vi.mock("@/app/api/v1/messages/_handler", () => ({
 }));
 
 vi.mock("@/lib/agent-engine/edge/crm/send-voice", () => ({
-  resolverCaminhoDeVoz: resolvePathOfVoiceMock,
-  registrarCustoDeVoz: recordCostOfVoiceMock,
-  VozLedgerTerminalError: class VoiceLedgerTerminalError extends Error {
+  resolveVoicePath: resolvePathOfVoiceMock,
+  recordVoiceCost: recordCostOfVoiceMock,
+  VoiceLedgerTerminalError: class VoiceLedgerTerminalError extends Error {
     constructor(
       public readonly kind: "already_sent" | "blocked",
       public readonly key: string,
@@ -26,7 +26,7 @@ vi.mock("@/lib/agent-engine/edge/crm/send-voice", () => ({
 }));
 
 import { sendTurnMessage, type SendMessageInput } from "@/lib/agent-engine/edge/crm/send-message";
-import { VozLedgerTerminalError } from "@/lib/agent-engine/edge/crm/send-voice";
+import { VoiceLedgerTerminalError } from "@/lib/agent-engine/edge/crm/send-voice";
 
 const BOUNDARY = {
   organization_id: "org1",
@@ -162,7 +162,7 @@ describe("sendTurnMessage — voice (Phase 6a)", () => {
 
   it("synthesis refused by already_sent outcome: NEVER calls sendMessageHandler", async () => {
     resolvePathOfVoiceMock.mockRejectedValue(
-      new VozLedgerTerminalError("already_sent", "ledger-1", "msg-antiga"),
+      new VoiceLedgerTerminalError("already_sent", "ledger-1", "msg-antiga"),
     );
     const db = dbWithJob();
     const r = await sendTurnMessage(db, cfg, {
@@ -175,7 +175,7 @@ describe("sendTurnMessage — voice (Phase 6a)", () => {
 
   it("synthesis refused by blocked outcome (opt-out): NEVER calls sendMessageHandler", async () => {
     resolvePathOfVoiceMock.mockRejectedValue(
-      new VozLedgerTerminalError("blocked", "ledger-1", null),
+      new VoiceLedgerTerminalError("blocked", "ledger-1", null),
     );
     const db = dbWithJob();
     const r = await sendTurnMessage(db, cfg, {

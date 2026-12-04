@@ -1,5 +1,5 @@
 
-import { normalizarChaveDeOrcamento } from "@/lib/agent-engine/edge/llm/orcamento";
+import { normalizeBudgetKey } from "@/lib/agent-engine/edge/llm/orcamento";
 
 import {
   carregarComportamento,
@@ -38,7 +38,7 @@ export function pisoDoComportamentoDoMotor(env: {
   PROMISE_SEMANTIC_ENABLED: boolean;
 }): ComportamentoDaInstalacao {
   return {
-    orcamento_de_ia: normalizarChaveDeOrcamento(env.AI_BUDGET_ENFORCEMENT),
+    orcamento_de_ia: normalizeBudgetKey(env.AI_BUDGET_ENFORCEMENT),
     exigir_assinatura_no_webhook: false,
     divulgacao_de_pagamento: env.DISCLOSURE_MODE,
     promessa_semantica: env.PROMISE_SEMANTIC_ENABLED,

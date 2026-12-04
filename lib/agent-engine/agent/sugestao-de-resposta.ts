@@ -1,7 +1,7 @@
 
 
 
-export type StatusDaSugestao =
+export type SuggestionStatus =
   | "generating"
   | "pending"
   | "approved"
@@ -12,14 +12,14 @@ export type StatusDaSugestao =
   | "failed";
 
 
-const WITHOUT_NOTHING_OFFER: ReadonlySet<string> = new Set<StatusDaSugestao>([
+const WITHOUT_NOTHING_OFFER: ReadonlySet<string> = new Set<SuggestionStatus>([
   "dismissed",
   "stale",
   "sent",
 ]);
 
 
-export function sugestaoParaMostrar<T extends { status: string }>(
+export function suggestionToShow<T extends { status: string }>(
   suggestions: readonly T[] | undefined,
 ): T | undefined {
   const moreRecent = suggestions?.[0];
@@ -28,7 +28,7 @@ export function sugestaoParaMostrar<T extends { status: string }>(
 }
 
 
-export interface MotivoDaFalha {
+export interface FailureReason {
   readonly codigo: string;
 
   readonly texto: string;
@@ -39,7 +39,7 @@ export interface MotivoDaFalha {
 }
 
 
-export function motivoDaFalha(erro: unknown): MotivoDaFalha {
+export function failureReason(erro: unknown): FailureReason {
   const mark = erro instanceof Error ? erro.message : String(erro ?? "");
   if (mark === "reply_no_agent")
     return {
@@ -64,7 +64,7 @@ export function motivoDaFalha(erro: unknown): MotivoDaFalha {
 }
 
 
-export function motivoDoVeto(code: string | null | undefined): MotivoDaFalha | null {
+export function vetoReason(code: string | null | undefined): FailureReason | null {
   switch (code) {
     case "contato_bloqueado":
       return {
@@ -240,7 +240,7 @@ export function motivoDoVeto(code: string | null | undefined): MotivoDaFalha | n
 }
 
 
-export const CODIGOS_DE_VETO_CONHECIDOS: readonly string[] = [
+export const KNOWN_VETO_CODES: readonly string[] = [
   "contato_bloqueado",
   "atendimento_com_humano",
   "lgpd_anonymized",
@@ -268,7 +268,7 @@ export const CODIGOS_DE_VETO_CONHECIDOS: readonly string[] = [
 ];
 
 
-export function temOfertaAoAtendente(
+export function hasSuggestionForAttendant(
   body: string,
   proposals: readonly unknown[] | null | undefined,
   codeOfBlocker: string | null | undefined,

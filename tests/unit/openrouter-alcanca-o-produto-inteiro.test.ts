@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import {
-  capacidadeEhConhecida,
+  isKnownCapability,
   modelCapabilities,
 } from "@/lib/agent-engine/edge/llm/capabilities";
 import { llmEdgeConfigFromEnv } from "@/lib/agent-engine/edge/llm/credentials";
@@ -51,9 +51,9 @@ describe("capacity on a router is the MODEL, not the provider", () => {
   it("'I don't know' is distinguishable from 'I can't'", () => {
 
 
-    expect(capacidadeEhConhecida("openrouter", "openai/gpt-4o")).toBe(true);
-    expect(capacidadeEhConhecida("openrouter", "fabricante-x/modelo-y")).toBe(false);
-    expect(capacidadeEhConhecida("anthropic", "claude-sonnet-4-6")).toBe(true);
+    expect(isKnownCapability("openrouter", "openai/gpt-4o")).toBe(true);
+    expect(isKnownCapability("openrouter", "fabricante-x/modelo-y")).toBe(false);
+    expect(isKnownCapability("anthropic", "claude-sonnet-4-6")).toBe(true);
   });
 
   it("embedding/tts remain lowered even in a capable manufacturer", () => {

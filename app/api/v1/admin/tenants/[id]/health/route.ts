@@ -4,8 +4,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import {
-  normalizarModoDeOrcamento,
-  type ModoDeOrcamento,
+  normalizeBudgetMode,
+  type BudgetMode,
 } from "@/lib/agent-engine/edge/llm/orcamento";
 import { logger } from "@/lib/logger";
 import { randomUUID } from "node:crypto";
@@ -43,7 +43,7 @@ export interface TenantHealthResponse {
      * Is the limit enforced for this organization? `off` = no — the number
      * above is informational, not a limit.
      */
-    enforcement_mode: ModoDeOrcamento;
+    enforcement_mode: BudgetMode;
     status: HealthStatus;
   };
   audit: {
@@ -114,7 +114,7 @@ function nuvemshopOverallStatus(
 /** AI spend health depends on the MODE, not just the percentage. */
 function aiOverallStatus(
   percentUsed: number | null,
-  modo: ModoDeOrcamento,
+  modo: BudgetMode,
 ): HealthStatus {
   if (percentUsed === null || modo === "off") return "ok";
   // Only the STOP mode can reach `critical`: in `avisar`, crossing the limit
@@ -234,7 +234,7 @@ export async function GET(
       : aiRows.reduce((acc, r) => acc + (r.current_month_consumed_cents ?? 0), 0);
   const firstAiRow = aiRows[0];
   const budgetCents = firstAiRow ? (firstAiRow.monthly_limit_cents ?? null) : null;
-  const enforcementMode = normalizarModoDeOrcamento(firstAiRow?.enforcement_mode ?? null);
+  const enforcementMode = normalizeBudgetMode(firstAiRow?.enforcement_mode ?? null);
   const percentUsed =
     budgetCents && budgetCents > 0
       ? Math.round((consumedCents / budgetCents) * 100)

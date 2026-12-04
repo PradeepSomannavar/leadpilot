@@ -32,7 +32,7 @@ import { decidirTranscricao } from "@/lib/messaging/media/escada-de-transcricao"
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { traduzir } from "@/lib/i18n/dicionario";
-import { temPrecoNoMotor } from "@/lib/agent-engine/edge/llm/pricing";
+import { hasEnginePrice } from "@/lib/agent-engine/edge/llm/pricing";
 
 export const dynamic = "force-dynamic";
 
@@ -204,7 +204,7 @@ export async function GET(): Promise<Response> {
           Array.isArray(llm.enabled_models)
             ? llm.enabled_models.filter((m): m is string => typeof m === "string")
             : [],
-          temPrecoNoMotor,
+          hasEnginePrice,
         ),
       // The ladder only changes the answer of the point it governs; the resolver
       // reads it only in `fixo.escada`.

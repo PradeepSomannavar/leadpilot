@@ -28,7 +28,7 @@ vi.mock("ai", async (importOriginal) => ({
 
 import { jsonSchema, tool, type ToolSet } from "ai";
 
-import { _esquecerPrecosDoCatalogoParaTestes } from "@/lib/agent-engine/edge/llm/pricing-do-catalogo";
+import { _clearCatalogPricesForTests } from "@/lib/agent-engine/edge/llm/pricing-do-catalogo";
 import { costCents } from "@/lib/agent-engine/edge/llm/pricing";
 import { runModelCall } from "@/lib/agent-engine/edge/llm/run-model-call";
 import { stablePrefixHash } from "@/lib/agent-engine/edge/llm/stable-prefix";
@@ -105,7 +105,7 @@ async function run(tools: ToolSet, schemaWithoutPattern?: boolean, previewRunId?
   return { resultado: result, params: inserts[0]!, inserts, log };
 }
 
-beforeEach(() => _esquecerPrecosDoCatalogoParaTestes());
+beforeEach(() => _clearCatalogPricesForTests());
 
 describe("llm_calls records steps and order composition", () => {
   it("the seven new parameters arrive at INSERT, and the cost remains where it was", async () => {

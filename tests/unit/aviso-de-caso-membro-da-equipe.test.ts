@@ -41,7 +41,7 @@ vi.mock("@/lib/escalacao/aviso-ao-suporte.handler", () => ({
   }),
 }));
 vi.mock("@/lib/agent-engine/pacing/ledger-supabase", () => ({
-  criarPacingDoCanal: async () => ({ decide: mocks.decide, registraEnvio: mocks.register }),
+  createChannelPacing: async () => ({ decide: mocks.decide, registraEnvio: mocks.register }),
 }));
 vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },

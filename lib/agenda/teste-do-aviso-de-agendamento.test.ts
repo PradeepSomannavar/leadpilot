@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { CanalDoAviso } from "@/lib/escalacao/aviso-ao-suporte";
 import type { DepsDoAvisoDeTeste } from "@/lib/escalacao/aviso-de-teste";
-import { decidirEspacamento } from "@/lib/agent-engine/pacing/ledger-supabase";
+import { decideSpacing } from "@/lib/agent-engine/pacing/ledger-supabase";
 
 import { MAX_GROUP_WAIT_MS, sendAppointmentNoticeTest } from "./teste-do-aviso-de-agendamento";
 
@@ -97,7 +97,7 @@ describe("'Send test' for appointment notices also sends to the group (issue #1)
     let lastSent: Date | null = null;
     const releasedAt: number[] = [];
     deps.pacing.decide = vi.fn(async (_o, _c, now: Date) => {
-      const d = decidirEspacamento({
+      const d = decideSpacing({
         agora: now,
         estado: { lastSentAt: lastSent, sentToday: 0, numberActivatedAt: null },
         throttleMs: 1_200,

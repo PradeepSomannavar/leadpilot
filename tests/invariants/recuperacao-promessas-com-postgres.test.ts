@@ -4,7 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { beforeAll, afterAll, it, expect } from "vitest";
 import { seedGov } from "./gov-helpers";
 import { replyFixture } from "../support/autonomia-fixture";
-import { criarRecuperadorDeEvidencias } from "@/lib/agent-engine/guardrails/promise/recuperar-evidencias";
+import { createEvidenceRetriever } from "@/lib/agent-engine/guardrails/promise/recuperar-evidencias";
 import { createLogger } from "@/lib/agent-engine/obs/logger";
 import { loadAgentVersionConfig } from "@/lib/agent-engine/agent/agent-config";
 import { runAgentPreview } from "@/lib/agent-engine/agent/inbound-turn";
@@ -82,7 +82,7 @@ it("the real search finds accents, limits it to five and excludes foreign source
     [own.org, a.source, oldVersion],
   );
   const results: Array<{ content: string; knowledge_source_id: string }> = [];
-  const recover = criarRecuperadorDeEvidencias(pool, {
+  const recover = createEvidenceRetriever(pool, {
     tenantId: own.org,
     fontes: [a.source, b.source, inactive.source],
     registrar: (r) => results.push(...(r as { results: typeof results }).results),

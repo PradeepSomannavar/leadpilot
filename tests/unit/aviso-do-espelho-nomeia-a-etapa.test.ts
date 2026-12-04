@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  abreAvisoDoEspelhoRecusado,
-  avisoDoEspelhoRecusado,
+  openMirrorRejectedNotice,
+  mirrorRejectedNotice,
   mirrorLeadStageToCrm,
 } from "@/lib/agent-engine/edge/crm/move-lead-stage";
 
@@ -87,7 +87,7 @@ async function noticeThatArrivesInCentral(
       return { rows: [] };
     },
   };
-  await abreAvisoDoEspelhoRecusado(db as never, ORG, {
+  await openMirrorRejectedNotice(db as never, ORG, {
     ...(mirror.negocioId !== undefined ? { negocioId: mirror.negocioId } : {}),
     motivo: mirror.reason,
     detalhe: mirror.detail,
@@ -170,7 +170,7 @@ describe("mirror warning names the FUNNEL step, not the inner step (#3148)", () 
   });
 
   it("the INCIDENT branch maintains the internal step — it is diagnosis, not text for human", () => {
-    const incident = avisoDoEspelhoRecusado({
+    const incident = mirrorRejectedNotice({
       motivo: "crm_unavailable",
       detalhe: "o banco do CRM não respondeu",
       etapaDeDestino: "lost",
@@ -184,7 +184,7 @@ describe("mirror warning names the FUNNEL step, not the inner step (#3148)", () 
   it("Blank name does not become empty quotation marks in the middle of the warning", () => {
 
 
-    const notice = avisoDoEspelhoRecusado({
+    const notice = mirrorRejectedNotice({
       motivo: "perda_sem_motivo",
       detalhe: "d",
       etapaDeDestino: "lost",

@@ -6,19 +6,19 @@ import type pg from 'pg';
 import { withFields, type Logger } from '../obs/logger';
 import type { JobRow } from '../queue/queue';
 import type { InboundTurnDeps } from './inbound-turn';
-import { checkpointDoJob } from './inbound-turn';
-import { declaracaoDoTurnoSchema, promessasEmAberto, type DeclaracaoDoTurno } from './declaracao';
+import { jobCheckpoint } from './inbound-turn';
+import { turnDeclarationSchema, openPromises, type TurnDeclaration } from './declaracao';
 import { loadPublishedAgentConfigById } from './agent-config';
 import { isLeadInHandoff } from './human-handoff';
 import { resolveActiveLeadForContact, type LeadCandidate } from '@/lib/leads/active-lead';
-import { fatosDaOrganizacao } from './fatos-da-organizacao';
-import { falaDoMotor } from './idioma-do-turno';
+import { organizationFacts } from './fatos-da-organizacao';
+import { engineLine } from './idioma-do-turno';
 import { renderAgora } from '@/lib/tempo/agora';
 import { insertInboxItem } from '../db/repository';
 import { buildMcpTurnTools } from '../edge/crm/mcp-tools';
 import { runModelCall } from '../edge/llm/run-model-call';
-import { avisarCapacidadesAusentes } from './inbound-turn';
-import { maoDoOperador } from './entrega-de-capacidade';
+import { notifyMissingCapabilities } from './inbound-turn';
+import { operatorToolset } from './entrega-de-capacidade';
 import { criaRetornoDbPg } from '../../followup/retorno-pg';
 import { emitAgentActivityForContact } from '../../leads/agent-activity';
 import { copyDaPromessaSemDono } from '../../ai/agent-inbox-copy';
@@ -39,18 +39,18 @@ export const operatorTurnPayloadSchema = z
   .passthrough();
 
 
-export const SYSTEM_DO_OPERADOR =
+export const OPERATOR_SYSTEM_PROMPT =
   'You are the system operator. Your job is to make the CRM reflect what happened in the conversation that just took place — move the lead, record, open whatever needs to be opened.\n\nYOU DON\'T TALK TO THE CUSTOMER. You have no way to send a message, and shouldn\'t try: someone else does the talking. If something requires talking to the person, record it and move on.\n\nNOTE: whoever had the conversation only TALKS — they don\'t save anything in the CRM on their own. If their promise was worded as already done ("I recorded it with So-and-so", "it\'s already with the team", "it\'s been agreed"), that\'s what they SAID to the customer, not proof that anything was recorded. The past tense in the sentence isn\'t evidence of action — treat the promise as pending until you confirm or record it yourself (move the lead, open a note, whatever makes sense with the tools you have).\n\nUse only what the conversation supports. Don\'t make up progress, don\'t record what nobody said. If there\'s nothing to do, do nothing — a turn without action is a valid answer.';
 
 
-export function systemDoOperador(idioma: Idioma = 'en'): string {
-  return falaDoMotor(SYSTEM_DO_OPERADOR, idioma);
+export function operatorSystemPrompt(idioma: Idioma = 'en'): string {
+  return engineLine(OPERATOR_SYSTEM_PROMPT, idioma);
 }
 
 
-export function renderBriefingDoOperador(
-  declaration: DeclaracaoDoTurno | null,
-  promises: ReturnType<typeof promessasEmAberto>,
+export function renderOperatorBriefing(
+  declaration: TurnDeclaration | null,
+  promises: ReturnType<typeof openPromises>,
   nowBlock = '',
   ids?: { leadId: string | null; contactId: string; conversationId: string },
 ): string {
@@ -91,7 +91,7 @@ export function renderBriefingDoOperador(
 }
 
 
-export async function cardDoFunil(
+export async function pipelineCard(
   pool: Pick<pg.Pool, 'query'>,
   tenantId: string,
   contactId: string,
@@ -116,13 +116,13 @@ export async function cardDoFunil(
 }
 
 
-export type DesfechoDoOperador =
+export type OperatorOutcome =
   | { tipo: 'nada_a_fazer'; porque: 'declaracao_vazia' }
   | { tipo: 'pulado'; porque: 'papel_desligado' | 'sem_agente' | 'handoff_humano' }
   | { tipo: 'agiu'; ferramentas: number };
 
 
-export function nomesDasFerramentasChamadas(
+export function calledToolNames(
   output: {
     result: { steps: ReadonlyArray<{ toolCalls?: ReadonlyArray<{ toolName?: string }> }> };
   } | null,
@@ -134,7 +134,7 @@ export function nomesDasFerramentasChamadas(
 }
 
 
-export type DonoDaPromessa =
+export type PromiseOwner =
   | { assumida: true; por: 'ferramenta_do_operador' | 'retorno_agendado' | 'caso_aberto' }
   | {
       assumida: false;
@@ -142,14 +142,14 @@ export type DonoDaPromessa =
     };
 
 
-export function apuraDonoDaPromessa(input: {
+export function determinePromiseOwner(input: {
   ferramentasChamadas: readonly string[];
   temRetornoVivo: boolean;
 
   temCasoAberto?: boolean;
   operadorRodou: boolean;
   operadorTemFerramentas: boolean;
-}): DonoDaPromessa {
+}): PromiseOwner {
   if (input.ferramentasChamadas.length > 0)
     return { assumida: true, por: 'ferramenta_do_operador' };
   if (input.temRetornoVivo) return { assumida: true, por: 'retorno_agendado' };
@@ -160,30 +160,30 @@ export function apuraDonoDaPromessa(input: {
 }
 
 
-export async function lerDeclaracaoDoTurno(
+export async function readTurnDeclaration(
   db: pg.Pool,
   tenantId: string,
   leadId: string,
 
   originJobId: string,
-): Promise<{ declaracao: DeclaracaoDoTurno | null; houveCheckpoint: boolean }> {
-  const checkpoint = await checkpointDoJob(db, tenantId, leadId, originJobId);
+): Promise<{ declaracao: TurnDeclaration | null; houveCheckpoint: boolean }> {
+  const checkpoint = await jobCheckpoint(db, tenantId, leadId, originJobId);
   if (checkpoint === null) return { declaracao: null, houveCheckpoint: false };
   if (checkpoint.declaracao === null) return { declaracao: null, houveCheckpoint: true };
 
   // O jsonb do banco não é confiável por vir do banco: foi escrito por um modelo.
-  const parsed = declaracaoDoTurnoSchema.safeParse(checkpoint.declaracao);
+  const parsed = turnDeclarationSchema.safeParse(checkpoint.declaracao);
   return { declaracao: parsed.success ? parsed.data : null, houveCheckpoint: true };
 }
 
 
-export function decidirSeRoda(input: {
+export function decideWhetherToRun(input: {
   papelLigado: boolean;
-  declaracao: DeclaracaoDoTurno | null;
+  declaracao: TurnDeclaration | null;
 }):
 
   | { roda: true }
-  | { roda: false; desfecho: Extract<DesfechoDoOperador, { tipo: 'nada_a_fazer' | 'pulado' }> } {
+  | { roda: false; desfecho: Extract<OperatorOutcome, { tipo: 'nada_a_fazer' | 'pulado' }> } {
   if (!input.papelLigado) {
     return { roda: false, desfecho: { tipo: 'pulado', porque: 'papel_desligado' } };
   }
@@ -221,7 +221,7 @@ export function createOperatorTurnHandler(deps: InboundTurnDeps) {
     ) {
 
 
-      await registrarDesfecho(
+      await recordOutcome(
         pool,
         {
           tenantId,
@@ -242,13 +242,13 @@ export function createOperatorTurnHandler(deps: InboundTurnDeps) {
     }
 
 
-    const { declaracao: declarationLocal, houveCheckpoint: hadCheckpoint } = await lerDeclaracaoDoTurno(
+    const { declaracao: declarationLocal, houveCheckpoint: hadCheckpoint } = await readTurnDeclaration(
       pool,
       tenantId,
       leadId,
       payload.origin_job_id,
     );
-    const promisesLocal = promessasEmAberto(declarationLocal);
+    const promisesLocal = openPromises(declarationLocal);
 
     const agentConfig =
       payload.agent_id === null
@@ -257,7 +257,7 @@ export function createOperatorTurnHandler(deps: InboundTurnDeps) {
     if (agentConfig === null) {
 
 
-      await registrarDesfecho(
+      await recordOutcome(
         pool,
         {
           tenantId,
@@ -268,7 +268,7 @@ export function createOperatorTurnHandler(deps: InboundTurnDeps) {
           agentId: payload.agent_id,
           desfecho: { tipo: 'pulado', porque: 'sem_agente' },
           promessasDeclaradas: promisesLocal.length,
-          dono: await apurarComRetorno(pool, tenantId, leadId, promisesLocal.length, {
+          dono: await determineOutcomeWithResult(pool, tenantId, leadId, promisesLocal.length, {
             ferramentasChamadas: [],
             operadorRodou: false,
             operadorTemFerramentas: false,
@@ -292,12 +292,12 @@ export function createOperatorTurnHandler(deps: InboundTurnDeps) {
         versionId: agentConfig.versionId,
         revision: agentConfig.operationRevision,
       });
-    const decision = decidirSeRoda({ papelLigado: agentConfig.operatorEnabled, declaracao: declarationLocal });
+    const decision = decideWhetherToRun({ papelLigado: agentConfig.operatorEnabled, declaracao: declarationLocal });
 
     if (!decision.roda) {
 
 
-      await registrarDesfecho(
+      await recordOutcome(
         pool,
         {
           tenantId,
@@ -308,7 +308,7 @@ export function createOperatorTurnHandler(deps: InboundTurnDeps) {
           agentId: payload.agent_id,
           desfecho: decision.desfecho,
           promessasDeclaradas: promisesLocal.length,
-          dono: await apurarComRetorno(pool, tenantId, leadId, promisesLocal.length, {
+          dono: await determineOutcomeWithResult(pool, tenantId, leadId, promisesLocal.length, {
             ferramentasChamadas: [],
             operadorRodou: false,
             operadorTemFerramentas: agentConfig.operatorToolIds.length > 0,
@@ -325,7 +325,7 @@ export function createOperatorTurnHandler(deps: InboundTurnDeps) {
     // A MÃO do papel: só as ferramentas DELE (`operator_tool_ids`), nunca as do
     // Conversador.
     let mcp: Awaited<ReturnType<typeof buildMcpTurnTools>> = null;
-    const mao = maoDoOperador(agentConfig);
+    const mao = operatorToolset(agentConfig);
     if (mao.toolIds.length > 0) {
       try {
         mcp = await buildMcpTurnTools(
@@ -351,7 +351,7 @@ export function createOperatorTurnHandler(deps: InboundTurnDeps) {
         log.error('capacidades do operador não montadas — o papel segue sem elas', {
           error: detail,
         });
-        await avisarCapacidadesAusentes(pool, tenantId, payload.conversation_id, detail, log);
+        await notifyMissingCapabilities(pool, tenantId, payload.conversation_id, detail, log);
       }
     }
 
@@ -366,11 +366,11 @@ export function createOperatorTurnHandler(deps: InboundTurnDeps) {
 
 
 
-    const leadCardId = mcp === null ? null : await cardDoFunil(pool, tenantId, leadId, log);
+    const leadCardId = mcp === null ? null : await pipelineCard(pool, tenantId, leadId, log);
 
 
 
-    const { fuso: timeZoneOfOperator, idioma: languageOfOperator } = await fatosDaOrganizacao(pool, tenantId, log);
+    const { fuso: timeZoneOfOperator, idioma: languageOfOperator } = await organizationFacts(pool, tenantId, log);
 
     let outputLocal: Awaited<ReturnType<typeof runModelCall>> | null = null;
     try {
@@ -385,11 +385,11 @@ export function createOperatorTurnHandler(deps: InboundTurnDeps) {
 
 
             purpose: 'operator_turn',
-            system: systemDoOperador(languageOfOperator),
+            system: operatorSystemPrompt(languageOfOperator),
             messages: [
               {
                 role: 'user',
-                content: renderBriefingDoOperador(
+                content: renderOperatorBriefing(
                   declarationLocal,
                   promisesLocal,
                   renderAgora(deps.clock?.() ?? new Date(), timeZoneOfOperator),
@@ -414,8 +414,8 @@ export function createOperatorTurnHandler(deps: InboundTurnDeps) {
       await mcp?.cleanup();
     }
 
-    const toolsCalls = nomesDasFerramentasChamadas(outputLocal);
-    await registrarDesfecho(
+    const toolsCalls = calledToolNames(outputLocal);
+    await recordOutcome(
       pool,
       {
         tenantId,
@@ -426,7 +426,7 @@ export function createOperatorTurnHandler(deps: InboundTurnDeps) {
         agentId: payload.agent_id,
         desfecho: { tipo: 'agiu', ferramentas: toolsCalls.length },
         promessasDeclaradas: promisesLocal.length,
-        dono: await apurarComRetorno(pool, tenantId, leadId, promisesLocal.length, {
+        dono: await determineOutcomeWithResult(pool, tenantId, leadId, promisesLocal.length, {
           ferramentasChamadas: toolsCalls,
           operadorRodou: true,
           operadorTemFerramentas: agentConfig.operatorToolIds.length > 0,
@@ -443,7 +443,7 @@ export function createOperatorTurnHandler(deps: InboundTurnDeps) {
 
 
 
-export async function apurarComRetorno(
+export async function determineOutcomeWithResult(
   pool: pg.Pool,
   tenantId: string,
   leadId: string,
@@ -460,19 +460,19 @@ export async function apurarComRetorno(
     criaRetornoDbPg(pool).buscaRetornoVivo(t, l),
 
   searchCase: (t: string, c: string) => Promise<boolean> = (t, c) => hasCaseOpenPg(pool, t, c),
-): Promise<DonoDaPromessa | null> {
+): Promise<PromiseOwner | null> {
   if (promisesDeclared === 0) return null;
   const { conversationId, ...rest } = inputLocal;
   const returnValue = await searchReturn(tenantId, leadId);
 
   const hasCaseOpen = returnValue === null ? await searchCase(tenantId, conversationId) : false;
-  return apuraDonoDaPromessa({ ...rest, temRetornoVivo: returnValue !== null, temCasoAberto: hasCaseOpen });
+  return determinePromiseOwner({ ...rest, temRetornoVivo: returnValue !== null, temCasoAberto: hasCaseOpen });
 }
 
 
 async function languageFromOrganization(pool: pg.Pool, tenantId: string): Promise<Idioma> {
   try {
-    return (await fatosDaOrganizacao(pool, tenantId)).idioma;
+    return (await organizationFacts(pool, tenantId)).idioma;
   } catch {
     return 'en';
   }
@@ -495,7 +495,7 @@ async function hasCaseOpenPg(pool: pg.Pool, tenantId: string, conversationId: st
 }
 
 
-export async function registrarDesfecho(
+export async function recordOutcome(
   pool: pg.Pool,
   inputLocal2: {
     tenantId: string;
@@ -504,9 +504,9 @@ export async function registrarDesfecho(
     originJobId: string;
     conversationId: string;
     agentId: string | null;
-    desfecho: DesfechoDoOperador;
+    desfecho: OperatorOutcome;
     promessasDeclaradas: number;
-    dono: DonoDaPromessa | null;
+    dono: PromiseOwner | null;
     ferramentasChamadas: readonly string[];
     houveCheckpoint: boolean | null;
   },

@@ -131,7 +131,7 @@ export function createMeetDeliveryHandler(deps: {
           },
         });
         if (result.status === "vetoed") {
-          const reason = motivoDoBloqueioDaEntrega(result.code);
+          const reason = deliveryBlockReason(result.code);
           await settle(result.nextAllowedAt ? "queued" : `blocked:${reason}`, result.nextAllowedAt);
           return;
         }
@@ -165,7 +165,7 @@ export function createMeetDeliveryHandler(deps: {
 }
 
 
-export function motivoDoBloqueioDaEntrega(code: string): string {
+export function deliveryBlockReason(code: string): string {
   if (code === "contato_bloqueado") return "opt_out";
   // #3310: a pausa por handoff não é opt-out. "opt_out" mandava quem opera a
   // entrega procurar um descadastro que não existe;

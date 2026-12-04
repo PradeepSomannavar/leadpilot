@@ -40,13 +40,13 @@ describe("organization choice is read where the layer is consumed", () => {
       const text = source(p.arquivo);
       const i = text.indexOf(p.knob);
       const window = text.slice(Math.max(0, i - 120), i);
-      if (!window.includes("camadaLigada(")) out.push(`${p.arquivo} → ${p.knob}`);
+      if (!window.includes("isLayerEnabled(")) out.push(`${p.arquivo} → ${p.knob}`);
     }
 
     expect(
       out,
       "Este knob vem do `.env` do worker e vale para a instalação inteira. Sem " +
-        "`camadaLigada(escolhaDaOrg, knob)`, a escolha que a organização faz na tela é " +
+        "`isLayerEnabled(escolhaDaOrg, knob)`, a escolha que a organização faz na tela é " +
         "gravada no banco e IGNORADA pelo motor — um interruptor que mente, que é pior " +
         "que interruptor nenhum.\n",
     ).toEqual([]);
@@ -54,7 +54,7 @@ describe("organization choice is read where the layer is consumed", () => {
 
   it("the three dots are read with ONE reading per turn, not one per dot", () => {
     for (const file of new Set(POINTS_OF_CONSUMPTION.map((p) => p.arquivo))) {
-      const incidents = source(file).split("lerCamadasDaOrg(").length - 1;
+      const incidents = source(file).split("readOrganizationLayers(").length - 1;
 
 
       expect(incidents, `${file} lê as camadas mais de uma vez por turno`).toBeLessThanOrEqual(2);

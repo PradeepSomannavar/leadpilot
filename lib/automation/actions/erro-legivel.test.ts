@@ -104,7 +104,7 @@ vi.mock("@/lib/automation/throttle", () => ({
 vi.mock("@/app/api/v1/messages/_handler", () => ({ sendMessageHandler: vi.fn() }));
 vi.mock("@/lib/automation/start-conversation", () => ({ ensureConversation: vi.fn() }));
 vi.mock("@/lib/agent-engine/agent/abordagem-de-formulario", () => ({
-  gerarAbordagemDeFormulario: vi.fn(),
+  generateFormOutreach: vi.fn(),
 }));
 vi.mock("@/lib/automation/dados-do-formulario", () => ({
   formDataFromContext: (...args: unknown[]) => contextFormData(...args),
@@ -114,7 +114,7 @@ vi.mock("@/lib/atendimento/origem-automacao", () => ({
   originFromAutomationEvent: vi.fn(async () => null),
 }));
 vi.mock("@/lib/agent-engine/agent/decisao-de-acao", () => ({
-  decidirAcao: (...args: unknown[]) => decideAction(...args),
+  decideAction: (...args: unknown[]) => decideAction(...args),
 }));
 vi.mock("@/lib/automation/ai-decide-da-org", () => ({ isAiDecideEnabled: vi.fn(async () => true) }));
 

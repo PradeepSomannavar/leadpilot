@@ -1,5 +1,5 @@
 
-export function formatarParaWhatsApp(text: string): string {
+export function formatForWhatsApp(text: string): string {
   let t = text;
 
 

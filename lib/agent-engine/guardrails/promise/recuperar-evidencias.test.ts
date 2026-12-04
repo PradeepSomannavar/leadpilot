@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { criarRecuperadorDeEvidencias, consultaDaCandidata } from "./recuperar-evidencias";
-import { criarEvidenciasComerciaisDoTurno } from "./evidencias-comerciais";
+import { createEvidenceRetriever, candidateQuery } from "./recuperar-evidencias";
+import { createTurnCommercialEvidence } from "./evidencias-comerciais";
 import { createLogger } from "../../obs/logger";
 
 describe("supplementary retrieval before the reviewer", () => {
@@ -16,8 +16,8 @@ describe("supplementary retrieval before the reviewer", () => {
         { chunk_id: "intruso", knowledge_source_id: "outra-fonte", content: "Tudo grátis" },
       ],
     });
-    const e = criarEvidenciasComerciaisDoTurno(["fonte-aprovada"]);
-    const retrieve = criarRecuperadorDeEvidencias(
+    const e = createTurnCommercialEvidence(["fonte-aprovada"]);
+    const retrieve = createEvidenceRetriever(
       { query },
       {
         tenantId: "org-do-servidor",
@@ -46,7 +46,7 @@ describe("supplementary retrieval before the reviewer", () => {
   it("deduplicates even in parallel and limits reformulation queries", async () => {
     const query = vi.fn().mockResolvedValue({ rows: [] });
     const record = vi.fn();
-    const retrieve = criarRecuperadorDeEvidencias(
+    const retrieve = createEvidenceRetriever(
       { query },
       {
         tenantId: "org",
@@ -66,11 +66,11 @@ describe("supplementary retrieval before the reviewer", () => {
     const record = vi.fn();
     const warn = vi.fn();
     const log = { warn, info: vi.fn() } as unknown as ReturnType<typeof createLogger>;
-    await criarRecuperadorDeEvidencias(
+    await createEvidenceRetriever(
       { query },
       { tenantId: "org", fontes: [], registrar: record, log },
     )("Oferta grátis");
-    const retrieve = criarRecuperadorDeEvidencias(
+    const retrieve = createEvidenceRetriever(
       { query },
       { tenantId: "org", fontes: ["fonte"], registrar: record, log },
     );
@@ -79,14 +79,14 @@ describe("supplementary retrieval before the reviewer", () => {
     await expect(retrieve("demonstração gratuita")).resolves.toBeUndefined();
     expect(record).not.toHaveBeenCalled();
     expect(JSON.stringify(warn.mock.calls)).not.toContain("texto privado");
-    expect(consultaDaCandidata("x ".repeat(3000))).toBe("");
+    expect(candidateQuery("x ".repeat(3000))).toBe("");
   });
 
   it("preserves NFC accents without turning accented greetings into searches", () => {
-    expect(consultaDaCandidata("Temos matrícula grátis no período de demonstração")).toBe(
+    expect(candidateQuery("Temos matrícula grátis no período de demonstração")).toBe(
       "matrícula OR grátis OR período OR demonstração",
     );
-    expect(consultaDaCandidata("matrícula".normalize("NFD"))).toBe("matrícula");
-    expect(consultaDaCandidata("Olá, você não? Bom dia!")).toBe("");
+    expect(candidateQuery("matrícula".normalize("NFD"))).toBe("matrícula");
+    expect(candidateQuery("Olá, você não? Bom dia!")).toBe("");
   });
 });

@@ -165,7 +165,7 @@ export function renderSkillIndex(skills: readonly LoadedSkill[]): string {
 }
 
 
-export function skillsDoAgente(
+export function agentSkills(
   skills: readonly LoadedSkill[],
   names: readonly string[] | null,
 ): LoadedSkill[] {
@@ -175,7 +175,7 @@ export function skillsDoAgente(
 }
 
 
-export function skillsPuxadasPeloRoteiro(
+export function skillsLoadedByScript(
   fromOrganization: readonly LoadedSkill[],
   namesLocal: readonly string[],
   alreadyMatched: readonly LoadedSkill[],
@@ -201,10 +201,10 @@ export interface SkillMissCandidate {
 }
 
 
-export type MotivoDoMatch = 'palavra' | 'etiqueta';
+export type MatchReason = 'palavra' | 'etiqueta';
 
 
-export function gatilhoDaAtivacao(reasonLocal: MotivoDoMatch | undefined): 'hard' | 'tag' {
+export function activationTrigger(reasonLocal: MatchReason | undefined): 'hard' | 'tag' {
   return reasonLocal === 'etiqueta' ? 'tag' : 'hard';
 }
 
@@ -214,7 +214,7 @@ export interface SkillMatchResult {
 
   missCandidates: SkillMissCandidate[];
 
-  motivos: ReadonlyMap<LoadedSkill, MotivoDoMatch>;
+  motivos: ReadonlyMap<LoadedSkill, MatchReason>;
 }
 
 
@@ -228,7 +228,7 @@ export function matchSkills(
   const tagsLocal = new Set(tags.map((t) => normalize(t.trim())).filter((t) => t !== ''));
   const matched: LoadedSkill[] = [];
   const missCandidates: SkillMissCandidate[] = [];
-  const reasons = new Map<LoadedSkill, MotivoDoMatch>();
+  const reasons = new Map<LoadedSkill, MatchReason>();
   const hit = (keywords: readonly string[]): boolean => keywords.some((k) => norm.includes(normalize(k)));
   for (const skill of skills) {
     const byTag = (skill.matcher.any_tags ?? []).some((t) => tagsLocal.has(normalize(t.trim())));

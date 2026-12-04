@@ -74,12 +74,12 @@
  */
 import { generateText } from "ai";
 
-import { transcreveAudio } from "@/lib/agent-engine/edge/llm/capabilities";
+import { canTranscribeAudio } from "@/lib/agent-engine/edge/llm/capabilities";
 import {
   OPENROUTER_ENDPOINT,
-  cabecalhosDeAtribuicaoOpenRouter,
+  openRouterAttributionHeaders,
   createDefaultRegistry,
-  fetchDoProvedor,
+  providerFetch,
 } from "@/lib/agent-engine/edge/llm/providers";
 import { env } from "@/lib/env";
 
@@ -339,10 +339,10 @@ export async function decidirTranscricao(entry: {
         // Opcional na OpenRouter e só de atribuição (ranking/estatística de
         // les): os valores saem da INSTALAÇÃO, nunca literais aqui
         // (`providers.ts` é quem os lê).
-        headers: cabecalhosDeAtribuicaoOpenRouter(),
+        headers: openRouterAttributionHeaders(),
         maxAudioBytes: LIMITE_MULTIPART_OPENROUTER_BYTES,
         medirCustoEmUsd: true,
-      }, fetchDoProvedor(endpoint)),
+      }, providerFetch(endpoint)),
       motivo: MOTIVOS_DA_TRANSCRICAO.openrouterDaConversa,
       // É ESTE anúncio — e não `whisper-1` — que a tela mostra: o provedor é
       // o da conversa, e o modelo é o do serviço de transcrição deles.
@@ -354,7 +354,7 @@ export async function decidirTranscricao(entry: {
   if (
     conversation?.apiKey &&
     conversation.modelId &&
-    transcreveAudio(conversation.provider, conversation.modelId)
+    canTranscribeAudio(conversation.provider, conversation.modelId)
   ) {
     return {
       origem: "modelo_da_organizacao",
@@ -375,7 +375,7 @@ export async function decidirTranscricao(entry: {
   // 5 · Nada — e o motivo é do caso, não um "deu erro" genérico.
   const reason = !conversation
     ? MOTIVOS_DA_TRANSCRICAO.semModeloDeConversa
-    : conversation.modelId && !transcreveAudio(conversation.provider, conversation.modelId)
+    : conversation.modelId && !canTranscribeAudio(conversation.provider, conversation.modelId)
       ? MOTIVOS_DA_TRANSCRICAO.modeloSemAudio
       : MOTIVOS_DA_TRANSCRICAO.ninguem;
   return {

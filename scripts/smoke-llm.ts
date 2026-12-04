@@ -11,7 +11,7 @@ import {
   llmEdgeConfigFromEnv,
   LlmBudgetExceededError,
 } from '@/lib/agent-engine/edge/llm/run-model-call';
-import { custoInformadoPeloOpenRouter } from '@/lib/agent-engine/edge/llm/pricing';
+import { costReportedByOpenRouter } from '@/lib/agent-engine/edge/llm/pricing';
 import { stablePrefixHash } from '@/lib/agent-engine/edge/llm/stable-prefix';
 
 import { passoSeguinteLeuOCache } from './lib/cache-do-laco';
@@ -332,7 +332,7 @@ async function smokeOpenRouter(db: pg.Pool): Promise<void> {
   );
 
   for (const [i, c] of [c1, c2, c3].entries()) {
-    const invoice = custoInformadoPeloOpenRouter(c.result);
+    const invoice = costReportedByOpenRouter(c.result);
     check(invoice !== undefined && invoice > 0, `OpenRouter: chamada ${i + 1} trouxe usage.cost (${invoice}c)`);
     const { rows } = await db.query<{ cost: number }>(`select cost_cents::float8 as cost from llm_calls where id = $1`, [c.callId]);
     check(

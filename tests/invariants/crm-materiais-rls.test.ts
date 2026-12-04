@@ -2,8 +2,8 @@ import pg from "pg";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
 import {
-  listarMateriaisDoAgente,
-  prepararMaterialDaEmpresa,
+  listAgentMaterials,
+  prepareCompanyMaterial,
 } from "@/lib/agent-engine/agent/materiais-da-empresa";
 
 import { DOCUMENT_MIMES } from "@/lib/messaging/media/upload-validation";
@@ -228,7 +228,7 @@ describe("the preparation of the shipment only finds material from the organizat
   const CONVERSATION = "c4a7e012-3333-4000-8000-00000000000a";
 
   it("the list offered to agent A does not contain material from org B", async () => {
-    const list = await listarMateriaisDoAgente(pool, { tenantId: ORG, agentId: AGENT, canal: "whatsapp" });
+    const list = await listAgentMaterials(pool, { tenantId: ORG, agentId: AGENT, canal: "whatsapp" });
     expect(list.map((m) => m.id)).toEqual([MATERIAL]);
   });
 
@@ -237,7 +237,7 @@ describe("the preparation of the shipment only finds material from the organizat
     ["por token, sem agente", null],
   ])("id of org B requested on behalf of org A (%s): not found, nothing copied", async (caseValue, agentId) => {
     const copy = vi.fn(async () => true);
-    const r = await prepararMaterialDaEmpresa(pool, copy, {
+    const r = await prepareCompanyMaterial(pool, copy, {
       tenantId: ORG,
       agentId,
       conversationId: CONVERSATION,
@@ -251,7 +251,7 @@ describe("the preparation of the shipment only finds material from the organizat
 
   it("positive control: the org's own material goes to its conversation folder", async () => {
     const copy = vi.fn(async () => true);
-    const r = await prepararMaterialDaEmpresa(pool, copy, {
+    const r = await prepareCompanyMaterial(pool, copy, {
       tenantId: ORG,
       agentId: AGENT,
       conversationId: CONVERSATION,

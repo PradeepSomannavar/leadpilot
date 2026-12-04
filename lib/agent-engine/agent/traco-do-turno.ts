@@ -7,11 +7,11 @@ import type { Logger } from "../obs/logger";
 import type { TurnAgentResolution } from "./resolve-turn-agent";
 
 
-export type EstadoDaFerramenta = "ok" | "falhou" | "bloqueada";
+export type ToolState = "ok" | "falhou" | "bloqueada";
 
-export interface FerramentaNoTraco {
+export interface TracedTool {
   nome: string;
-  estado: EstadoDaFerramenta;
+  estado: ToolState;
 
   erro: string | null;
 
@@ -25,16 +25,16 @@ export interface FerramentaNoTraco {
 }
 
 
-export const LIMITE_DE_FERRAMENTAS = 50;
+export const TOOL_LIMIT = 50;
 
 
-export const LIMITE_DO_ERRO = 300;
+export const ERROR_LIMIT = 300;
 
 
-export type StatusDoTurno = "completed" | "failed" | "aborted";
+export type TurnStatus = "completed" | "failed" | "aborted";
 
 
-export interface DesfechoDoTurno {
+export interface TurnOutcome {
   messagesSent?: number;
   provider?: string | null;
   model?: string | null;
@@ -45,7 +45,7 @@ export interface DesfechoDoTurno {
   historicoMensagens?: number;
 }
 
-export interface EntradaDoTraco {
+export interface TraceInput {
   organizationId: string;
 
   jobId: string | null;
@@ -56,7 +56,7 @@ export interface EntradaDoTraco {
   agentId: string | null;
   agentVersionId: string | null;
   isDryRun: boolean;
-  status: StatusDoTurno;
+  status: TurnStatus;
   abortReason: string | null;
   errorCode: string | null;
   errorMessage: string | null;
@@ -67,13 +67,13 @@ export interface EntradaDoTraco {
   historicoMensagens: number | null;
 
   knowledgeSourceIds: readonly string[];
-  ferramentas: readonly FerramentaNoTraco[];
+  ferramentas: readonly TracedTool[];
 
   ferramentasTruncadas?: boolean;
 }
 
 
-export interface TracoDoTurno {
+export interface TurnTrace {
   organization_id: string;
   job_id: string | null;
   preview_run_id: string | null;
@@ -82,7 +82,7 @@ export interface TracoDoTurno {
   agent_id: string | null;
   agent_version_id: string | null;
   is_dry_run: boolean;
-  status: StatusDoTurno;
+  status: TurnStatus;
   abort_reason: string | null;
   error_code: string | null;
   error_message: string | null;
@@ -91,33 +91,33 @@ export interface TracoDoTurno {
   messages_sent: number;
   historico_mensagens: number | null;
   knowledge_source_ids: string[];
-  ferramentas: FerramentaNoTraco[];
+  ferramentas: TracedTool[];
   ferramentas_truncadas: boolean;
 }
 
 
-export interface ColetorDeFerramentas {
-  registrar(call: FerramentaNoTraco): void;
-  listar(): FerramentaNoTraco[];
+export interface ToolTraceCollector {
+  registrar(call: TracedTool): void;
+  listar(): TracedTool[];
 
   truncado(): boolean;
 }
 
-export interface OpcoesDoColetor {
+export interface CollectorOptions {
 
   limite?: number;
 
   limiteDoErro?: number;
 }
 
-export function criarColetorDeFerramentas(optionsLocal: OpcoesDoColetor = {}): ColetorDeFerramentas {
-  const limit = optionsLocal.limite ?? LIMITE_DE_FERRAMENTAS;
-  const limitOfError = optionsLocal.limiteDoErro ?? LIMITE_DO_ERRO;
-  const calls: FerramentaNoTraco[] = [];
+export function createToolTraceCollector(optionsLocal: CollectorOptions = {}): ToolTraceCollector {
+  const limit = optionsLocal.limite ?? TOOL_LIMIT;
+  const limitOfError = optionsLocal.limiteDoErro ?? ERROR_LIMIT;
+  const calls: TracedTool[] = [];
   let truncated = false;
 
   return {
-    registrar(callLocal: FerramentaNoTraco): void {
+    registrar(callLocal: TracedTool): void {
       if (calls.length >= limit) {
 
 
@@ -133,7 +133,7 @@ export function criarColetorDeFerramentas(optionsLocal: OpcoesDoColetor = {}): C
         ...(callLocal.encerra_turno === true ? { encerra_turno: true } : {}),
       });
     },
-    listar(): FerramentaNoTraco[] {
+    listar(): TracedTool[] {
       return calls.slice();
     },
     truncado(): boolean {
@@ -171,9 +171,9 @@ interface FerramentaEnvolvivel {
 }
 
 
-export function envolverFerramentasComTraco(
+export function wrapToolsWithTracing(
   tools: ToolSet,
-  collector: ColetorDeFerramentas | undefined,
+  collector: ToolTraceCollector | undefined,
   nowLocal: () => number = () => Date.now(),
 ): ToolSet {
   if (collector === undefined) return tools;
@@ -190,7 +190,7 @@ export function envolverFerramentasComTraco(
 
 
         const rejection = isBlockOfBreaker(resultLocal) ? null : recusaDaChamada(resultLocal);
-        const state: EstadoDaFerramenta = isBlockOfBreaker(resultLocal)
+        const state: ToolState = isBlockOfBreaker(resultLocal)
           ? "bloqueada"
           : rejection !== null
             ? "falhou"
@@ -242,8 +242,8 @@ function uuidOuNullValue(value: string | null): string | null {
 }
 
 
-export function montarTracoDoTurno(inputLocal: EntradaDoTraco): TracoDoTurno {
-  const limitOfErrorLocal = LIMITE_DO_ERRO;
+export function buildTurnTrace(inputLocal: TraceInput): TurnTrace {
+  const limitOfErrorLocal = ERROR_LIMIT;
   return {
     organization_id: inputLocal.organizationId,
     job_id: inputLocal.jobId,
@@ -263,7 +263,7 @@ export function montarTracoDoTurno(inputLocal: EntradaDoTraco): TracoDoTurno {
     messages_sent: Math.max(0, inputLocal.messagesSent),
     historico_mensagens: inputLocal.historicoMensagens,
     knowledge_source_ids: [...inputLocal.knowledgeSourceIds],
-    ferramentas: inputLocal.ferramentas.slice(0, LIMITE_DE_FERRAMENTAS).map((f) => ({
+    ferramentas: inputLocal.ferramentas.slice(0, TOOL_LIMIT).map((f) => ({
       nome: f.nome,
       estado: f.estado,
       erro: f.erro === null ? null : f.erro.slice(0, limitOfErrorLocal),
@@ -272,14 +272,14 @@ export function montarTracoDoTurno(inputLocal: EntradaDoTraco): TracoDoTurno {
       ...(f.encerra_turno === true ? { encerra_turno: true as const } : {}),
     })),
     ferramentas_truncadas:
-      inputLocal.ferramentasTruncadas === true || inputLocal.ferramentas.length > LIMITE_DE_FERRAMENTAS,
+      inputLocal.ferramentasTruncadas === true || inputLocal.ferramentas.length > TOOL_LIMIT,
   };
 }
 
 
-export async function registrarTracoDoTurno(
+export async function recordTurnTrace(
   pool: pg.Pool,
-  trace: TracoDoTurno,
+  trace: TurnTrace,
   log?: Logger,
 ): Promise<void> {
   try {

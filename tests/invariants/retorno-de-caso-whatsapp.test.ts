@@ -2,14 +2,14 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import {
-  blocoDoCasoAguardandoCliente,
+  caseAwaitingCustomerBlock,
   getCaseAwaitingLead,
   openCase,
   markAwaitingLead,
   provideCaseUpdate,
 } from "@/lib/agent-engine/agent/human-cases";
-import { carregarContextoDoAtendimento } from "@/lib/agent-engine/agent/contexto-do-atendimento";
-import { lerEventosDoCaso } from "@/lib/agent-engine/agent/conversa-do-caso/leitura";
+import { loadCustomerServiceContext } from "@/lib/agent-engine/agent/contexto-do-atendimento";
+import { readCaseEvents } from "@/lib/agent-engine/agent/conversa-do-caso/leitura";
 
 if (!process.env.TEST_DB_CONTAINER) throw new Error("rode via pnpm test:db");
 const pool = new pg.Pool({
@@ -109,7 +109,7 @@ async function provide(requestEventId = askId) {
 }
 
 async function orderInContext() {
-  const context = await carregarContextoDoAtendimento(pool, {
+  const context = await loadCustomerServiceContext(pool, {
     tenantId: org,
     leadId: contact,
     conversationId: conv,
@@ -172,7 +172,7 @@ it("the transition, the fact and the outbox persists, without recreating opennes
 
   const caseValue = await getCaseAwaitingLead(pool, org, conv);
   expect(caseValue).toMatchObject({ id: caseId, eventId: askId, ask: "Qual opção?" });
-  expect(blocoDoCasoAguardandoCliente(caseValue)).toContain("Qual opção?");
+  expect(caseAwaitingCustomerBlock(caseValue)).toContain("Qual opção?");
   expect(await orderInContext()).toBe("Qual opção?");
   expect(await provide()).toEqual({ ok: true, foraDaFronteira: false });
   const e = await event();
@@ -333,7 +333,7 @@ it("isolation, change of destination and new border prevent reuse", async () => 
 async function coversBoundaryExpired() {
   const caseValue = await getCaseAwaitingLead(pool, org, conv);
   expect(caseValue).toMatchObject({ id: caseId, eventId: askId, title: "Choose", ask: null });
-  const block = blocoDoCasoAguardandoCliente(caseValue);
+  const block = caseAwaitingCustomerBlock(caseValue);
   expect(block).toContain(caseId);
   expect(block).not.toContain("Qual opção?");
   expect(await provide()).toEqual({ ok: true, foraDaFronteira: true });
@@ -348,7 +348,7 @@ async function coversBoundaryExpired() {
   const e = await event();
   expect(e.payload.case_event_id).toBe(provided.rows[0].id);
   expect(await brandOfResponse(e.payload.case_event_id)).toBe(true);
-  expect((await lerEventosDoCaso(pool, org, caseId)).at(-1)).toMatchObject({
+  expect((await readCaseEvents(pool, org, caseId)).at(-1)).toMatchObject({
     rotulo: "The customer replied outside the current service (no WhatsApp notice)",
     corpo: "Primeira opção",
   });

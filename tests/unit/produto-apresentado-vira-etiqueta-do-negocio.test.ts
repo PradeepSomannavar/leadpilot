@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it, vi } from "vitest";
 
-import { etiquetarProdutoAposEnvio } from "@/lib/agent-engine/agent/etiqueta-apos-envio";
+import { tagProductAfterSend } from "@/lib/agent-engine/agent/etiqueta-apos-envio";
 import type { ChannelSendResult } from "@/lib/agent-engine/channel-adapter";
 import {
   etiquetaDoCodigo,
@@ -200,7 +200,7 @@ describe("the gate after shipping", () => {
   it("message SENT with product: label the real deal (real rule, fake bank)", async () => {
     const b = database([deal()]);
     const l = log();
-    await etiquetarProdutoAposEnvio(b.pool as never, l, PORTAO);
+    await tagProductAfterSend(b.pool as never, l, PORTAO);
     expect(b.negocios[0]!.tags).toEqual(["tenis-corrida-01"]);
     expect(l.info).toHaveBeenCalledWith(
       "negócio etiquetado com o produto apresentado",
@@ -210,7 +210,7 @@ describe("the gate after shipping", () => {
 
   it("the label carries the message that presented the product and the agent", async () => {
     const tag = vi.fn(async () => ({ etiquetou: false as const, motivo: "ja_tinha" as const }));
-    await etiquetarProdutoAposEnvio({} as never, log(), PORTAO, tag);
+    await tagProductAfterSend({} as never, log(), PORTAO, tag);
     expect(tag).toHaveBeenCalledWith(
       {},
       { organizationId: ORG, contactId: CONTACT, codigo: CODE, agentId: "agente-1", messageId: "msg-1" },
@@ -219,7 +219,7 @@ describe("the gate after shipping", () => {
 
   it("replay of already accepted submission (`already_sent`) also label — does not duplicate, the rule guarantees", async () => {
     const tag = vi.fn(async () => ({ etiquetou: false as const, motivo: "ja_tinha" as const }));
-    await etiquetarProdutoAposEnvio({} as never, log(), {
+    await tagProductAfterSend({} as never, log(), {
       ...PORTAO,
       outcome: { kind: "already_sent", idempotencyKey: "k", messageId: null },
     }, tag);
@@ -228,13 +228,13 @@ describe("the gate after shipping", () => {
 
   it("in PREVIOUS no label", async () => {
     const tag = vi.fn();
-    await etiquetarProdutoAposEnvio({} as never, log(), { ...PORTAO, preview: true }, tag as never);
+    await tagProductAfterSend({} as never, log(), { ...PORTAO, preview: true }, tag as never);
     expect(tag).not.toHaveBeenCalled();
   });
 
   it("no product in shipping no label", async () => {
     const tag = vi.fn();
-    await etiquetarProdutoAposEnvio({} as never, log(), { ...PORTAO, produtoApresentado: null }, tag as never);
+    await tagProductAfterSend({} as never, log(), { ...PORTAO, produtoApresentado: null }, tag as never);
     expect(tag).not.toHaveBeenCalled();
   });
 
@@ -247,7 +247,7 @@ describe("the gate after shipping", () => {
     ];
     for (const outcome of notLeft) {
       const tag = vi.fn();
-      await etiquetarProdutoAposEnvio({} as never, log(), { ...PORTAO, outcome }, tag as never);
+      await tagProductAfterSend({} as never, log(), { ...PORTAO, outcome }, tag as never);
       expect(tag, outcome.kind).not.toHaveBeenCalled();
     }
   });
@@ -258,7 +258,7 @@ describe("the gate after shipping", () => {
       throw new Error("connection terminated");
     });
     await expect(
-      etiquetarProdutoAposEnvio({} as never, l, PORTAO, tag as never),
+      tagProductAfterSend({} as never, l, PORTAO, tag as never),
     ).resolves.toBeUndefined();
     expect(l.warn).toHaveBeenCalledWith(
       "falha ao etiquetar o negócio com o produto apresentado (segue)",
@@ -281,7 +281,7 @@ const bodySend = (() => {
 describe("the wiring in send_message", () => {
   it("the gate runs AFTER sending it through the chain and BEFORE returning the result to the model", () => {
     const send = bodySend.indexOf("const outcome = chain.outcome;");
-    const portao = bodySend.indexOf("await etiquetarProdutoAposEnvio(pool, runLog, {");
+    const portao = bodySend.indexOf("await tagProductAfterSend(pool, runLog, {");
     const returns = bodySend.indexOf("switch (outcome.kind) {");
     expect(send).toBeGreaterThan(-1);
     expect(portao).toBeGreaterThan(send);
@@ -289,7 +289,7 @@ describe("the wiring in send_message", () => {
   });
 
   it("the gate receives the preview, the resolved product and the channel's outcome", () => {
-    const call = bodySend.slice(bodySend.indexOf("await etiquetarProdutoAposEnvio("));
+    const call = bodySend.slice(bodySend.indexOf("await tagProductAfterSend("));
     const args = call.slice(0, call.indexOf("});"));
     expect(args).toContain("preview: Boolean(preview)");
     expect(args).toContain("produtoApresentado,");
@@ -298,7 +298,7 @@ describe("the wiring in send_message", () => {
   });
 
   it("the product only counts as displayed after the code has resolved a product from the catalog", () => {
-    const prepare = bodySend.indexOf("prepararFotosDoProduto(");
+    const prepare = bodySend.indexOf("prepareProductPhotos(");
     const refusal = bodySend.indexOf("if (!preparadas.ok)");
     const brand = bodySend.indexOf("produtoApresentado = produto_codigo.trim();");
     expect(prepare).toBeGreaterThan(-1);
