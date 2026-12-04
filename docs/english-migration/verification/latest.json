@@ -2,6 +2,8 @@
   "capturedAtUtc": "20261203T125732Z",
   "sourceCheckpoint": "a34aa43baa147c1437187aecf700d87094b63312",
   "sourceTree": "cec0a3de6cb8bb05988c57e0942626eeb22f9c7f",
+  "tag": "en-w1",
+  "pullRequest": "https://github.com/PradeepSomannavar/leadpilot/pull/55",
   "localEvidenceDirectory": "test-results/english-migration/20261203T125732Z",
   "rawEvidencePolicy": "Raw logs remain in ignored test-results; only sanitized summaries are pushed.",
   "checks": {

@@ -20,17 +20,13 @@ docs-only and `git rev-parse HEAD` is authoritative. Working tree is clean.
   exactly the base failure set: **0 head-only, 0 worse, 1 better**. No W1 regressions; the exit
   code comes from failures that already exist on `79e88b875`.
 
-**Only remaining step — tag and open the PR:**
+**W1 is closed:** tag `en-w1` was pushed and points at `ab30b0852`; PR
+[#55](https://github.com/PradeepSomannavar/leadpilot/pull/55) is open against
+`feat/english-code` (21 commits, 7,132 changed files). The docs commit that records this closure
+comes after the tag and only updates the ledger/handoff.
 
-```bash
-git tag -a en-w1 -m "en(W1): comments, test titles, identifiers and docs in English"
-git push origin en-w1
-gh pr create --base feat/english-code --head en/W1-integration \
-  --title "en(W1): translate comments, test titles, identifiers and docs" \
-  --body-file test-results/english-migration/20261203T125732Z/w1-pr-body.md
-```
-
-After the PR merges, start W3-01 from the latest `feat/english-code` (serial from here).
+Next: review and merge PR #55, then start W3-01 from the latest `feat/english-code` (serial from
+here).
 
 
 ## Updated priorities after resuming

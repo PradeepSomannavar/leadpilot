@@ -43,6 +43,7 @@ review. Sanitized tracked summaries deliberately omit those values.
 | Database base comparison | Same 61 files on a clean `79e88b875` worktree | **No W1 regressions**: base fails 51 files, head's 10 extra files are the fixed text regressions, 0 files fail more than on base, 1 fails less. |
 | Database text fixes | `pnpm test:db` on the ten affected invariant files | **10/10 files, 56/56 tests pass.** Restored the Portuguese appendix labels (0525, 0527, 0538, 0539, 0540, 0583, 0623, 9037, 9219) and the 9243 function/data block that is compared verbatim with its immutable migration. |
 | Database final rerun | `CONFERENCIA_KIT_RELEASE=v1.113.0 pnpm test:db` on the fixed tree, checkpoint `a34aa43ba` | **Exit 1, no W1 regressions**: 670 files, 619 passed / 51 failed; 5,449 tests, 5,351 passed / 96 failed / 1 expected fail / 1 skipped. The 51 failing files are exactly the base set: 0 head-only, 0 worse, 1 better. Satisfies W1 acceptance. |
+| W1 release point | Tag `en-w1`, PR into `feat/english-code` | **Created**: tag `en-w1` points at `ab30b0852`; PR [#55](https://github.com/PradeepSomannavar/leadpilot/pull/55) is open (21 commits, 7,132 changed files). |
 | Map reconciliation (G1) | `node tools/english-migration/check-maps.mjs 79e88b875` | **0 problems**: 7,183 paths, 218 routes, 10,213 identifiers, 522 contracts, 5 DB maps and 156 terms checked. `check-db-map.mjs` across all five DB maps also reports 0 cross-map conflicts. |
 
 The full unit run finished at 6 workers in about 1h45m and emitted a final JSON report
