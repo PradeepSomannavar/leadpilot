@@ -1,7 +1,7 @@
 {
   "capturedAtUtc": "20261203T125732Z",
-  "sourceCheckpoint": "1e516a71a6d464ca959d06b3f9f1db892e2effd1",
-  "sourceTree": "9dfdf24ac6b5d4ee9f2bd9c11296c840c3017a7c",
+  "sourceCheckpoint": "a34aa43baa147c1437187aecf700d87094b63312",
+  "sourceTree": "cec0a3de6cb8bb05988c57e0942626eeb22f9c7f",
   "localEvidenceDirectory": "test-results/english-migration/20261203T125732Z",
   "rawEvidencePolicy": "Raw logs remain in ignored test-results; only sanitized summaries are pushed.",
   "checks": {
@@ -117,9 +117,14 @@
       "note": "Ran the same 61 failing files on a clean base worktree with CONFERENCIA_KIT_RELEASE=v1.113.0. All 10 head-only files were the text regressions fixed in databaseMarkerFixes; zero regressions remain. The one better file is catalogo-operacao-persistida-real (base 2 failures -> head 1), which is not a W1 change. Evidence: w1-db-base-subset.log, w1-db-regression-comparison.txt."
     },
     "databaseFinalRerun": {
-      "status": "interrupted",
+      "status": "failed",
       "exitCode": 1,
-      "note": "Started at 2026-12-04 03:02 local on the fixed tree, then stopped by explicit user request when the session was saved for the night. The log is partial and has no verdict. Rerun this gate tomorrow before tagging en-w1: PATH with Git Bash first, CONFERENCIA_KIT_RELEASE=v1.113.0 pnpm test:db."
+      "w1Acceptance": "passed",
+      "files": { "total": 670, "passed": 619, "failed": 51 },
+      "tests": { "total": 5449, "passed": 5351, "failed": 96, "expectedFail": 1, "skipped": 1 },
+      "durationSeconds": 4658.02,
+      "w1Regressions": 0,
+      "note": "Full fixed-tree rerun at source checkpoint a34aa43ba with Git Bash first on PATH. Exit 1 because the 51 base invariant failures remain, not because of W1. Per-file comparison with base 79e88b875: 0 head-only files, 0 files worse, 1 better (catalogo-operacao-persistida-real, base 2 -> head 1). This satisfies the W1 acceptance criterion: no new failures. Evidence: w1-db-final-r6.log, w1-db-final-comparison.txt."
     },
     "mapReconciliation": {
       "status": "passed",

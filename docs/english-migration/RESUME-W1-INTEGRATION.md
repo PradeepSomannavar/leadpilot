@@ -1,50 +1,36 @@
 # W1 integration checkpoint — 2026-12-02
 
-## Resume here — saved 2026-12-04 ~03:05 local
+## Resume here — 2026-12-04 (final DB gate passed W1 acceptance)
 
 **State:** branch `en/W1-integration` in `C:/Users/Asus/lp-wt/W1-INTEGRATION`, pushed to
 `PradeepSomannavar/leadpilot`. Last code commit is `e79a851a8` (9243 block restore); the tip is
-a docs-only commit and `git rev-parse HEAD` is authoritative. Working tree is clean.
+docs-only and `git rev-parse HEAD` is authoritative. Working tree is clean.
 
-**Already done and pushed:**
+**All W1 gates are done:**
 
 - W1 translation integrated (C01–C24 and D01, 14+ commits since base `79e88b875`).
 - Final static gates on the integrated tree: typecheck 0, lint 0 errors / 1,056 warnings,
   `lint:channels` and `lint:role-rank` OK.
 - 27 unit-regression files fixed and rerun green (269 tests).
 - G1 map reconciliation: `check-maps.mjs` reports 0 problems; all DB maps have 0 conflicts.
-- DB failure triage: the full run failed 61 files; the 10 that fail only on W1 are fixed
-  (Portuguese appendix labels and the 9243 block, 56/56 tests green). The other 51 are exactly
-  the base failure set; 0 files are worse than base.
-- Verification ledger and handoff updated (`verification/latest.json`, `verification/README.md`).
+- DB failure triage: the first full run failed 61 files; the 10 that fail only on W1 were fixed
+  (Portuguese appendix labels and the 9243 block, 56/56 tests green).
+- **Final full DB rerun (checkpoint `a34aa43ba`)**: exit 1, 670 files, 619 passed / 51 failed;
+  5,449 tests, 5,351 passed / 96 failed / 1 expected fail / 1 skipped. The 51 failing files are
+  exactly the base failure set: **0 head-only, 0 worse, 1 better**. No W1 regressions; the exit
+  code comes from failures that already exist on `79e88b875`.
 
-**Only remaining W1 gate — the full DB rerun on the fixed tree.** It was started at 03:02 and
-stopped deliberately at save time; the partial log has no verdict and must not be cited.
+**Only remaining step — tag and open the PR:**
 
-```powershell
-cd C:/Users/Asus/lp-wt/W1-INTEGRATION
-$env:PATH='C:\Program Files\Git\bin;C:\Program Files\Git\usr\bin;'+$env:PATH
-$env:CONFERENCIA_KIT_RELEASE='v1.113.0'
-pnpm test:db *> C:/Users/Asus/AppData/Local/Temp/opencode/w1-db-final-r6.log
-Write-Output "DB_EXIT=$LASTEXITCODE"
+```bash
+git tag -a en-w1 -m "en(W1): comments, test titles, identifiers and docs in English"
+git push origin en-w1
+gh pr create --base feat/english-code --head en/W1-integration \
+  --title "en(W1): translate comments, test titles, identifiers and docs" \
+  --body-file test-results/english-migration/20261203T125732Z/w1-pr-body.md
 ```
 
-Expect ~80 minutes. It must run with Git Bash first on `PATH`; otherwise Windows falls into WSL
-and exits 1 with `execvpe(/bin/bash) failed`. When it exits:
-
-1. Record the real exit code and counts in `verification/latest.json` and
-   `verification/README.md`. Expected failure set is the same 51 base files; any file that fails
-   more than on base is a regression and must be fixed before the tag.
-2. Commit and push the ledger update.
-3. Tag and open the PR:
-   ```bash
-   git tag -a en-w1 -m "en(W1): comments, test titles, identifiers and docs in English"
-   git push origin en-w1
-   gh pr create --base feat/english-code --head en/W1-integration \
-     --title "en(W1): translate comments, test titles, identifiers and docs" \
-     --body-file C:/Users/Asus/AppData/Local/Temp/opencode/w1-pr-body.md
-   ```
-4. After the PR merges, start W3-01 from the latest `feat/english-code` (serial from here).
+After the PR merges, start W3-01 from the latest `feat/english-code` (serial from here).
 
 
 ## Updated priorities after resuming
